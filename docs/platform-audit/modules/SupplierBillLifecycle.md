@@ -327,7 +327,7 @@ Esta matriz fija los resultados que deben comprobarse antes de ampliar el test. 
 | SB-04 Cancelar Bill y medir disponibilidad | Bill activa de SB-03; Receipt Done original sin cambios | UI autenticada: acción nativa `PROPERTY(cancel(b))`; luego lectura CI de sólo lectura | Bill cancelada e inactiva; Receipt permanece activa/Done; stock no cambia; observar `billLine(ReceiptLine)`, `toBillShipped`, `billed(OrderLine)` y `toBill(Order)` | **Pendiente.** Fuente indica que cancelar Bill no limpia expresamente el vínculo; la consecuencia sobre reemisión sigue siendo hipótesis a medir |
 | SB-05 Persistencia tras reinicio | SB-04 ya completado y sus identidades/capturas persistidas | Reiniciar servidor manteniendo PostgreSQL; ejecutar sólo endpoints de lectura | Mismos números, estados, vínculos, cantidades, costo y stock; ninguna creación/cancelación repetida | **Pendiente.** La etapa de reinicio del smoke existe, pero no se alcanzó para Bill en #634 |
 | SB-06 Reemisión real | Resultado de SB-04 conocido y regla operativa de cancelación definida | Volver a la orden y usar UI/acción nativa disponible; no insertar BillLine ni limpiar enlaces por SQL/API | Determinar si la ReceiptLine cancelada vuelve a ser facturable y si puede crearse una Bill sustituta sin duplicar cantidad, costo o stock | **No diseñada para ejecutar aún.** Primero medir SB-04 y revisar la regla funcional |
-| SB-07 Costo con productores distinguibles | Caso donde precio de OrderLine y precio fuente de Bill sean distintos sin editar una Bill Ready | Investigar un recorrido nativo válido antes de crear una fixture discriminante | Determinar si prevalece `BillReceiptCost` sobre `PurchaseOrderReceiptCost`; controlar moneda, `rate1`, coeficiente SKU y `extraCost` | **Bloqueada por diseño.** El caso actual copia el mismo precio $1.000 y no distingue los productores; prohibido alterar precio Ready por API |
+| SB-07 Costo con productores distinguibles | Fixture independiente: OrderLine $1.000; después de crear Bill con `Purchase.createBill`, cambiar BillLine a $1.250 mediante el formulario nativo antes de Guardar; fijar `rate1=1`, coeficiente SKU=1 y `extraCost=0` | Edición de precio exclusivamente en UI; lectura independiente de costo de la ReceiptLine | Determinar si el costo resulta $2.500 (precio Bill) o $2.000 (precio Order), o documentar otra regla efectivamente medida; repetir después de cancelar Bill | **Diseño estático habilitado; runtime pendiente.** `BillReady` no marca el estado Ready como readonly; `Bill.price` en el formulario depende de `readonly(b)`. Confirmar que el campo esté habilitado para el usuario/runtime y medirlo antes de aceptar |
 
 **Reglas de aceptación de esta matriz:**
 - Un formulario abierto, un dispatch HTTP 200, una Bill candidata en pantalla o un build correcto no completan SB-02/SB-03.
@@ -351,6 +351,21 @@ La revisión de fuente fijada confirma que `PurchaseOrderBill.createBill` crea B
 La fuente de numeración declara la serie `PDP` en `BillInitial` y genera `number(Bill)` cuando cambia el tipo y hay un numerador asociado. La prueba ahora expone `BillType` y su numerador para diagnosticar un posible valor faltante. `BillReceiptCost` sigue siendo la autoridad de costo; la fórmula estática está documentada, pero el monto no fue medido en este run.
 
 **Siguiente aceptación:** repetir CI y exigir una Bill única identificada por vínculo, referencia coincidente, número nativo no vacío y líneas enlazadas a OrderLine/ReceiptLine; luego pulsar Cancelar desde UI y leer estado, enlaces, stock y costo. Sólo después diseñar reemisión y persistencia; no limpiar `billLine(ReceiptLine)` ni avanzar a pagos mientras no se resuelva SB-04.
+
+### 13.2 Diferenciar el productor del costo sin escribir la factura por API
+
+La revisión estática del MyCompany 6.2 fijado identifica una vía nativa que no exige alterar datos directamente:
+
+- `utils/Doc.lsf` define `readonly(doc)` como una condición derivada de `readonly(status(doc))` o `dataReadonly(doc)`.
+- `invoicing/bills/BillReady.lsf` agrega el estado Ready (A pagar), pero no asigna `readonly(BillStatus.ready)`.
+- `invoicing/bills/Bill.lsf` expone `price(BillLine)` en el formulario `bill` con `READONLYIF readonly(b)`; por fuente, Ready no lo bloquea automáticamente.
+- Los productores candidatos son distintos: `PurchaseOrderReceiptCost` usa `price(OrderLine) × done / skuCoeff`; `BillReceiptCost` usa `price(BillLine) × done × rate1 / skuCoeff + extraCost`.
+
+Esto permite preparar una fixture separada con pedido a $1.000 y cambiar el precio de BillLine a $1.250 **desde el formulario nativo**, antes de aplicar Guardar. Con 2 unidades, cotización 1, coeficiente 1 y costo adicional 0, los importes discriminantes son $2.000 frente a $2.500. La lectura debe consultar `cost(ReceiptLine)`/el costo agregado sin escribirlo.
+
+**Límite importante:** la fuente habilita esta ruta, pero todavía no demuestra que el widget esté habilitado en el usuario, composición y runtime de Rubrova. La prueba debe inspeccionar el control visible y editable en UI, modificarlo sólo allí y luego guardar; si no está disponible, debe abortar sin sustituir el precio por API. Este caso se mantiene separado de SB-02/SB-04 para no alterar la fixture de aceptación de cancelación y reemisión.
+
+**Fuentes fijadas:** `Doc.lsf` SHA `<DOC_SHA>`; `Bill.lsf` SHA `7d32b338359c27a10cd65132063419c51e0dc2da`; `BillReady.lsf` SHA `d108be3f3bc8e095f5a20a4e92e4d5ad5c519460`; `PurchaseOrderReceiptCost.lsf` SHA `3293da26718d84a5666542d60d38845e7ececc5b`; `BillReceiptCost.lsf` SHA `256b6e2f0bee3463dab986328180d837382b0892`.
 
 ## 14. Lecturas relacionadas
 
