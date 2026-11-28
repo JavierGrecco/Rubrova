@@ -365,7 +365,7 @@ Esto permite preparar una fixture separada con pedido a $1.000 y cambiar el prec
 
 **Límite importante:** la fuente habilita esta ruta, pero todavía no demuestra que el widget esté habilitado en el usuario, composición y runtime de Rubrova. La prueba debe inspeccionar el control visible y editable en UI, modificarlo sólo allí y luego guardar; si no está disponible, debe abortar sin sustituir el precio por API. Este caso se mantiene separado de SB-02/SB-04 para no alterar la fixture de aceptación de cancelación y reemisión.
 
-**Fuentes fijadas:** `Doc.lsf` SHA `<DOC_SHA>`; `Bill.lsf` SHA `7d32b338359c27a10cd65132063419c51e0dc2da`; `BillReady.lsf` SHA `d108be3f3bc8e095f5a20a4e92e4d5ad5c519460`; `PurchaseOrderReceiptCost.lsf` SHA `3293da26718d84a5666542d60d38845e7ececc5b`; `BillReceiptCost.lsf` SHA `256b6e2f0bee3463dab986328180d837382b0892`.
+**Fuentes fijadas:** `Doc.lsf` SHA `dbaca2bcca0ebe7ddecf018b817cefb533f99bea`; `Bill.lsf` SHA `7d32b338359c27a10cd65132063419c51e0dc2da`; `BillReady.lsf` SHA `d108be3f3bc8e095f5a20a4e92e4d5ad5c519460`; `PurchaseOrderReceiptCost.lsf` SHA `3293da26718d84a5666542d60d38845e7ececc5b`; `BillReceiptCost.lsf` SHA `256b6e2f0bee3463dab986328180d837382b0892`.
 
 ## 14. Lecturas relacionadas
 
