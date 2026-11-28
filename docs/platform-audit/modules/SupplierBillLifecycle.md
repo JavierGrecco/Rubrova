@@ -323,7 +323,7 @@ El workflow [#619](https://github.com/JavierGrecco/Rubrova/actions/runs/46162134
 
 La prueba queda separada en tres fases: (1) endpoint de preparación que sólo ejecuta las acciones nativas de recepción y conserva sus mediciones; (2) Playwright abre `Compras`, espera a que aparezca el submenú `Órdenes de compra`, lo abre, identifica el pedido sintético por `vendorReference` y pulsa el botón nativo `Crear factura`; (3) un endpoint distinto captura costo/enlaces y ejecuta únicamente la cancelación nativa de Bill. Después del reinicio, la sonda sólo lee las mediciones guardadas y no repite la creación ni la cancelación.
 
-**Estado a la revisión #620:** la primera integración de esta ruta quedó bloqueada antes del build por un control estático del glosario: se había agregado `Create_Bill`, pero MyCompany ya define la clave `Create_bill`. Se corrige reutilizando la clave upstream y actualizando el lock de cobertura; además se espera el submenú Órdenes de compra antes de buscar el pedido. La ejecución UI y su lectura persistida siguen pendientes. No modificar upstream ni los ledgers antes de obtener esa evidencia.
+**Estado a las revisiones #620/#621:** #620 quedó bloqueado antes del build por el recuento del glosario, al agregar `Create_Bill` en lugar de reutilizar `Create_bill`; REP-065 corrigió la clave y el lock. En #621 el glosario pasó, pero el test del ciclo Receipt/Bill falló por un `ReferenceError` de alcance: una aserción del bundle usó `entries`, variable local del test de glosario. REP-066 mueve la comprobación al bundle compartido. La ejecución UI y su lectura persistida siguen pendientes. No modificar upstream ni los ledgers antes de obtener esa evidencia.
 
 ## 14. Lecturas relacionadas
 

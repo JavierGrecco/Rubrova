@@ -4066,3 +4066,11 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Corrección:** reutilizar `Create_bill=Crear factura`, recalcular el lock (`localeEntries=182`, `upstreamKeysPresent=123`, `upstreamValuesChanged=122`, `upstreamKeysMissing=1436`) y proteger el valor en el test.
 - **Robustez UI:** el clic en Compras espera la visibilidad del submenú Órdenes de compra y luego abre ese elemento antes de buscar la referencia; así se evita una búsqueda inmediata mientras el navegador termina de actualizarse.
 - **Estado:** corrección estática lista; no hay todavía build/smoke de la nueva ruta UI. La siguiente validación debe volver a pasar preflight, build, aceptación UI macOS ARM64 y persistencia.
+
+
+### 2026-11-28 — REP-066 — Aislar la aserción de traducción al bundle global
+
+- **Workflow:** #621, SHA `863c4b9a`. La validación documental y Windows pasaron; la prevalidación ejecutó los 40 tests de extensión y falló sólo el test de recepción Done.
+- **Causa:** la aserción de la clave `Create_bill` quedó expresada como `entries.get(...)` dentro de otro test. `entries` es una variable local del test del glosario, por lo que el test de recepción produjo `ReferenceError: entries is not defined`. El contenido del bundle y el lock ya concilian.
+- **Corrección:** comprobar la traducción en la fuente compartida `bundle` con una aserción de línea exacta; mantener los tests del ciclo Receipt/Bill sin dependencias de variables locales ajenas.
+- **Estado:** corrección estática preparada en `main`; #622 incorpora además la apertura explícita del submenú de compras. Falta una prevalidación verde antes de habilitar build y smoke UI.
