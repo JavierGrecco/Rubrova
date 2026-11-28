@@ -1294,6 +1294,65 @@ def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
         ) from error
     print("UI_SUPPLIER_BILL_CREATE_ACTION_EXECUTED=true")
 
+    # Purchase.createBill abre una Bill Ready en una sesión interactiva.
+    # Completar su número y guardar esa sesión antes de consultarla desde otra sesión/API.
+    bill_number = "RUB-CI-DELIVERED-001"
+    bill_number_property = page.locator('[lsfusion-container="PROPERTY(number(b))"]')
+    if bill_number_property.count() != 1:
+        print(
+            "UI_SUPPLIER_BILL_NUMBER_PROPERTY_DIAGNOSTIC="
+            + json.dumps(
+                page.locator("[lsfusion-container]").evaluate_all(
+                    """elements => elements.filter(element =>
+                        (element.getAttribute("lsfusion-container") || "").includes("number")
+                    ).map(element => ({
+                        container: element.getAttribute("lsfusion-container"),
+                        tag: element.tagName.toLowerCase(),
+                        text: (element.innerText || "").trim().slice(0, 180),
+                        outerHTML: element.outerHTML.slice(0, 900)
+                    }))"""
+                ),
+                ensure_ascii=False,
+            )
+        )
+        raise RuntimeError(
+            "La factura nativa no expuso un único campo PROPERTY(number(b))."
+        )
+    if bill_number_property.evaluate("element => element instanceof HTMLInputElement"):
+        bill_number_field = bill_number_property
+    else:
+        bill_number_field = bill_number_property.locator('input:not([type="hidden"])')
+    if bill_number_field.count() != 1:
+        raise RuntimeError(
+            "El campo de número de Bill no contiene un único input editable: "
+            f"{bill_number_field.count()}."
+        )
+    if not bill_number_field.is_visible() or not bill_number_field.is_enabled():
+        raise RuntimeError("El número del comprobante Bill no está visible y editable.")
+    bill_number_field.fill(bill_number)
+    bill_number_field.press("Tab")
+    if bill_number_field.input_value().strip() != bill_number:
+        raise RuntimeError("El número sintético no quedó cargado en la factura.")
+    print(f"UI_SUPPLIER_BILL_NUMBER_ENTERED={bill_number}")
+
+    save_bill_button = page.get_by_role("button", name="Guardar", exact=True)
+    if save_bill_button.count() != 1 or not save_bill_button.is_visible() or not save_bill_button.is_enabled():
+        visible_snapshot(page, "UI_SUPPLIER_BILL_SAVE_ACTION_NOT_FOUND")
+        raise RuntimeError(
+            "No se encontró un único botón Guardar habilitado en la factura nativa."
+        )
+    save_bill_button.click(no_wait_after=True)
+    print("UI_SUPPLIER_BILL_SAVE_ACTION_CLICKED=true")
+    page.wait_for_timeout(900)
+    if not bill_cancel_action.is_visible():
+        visible_snapshot(page, "UI_SUPPLIER_BILL_AFTER_SAVE")
+        raise RuntimeError(
+            "Guardar no conservó abierto el formulario Bill para completar la prueba."
+        )
+    if bill_number_field.input_value().strip() != bill_number:
+        raise RuntimeError("El formulario Bill perdió su número después de Guardar.")
+    print("UI_SUPPLIER_BILL_NUMBER_SAVED=true")
+
 
 def verify_supplier_bill_delivered_cancellation(
     context: Any, url: str, page: Any

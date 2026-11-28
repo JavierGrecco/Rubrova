@@ -2052,6 +2052,10 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /click_exact_link\(page, "Órdenes de compra"\)/);
   assert.match(uiSmokeSource, /PROPERTY\(createBill\(o\)\)/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Crear factura"\)/);
+  assert.match(uiSmokeSource, /PROPERTY\(number\(b\)\)/);
+  assert.match(uiSmokeSource, /RUB-CI-DELIVERED-001/);
+  assert.match(uiSmokeSource, /get_by_role\("button", name="Guardar", exact=True\)/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NUMBER_SAVED=true/);
   assert.match(uiSmokeSource, /rubrovaPrepareSupplierBillDeliveredReceiptApi/);
   assert.match(bundle, /^Create_bill=Crear factura$/m);
   assert.doesNotMatch(nativeReplenishmentFixtureSource, /Invoicing[.]cancel\(rubrovaCIBillLifecycleOriginal\(\)\)/,
