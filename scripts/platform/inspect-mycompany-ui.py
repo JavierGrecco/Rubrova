@@ -1221,6 +1221,13 @@ def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
         )
         raise RuntimeError("No se encontró la navegación nativa Purchase.orders.")
 
+    if not click_exact_link(page, "Órdenes de compra"):
+        print(
+            "UI_SUPPLIER_BILL_PURCHASE_ORDERS_NAVIGATION="
+            + json.dumps(navigator_diagnostics(page), ensure_ascii=False)
+        )
+        raise RuntimeError("No se pudo abrir el listado nativo de Órdenes de compra.")
+
     vendor_reference = "rubrova-ci-bill-delivered"
     reference_cell = page.get_by_text(vendor_reference, exact=True)
     try:

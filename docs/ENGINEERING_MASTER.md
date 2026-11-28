@@ -4064,5 +4064,5 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Workflow:** #620, SHA `0fd0819`. La validación documental pasó; la prevalidación compartida se detuvo en el test del glosario: `localeEntries` medía 182 frente a 181 en el lock.
 - **Causa:** MyCompany 6.2 ya contiene la clave `Create_bill` (no `Create_Bill`). La traducción española fue agregada con distinta capitalización y se contó temporalmente como clave propia, sin actualizar el inventario de cobertura.
 - **Corrección:** reutilizar `Create_bill=Crear factura`, recalcular el lock (`localeEntries=182`, `upstreamKeysPresent=123`, `upstreamValuesChanged=122`, `upstreamKeysMissing=1436`) y proteger el valor en el test.
-- **Robustez UI:** el clic en Compras ahora espera la visibilidad del submenú Órdenes de compra en la misma operación, evitando una búsqueda inmediata antes de que el navegador termine de actualizarse.
+- **Robustez UI:** el clic en Compras espera la visibilidad del submenú Órdenes de compra y luego abre ese elemento antes de buscar la referencia; así se evita una búsqueda inmediata mientras el navegador termina de actualizarse.
 - **Estado:** corrección estática lista; no hay todavía build/smoke de la nueva ruta UI. La siguiente validación debe volver a pasar preflight, build, aceptación UI macOS ARM64 y persistencia.
