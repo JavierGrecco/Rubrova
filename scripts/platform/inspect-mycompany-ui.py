@@ -1335,6 +1335,9 @@ def verify_supplier_bill_delivered_cancellation(
             "deliveredBillableBefore": 2.0,
             "stockBeforeReceipt": 10.0,
             "stockAfterReceipt": 12.0,
+            "deliveredBillableBefore": 2.0,
+            "replacementReceiptDemand": 1.0,
+            "orderPendingAfterReceipt": 1.0,
         }.items():
             actual = prepare_payload.get(field)
             if isinstance(actual, bool) or not isinstance(actual, (int, float)) or abs(float(actual) - expected) > 0.001:
@@ -1346,6 +1349,18 @@ def verify_supplier_bill_delivered_cancellation(
             "UI_SUPPLIER_BILL_DELIVERED_PREPARE_DIAGNOSTICS="
             + json.dumps(prepare_payload, ensure_ascii=False, sort_keys=True)
         )
+        if prepare_payload.get("receiptDoneAfterValidate") is not True:
+            raise RuntimeError("La recepción original no quedó Done después de validate().")
+        if prepare_payload.get("receiptActive") is not True:
+            raise RuntimeError("La recepción física original no permanece activa.")
+        if prepare_payload.get("replacementReceiptReady") is not True:
+            raise RuntimeError("La reserva parcial restante no generó una recepción Ready.")
+        if prepare_payload.get("replacementReceiptNumber") in (None, prepare_payload.get("receiptNumber")):
+            raise RuntimeError("La reserva pendiente no quedó separada de la recepción Done original.")
+        if abs(float(prepare_payload.get("lineDoneAfterAssignment") or -999) - 2.0) > 0.001:
+            raise RuntimeError("La cantidad original no persistió después de la asignación.")
+        if abs(float(prepare_payload.get("lineDoneAfterValidate") or -999) - 2.0) > 0.001:
+            raise RuntimeError("La línea de recepción original perdió la cantidad al validar.")
         print("UI_SUPPLIER_BILL_DELIVERED_RECEIPT_PREPARED=true")
         open_supplier_bill_order_and_create_delivered_bill(page)
 

@@ -2029,6 +2029,12 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(nativeReplenishmentFixtureSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleLineDoneAfterAssignment/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleLineDoneAfterValidate/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleReceiptOriginal = DATA Inventory[.]Receipt/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleReceiptLineOriginal = DATA Inventory[.]ReceiptLine/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleReceiptReplacement\(\) <-/);
+  assert.match(nativeReplenishmentFixtureSource, /Purchase[.]toBillShipped\(rubrovaCIBillLifecycleOrder\(\)\)/);
+  assert.match(uiSmokeSource, /"replacementReceiptDemand": 1[.]0/);
+  assert.match(uiSmokeSource, /receiptDoneAfterValidate/);
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_PREPARE_RAW/);
   assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]autoCreateReceipt\(Invoicing[.]billType\(\x27bill\x27\)\) <- NULL/);
   assert.doesNotMatch(nativeReplenishmentFixtureSource, /autoCreateReceipt\(Invoicing[.]billType\(\x27bill\x27\)\) <- FALSE/);

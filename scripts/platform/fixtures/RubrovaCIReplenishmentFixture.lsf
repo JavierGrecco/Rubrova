@@ -534,6 +534,13 @@ rubrovaCIBillLifecycleReceipt() = Purchase.reserveReceipt(rubrovaCIBillLifecycle
 rubrovaCIBillLifecycleReceiptLine() = GROUP MAX Inventory.ReceiptLine rl
     IF Inventory.receipt(rl) = rubrovaCIBillLifecycleReceipt();
 
+// Conservar las identidades antes de Receipt Done: PurchaseOrderReceipt puede sustituir
+// reserveReceipt(Order) por otra Receipt Ready si queda cantidad pendiente.
+rubrovaCIBillLifecycleReceiptOriginal = DATA Inventory.Receipt ();
+rubrovaCIBillLifecycleReceiptLineOriginal = DATA Inventory.ReceiptLine ();
+rubrovaCIBillLifecycleReceiptReplacement = DATA Inventory.Receipt ();
+rubrovaCIBillLifecycleReceiptReplacementLine = DATA Inventory.ReceiptLine ();
+rubrovaCIBillLifecycleReceiptReplacementDemand = DATA NUMERIC[16,3] ();
 rubrovaCIBillLifecycleOriginal = DATA Invoicing.Bill ();
 rubrovaCIBillLifecycleOriginalLine = DATA Invoicing.BillLine ();
 rubrovaCIBillLifecycleBaseStock = DATA NUMERIC[16,3] ();
@@ -561,29 +568,40 @@ rubrovaCIBillLifecycleReceiptDoneAfterValidate = DATA BOOLEAN ();
 // La creación de Bill queda reservada a la acción UI Purchase.createBill, porque abre un formulario.
 rubrovaPrepareSupplierBillDeliveredReceiptApi () {
     IF NOT rubrovaCIBillLifecyclePrepared() THEN {
-        IF NOT rubrovaCIBillLifecycleOrder() OR NOT rubrovaCIBillLifecycleReceipt()
-            OR NOT rubrovaCIBillLifecycleReceiptLine() THEN RETURN;
+        IF NOT rubrovaCIBillLifecycleOrder() THEN RETURN;
+        rubrovaCIBillLifecycleReceiptOriginal() <- rubrovaCIBillLifecycleReceipt();
+        rubrovaCIBillLifecycleReceiptLineOriginal() <- GROUP MAX Inventory.ReceiptLine rl
+            IF Inventory.receipt(rl) = rubrovaCIBillLifecycleReceiptOriginal();
+        APPLY;
+        IF canceled() THEN RETURN;
+        IF NOT rubrovaCIBillLifecycleReceiptOriginal() OR NOT rubrovaCIBillLifecycleReceiptLineOriginal() THEN RETURN;
 
         rubrovaCIBillLifecycleBaseStock() <- (OVERRIDE
             Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0);
-        rubrovaCIBillLifecycleDeliveredBefore() <- (OVERRIDE
-            Purchase.toBillShipped(rubrovaCIBillLifecycleOrder()), 0);
 
-        Inventory.done(rubrovaCIBillLifecycleReceiptLine()) <- 2;
+        Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal()) <- 2;
         APPLY;
         IF canceled() THEN RETURN;
         rubrovaCIBillLifecycleLineDoneAfterAssignment() <-
-            Inventory.done(rubrovaCIBillLifecycleReceiptLine());
+            Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal());
         APPLY;
         IF canceled() THEN RETURN;
 
-        Inventory.validate(rubrovaCIBillLifecycleReceipt());
+        Inventory.validate(rubrovaCIBillLifecycleReceiptOriginal());
         APPLY;
         IF canceled() THEN RETURN;
         rubrovaCIBillLifecycleLineDoneAfterValidate() <-
-            Inventory.done(rubrovaCIBillLifecycleReceiptLine());
+            Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal());
         rubrovaCIBillLifecycleReceiptDoneAfterValidate() <-
-            Inventory.done(rubrovaCIBillLifecycleReceipt());
+            Inventory.done(rubrovaCIBillLifecycleReceiptOriginal());
+        rubrovaCIBillLifecycleDeliveredBefore() <- (OVERRIDE
+            Purchase.toBillShipped(rubrovaCIBillLifecycleOrder()), 0);
+        rubrovaCIBillLifecycleReceiptReplacement() <-
+            Purchase.reserveReceipt(rubrovaCIBillLifecycleOrder());
+        rubrovaCIBillLifecycleReceiptReplacementLine() <- GROUP MAX Inventory.ReceiptLine rl
+            IF Inventory.receipt(rl) = rubrovaCIBillLifecycleReceiptReplacement();
+        rubrovaCIBillLifecycleReceiptReplacementDemand() <- (OVERRIDE
+            Inventory.initialDemand(rubrovaCIBillLifecycleReceiptReplacementLine()), 0);
 
         rubrovaCIBillLifecycleReceivedStock() <- (OVERRIDE
             Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0);
@@ -596,15 +614,19 @@ rubrovaPrepareSupplierBillDeliveredReceiptApi () {
         executed = rubrovaCIBillLifecyclePrepared(),
         orderReference = Purchase.vendorReference(rubrovaCIBillLifecycleOrder()),
         orderNumber = Purchase.number(rubrovaCIBillLifecycleOrder()),
-        receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceipt()),
-        receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLine()),
+        receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceiptOriginal()),
+        receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal()),
         lineDoneAfterAssignment = rubrovaCIBillLifecycleLineDoneAfterAssignment(),
         lineDoneAfterValidate = rubrovaCIBillLifecycleLineDoneAfterValidate(),
         receiptDoneAfterValidate = rubrovaCIBillLifecycleReceiptDoneAfterValidate(),
         deliveredBillableBefore = rubrovaCIBillLifecycleDeliveredBefore(),
+        replacementReceiptNumber = Inventory.number(rubrovaCIBillLifecycleReceiptReplacement()),
+        replacementReceiptReady = Inventory.ready(rubrovaCIBillLifecycleReceiptReplacement()),
+        replacementReceiptDemand = rubrovaCIBillLifecycleReceiptReplacementDemand(),
+        orderPendingAfterReceipt = (OVERRIDE Purchase.toReceive(rubrovaCIBillLifecycleOrderLine()), 0),
         stockBeforeReceipt = rubrovaCIBillLifecycleBaseStock(),
         stockAfterReceipt = rubrovaCIBillLifecycleReceivedStock(),
-        receiptActive = Inventory.active(rubrovaCIBillLifecycleReceipt());
+        receiptActive = Inventory.active(rubrovaCIBillLifecycleReceiptOriginal());
 } @@api;
 
 
@@ -612,7 +634,9 @@ rubrovaPrepareSupplierBillDeliveredReceiptApi () {
 // No ejecuta Purchase.createBill: esa acción termina en SHOW bill y sólo funciona en una sesión UI.
 rubrovaTestSupplierBillDeliveredCancellationApi () {
     IF NOT rubrovaCIBillLifecycleRun() THEN {
-        IF NOT rubrovaCIBillLifecyclePrepared() THEN RETURN;
+        IF NOT rubrovaCIBillLifecyclePrepared()
+            OR NOT rubrovaCIBillLifecycleReceiptOriginal()
+            OR NOT rubrovaCIBillLifecycleReceiptLineOriginal() THEN RETURN;
         rubrovaCIBillLifecycleOriginal() <- (GROUP MAX Invoicing.Bill b
             IF Purchase.in(rubrovaCIBillLifecycleOrder(), b) > 0);
         IF NOT rubrovaCIBillLifecycleOriginal() THEN RETURN;
@@ -627,7 +651,7 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
         rubrovaCIBillLifecycleBillLineQuantity() <- Invoicing.quantity(rubrovaCIBillLifecycleOriginalLine());
         rubrovaCIBillLifecycleBillLinePrice() <- Invoicing.price(rubrovaCIBillLifecycleOriginalLine());
         rubrovaCIBillLifecycleReceiptCostAfterBill() <- (OVERRIDE
-            Inventory.costAmount(rubrovaCIBillLifecycleReceipt()), 0);
+            Inventory.costAmount(rubrovaCIBillLifecycleReceiptOriginal()), 0);
 
         // La cancelación es sólo financiera: no cancelar manualmente la Receipt ni tocar ledgers.
         Invoicing.cancel(rubrovaCIBillLifecycleOriginal());
@@ -642,13 +666,13 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
         rubrovaCIBillLifecycleReceiptStockAfterCancel() <- (OVERRIDE
             Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0);
         rubrovaCIBillLifecycleReceiptCostAfterCancel() <- (OVERRIDE
-            Inventory.costAmount(rubrovaCIBillLifecycleReceipt()), 0);
-        rubrovaCIBillLifecycleReceiptActiveAfterCancel() <- Inventory.active(rubrovaCIBillLifecycleReceipt());
+            Inventory.costAmount(rubrovaCIBillLifecycleReceiptOriginal()), 0);
+        rubrovaCIBillLifecycleReceiptActiveAfterCancel() <- Inventory.active(rubrovaCIBillLifecycleReceiptOriginal());
         rubrovaCIBillLifecycleBillActiveAfterCancel() <- Invoicing.active(rubrovaCIBillLifecycleOriginal());
         rubrovaCIBillLifecycleBillCanceledAfterCancel() <- Invoicing.canceled(rubrovaCIBillLifecycleOriginal());
         rubrovaCIBillLifecycleBillLineLinkedAfterCancel() <-
-            Invoicing.billLine(rubrovaCIBillLifecycleReceiptLine()) = rubrovaCIBillLifecycleOriginalLine();
-        rubrovaCIBillLifecycleReceiptDoneAfterCancel() <- Inventory.done(rubrovaCIBillLifecycleReceipt());
+            Invoicing.billLine(rubrovaCIBillLifecycleReceiptLineOriginal()) = rubrovaCIBillLifecycleOriginalLine();
+        rubrovaCIBillLifecycleReceiptDoneAfterCancel() <- Inventory.done(rubrovaCIBillLifecycleReceiptOriginal());
         rubrovaCIBillLifecycleOrderPendingAfterCancel() <- (OVERRIDE
             Purchase.toReceive(rubrovaCIBillLifecycleOrderLine()), 0);
 
@@ -662,8 +686,8 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
         orderNumber = Purchase.number(rubrovaCIBillLifecycleOrder()),
         orderQuantity = Purchase.quantity(rubrovaCIBillLifecycleOrderLine()),
         orderPrice = Purchase.price(rubrovaCIBillLifecycleOrderLine()),
-        receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceipt()),
-        receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLine()),
+        receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceiptOriginal()),
+        receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal()),
         billNumber = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
         billLineQuantity = rubrovaCIBillLifecycleBillLineQuantity(),
         billLinePrice = rubrovaCIBillLifecycleBillLinePrice(),
