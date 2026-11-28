@@ -2071,7 +2071,12 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billVendorReference"\) != "rubrova-ci-bill-delivered"/);
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billBelongsToOrder"\) is not True/);
   assert.match(uiSmokeSource, /bill_prepare_payload.get\(field\)/);
-  assert.match(uiSmokeSource, /"billByOrderCount", "billByVendorReferenceCount"/);
+  assert.match(uiSmokeSource, /order_count = bill_prepare_payload[.]get\("billByOrderCount", 0\)/);
+  assert.match(uiSmokeSource, /reference_count = bill_prepare_payload[.]get\("billByVendorReferenceCount", 0\)/);
+  assert.match(uiSmokeSource, /order_count > 1/);
+  assert.match(uiSmokeSource, /reference_count > 1/);
+  assert.match(uiSmokeSource, /order_count == 1/);
+  assert.match(uiSmokeSource, /reference_count == 1/);
   assert.match(uiSmokeSource, /if actual != 1:/);
   assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(Invoicing[.]Bill b\)/);
   assert.match(nativeReplenishmentFixtureSource, /billVendorReference = Invoicing[.]vendorReference/);
