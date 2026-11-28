@@ -331,6 +331,16 @@ La prueba queda separada en tres fases: (1) endpoint de preparación que sólo e
 
 El build/packaging completo pasó y el runtime nativo llegó a `Logics instance has successfully started`; Tomcat sirvió el login y `/main` con HTTP 200. La ejecución falló en la aserción previa a UI porque `rubrovaPrepareSupplierBillDeliveredReceiptApi` devolvió HTTP 200 con `executed=true` y el pedido sintético correcto, pero `receiptQuantity` llegó como `null` (esperado 2). La respuesta no se imprimía antes de la aserción, por lo que #623 no permitía distinguir pérdida de cantidad de una referencia dinámica al reemplazo. La inspección de `PurchaseOrderReceipt.lsf` confirmó que `reserveReceipt(Order)` se limpia al dejar de estar Ready y se reemplaza si queda `toReceive`. #624 agrega snapshots para comprobar el efecto y este cambio cambia la fixture a referencias persistentes de la Receipt original y la nueva reserva, antes de la ejecución de Bill.
 
+### Actualización de ejecución UI — 28 de noviembre de 2026, run #625
+
+La nueva referencia estable quedó validada en runtime: Receipt original `PIC/000004` Done con 2 unidades; la reserva sustituta `PIC/000008` quedó Ready con 1 unidad pendiente; `toBillShipped=2`; stock 10→12. Playwright abrió el pedido `ZKP/000004` y ejecutó la acción `Crear factura`; el formulario nativo Bill abrió correctamente.
+
+El fallo ocurrió después de esa acción: `rubrovaTestSupplierBillDeliveredCancellationApi` respondió HTTP 200 pero su cuerpo no pudo parsearse como JSON. Por tanto, #625 no demuestra si la cancelación ocurrió ni qué costo/vínculo quedó. El smoke conserva el marcador `UI_SUPPLIER_BILL_CREATE_ACTION_EXECUTED=true`; no se debe confundir con cancelación aceptada.
+
+### REP-069 — Separar preparación de costo y cancelación UI
+
+El cambio siguiente separa la edición controlada del precio y captura de costo (`rubrovaPrepareSupplierBillDeliveredCancellationApi`) del clic de cancelación. Playwright usa el botón nativo `PROPERTY(cancel(b))`; el endpoint posterior se limita a leer y persistir los resultados cuando la factura ya está cancelada. También imprime el cuerpo de ambas respuestas para que un error de servicio no se vuelva a presentar como un JSON vacío. No hay parche upstream ni escritura manual de ledgers.
+
 ## 14. Lecturas relacionadas
 
 - [ReceiptLifecycle](ReceiptLifecycle.md), [PurchaseOrder](PurchaseOrder.md), [Bill](Bill.md).
