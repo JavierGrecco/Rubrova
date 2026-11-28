@@ -1335,22 +1335,28 @@ def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
         raise RuntimeError("El número sintético no quedó cargado en la factura.")
     print(f"UI_SUPPLIER_BILL_NUMBER_ENTERED={bill_number}")
 
-    save_bill_button = page.get_by_role("button", name="Guardar", exact=True)
-    if save_bill_button.count() != 1 or not save_bill_button.is_visible() or not save_bill_button.is_enabled():
-        visible_snapshot(page, "UI_SUPPLIER_BILL_SAVE_ACTION_NOT_FOUND")
+    # lsFusion aplica el cambio de number(b) desde el formulario; el botón
+    # Guardar está oculto en el DOM accesible aunque la interfaz muestre su
+    # representación visual. La persistencia se confirma por el aviso nativo y,
+    # sobre todo, por una lectura independiente de la factura desde @@api.
+    save_confirmation = page.locator(".successLogMessage").filter(
+        has_text="Los cambios se guardaron correctamente"
+    )
+    try:
+        save_confirmation.wait_for(state="visible", timeout=15_000)
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_SUPPLIER_BILL_NUMBER_SAVE_NOT_CONFIRMED")
         raise RuntimeError(
-            "No se encontró un único botón Guardar habilitado en la factura nativa."
-        )
-    save_bill_button.click(no_wait_after=True)
-    print("UI_SUPPLIER_BILL_SAVE_ACTION_CLICKED=true")
-    page.wait_for_timeout(900)
-    if not bill_cancel_action.is_visible():
-        visible_snapshot(page, "UI_SUPPLIER_BILL_AFTER_SAVE")
-        raise RuntimeError(
-            "Guardar no conservó abierto el formulario Bill para completar la prueba."
-        )
+            "La interfaz no confirmó el guardado del número de la factura."
+        ) from error
     if bill_number_field.input_value().strip() != bill_number:
-        raise RuntimeError("El formulario Bill perdió su número después de Guardar.")
+        raise RuntimeError("El formulario Bill perdió su número después del guardado.")
+    print("UI_SUPPLIER_BILL_NUMBER_SAVE_NOTIFICATION=true")
+    if not bill_cancel_action.is_visible() or not bill_cancel_action.is_enabled():
+        visible_snapshot(page, "UI_SUPPLIER_BILL_AFTER_NUMBER_SAVE")
+        raise RuntimeError(
+            "La factura dejó de permitir la acción Cancelar después de guardar el número."
+        )
     print("UI_SUPPLIER_BILL_NUMBER_SAVED=true")
 
 
@@ -1449,6 +1455,11 @@ def verify_supplier_bill_delivered_cancellation(
             raise RuntimeError(
                 "La preparación de costo de factura delivered no terminó: "
                 + str(bill_prepare_payload)
+            )
+        if bill_prepare_payload.get("billNumber") != "RUB-CI-DELIVERED-001":
+            raise RuntimeError(
+                "La lectura independiente no confirmó el número guardado de la factura: "
+                + json.dumps(bill_prepare_payload, ensure_ascii=False)
             )
         for field, expected in {
             "billLineQuantity": 2.0,
