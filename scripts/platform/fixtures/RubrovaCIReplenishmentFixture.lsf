@@ -761,5 +761,34 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
         stockBeforeReceipt = rubrovaCIBillLifecycleBaseStock(),
         stockAfterReceipt = rubrovaCIBillLifecycleReceivedStock(),
         stockAfterBillCancel = rubrovaCIBillLifecycleReceiptStockAfterCancel(),
-        receiptCostAfterBillCancel = rubrovaCIBillLifecycleReceiptCostAfterCancel();
+        receiptCostAfterBillCancel = rubrovaCIBillLifecycleReceiptCostAfterCancel(),
+        // Lectura directa, siempre disponible, incluso si la acción UI aún no se reflejó.
+        cancellationPreparedObserved = rubrovaCIBillLifecycleCancellationPrepared(),
+        cancellationCaptureRunObserved = rubrovaCIBillLifecycleRun(),
+        billExistsObserved = IF rubrovaCIBillLifecycleOriginal() THEN TRUE ELSE FALSE,
+        billNumberObserved = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
+        billVendorReferenceObserved = Invoicing.vendorReference(rubrovaCIBillLifecycleOriginal()),
+        billBelongsToOrderObserved = Purchase.in(
+            rubrovaCIBillLifecycleOrder(), rubrovaCIBillLifecycleOriginal()) > 0,
+        billActiveObserved = Invoicing.active(rubrovaCIBillLifecycleOriginal()),
+        billCanceledObserved = Invoicing.canceled(rubrovaCIBillLifecycleOriginal()),
+        billLineOrderLineMatchesObserved = Purchase.orderLine(rubrovaCIBillLifecycleOriginalLine())
+            = rubrovaCIBillLifecycleOrderLine(),
+        billLineReceiptLinkedObserved = Invoicing.billLine(rubrovaCIBillLifecycleReceiptLineOriginal())
+            = rubrovaCIBillLifecycleOriginalLine(),
+        billLineQuantityObserved = Invoicing.quantity(rubrovaCIBillLifecycleOriginalLine()),
+        billLinePriceObserved = Invoicing.price(rubrovaCIBillLifecycleOriginalLine()),
+        billableDeliveredObserved = (OVERRIDE
+            Purchase.toBillShipped(rubrovaCIBillLifecycleOrder()), 0),
+        billedOrderQuantityObserved = (OVERRIDE
+            Purchase.billed(rubrovaCIBillLifecycleOrderLine()), 0),
+        replacementBillAllowedObserved = Purchase.toBill(rubrovaCIBillLifecycleOrder()),
+        orderPendingObserved = (OVERRIDE
+            Purchase.toReceive(rubrovaCIBillLifecycleOrderLine()), 0),
+        receiptActiveObserved = Inventory.active(rubrovaCIBillLifecycleReceiptOriginal()),
+        receiptDoneObserved = Inventory.done(rubrovaCIBillLifecycleReceiptOriginal()),
+        receiptStockObserved = (OVERRIDE
+            Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0),
+        receiptCostObserved = (OVERRIDE
+            Inventory.costAmount(rubrovaCIBillLifecycleReceiptOriginal()), 0);
 } @@api;

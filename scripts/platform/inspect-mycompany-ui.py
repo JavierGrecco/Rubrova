@@ -1597,28 +1597,87 @@ def verify_supplier_bill_delivered_cancellation(
             ) from error
         print("UI_SUPPLIER_BILL_DELIVERED_CANCEL_ACTION_HIDDEN=true")
 
-    response = context.request.get(
-        endpoint + "rubrovaTestSupplierBillDeliveredCancellationApi",
-        timeout=45_000,
-    )
-    print(f"UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_HTTP={response.status}")
-    print("UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_RAW=" + response.text()[:5000])
-    if response.status != 200:
-        raise RuntimeError(
-            "La sonda de factura delivered respondió "
-            f"HTTP {response.status}: {response.text()[:1600]}"
+    cancellation_deadline = time.monotonic() + 25.0
+    cancellation_poll_count = 0
+    payload: dict[str, Any] = {}
+    response_text = ""
+    while True:
+        cancellation_poll_count += 1
+        response = context.request.get(
+            endpoint + "rubrovaTestSupplierBillDeliveredCancellationApi",
+            timeout=45_000,
         )
-    try:
-        payload = response.json()
-    except ValueError as error:
+        print(f"UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_HTTP={response.status}")
+        response_text = response.text()
+        if response.status != 200:
+            raise RuntimeError(
+                "La sonda de factura delivered respondió "
+                f"HTTP {response.status}: {response_text[:1600]}"
+            )
+        try:
+            candidate_payload = response.json()
+        except ValueError as error:
+            raise RuntimeError(
+                "La lectura posterior a cancelar Bill delivered no devolvió JSON válido. "
+                f"Cuerpo={response_text[:1200]!r}"
+            ) from error
+        if isinstance(candidate_payload, list):
+            candidate_payload = candidate_payload[0] if len(candidate_payload) == 1 else {}
+        if not isinstance(candidate_payload, dict):
+            raise RuntimeError(
+                "La lectura posterior a cancelar Bill delivered devolvió una estructura inválida: "
+                + repr(candidate_payload)
+            )
+        payload = candidate_payload
+        if payload.get("billCanceledObserved") is True:
+            break
+        if time.monotonic() >= cancellation_deadline:
+            break
+        page.wait_for_timeout(1000)
+
+    print(f"UI_SUPPLIER_BILL_CANCELLATION_POLL_COUNT={cancellation_poll_count}")
+    print("UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_RAW=" + response_text[:5000])
+    print(
+        "UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_OBSERVED="
+        + json.dumps(
+            {
+                key: payload.get(key)
+                for key in (
+                    "cancellationPreparedObserved",
+                    "cancellationCaptureRunObserved",
+                    "billExistsObserved",
+                    "billNumberObserved",
+                    "billVendorReferenceObserved",
+                    "billBelongsToOrderObserved",
+                    "billActiveObserved",
+                    "billCanceledObserved",
+                    "billLineReceiptLinkedObserved",
+                    "billableDeliveredObserved",
+                    "billedOrderQuantityObserved",
+                    "replacementBillAllowedObserved",
+                    "receiptActiveObserved",
+                    "receiptDoneObserved",
+                    "receiptStockObserved",
+                    "receiptCostObserved",
+                )
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+    )
+    if payload.get("billCanceledObserved") is not True:
         raise RuntimeError(
-            "La lectura posterior a cancelar Bill delivered no devolvió JSON válido."
-            f" Cuerpo={response.text()[:1200]!r}"
-        ) from error
-    if isinstance(payload, list):
-        payload = payload[0] if len(payload) == 1 else {}
-    if not isinstance(payload, dict) or payload.get("executed") is not True:
-        raise RuntimeError("La reproducción de factura delivered no terminó: " + str(payload))
+            "La acción UI Cancelar factura se pulsó y el control desapareció, "
+            "pero la lectura independiente no confirmó canceled(Bill)=true tras 25 segundos. "
+            "Estado observado: "
+            + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        )
+    if payload.get("executed") is not True:
+        raise RuntimeError(
+            "La factura aparece cancelada, pero no se consolidó la captura transaccional "
+            "posterior a la cancelación: "
+            + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        )
     print(
         "UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS="
         + json.dumps(payload, ensure_ascii=False, sort_keys=True)

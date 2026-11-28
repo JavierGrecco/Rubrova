@@ -2120,6 +2120,14 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleReceiptCostAfterCancel/);
   assert.match(uiSmokeSource, /def verify_supplier_bill_delivered_cancellation\(/);
   assert.match(uiSmokeSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
+  assert.match(cancellationApiSource, /billCanceledObserved = Invoicing[.]canceled/);
+  assert.match(cancellationApiSource, /billActiveObserved = Invoicing[.]active/);
+  assert.match(cancellationApiSource, /billLineReceiptLinkedObserved = Invoicing[.]billLine/);
+  assert.match(cancellationApiSource, /receiptCostObserved = \(OVERRIDE/);
+  assert.match(uiSmokeSource, /cancellation_deadline = time[.]monotonic\(\) \+ 25[.]0/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_CANCELLATION_POLL_COUNT=/);
+  assert.match(uiSmokeSource, /payload[.]get\("billCanceledObserved"\) is True/);
+  assert.match(uiSmokeSource, /La lectura independiente no confirmó canceled[\\(]Bill[\\)][\\]=true/);
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true/);
   assert.match(nativeSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true/);
 });
