@@ -423,5 +423,11 @@ test("AGENTS y WORKFLOW exigen el procedimiento de siete pasos antes de integrar
     for (const step of requiredSteps) {
       assert.ok(guide.includes(step), `${path} no exige el paso: ${step}`);
     }
+    if (path === "docs/WORKFLOW.md") {
+      assert.ok(
+        guide.includes("Puerta obligatoria de mapeo"),
+        "WORKFLOW debe conservar el encabezado estable de la puerta de integración.",
+      );
+    }
   }
 });

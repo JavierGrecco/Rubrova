@@ -49,11 +49,13 @@ Rubrova es un producto propio bajo dirección de producto y responsabilidad expl
 >
 > **Límites vigentes:** el smoke se ejecutó en macOS ARM64 sobre datos sintéticos. Linux nativo y Docker/Linux fueron omitidos; Windows sólo tuvo validación de sintaxis. `RUBROVA_NATIVE_OFFLINE_ACCEPTANCE=not_tested` y `RUBROVA_NATIVE_EGRESS_BLOCKED=false`: no afirmar aceptación offline ni aislamiento de egreso. No hay homologación con dispositivos de pago, ARCA ni una jornada comercial real.
 >
+> **Validación del procedimiento:** el [run #635](https://github.com/JavierGrecco/Rubrova/actions/runs/46191445803) se detuvo en preflight por una aserción documental que esperaba el encabezado histórico `Puerta obligatoria de mapeo`; Windows pasó y build/smoke quedaron omitidos. El encabezado ya se restauró sin quitar los siete pasos, y se añade una regresión para proteger ambos requisitos.
+>
 > **Mapeo obligatorio:** el inventario identifica 800 módulos MyCompany, 49 módulos LSF y 3.330 fuentes Java; el cierre estático desde `RubrovaCustom` contiene 719 módulos. El relevamiento funcional integral sigue abierto en la [puerta 9.7](docs/platform-audit/README.md) y en el [issue #18](https://github.com/JavierGrecco/Rubrova/issues/18). No iniciar reemplazos propios cuando exista una capacidad nativa aún no evaluada.
 >
 > **Bloqueos y seguimiento:** los issues [#17](https://github.com/JavierGrecco/Rubrova/issues/17) (reservas al cancelar una recepción) y [#19](https://github.com/JavierGrecco/Rubrova/issues/19) (descarte POS) están cerrados. Siguen abiertos [#18](https://github.com/JavierGrecco/Rubrova/issues/18) (relevamiento funcional integral de MyCompany/lsFusion) y [#9](https://github.com/JavierGrecco/Rubrova/issues/9) (warnings del build).
 >
-> **Estado GitHub:** la revisión principal documentada en este corte es `67769ff4645e`; no hay PR abiertos. Se ve una rama histórica adicional `work/pos-refund-cumulative-method-guard`, divergida respecto de `main`; no se elimina hasta auditar su contenido exclusivo. Ninguna de las dos ramas está protegida.
+> **Estado GitHub:** la revisión principal documentada en este corte es `d8e6d21e9d31`; no hay PR abiertos. Se ve una rama histórica adicional `work/pos-refund-cumulative-method-guard`, divergida respecto de `main`; no se elimina hasta auditar su contenido exclusivo. Ninguna de las dos ramas está protegida.
 >
 > La especificación de [elaboración de alimentos y trazabilidad para rotiserías](docs/FOOD_PRODUCTION_AND_TRACEABILITY.md) sigue siendo diseño: metadatos de lote, retención, vencimiento, FEFO y guardas de producción no están aceptados en runtime.
 >
