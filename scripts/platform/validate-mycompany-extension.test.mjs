@@ -2079,6 +2079,10 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
     /GROUP MAX Invoicing[.]Bill b\s+IF Purchase[.]in\(rubrovaCIBillLifecycleOrder\(\), b\)\s+AND Invoicing[.]active\(b\)/s,
     "La factura se identifica por el vínculo documental nativo, no por una referencia textual."
   );
+  assert.match(billPreparationApiSource, /billTypeCount = Invoicing[.]countBillType\(\)/);
+  assert.match(billPreparationApiSource, /orderBillTypeName = Purchase[.]nameBillType/);
+  assert.match(billPreparationApiSource, /orderBillTypeNumeratorName = Invoicing[.]nameNumerator\(/);
+  assert.match(billPreparationApiSource, /defaultBillTypeNumeratorName = Invoicing[.]nameNumerator\(Invoicing[.]defaultBillType\(\)\)/);
   assert.match(billPreparationApiSource, /billByOrderCount = rubrovaCIBillLifecycleBillByOrderCount\(\)/);
   assert.match(billPreparationApiSource, /billByVendorReferenceCount = rubrovaCIBillLifecycleBillByVendorReferenceCount\(\)/);
   assert.match(billPreparationApiSource, /billTypeNumeratorName = Invoicing[.]nameNumerator\(Invoicing[.]type\(/);
