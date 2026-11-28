@@ -655,7 +655,7 @@ rubrovaPrepareSupplierBillDeliveredCancellationApi () {
         // Buscar por la referencia de proveedor copiada por Purchase.createBill.
         // La relación Order-Bill se verifica por separado para diagnosticarla explícitamente.
         rubrovaCIBillLifecycleOriginal() <- (GROUP MAX Invoicing.Bill b
-            IF Invoicing.vendorReference(b) = 'rubrova-ci-bill-delivered'
+            IF Invoicing.vendorReference(b) = Purchase.vendorReference(rubrovaCIBillLifecycleOrder())
                 AND Invoicing.active(b));
         IF rubrovaCIBillLifecycleOriginal() THEN
             rubrovaCIBillLifecycleOriginalLine() <- (GROUP MAX Invoicing.BillLine bl

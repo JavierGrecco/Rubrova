@@ -2059,7 +2059,7 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billBelongsToOrder"\) is not True/);
   assert.match(nativeReplenishmentFixtureSource, /numerator\(Invoicing[.]billType\(\x27bill\x27\)\)/);
   assert.match(nativeReplenishmentFixtureSource, /series\(billLifecycleNumeratorCI\) <- \x27RCI\x27/);
-  assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(b\) = \x27rubrova-ci-bill-delivered\x27/);
+  assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(b\) = Purchase[.]vendorReference\(rubrovaCIBillLifecycleOrder\(\)\)/);
   assert.match(nativeReplenishmentFixtureSource, /billVendorReference = Invoicing[.]vendorReference/);
   assert.match(nativeReplenishmentFixtureSource, /billBelongsToOrder = Purchase[.]in/);
   assert.match(nativeReplenishmentFixtureSource, /billLineReceiptLinked = Invoicing[.]billLine/);
