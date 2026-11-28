@@ -644,13 +644,13 @@ rubrovaCIBillLifecycleBillByVendorReferenceCount() = OVERRIDE (GROUP SUM 1
         AND Invoicing.active(b)), 0;
 
 rubrovaPrepareSupplierBillDeliveredCancellationApi () {
-    // Purchase.createBill crea una Bill Ready en una sesión interactiva. En MyCompany
-    // ese documento queda de sólo lectura: no se debe reescribir number ni price por API.
-    // Capturar la Bill y su línea nativas, conservar su número generado y verificar
-    // que la referencia del proveedor y los vínculos Order/Receipt sean los esperados.
+    // Purchase.createBill crea una Bill Ready en una sesión interactiva.
+    // No asumir que HTTP 200 o el mensaje de guardado acreditan persistencia: comprobar
+    // por separado la configuración del tipo/numerador y la Bill ya guardada.
+    // No asignar number ni price por API: el diagnóstico observa sólo datos nativos.
     IF NOT rubrovaCIBillLifecycleCancellationPrepared() THEN {
-        // Buscar por la referencia de proveedor copiada por Purchase.createBill.
-        // La relación Order-Bill se verifica por separado para diagnosticarla explícitamente.
+        // Buscar por el vínculo documental nativo Order-Bill.
+        // vendorReference se verifica como criterio independiente, nunca como identidad primaria.
         rubrovaCIBillLifecycleOriginal() <- (GROUP MAX Invoicing.Bill b
             IF Purchase.in(rubrovaCIBillLifecycleOrder(), b)
                 AND Invoicing.active(b));
@@ -675,6 +675,11 @@ rubrovaPrepareSupplierBillDeliveredCancellationApi () {
 
     EXPORT JSON FROM
         executed = rubrovaCIBillLifecycleCancellationPrepared(),
+        billTypeCount = Invoicing.countBillType(),
+        orderBillTypeName = Purchase.nameBillType(Purchase.orderType('order')),
+        orderBillTypeNumeratorName = Invoicing.nameNumerator(
+            Purchase.billType(Purchase.orderType('order'))),
+        defaultBillTypeNumeratorName = Invoicing.nameNumerator(Invoicing.defaultBillType()),
         billByOrderCount = rubrovaCIBillLifecycleBillByOrderCount(),
         billByVendorReferenceCount = rubrovaCIBillLifecycleBillByVendorReferenceCount(),
         billActive = Invoicing.active(rubrovaCIBillLifecycleOriginal()),
