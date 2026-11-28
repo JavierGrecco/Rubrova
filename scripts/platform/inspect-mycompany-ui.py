@@ -1475,7 +1475,7 @@ def verify_supplier_bill_delivered_cancellation(
         "orderPrice": 1000.0,
         "receiptQuantity": 2.0,
         "billLineQuantity": 2.0,
-        "billLinePrice": 1250.0,
+        "billLinePrice": 1000.0,
         "deliveredBillableBefore": 2.0,
         "orderPendingAfterBillCancel": 1.0,
         "stockBeforeReceipt": 10.0,
@@ -1487,6 +1487,10 @@ def verify_supplier_bill_delivered_cancellation(
             raise RuntimeError(
                 f"Escenario base delivered incorrecto en {field}: esperado {expected}, recibido {actual}"
             )
+
+    for field in ("billLineOrderLineMatches", "billLineReceiptLinked"):
+        if payload.get(field) is not True:
+            raise RuntimeError(f"La línea de factura perdió el vínculo nativo: {field}.")
 
     for field in (
         "billCanceledAfterCancel",

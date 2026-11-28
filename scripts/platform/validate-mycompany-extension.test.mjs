@@ -2058,6 +2058,7 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billVendorReference"\) != "rubrova-ci-bill-delivered"/);
   assert.match(nativeReplenishmentFixtureSource, /billVendorReference = Invoicing[.]vendorReference/);
   assert.match(nativeReplenishmentFixtureSource, /billLineReceiptLinked = Invoicing[.]billLine/);
+  assert.match(uiSmokeSource, /"billLineOrderLineMatches", "billLineReceiptLinked"/);
   assert.doesNotMatch(nativeReplenishmentFixtureSource,
     /Invoicing[.]price\(rubrovaCIBillLifecycleOriginalLine\(\)\)\s*<-/,
     "La prueba no debe modificar el precio de una Bill Ready de sólo lectura.");
