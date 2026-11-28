@@ -634,36 +634,43 @@ rubrovaPrepareSupplierBillDeliveredReceiptApi () {
 rubrovaCIBillLifecycleCancellationPrepared = DATA BOOLEAN ();
 
 rubrovaPrepareSupplierBillDeliveredCancellationApi () {
+    // Purchase.createBill crea una Bill Ready en una sesión interactiva. En MyCompany
+    // ese documento queda de sólo lectura: no se debe reescribir number ni price por API.
+    // Capturar la Bill y su línea nativas, conservar su número generado y verificar
+    // que la referencia del proveedor y los vínculos Order/Receipt sean los esperados.
     IF NOT rubrovaCIBillLifecycleCancellationPrepared() THEN {
-        IF NOT rubrovaCIBillLifecyclePrepared()
-            OR NOT rubrovaCIBillLifecycleReceiptOriginal()
-            OR NOT rubrovaCIBillLifecycleReceiptLineOriginal() THEN RETURN;
         rubrovaCIBillLifecycleOriginal() <- (GROUP MAX Invoicing.Bill b
             IF Purchase.in(rubrovaCIBillLifecycleOrder(), b)
                 AND Invoicing.active(b));
-        IF NOT rubrovaCIBillLifecycleOriginal() THEN RETURN;
-        rubrovaCIBillLifecycleOriginalLine() <- (GROUP MAX Invoicing.BillLine bl
-            IF Invoicing.bill(bl) = rubrovaCIBillLifecycleOriginal());
-        IF NOT rubrovaCIBillLifecycleOriginalLine() THEN RETURN;
+        IF rubrovaCIBillLifecycleOriginal() THEN
+            rubrovaCIBillLifecycleOriginalLine() <- (GROUP MAX Invoicing.BillLine bl
+                IF Invoicing.bill(bl) = rubrovaCIBillLifecycleOriginal());
 
-        // Precio distinto al pedido para identificar la precedencia del productor de costo.
-        Invoicing.price(rubrovaCIBillLifecycleOriginalLine()) <- 1250;
-        APPLY;
-        IF canceled() THEN RETURN;
-        rubrovaCIBillLifecycleBillLineQuantity() <- Invoicing.quantity(rubrovaCIBillLifecycleOriginalLine());
-        rubrovaCIBillLifecycleBillLinePrice() <- Invoicing.price(rubrovaCIBillLifecycleOriginalLine());
-        rubrovaCIBillLifecycleReceiptCostAfterBill() <- (OVERRIDE
-            Inventory.costAmount(rubrovaCIBillLifecycleReceiptOriginal()), 0);
-        rubrovaCIBillLifecycleCancellationPrepared() <- TRUE;
-        APPLY;
-        IF canceled() THEN RETURN;
+        IF rubrovaCIBillLifecyclePrepared()
+            AND rubrovaCIBillLifecycleReceiptOriginal()
+            AND rubrovaCIBillLifecycleReceiptLineOriginal()
+            AND rubrovaCIBillLifecycleOriginal()
+            AND rubrovaCIBillLifecycleOriginalLine() THEN {
+            rubrovaCIBillLifecycleBillLineQuantity() <-
+                Invoicing.quantity(rubrovaCIBillLifecycleOriginalLine());
+            rubrovaCIBillLifecycleBillLinePrice() <-
+                Invoicing.price(rubrovaCIBillLifecycleOriginalLine());
+            rubrovaCIBillLifecycleReceiptCostAfterBill() <- (OVERRIDE
+                Inventory.costAmount(rubrovaCIBillLifecycleReceiptOriginal()), 0);
+            rubrovaCIBillLifecycleCancellationPrepared() <- TRUE;
+        }
     }
 
     EXPORT JSON FROM
         executed = rubrovaCIBillLifecycleCancellationPrepared(),
         billNumber = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
+        billVendorReference = Invoicing.vendorReference(rubrovaCIBillLifecycleOriginal()),
         billLineQuantity = rubrovaCIBillLifecycleBillLineQuantity(),
         billLinePrice = rubrovaCIBillLifecycleBillLinePrice(),
+        billLineOrderLineMatches = Purchase.orderLine(rubrovaCIBillLifecycleOriginalLine())
+            = rubrovaCIBillLifecycleOrderLine(),
+        billLineReceiptLinked = Invoicing.billLine(rubrovaCIBillLifecycleReceiptLineOriginal())
+            = rubrovaCIBillLifecycleOriginalLine(),
         billCostAfterInvoice = rubrovaCIBillLifecycleReceiptCostAfterBill(),
         receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceiptOriginal()),
         receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal());

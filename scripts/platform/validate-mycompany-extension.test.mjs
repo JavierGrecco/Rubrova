@@ -2052,13 +2052,15 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /click_exact_link\(page, "Órdenes de compra"\)/);
   assert.match(uiSmokeSource, /PROPERTY\(createBill\(o\)\)/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Crear factura"\)/);
-  assert.match(uiSmokeSource, /PROPERTY\(number\(b\)\)/);
-  assert.match(uiSmokeSource, /RUB-CI-DELIVERED-001/);
-  assert.match(uiSmokeSource, /successLogMessage/);
-  assert.match(uiSmokeSource, /Los cambios se guardaron correctamente/);
-  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NUMBER_SAVE_NOTIFICATION=true/);
-  assert.match(uiSmokeSource, /bill_prepare_payload.get\("billNumber"\) != "RUB-CI-DELIVERED-001"/);
-  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NUMBER_SAVED=true/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NATIVE_READY=true/);
+  assert.doesNotMatch(uiSmokeSource, /RUB-CI-DELIVERED-001|bill_number_field[.]fill|PROPERTY\(number\(b\)\)/,
+    "La factura Ready nativa conserva su numeración; el smoke no debe editarla.");
+  assert.match(uiSmokeSource, /bill_prepare_payload.get\("billVendorReference"\) != "rubrova-ci-bill-delivered"/);
+  assert.match(nativeReplenishmentFixtureSource, /billVendorReference = Invoicing[.]vendorReference/);
+  assert.match(nativeReplenishmentFixtureSource, /billLineReceiptLinked = Invoicing[.]billLine/);
+  assert.doesNotMatch(nativeReplenishmentFixtureSource,
+    /Invoicing[.]price\(rubrovaCIBillLifecycleOriginalLine\(\)\)\s*<-/,
+    "La prueba no debe modificar el precio de una Bill Ready de sólo lectura.");
   assert.match(uiSmokeSource, /rubrovaPrepareSupplierBillDeliveredReceiptApi/);
   assert.match(bundle, /^Create_bill=Crear factura$/m);
   assert.doesNotMatch(nativeReplenishmentFixtureSource, /Invoicing[.]cancel\(rubrovaCIBillLifecycleOriginal\(\)\)/,

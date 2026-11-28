@@ -1294,70 +1294,10 @@ def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
         ) from error
     print("UI_SUPPLIER_BILL_CREATE_ACTION_EXECUTED=true")
 
-    # Purchase.createBill abre una Bill Ready en una sesión interactiva.
-    # Completar su número y guardar esa sesión antes de consultarla desde otra sesión/API.
-    bill_number = "RUB-CI-DELIVERED-001"
-    bill_number_property = page.locator('[lsfusion-container="PROPERTY(number(b))"]')
-    if bill_number_property.count() != 1:
-        print(
-            "UI_SUPPLIER_BILL_NUMBER_PROPERTY_DIAGNOSTIC="
-            + json.dumps(
-                page.locator("[lsfusion-container]").evaluate_all(
-                    """elements => elements.filter(element =>
-                        (element.getAttribute("lsfusion-container") || "").includes("number")
-                    ).map(element => ({
-                        container: element.getAttribute("lsfusion-container"),
-                        tag: element.tagName.toLowerCase(),
-                        text: (element.innerText || "").trim().slice(0, 180),
-                        outerHTML: element.outerHTML.slice(0, 900)
-                    }))"""
-                ),
-                ensure_ascii=False,
-            )
-        )
-        raise RuntimeError(
-            "La factura nativa no expuso un único campo PROPERTY(number(b))."
-        )
-    if bill_number_property.evaluate("element => element instanceof HTMLInputElement"):
-        bill_number_field = bill_number_property
-    else:
-        bill_number_field = bill_number_property.locator('input:not([type="hidden"])')
-    if bill_number_field.count() != 1:
-        raise RuntimeError(
-            "El campo de número de Bill no contiene un único input editable: "
-            f"{bill_number_field.count()}."
-        )
-    if not bill_number_field.is_visible() or not bill_number_field.is_enabled():
-        raise RuntimeError("El número del comprobante Bill no está visible y editable.")
-    bill_number_field.fill(bill_number)
-    bill_number_field.press("Tab")
-    if bill_number_field.input_value().strip() != bill_number:
-        raise RuntimeError("El número sintético no quedó cargado en la factura.")
-    print(f"UI_SUPPLIER_BILL_NUMBER_ENTERED={bill_number}")
-
-    # lsFusion aplica el cambio de number(b) desde el formulario; el botón
-    # Guardar está oculto en el DOM accesible aunque la interfaz muestre su
-    # representación visual. La persistencia se confirma por el aviso nativo y,
-    # sobre todo, por una lectura independiente de la factura desde @@api.
-    save_confirmation = page.locator(".successLogMessage").filter(
-        has_text="Los cambios se guardaron correctamente"
-    )
-    try:
-        save_confirmation.wait_for(state="visible", timeout=15_000)
-    except PlaywrightTimeoutError as error:
-        visible_snapshot(page, "UI_SUPPLIER_BILL_NUMBER_SAVE_NOT_CONFIRMED")
-        raise RuntimeError(
-            "La interfaz no confirmó el guardado del número de la factura."
-        ) from error
-    if bill_number_field.input_value().strip() != bill_number:
-        raise RuntimeError("El formulario Bill perdió su número después del guardado.")
-    print("UI_SUPPLIER_BILL_NUMBER_SAVE_NOTIFICATION=true")
-    if not bill_cancel_action.is_visible() or not bill_cancel_action.is_enabled():
-        visible_snapshot(page, "UI_SUPPLIER_BILL_AFTER_NUMBER_SAVE")
-        raise RuntimeError(
-            "La factura dejó de permitir la acción Cancelar después de guardar el número."
-        )
-    print("UI_SUPPLIER_BILL_NUMBER_SAVED=true")
+    # Purchase.createBill deja una Bill Ready y de sólo lectura, con número nativo.
+    # La referencia externa se copia desde el pedido; la prueba no debe forzar el número
+    # interno ni modificar el precio de una factura ya confirmada.
+    print("UI_SUPPLIER_BILL_NATIVE_READY=true")
 
 
 def verify_supplier_bill_delivered_cancellation(
@@ -1456,14 +1396,20 @@ def verify_supplier_bill_delivered_cancellation(
                 "La preparación de costo de factura delivered no terminó: "
                 + str(bill_prepare_payload)
             )
-        if bill_prepare_payload.get("billNumber") != "RUB-CI-DELIVERED-001":
+        bill_number = str(bill_prepare_payload.get("billNumber") or "").strip()
+        if not bill_number:
             raise RuntimeError(
-                "La lectura independiente no confirmó el número guardado de la factura: "
+                "La lectura independiente no devolvió el número nativo de la factura: "
+                + json.dumps(bill_prepare_payload, ensure_ascii=False)
+            )
+        if bill_prepare_payload.get("billVendorReference") != "rubrova-ci-bill-delivered":
+            raise RuntimeError(
+                "La factura nativa no conserva la referencia del pedido proveedor: "
                 + json.dumps(bill_prepare_payload, ensure_ascii=False)
             )
         for field, expected in {
             "billLineQuantity": 2.0,
-            "billLinePrice": 1250.0,
+            "billLinePrice": 1000.0,
             "receiptQuantity": 2.0,
         }.items():
             actual = bill_prepare_payload.get(field)
