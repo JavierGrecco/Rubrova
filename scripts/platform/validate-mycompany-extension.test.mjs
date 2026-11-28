@@ -2054,7 +2054,8 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /click_exact_action\(page, "Crear factura"\)/);
   assert.match(uiSmokeSource, /rubrovaPrepareSupplierBillDeliveredReceiptApi/);
   assert.match(bundle, /^Create_bill=Crear factura$/m);
-  assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]cancel\(rubrovaCIBillLifecycleOriginal\(\)\)/);
+  assert.doesNotMatch(nativeReplenishmentFixtureSource, /Invoicing[.]cancel\(rubrovaCIBillLifecycleOriginal\(\)\)/,
+    "La cancelación se realiza en la sesión UI y no desde @@api.");
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleReceiptCostAfterCancel/);
   assert.match(uiSmokeSource, /def verify_supplier_bill_delivered_cancellation\(/);
   assert.match(uiSmokeSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
