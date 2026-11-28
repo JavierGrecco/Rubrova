@@ -524,6 +524,7 @@ rubrovaTestPurchaseReceiptDoneCancellationApi () {
 // Diagnóstico descartable de Bill delivered: la cancelación financiera no debe borrar
 // ni alterar el hecho físico recibido. La prueba observa si el vínculo ReceiptLine->BillLine
 // bloquea la reemisión y cómo se resuelve el costo; no corrige la fuente.
+rubrovaCIBillLifecyclePrepared = DATA BOOLEAN ();
 rubrovaCIBillLifecycleRun = DATA BOOLEAN ();
 rubrovaCIBillLifecycleOrder() = GROUP MAX Purchase.Order o
     IF Purchase.vendorReference(o) = 'rubrova-ci-bill-delivered';
@@ -553,8 +554,10 @@ rubrovaCIBillLifecycleBillLineLinkedAfterCancel = DATA BOOLEAN ();
 rubrovaCIBillLifecycleReceiptDoneAfterCancel = DATA BOOLEAN ();
 rubrovaCIBillLifecycleOrderPendingAfterCancel = DATA NUMERIC[16,3] ();
 
-rubrovaTestSupplierBillDeliveredCancellationApi () {
-    IF NOT rubrovaCIBillLifecycleRun() THEN {
+// Preparación sin interfaz: completar la recepción con las acciones nativas de Inventory.
+// La creación de Bill queda reservada a la acción UI Purchase.createBill, porque abre un formulario.
+rubrovaPrepareSupplierBillDeliveredReceiptApi () {
+    IF NOT rubrovaCIBillLifecyclePrepared() THEN {
         IF NOT rubrovaCIBillLifecycleOrder() OR NOT rubrovaCIBillLifecycleReceipt()
             OR NOT rubrovaCIBillLifecycleReceiptLine() THEN RETURN;
 
@@ -572,12 +575,29 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
 
         rubrovaCIBillLifecycleReceivedStock() <- (OVERRIDE
             Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0);
-
-        // Usar la acción nativa PurchaseOrderBill.createBill bajo política delivered.
-        Purchase.createBill(rubrovaCIBillLifecycleOrder());
+        rubrovaCIBillLifecyclePrepared() <- TRUE;
         APPLY;
         IF canceled() THEN RETURN;
+    }
 
+    EXPORT JSON FROM
+        executed = rubrovaCIBillLifecyclePrepared(),
+        orderReference = Purchase.vendorReference(rubrovaCIBillLifecycleOrder()),
+        orderNumber = Purchase.number(rubrovaCIBillLifecycleOrder()),
+        receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceipt()),
+        receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLine()),
+        deliveredBillableBefore = rubrovaCIBillLifecycleDeliveredBefore(),
+        stockBeforeReceipt = rubrovaCIBillLifecycleBaseStock(),
+        stockAfterReceipt = rubrovaCIBillLifecycleReceivedStock(),
+        receiptActive = Inventory.active(rubrovaCIBillLifecycleReceipt());
+} @@api;
+
+
+// Captura y cancelación financiera después de que el operador/Playwright creó Bill desde el pedido.
+// No ejecuta Purchase.createBill: esa acción termina en SHOW bill y sólo funciona en una sesión UI.
+rubrovaTestSupplierBillDeliveredCancellationApi () {
+    IF NOT rubrovaCIBillLifecycleRun() THEN {
+        IF NOT rubrovaCIBillLifecyclePrepared() THEN RETURN;
         rubrovaCIBillLifecycleOriginal() <- (GROUP MAX Invoicing.Bill b
             IF Purchase.in(rubrovaCIBillLifecycleOrder(), b) > 0);
         IF NOT rubrovaCIBillLifecycleOriginal() THEN RETURN;
@@ -585,8 +605,7 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
             IF Invoicing.bill(bl) = rubrovaCIBillLifecycleOriginal());
         IF NOT rubrovaCIBillLifecycleOriginalLine() THEN RETURN;
 
-        // Precio de factura intencionalmente distinto al precio del pedido (1000):
-        // permite observar qué productor de ReceiptCost gana en la composición real.
+        // Precio distinto al pedido para identificar la precedencia del productor de costo.
         Invoicing.price(rubrovaCIBillLifecycleOriginalLine()) <- 1250;
         APPLY;
         IF canceled() THEN RETURN;

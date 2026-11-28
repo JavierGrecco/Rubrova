@@ -2025,10 +2025,18 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /def verify_purchase_receipt_done_cancellation\(/);
   assert.match(uiSmokeSource, /verify_purchase_receipt_done_cancellation\(context, url\)/);
   assert.match(nativeSmokeSource, /UI_REPLENISHMENT_RECEIPT_DONE_CANCELLATION_VERIFIED=true/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaPrepareSupplierBillDeliveredReceiptApi/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
   assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]autoCreateReceipt\(Invoicing[.]billType\(\x27bill\x27\)\) <- NULL/);
   assert.doesNotMatch(nativeReplenishmentFixtureSource, /autoCreateReceipt\(Invoicing[.]billType\(\x27bill\x27\)\) <- FALSE/);
-  assert.match(nativeReplenishmentFixtureSource, /Purchase[.]createBill\(rubrovaCIBillLifecycleOrder\(\)\)/);
+  assert.doesNotMatch(nativeReplenishmentFixtureSource, /Purchase[.]createBill\(rubrovaCIBillLifecycleOrder\(\)\)/,
+    "Purchase.createBill abre un formulario y debe ejecutarse desde la sesión UI, nunca por @@api.");
+  assert.match(uiSmokeSource, /def open_supplier_bill_order_and_create_delivered_bill\(/);
+  assert.match(uiSmokeSource, /click_exact_link\(page, "Órdenes de compra"\)/);
+  assert.match(uiSmokeSource, /PROPERTY\(createBill\(o\)\)/);
+  assert.match(uiSmokeSource, /click_exact_action\(page, "Crear factura"\)/);
+  assert.match(uiSmokeSource, /rubrovaPrepareSupplierBillDeliveredReceiptApi/);
+  assert.match(bundle, /^Create_Bill=Crear factura$/m);
   assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]cancel\(rubrovaCIBillLifecycleOriginal\(\)\)/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleReceiptCostAfterCancel/);
   assert.match(uiSmokeSource, /def verify_supplier_bill_delivered_cancellation\(/);

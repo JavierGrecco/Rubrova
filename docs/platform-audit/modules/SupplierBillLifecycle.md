@@ -316,6 +316,15 @@ Siguiente bloque de evidencia:
 4. Probar la coincidencia automática por substring de referencia por separado; no mezclarla con la aceptación explícita de BillPayment.
 5. Conciliar después del reinicio OrderLine, BillLine, ReceiptLine, Debt, Payment y saldo de cuenta.
 
+
+### Actualización de ejecución UI — 28 de noviembre de 2026
+
+El workflow [#619](https://github.com/JavierGrecco/Rubrova/actions/runs/46162134933) confirmó que el servidor y el navegador inician correctamente y que los escenarios de recepción pasan, pero la sonda delivered devolvió `UnsupportedOperationException: createFormInstance is not supported`. No es un defecto de Bill ni del ledger: `PurchaseOrderBill.createBill` crea la factura en una sesión nueva y termina con `SHOW bill OBJECTS ... DOCKED`; por contrato requiere una sesión interactiva.
+
+La prueba queda separada en tres fases: (1) endpoint de preparación que sólo ejecuta las acciones nativas de recepción y conserva sus mediciones; (2) Playwright abre `Compras → Órdenes de compra`, identifica el pedido sintético por `vendorReference` y pulsa el botón nativo `Crear factura`; (3) un endpoint distinto captura costo/enlaces y ejecuta únicamente la cancelación nativa de Bill. Después del reinicio, la sonda sólo lee las mediciones guardadas y no repite la creación ni la cancelación.
+
+**Estado de esta corrección:** implementación pendiente de compilación, smoke macOS ARM64 y lectura persistida. No modificar upstream ni los ledgers antes de obtener esa evidencia.
+
 ## 14. Lecturas relacionadas
 
 - [ReceiptLifecycle](ReceiptLifecycle.md), [PurchaseOrder](PurchaseOrder.md), [Bill](Bill.md).

@@ -667,6 +667,7 @@ NAVIGATOR_CONTAINER_BY_LABEL = {
     # Stable lsFusion navigator IDs observed in the successful MyCompany 6.2 runtime.
     "Comercio": "Retail.retail",
     "Punto de venta": "Retail.posDashboard",
+    "Órdenes de compra": "Purchase.orders",
 }
 
 ACTION_CONTAINER_BY_LABEL = {
@@ -677,12 +678,14 @@ ACTION_CONTAINER_BY_LABEL = {
     "Cerrar turno": "PROPERTY(close(s))",
     # The upstream POS action is stable even when its caption falls back to English.
     "Nueva venta": "PROPERTY(newReceipt(s))",
+    "Crear factura": "PROPERTY(createBill(o))",
 }
 
 ACTION_LABEL_ALIASES = {
     # El botón de lsFusion puede incluir el atajo de teclado en el texto visible.
     # Se aceptan sólo estas variantes exactas de la acción nativa en español/inglés.
     "Nueva venta": ("Nueva venta", "Nueva venta (shift F12)", "New receipt (shift F12)"),
+    "Crear factura": ("Crear factura", "Create Bill"),
 }
 
 
@@ -1209,9 +1212,138 @@ def verify_purchase_receipt_done_cancellation(context: Any, url: str) -> None:
 
 
 
-def verify_supplier_bill_delivered_cancellation(context: Any, url: str) -> None:
-    """Capture native delivered-bill cancellation, receipt linkage and valuation facts."""
+def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
+    """Create the delivered Bill through MyCompany's real interactive order action."""
+    if not click_exact_link(page, "Compras"):
+        raise RuntimeError("No se pudo abrir el grupo de navegación Compras.")
+
+    if not click_exact_link(page, "Órdenes de compra"):
+        print(
+            "UI_SUPPLIER_BILL_PURCHASE_NAVIGATION="
+            + json.dumps(navigator_diagnostics(page), ensure_ascii=False)
+        )
+        raise RuntimeError("No se encontró la navegación nativa Purchase.orders.")
+
+    vendor_reference = "rubrova-ci-bill-delivered"
+    reference_cell = page.get_by_text(vendor_reference, exact=True)
+    try:
+        reference_cell.wait_for(state="visible", timeout=25_000)
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_SUPPLIER_BILL_ORDER_NOT_FOUND")
+        raise RuntimeError(
+            "No aparece el pedido sintético de factura delivered en la lista de compras."
+        ) from error
+
+    if reference_cell.count() != 1:
+        raise RuntimeError(
+            "La referencia del pedido de prueba no identifica una única fila: "
+            f"{reference_cell.count()} coincidencias."
+        )
+    reference_cell.scroll_into_view_if_needed()
+    reference_cell.dblclick(no_wait_after=True)
+    print("UI_SUPPLIER_BILL_SOURCE_ORDER_OPENED=true")
+
+    create_button = page.locator('button[lsfusion-container="PROPERTY(createBill(o))"]')
+    try:
+        create_button.wait_for(state="visible", timeout=25_000)
+    except PlaywrightTimeoutError as error:
+        print(
+            "UI_SUPPLIER_BILL_CREATE_ACTION_DIAGNOSTIC="
+            + json.dumps(
+                page.locator('button, input[type="submit"], [role="button"]').evaluate_all(
+                    """elements => elements.map(element => ({
+                        text: (element.innerText || element.value || element.textContent || "").trim(),
+                        container: element.getAttribute("lsfusion-container") || "",
+                        visible: getComputedStyle(element).display !== "none" &&
+                            getComputedStyle(element).visibility !== "hidden" &&
+                            !!(element.offsetWidth || element.offsetHeight),
+                        outerHTML: element.outerHTML.slice(0, 700)
+                    }))"""
+                ),
+                ensure_ascii=False,
+            )
+        )
+        visible_snapshot(page, "UI_SUPPLIER_BILL_CREATE_ACTION_NOT_FOUND")
+        raise RuntimeError(
+            "El formulario de pedido no expuso la acción nativa Crear factura."
+        ) from error
+
+    if create_button.count() != 1:
+        raise RuntimeError(
+            "Se esperaba un único control createBill(o), "
+            f"pero aparecieron {create_button.count()}."
+        )
+    if not click_exact_action(page, "Crear factura"):
+        raise RuntimeError("No se pudo ejecutar la acción UI nativa Crear factura.")
+
+    # createBill termina con SHOW bill OBJECTS ... DOCKED. Esperar el formulario
+    # abierto confirma que la acción se ejecutó en el contexto interactivo correcto.
+    bill_cancel_action = page.locator('button[lsfusion-container="PROPERTY(cancel(b))"]')
+    try:
+        bill_cancel_action.wait_for(state="visible", timeout=25_000)
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_SUPPLIER_BILL_FORM_NOT_OPENED")
+        raise RuntimeError(
+            "La acción Crear factura no abrió el formulario nativo Bill después de SHOW."
+        ) from error
+    print("UI_SUPPLIER_BILL_CREATE_ACTION_EXECUTED=true")
+
+
+def verify_supplier_bill_delivered_cancellation(
+    context: Any, url: str, page: Any
+) -> None:
+    """Prepare receipt, create Bill in UI, then capture native cancellation and cost facts."""
     endpoint = application_endpoint_url(url, "exec/Rubrova.")
+    persisted_only = os.environ.get("RUBROVA_UI_VERIFY_PERSISTED_ONLY", "false").lower() == "true"
+
+    if not persisted_only:
+        prepare_response = context.request.get(
+            endpoint + "rubrovaPrepareSupplierBillDeliveredReceiptApi",
+            timeout=45_000,
+        )
+        print(f"UI_SUPPLIER_BILL_DELIVERED_PREPARE_HTTP={prepare_response.status}")
+        if prepare_response.status != 200:
+            raise RuntimeError(
+                "La preparación de la recepción para factura delivered respondió "
+                f"HTTP {prepare_response.status}: {prepare_response.text()[:1600]}"
+            )
+        try:
+            prepare_payload = prepare_response.json()
+        except ValueError as error:
+            raise RuntimeError(
+                "La preparación de la recepción delivered no devolvió JSON válido."
+            ) from error
+        if isinstance(prepare_payload, list):
+            prepare_payload = prepare_payload[0] if len(prepare_payload) == 1 else {}
+        if not isinstance(prepare_payload, dict) or prepare_payload.get("executed") is not True:
+            raise RuntimeError(
+                "La preparación de la recepción delivered no terminó: "
+                + str(prepare_payload)
+            )
+        if prepare_payload.get("orderReference") != "rubrova-ci-bill-delivered":
+            raise RuntimeError(
+                "La preparación no identificó el pedido delivered esperado: "
+                + json.dumps(prepare_payload, ensure_ascii=False)
+            )
+        for field, expected in {
+            "receiptQuantity": 2.0,
+            "deliveredBillableBefore": 2.0,
+            "stockBeforeReceipt": 10.0,
+            "stockAfterReceipt": 12.0,
+        }.items():
+            actual = prepare_payload.get(field)
+            if isinstance(actual, bool) or not isinstance(actual, (int, float)) or abs(float(actual) - expected) > 0.001:
+                raise RuntimeError(
+                    f"Preparación delivered incorrecta en {field}: "
+                    f"esperado {expected}, recibido {actual!r}"
+                )
+        print(
+            "UI_SUPPLIER_BILL_DELIVERED_PREPARE_DIAGNOSTICS="
+            + json.dumps(prepare_payload, ensure_ascii=False, sort_keys=True)
+        )
+        print("UI_SUPPLIER_BILL_DELIVERED_RECEIPT_PREPARED=true")
+        open_supplier_bill_order_and_create_delivered_bill(page)
+
     response = context.request.get(
         endpoint + "rubrovaTestSupplierBillDeliveredCancellationApi",
         timeout=45_000,
@@ -1288,6 +1420,8 @@ def verify_supplier_bill_delivered_cancellation(context: Any, url: str) -> None:
             sort_keys=True,
         )
     )
+    if not persisted_only:
+        print("UI_SUPPLIER_BILL_DELIVERED_CREATE_ACTION_EXECUTED=true")
     print("UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true")
 
 def verify_replenishment_source_export(context: Any, url: str) -> None:
@@ -2630,7 +2764,7 @@ def inspect_page(url: str) -> int:
                 if os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() != "true":
                     verify_purchase_receipt_cancellation_reservation(context, url)
                     verify_purchase_receipt_done_cancellation(context, url)
-                    verify_supplier_bill_delivered_cancellation(context, url)
+                    verify_supplier_bill_delivered_cancellation(context, url, page)
                     verify_return_quantity_guard(context, url)
                     verify_stocktake_barcode_semantics(context, url)
                 if not final_text.strip():
