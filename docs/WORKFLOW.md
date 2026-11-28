@@ -29,7 +29,7 @@ Esta regla es deliberada y tiene prioridad para este proyecto sobre flujos conve
 
 Cuando el cambio afecta un módulo concreto, el gate debe identificar **el `MODULE` exacto**, la ficha/dossier de lectura y sus consumidores directos. Si el módulo no tiene ficha suficiente, usar `MODULE_INTEGRATION_PASSPORT_TEMPLATE.md` y dejar los vacíos como pendientes; no resumir el dossier del dominio como si fuera una ficha individual.
 
-## Procedimiento obligatorio de integración, diseño y aceptación
+## Puerta obligatoria de mapeo y reutilización — procedimiento de integración, diseño y aceptación
 
 Ninguna función, integración, migración o ampliación que afecte al POS/ERP puede empezar desde la hipótesis de que "no existe" una solución nativa. La puerta se completa **antes de implementar**, en este orden:
 
