@@ -39,6 +39,19 @@ loadDefaultData () + {
             Sales.confirmed(salesOrderCI) <- TRUE;
         }
 
+        // MyCompany genera el número de Bill al asignar el tipo sólo si ese tipo tiene Numerator.
+        // Configurarlo en el fixture evita crear una Bill Ready sin número (inválida en el formulario).
+        IF NOT Invoicing.numerator(Invoicing.billType('bill')) THEN {
+            NEW billLifecycleNumeratorCI = Numerator {
+                name(billLifecycleNumeratorCI) <- 'Rubrova CI bills';
+                series(billLifecycleNumeratorCI) <- 'RCI';
+                minValue(billLifecycleNumeratorCI) <- 1;
+                maxValue(billLifecycleNumeratorCI) <- 999999;
+                stringLength(billLifecycleNumeratorCI) <- 6;
+                Invoicing.numerator(Invoicing.billType('bill')) <- billLifecycleNumeratorCI;
+            }
+        }
+
         // La recepción se mantiene prevista y no incrementa available antes de ser recibida.
         Inventory.increaseAvailableStock(Inventory.receiptType('receipt')) <- NULL;
         NEW purchaseOrderCI = Purchase.Order {
@@ -639,8 +652,10 @@ rubrovaPrepareSupplierBillDeliveredCancellationApi () {
     // Capturar la Bill y su línea nativas, conservar su número generado y verificar
     // que la referencia del proveedor y los vínculos Order/Receipt sean los esperados.
     IF NOT rubrovaCIBillLifecycleCancellationPrepared() THEN {
+        // Buscar por la referencia de proveedor copiada por Purchase.createBill.
+        // La relación Order-Bill se verifica por separado para diagnosticarla explícitamente.
         rubrovaCIBillLifecycleOriginal() <- (GROUP MAX Invoicing.Bill b
-            IF Purchase.in(rubrovaCIBillLifecycleOrder(), b)
+            IF Invoicing.vendorReference(b) = 'rubrova-ci-bill-delivered'
                 AND Invoicing.active(b));
         IF rubrovaCIBillLifecycleOriginal() THEN
             rubrovaCIBillLifecycleOriginalLine() <- (GROUP MAX Invoicing.BillLine bl
@@ -665,6 +680,7 @@ rubrovaPrepareSupplierBillDeliveredCancellationApi () {
         executed = rubrovaCIBillLifecycleCancellationPrepared(),
         billNumber = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
         billVendorReference = Invoicing.vendorReference(rubrovaCIBillLifecycleOriginal()),
+        billBelongsToOrder = Purchase.in(rubrovaCIBillLifecycleOrder(), rubrovaCIBillLifecycleOriginal()),
         billLineQuantity = rubrovaCIBillLifecycleBillLineQuantity(),
         billLinePrice = rubrovaCIBillLifecycleBillLinePrice(),
         billLineOrderLineMatches = Purchase.orderLine(rubrovaCIBillLifecycleOriginalLine())

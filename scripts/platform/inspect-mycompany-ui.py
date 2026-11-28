@@ -1407,6 +1407,11 @@ def verify_supplier_bill_delivered_cancellation(
                 "La factura nativa no conserva la referencia del pedido proveedor: "
                 + json.dumps(bill_prepare_payload, ensure_ascii=False)
             )
+        if bill_prepare_payload.get("billBelongsToOrder") is not True:
+            raise RuntimeError(
+                "La factura nativa no conserva la relación con la orden de compra: "
+                + json.dumps(bill_prepare_payload, ensure_ascii=False)
+            )
         for field, expected in {
             "billLineQuantity": 2.0,
             "billLinePrice": 1000.0,

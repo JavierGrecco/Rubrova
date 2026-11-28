@@ -2056,7 +2056,12 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.doesNotMatch(uiSmokeSource, /RUB-CI-DELIVERED-001|bill_number_field[.]fill|PROPERTY\(number\(b\)\)/,
     "La factura Ready nativa conserva su numeración; el smoke no debe editarla.");
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billVendorReference"\) != "rubrova-ci-bill-delivered"/);
+  assert.match(uiSmokeSource, /bill_prepare_payload.get\("billBelongsToOrder"\) is not True/);
+  assert.match(nativeReplenishmentFixtureSource, /numerator\(Invoicing[.]billType\(\x27bill\x27\)\)/);
+  assert.match(nativeReplenishmentFixtureSource, /series\(billLifecycleNumeratorCI\) <- \x27RCI\x27/);
+  assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(b\) = \x27rubrova-ci-bill-delivered\x27/);
   assert.match(nativeReplenishmentFixtureSource, /billVendorReference = Invoicing[.]vendorReference/);
+  assert.match(nativeReplenishmentFixtureSource, /billBelongsToOrder = Purchase[.]in/);
   assert.match(nativeReplenishmentFixtureSource, /billLineReceiptLinked = Invoicing[.]billLine/);
   assert.match(uiSmokeSource, /"billLineOrderLineMatches", "billLineReceiptLinked"/);
   assert.doesNotMatch(nativeReplenishmentFixtureSource,
