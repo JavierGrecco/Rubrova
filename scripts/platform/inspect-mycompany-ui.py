@@ -1293,11 +1293,51 @@ def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
             "La acción Crear factura no abrió el formulario nativo Bill después de SHOW."
         ) from error
     print("UI_SUPPLIER_BILL_CREATE_ACTION_EXECUTED=true")
+    print("UI_SUPPLIER_BILL_FORM_OPENED=true")
 
-    # Purchase.createBill deja una Bill Ready y de sólo lectura, con número nativo.
-    # La referencia externa se copia desde el pedido; la prueba no debe forzar el número
-    # interno ni modificar el precio de una factura ya confirmada.
-    print("UI_SUPPLIER_BILL_NATIVE_READY=true")
+    # createBill usa NEWSESSION y SHOW DOCKED. Aplicar esa sesión desde el formulario
+    # nativo antes de leer el documento desde otra petición HTTP; no editar número ni precio.
+    save_button = page.get_by_role("button", name="Guardar", exact=True)
+    if save_button.count() == 0:
+        save_button = page.locator('input[type="submit"][value="Guardar"]:visible')
+    if save_button.count() != 1 or not save_button.is_visible() or not save_button.is_enabled():
+        visible_snapshot(page, "UI_SUPPLIER_BILL_SAVE_ACTION_NOT_AVAILABLE")
+        raise RuntimeError(
+            "El formulario nativo Bill no expuso un único botón Guardar visible y habilitado."
+        )
+
+    try:
+        with page.expect_response(
+            lambda response: response.url.endswith("/main/dispatch"),
+            timeout=25_000,
+        ) as save_event:
+            save_button.scroll_into_view_if_needed()
+            save_button.click(no_wait_after=True)
+        save_response = save_event.value
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_SUPPLIER_BILL_SAVE_DISPATCH_TIMEOUT")
+        raise RuntimeError("Guardar no produjo una respuesta de dispatch en el formulario Bill.") from error
+
+    print(f"UI_SUPPLIER_BILL_NATIVE_SAVE_HTTP={save_response.status}")
+    if save_response.status >= 400:
+        visible_snapshot(page, "UI_SUPPLIER_BILL_SAVE_HTTP_ERROR")
+        raise RuntimeError(
+            f"Guardar la factura nativa respondió HTTP {save_response.status}."
+        )
+    print("UI_SUPPLIER_BILL_NATIVE_SAVE_CLICKED=true")
+
+    try:
+        bill_cancel_action.wait_for(state="visible", timeout=15_000)
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_SUPPLIER_BILL_AFTER_SAVE_FORM_NOT_VISIBLE")
+        raise RuntimeError(
+            "La factura no permaneció abierta después de aplicar Guardar; "
+            "no se puede ejecutar luego la cancelación desde su formulario."
+        ) from error
+
+    # El número proviene del numerador base de MyCompany; la lectura API validará su valor.
+    visible_snapshot(page, "UI_SUPPLIER_BILL_AFTER_NATIVE_SAVE")
+    print("UI_SUPPLIER_BILL_NATIVE_SAVED=true")
 
 
 def verify_supplier_bill_delivered_cancellation(
@@ -1412,6 +1452,12 @@ def verify_supplier_bill_delivered_cancellation(
                 "La factura nativa no conserva la relación con la orden de compra: "
                 + json.dumps(bill_prepare_payload, ensure_ascii=False)
             )
+        for field in ("billLineOrderLineMatches", "billLineReceiptLinked"):
+            if bill_prepare_payload.get(field) is not True:
+                raise RuntimeError(
+                    f"La factura nativa perdió el vínculo documental {field}: "
+                    + json.dumps(bill_prepare_payload, ensure_ascii=False)
+                )
         for field, expected in {
             "billLineQuantity": 2.0,
             "billLinePrice": 1000.0,
@@ -1468,6 +1514,22 @@ def verify_supplier_bill_delivered_cancellation(
         "UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS="
         + json.dumps(payload, ensure_ascii=False, sort_keys=True)
     )
+    persisted_bill_number = str(payload.get("billNumber") or "").strip()
+    if not persisted_bill_number:
+        raise RuntimeError(
+            "La lectura posterior a cancelar no conservó el número nativo de Bill: "
+            + json.dumps(payload, ensure_ascii=False)
+        )
+    if payload.get("billVendorReference") != "rubrova-ci-bill-delivered":
+        raise RuntimeError(
+            "La factura cancelada perdió la referencia del proveedor: "
+            + json.dumps(payload, ensure_ascii=False)
+        )
+    if payload.get("billBelongsToOrder") is not True:
+        raise RuntimeError(
+            "La factura cancelada perdió la relación con la orden de compra: "
+            + json.dumps(payload, ensure_ascii=False)
+        )
 
     def quantity(field: str) -> float:
         value = payload.get(field)

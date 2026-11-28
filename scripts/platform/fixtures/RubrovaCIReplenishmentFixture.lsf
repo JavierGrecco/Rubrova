@@ -39,19 +39,6 @@ loadDefaultData () + {
             Sales.confirmed(salesOrderCI) <- TRUE;
         }
 
-        // MyCompany genera el número de Bill al asignar el tipo sólo si ese tipo tiene Numerator.
-        // Configurarlo en el fixture evita crear una Bill Ready sin número (inválida en el formulario).
-        IF NOT Invoicing.numerator(Invoicing.billType('bill')) THEN {
-            NEW billLifecycleNumeratorCI = Numerator {
-                name(billLifecycleNumeratorCI) <- 'Rubrova CI bills';
-                series(billLifecycleNumeratorCI) <- 'RCI';
-                minValue(billLifecycleNumeratorCI) <- 1;
-                maxValue(billLifecycleNumeratorCI) <- 999999;
-                stringLength(billLifecycleNumeratorCI) <- 6;
-                Invoicing.numerator(Invoicing.billType('bill')) <- billLifecycleNumeratorCI;
-            }
-        }
-
         // La recepción se mantiene prevista y no incrementa available antes de ser recibida.
         Inventory.increaseAvailableStock(Inventory.receiptType('receipt')) <- NULL;
         NEW purchaseOrderCI = Purchase.Order {
@@ -732,6 +719,12 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
         receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceiptOriginal()),
         receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal()),
         billNumber = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
+        billVendorReference = Invoicing.vendorReference(rubrovaCIBillLifecycleOriginal()),
+        billBelongsToOrder = Purchase.in(rubrovaCIBillLifecycleOrder(), rubrovaCIBillLifecycleOriginal()),
+        billLineOrderLineMatches = Purchase.orderLine(rubrovaCIBillLifecycleOriginalLine())
+            = rubrovaCIBillLifecycleOrderLine(),
+        billLineReceiptLinked = Invoicing.billLine(rubrovaCIBillLifecycleReceiptLineOriginal())
+            = rubrovaCIBillLifecycleOriginalLine(),
         billLineQuantity = rubrovaCIBillLifecycleBillLineQuantity(),
         billLinePrice = rubrovaCIBillLifecycleBillLinePrice(),
         deliveredBillableBefore = rubrovaCIBillLifecycleDeliveredBefore(),

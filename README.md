@@ -41,17 +41,19 @@ Rubrova es un producto propio bajo dirección de producto y responsabilidad expl
 >
 > Rubrova sigue siendo un piloto integrado POS + ERP; **no es una versión productiva**.
 >
-> El [run #600](https://github.com/JavierGrecco/Rubrova/actions/runs/46108699011), SHA `664aef83fd89a2dd404b3e35ac43e1f2400e825c`, terminó correctamente: prevalidación compartida, validación sintáctica Windows, compilación completa de lsFusion/MyCompany 6.2 y smoke nativo macOS ARM64. El escenario autenticado abrió el POS, registró una venta sintética de ARS 1.250, pulsó la devolución nativa, abrió una nota de crédito en borrador, la descartó con la acción española `Nueva venta` y comprobó la restauración de `GRID(l)`. El descarte no generó devolución ni egreso: el turno siguió abierto con caja ARS 1.250 y el inventario permaneció en 9 unidades.
+> La última aceptación integrada completa sigue siendo el [run #600](https://github.com/JavierGrecco/Rubrova/actions/runs/46108699011), SHA `664aef83fd89a2dd404b3e35ac43e1f2400e825c`: prevalidación, validación sintáctica Windows, build lsFusion/MyCompany y smoke macOS ARM64 pasaron. El escenario POS autenticado registró una venta sintética de ARS 1.250, pulsó la devolución nativa, abrió una nota de crédito en borrador, la descartó con `Nueva venta` y comprobó que no hubiera efectos en turno, caja ni inventario. El mismo smoke validó devoluciones parciales, reintegros mixtos/acumulados, stocktake, persistencia y backup/restauración PostgreSQL aislada.
 >
-> El mismo smoke volvió a comprobar devoluciones parciales, rechazo de exceso, reintegros mixtos y acumulados por medio, cancelaciones, conciliación de stocktake, persistencia tras reinicio y backup/restauración de PostgreSQL en una base aislada. El backup aceptado cubre la base de datos, **no acredita todavía adjuntos ni recuperación integral en otra PC**.
+> **Último ciclo nuevo en validación:** el [run #633](https://github.com/JavierGrecco/Rubrova/actions/runs/46186959054), SHA `42fefd7660939b44f7f03f9115fa118948d9ca28`, pasó prevalidación, Windows, compilación y empaquetado, pero falló en el paso funcional Supplier Bill. La recepción parcial quedó correcta (2 unidades Done, 1 pendiente, stock 10→12) y Playwright abrió la factura mediante `Crear factura`; sin embargo el formulario aún mostraba `Guardar`, el número estaba vacío y la lectura API independiente sólo devolvió datos de recepción. La corrección pendiente es aplicar la sesión desde el botón nativo Guardar y repetir la medición. **No hay todavía aceptación runtime de costo, cancelación o reemisión de factura de proveedor.**
+>
+> El backup aceptado cubre la base PostgreSQL, **no acredita todavía adjuntos ni recuperación integral en otra PC**.
 >
 > **Límites vigentes:** el smoke se ejecutó en macOS ARM64 sobre datos sintéticos. Linux nativo y Docker/Linux fueron omitidos; Windows sólo tuvo validación de sintaxis. `RUBROVA_NATIVE_OFFLINE_ACCEPTANCE=not_tested` y `RUBROVA_NATIVE_EGRESS_BLOCKED=false`: no afirmar aceptación offline ni aislamiento de egreso. No hay homologación con dispositivos de pago, ARCA ni una jornada comercial real.
 >
 > **Mapeo obligatorio:** el inventario identifica 800 módulos MyCompany, 49 módulos LSF y 3.330 fuentes Java; el cierre estático desde `RubrovaCustom` contiene 719 módulos. El relevamiento funcional integral sigue abierto en la [puerta 9.7](docs/platform-audit/README.md) y en el [issue #18](https://github.com/JavierGrecco/Rubrova/issues/18). No iniciar reemplazos propios cuando exista una capacidad nativa aún no evaluada.
 >
-> **Bloqueos y seguimiento:** el descarte POS tras devolver quedó aceptado en #600 y el [issue #19](https://github.com/JavierGrecco/Rubrova/issues/19) está cerrado. Siguen abiertos el [issue #17](https://github.com/JavierGrecco/Rubrova/issues/17) (cancelación de recepción prevista y reservas, hipótesis estática pendiente de reproducir), el [issue #18](https://github.com/JavierGrecco/Rubrova/issues/18) (relevamiento integral) y el [issue #9](https://github.com/JavierGrecco/Rubrova/issues/9) (warnings del build).
+> **Bloqueos y seguimiento:** los issues [#17](https://github.com/JavierGrecco/Rubrova/issues/17) (reservas al cancelar una recepción) y [#19](https://github.com/JavierGrecco/Rubrova/issues/19) (descarte POS) están cerrados. Siguen abiertos [#18](https://github.com/JavierGrecco/Rubrova/issues/18) (relevamiento funcional integral de MyCompany/lsFusion) y [#9](https://github.com/JavierGrecco/Rubrova/issues/9) (warnings del build).
 >
-> **Estado GitHub:** `main` está en `664aef83fd89`; no hay PR abiertos. Se ve una rama histórica adicional `work/pos-refund-cumulative-method-guard`, divergida respecto de `main`; no se elimina hasta auditar su contenido exclusivo. Ninguna de las dos ramas está protegida.
+> **Estado GitHub:** `main` está en `42fefd766093`; no hay PR abiertos. Se ve una rama histórica adicional `work/pos-refund-cumulative-method-guard`, divergida respecto de `main`; no se elimina hasta auditar su contenido exclusivo. Ninguna de las dos ramas está protegida.
 >
 > La especificación de [elaboración de alimentos y trazabilidad para rotiserías](docs/FOOD_PRODUCTION_AND_TRACEABILITY.md) sigue siendo diseño: metadatos de lote, retención, vencimiento, FEFO y guardas de producción no están aceptados en runtime.
 >
@@ -186,7 +188,7 @@ La [postura de seguridad](docs/SECURITY_POSTURE.md) separa expresamente controle
 | Área | Estado actual |
 |---|---|
 | Fuentes y compilación propia lsFusion/MyCompany | Compilación completa aprobada en CI |
-| Runtime nativo macOS ARM64 | Smoke integrado aprobado en CI; falta prueba en el Mac físico |
+| Runtime nativo macOS ARM64 | Smoke base POS aprobado en #600; el nuevo ciclo Supplier Bill sigue en validación y falló antes de confirmar/leer la factura en #633 |
 | POS básico | Venta sintética en efectivo, factura/pago, stock y cierre conciliados |
 | Exportación de reposición | API autenticada y exportación probadas contra fixtures sintéticas; conciliación con una base comercial real pendiente |
 | Planificador de reposición | Motor y adaptadores con suites aprobadas; no genera órdenes de compra |
