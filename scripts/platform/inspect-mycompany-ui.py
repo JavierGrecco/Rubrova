@@ -1398,7 +1398,7 @@ def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
 
     # El número proviene del numerador base de MyCompany; la lectura API validará su valor.
     visible_snapshot(page, "UI_SUPPLIER_BILL_AFTER_NATIVE_SAVE")
-    print("UI_SUPPLIER_BILL_NATIVE_SAVED=true")
+    print("UI_SUPPLIER_BILL_NATIVE_SAVE_DISPATCHED=true")
 
 
 def verify_supplier_bill_delivered_cancellation(
@@ -1473,41 +1473,81 @@ def verify_supplier_bill_delivered_cancellation(
         open_supplier_bill_order_and_create_delivered_bill(page)
 
     if not persisted_only:
-        prepare_bill_response = context.request.get(
-            endpoint + "rubrovaPrepareSupplierBillDeliveredCancellationApi",
-            timeout=45_000,
-        )
-        print(f"UI_SUPPLIER_BILL_DELIVERED_COST_PREPARE_HTTP={prepare_bill_response.status}")
-        print("UI_SUPPLIER_BILL_DELIVERED_COST_PREPARE_RAW=" + prepare_bill_response.text()[:4000])
-        if prepare_bill_response.status != 200:
-            raise RuntimeError(
-                "La preparación de costo de factura delivered respondió "
-                f"HTTP {prepare_bill_response.status}: {prepare_bill_response.text()[:1600]}"
+        # formApply() puede continuar después de que el navegador reciba el dispatch HTTP.
+        # El botón Cancelar ya estaba visible antes de Guardar, por lo que su visibilidad
+        # no sirve como confirmación de persistencia. Consultar desde otra petición HTTP
+        # hasta que la transacción nativa termine y la Bill aparezca con sus relaciones.
+        bill_prepare_payload: dict[str, Any] = {}
+        prepare_bill_attempts = 0
+        persistence_deadline = time.monotonic() + 45.0
+        while time.monotonic() < persistence_deadline:
+            prepare_bill_attempts += 1
+            prepare_bill_response = context.request.get(
+                endpoint + "rubrovaPrepareSupplierBillDeliveredCancellationApi",
+                timeout=8_000,
             )
-        try:
-            bill_prepare_payload = prepare_bill_response.json()
-        except ValueError as error:
-            raise RuntimeError(
-                "La preparación de costo de factura delivered no devolvió JSON válido."
-            ) from error
-        if isinstance(bill_prepare_payload, list):
-            bill_prepare_payload = bill_prepare_payload[0] if len(bill_prepare_payload) == 1 else {}
-        if not isinstance(bill_prepare_payload, dict) or bill_prepare_payload.get("executed") is not True:
-            raise RuntimeError(
-                "La preparación de costo de factura delivered no terminó: "
-                + str(bill_prepare_payload)
-            )
-        for field in ("billByOrderCount", "billByVendorReferenceCount"):
-            actual = bill_prepare_payload.get(field)
-            if actual != 1:
+            if prepare_bill_response.status != 200:
                 raise RuntimeError(
-                    f"La factura delivered debe tener exactamente una coincidencia en {field}; "
+                    "La lectura independiente de Bill respondió "
+                    f"HTTP {prepare_bill_response.status}: {prepare_bill_response.text()[:1600]}"
+                )
+            try:
+                candidate_payload = prepare_bill_response.json()
+            except ValueError as error:
+                raise RuntimeError(
+                    "La lectura independiente de Bill no devolvió JSON válido."
+                ) from error
+            if isinstance(candidate_payload, list):
+                candidate_payload = candidate_payload[0] if len(candidate_payload) == 1 else {}
+            if not isinstance(candidate_payload, dict):
+                raise RuntimeError(
+                    "La lectura independiente de Bill devolvió una estructura inválida: "
+                    + repr(candidate_payload)
+                )
+            bill_prepare_payload = candidate_payload
+            order_count = bill_prepare_payload.get("billByOrderCount", 0)
+            reference_count = bill_prepare_payload.get("billByVendorReferenceCount", 0)
+            if (
+                isinstance(order_count, (int, float))
+                and not isinstance(order_count, bool)
+                and order_count > 1
+            ) or (
+                isinstance(reference_count, (int, float))
+                and not isinstance(reference_count, bool)
+                and reference_count > 1
+            ):
+                raise RuntimeError(
+                    "La lectura independiente encontró más de una factura antes de cancelar: "
                     + json.dumps(bill_prepare_payload, ensure_ascii=False, sort_keys=True)
                 )
+            if (
+                bill_prepare_payload.get("executed") is True
+                and order_count == 1
+                and reference_count == 1
+            ):
+                break
+            page.wait_for_timeout(1000)
+
+        print(f"UI_SUPPLIER_BILL_COST_PREPARE_POLL_COUNT={prepare_bill_attempts}")
+        print(
+            "UI_SUPPLIER_BILL_DELIVERED_COST_PREPARE_RAW="
+            + json.dumps(bill_prepare_payload, ensure_ascii=False, sort_keys=True)[:4000]
+        )
+        if not (
+            bill_prepare_payload.get("executed") is True
+            and bill_prepare_payload.get("billByOrderCount") == 1
+            and bill_prepare_payload.get("billByVendorReferenceCount") == 1
+        ):
+            visible_snapshot(page, "UI_SUPPLIER_BILL_PERSISTENCE_NOT_CONFIRMED")
+            raise RuntimeError(
+                "El dispatch de Guardar se ejecutó, pero la lectura independiente no confirmó "
+                "una única factura persistida por vínculo y referencia dentro de 45 segundos: "
+                + json.dumps(bill_prepare_payload, ensure_ascii=False, sort_keys=True)
+            )
         bill_number = str(bill_prepare_payload.get("billNumber") or "").strip()
         if not bill_number:
             raise RuntimeError(
-                "La lectura independiente no devolvió el número nativo de la factura: "
+                "La factura apareció vinculada, pero no tiene número nativo en la lectura independiente: "
                 + json.dumps(bill_prepare_payload, ensure_ascii=False)
             )
         if bill_prepare_payload.get("billVendorReference") != "rubrova-ci-bill-delivered":
@@ -1541,6 +1581,7 @@ def verify_supplier_bill_delivered_cancellation(
             "UI_SUPPLIER_BILL_DELIVERED_COST_PREPARE_DIAGNOSTICS="
             + json.dumps(bill_prepare_payload, ensure_ascii=False, sort_keys=True)
         )
+        print("UI_SUPPLIER_BILL_PERSISTED_AND_LINKED=true")
         bill_cancel_action = page.locator('button[lsfusion-container="PROPERTY(cancel(b))"]')
         if bill_cancel_action.count() != 1 or not bill_cancel_action.is_visible() or not bill_cancel_action.is_enabled():
             raise RuntimeError("La acción nativa Cancelar de Bill no está única, visible y habilitada.")
