@@ -4104,3 +4104,19 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Corrección:** desdoblar la secuencia. Primero endpoint de preparación actualiza la línea de factura a 1.250 y captura cantidad/precio/costo. Luego Playwright pulsa `PROPERTY(cancel(b))` mediante la acción nativa UI. Por último, un endpoint de sólo lectura registra la cancelación real, costo restante, enlace a BillLine, stock y capacidad de reemisión. El inspector conserva el cuerpo bruto de respuestas para no ocultar futuros errores.
 - **Integridad:** no se invoca `Invoicing.cancel` desde `@@api`; no se parchea MyCompany ni se alteran ledgers. La acción de cancelación usada es la misma que ofrece la pantalla Bill.
 - **Estado:** el cambio se incorporó en `2a14874`; prevalidación y Windows están en ejecución. Aún no declarar aceptada la cancelación ni avanzar al ciclo de pagos hasta obtener lectura persistida después del reinicio.
+
+### 2026-11-28 — REP-071 — Guardar la factura con el control GWT nativo
+
+- **Evidencia histórica:** en #634 el formulario Bill mostraba el control inferior Guardar, pero el test no lo identificaba por roles ni por input submit.
+- **Corrección:** resolución alternativa por texto exacto visible, con unicidad, estado enabled y diagnóstico de ancestros. No se usan coordenadas ni posiciones fijas; no se rellenan número o precio.
+- **Alcance:** permite aplicar la sesión de `Purchase.createBill`; por sí sola no demuestra que Bill se haya persistido ni que el número se haya generado.
+
+### 2026-11-28 — REP-072 — Diagnosticar lectura de Bill mediante el vínculo nativo
+
+- **Evidencia:** [workflow #636](https://github.com/JavierGrecco/Rubrova/actions/runs/46191574213), SHA `e4306f162104302808bbb743e8c3ad5f11a96e5f`. Prevalidación, validación Windows, build/empaquetado, inicio del runtime nativo macOS ARM64 y autenticación pasaron. Las pruebas previas de recepción parcial también pasaron: Receipt Done=2, reserva reemplazante Ready=1, `toBillShipped=2`, stock 10→12.
+- **Acción real observada:** Playwright ejecutó `Crear factura` y aplicó `Guardar` por texto exacto del control GWT; el dispatch respondió HTTP 200 y la UI indicó que los cambios se guardaron.
+- **Fallo delimitado:** el endpoint de lectura posterior respondió HTTP 200 con `receiptNumber` y `receiptQuantity`, pero no devolvió `executed`, número/referencia de Bill ni relaciones. La captura posterior muestra Número vacío. El test se detuvo antes de cancelar; no hay evidencia de costo Bill activo, cancelación, reemisión ni persistencia de Bill tras reinicio.
+- **Investigación de fuente:** `PurchaseOrderBill.createBill` crea el documento en `NEWSESSION`, asigna tipo/proveedor/referencia y líneas, y la macro `defineDocLineRelation(order,bill)` genera la relación nativa `Purchase.in(Order,Bill)`. `BillInitial` configura serie `PDP`; `MetaNumerator.defineNumberType` genera número al cambiar el tipo cuando existe numerador. `BillReceiptCost` es productor nativo de costo por precio Bill × cantidad recibida × tipo de cambio / coeficiente SKU + costo de servicios adicional.
+- **Cambio diagnóstico:** la fixture identifica Bill por `Purchase.in(Order,Bill)` y exporta conteos independientes por vínculo y `vendorReference`, además de estado, número, tipo y numerador. La UI exige una única Bill para cada criterio. Se agregan regresiones estáticas; creación y guardado continúan siendo acciones UI. No se modifica MyCompany ni documentos/ledgers por SQL/API.
+- **Criterio siguiente:** repetir el runtime y obtener Bill única, número no vacío, referencia, vínculos OrderLine/ReceiptLine y costo medido. Después cancelar por UI y leer el estado; probar reemisión y persistencia sólo según el resultado. No limpiar `billLine(ReceiptLine)`, no editar Bill Ready ni empezar pagos hasta aceptar esta ruta.
+

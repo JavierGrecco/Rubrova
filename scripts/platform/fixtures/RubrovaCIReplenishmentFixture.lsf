@@ -630,8 +630,18 @@ rubrovaPrepareSupplierBillDeliveredReceiptApi () {
 } @@api;
 
 
-// Preparar precio/costo antes de cancelar. La cancelación se pulsa en la interfaz nativa.
+// Diagnosticar la factura por la relación documental nativa. vendorReference se conserva
+// como comprobación independiente, no como clave primaria de identidad.
 rubrovaCIBillLifecycleCancellationPrepared = DATA BOOLEAN ();
+
+rubrovaCIBillLifecycleBillByOrderCount() = OVERRIDE (GROUP SUM 1
+    IF Purchase.in(rubrovaCIBillLifecycleOrder(), Invoicing.Bill b)
+        AND Invoicing.active(b)), 0;
+
+rubrovaCIBillLifecycleBillByVendorReferenceCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.vendorReference(Invoicing.Bill b)
+        = Purchase.vendorReference(rubrovaCIBillLifecycleOrder())
+        AND Invoicing.active(b)), 0;
 
 rubrovaPrepareSupplierBillDeliveredCancellationApi () {
     // Purchase.createBill crea una Bill Ready en una sesión interactiva. En MyCompany
@@ -642,7 +652,7 @@ rubrovaPrepareSupplierBillDeliveredCancellationApi () {
         // Buscar por la referencia de proveedor copiada por Purchase.createBill.
         // La relación Order-Bill se verifica por separado para diagnosticarla explícitamente.
         rubrovaCIBillLifecycleOriginal() <- (GROUP MAX Invoicing.Bill b
-            IF Invoicing.vendorReference(b) = Purchase.vendorReference(rubrovaCIBillLifecycleOrder())
+            IF Purchase.in(rubrovaCIBillLifecycleOrder(), b)
                 AND Invoicing.active(b));
         IF rubrovaCIBillLifecycleOriginal() THEN
             rubrovaCIBillLifecycleOriginalLine() <- (GROUP MAX Invoicing.BillLine bl
@@ -665,7 +675,12 @@ rubrovaPrepareSupplierBillDeliveredCancellationApi () {
 
     EXPORT JSON FROM
         executed = rubrovaCIBillLifecycleCancellationPrepared(),
+        billByOrderCount = rubrovaCIBillLifecycleBillByOrderCount(),
+        billByVendorReferenceCount = rubrovaCIBillLifecycleBillByVendorReferenceCount(),
+        billActive = Invoicing.active(rubrovaCIBillLifecycleOriginal()),
         billNumber = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
+        billTypeName = Invoicing.nameType(rubrovaCIBillLifecycleOriginal()),
+        billTypeNumeratorName = Invoicing.nameNumerator(Invoicing.type(rubrovaCIBillLifecycleOriginal())),
         billVendorReference = Invoicing.vendorReference(rubrovaCIBillLifecycleOriginal()),
         billBelongsToOrder = Purchase.in(rubrovaCIBillLifecycleOrder(), rubrovaCIBillLifecycleOriginal()),
         billLineQuantity = rubrovaCIBillLifecycleBillLineQuantity(),

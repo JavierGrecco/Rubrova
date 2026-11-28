@@ -2064,9 +2064,24 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
     "La numeración y el precio deben provenir del ciclo nativo, nunca de escritura UI/API.");
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billVendorReference"\) != "rubrova-ci-bill-delivered"/);
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billBelongsToOrder"\) is not True/);
-  assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(b\) = Purchase[.]vendorReference\(rubrovaCIBillLifecycleOrder\(\)\)/);
+  assert.match(uiSmokeSource, /bill_prepare_payload.get\(field\)/);
+  assert.match(uiSmokeSource, /"billByOrderCount", "billByVendorReferenceCount"/);
+  assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(Invoicing[.]Bill b\)/);
   assert.match(nativeReplenishmentFixtureSource, /billVendorReference = Invoicing[.]vendorReference/);
   assert.match(nativeReplenishmentFixtureSource, /billBelongsToOrder = Purchase[.]in/);
+  const billPreparationApiSource = nativeReplenishmentFixtureSource.slice(
+    nativeReplenishmentFixtureSource.indexOf("rubrovaPrepareSupplierBillDeliveredCancellationApi () {"),
+    nativeReplenishmentFixtureSource.indexOf("rubrovaTestSupplierBillDeliveredCancellationApi () {")
+  );
+  assert.match(
+    billPreparationApiSource,
+    /GROUP MAX Invoicing[.]Bill b\s+IF Purchase[.]in\(rubrovaCIBillLifecycleOrder\(\), b\)\s+AND Invoicing[.]active\(b\)/s,
+    "La factura se identifica por el vínculo documental nativo, no por una referencia textual."
+  );
+  assert.match(billPreparationApiSource, /billByOrderCount = rubrovaCIBillLifecycleBillByOrderCount\(\)/);
+  assert.match(billPreparationApiSource, /billByVendorReferenceCount = rubrovaCIBillLifecycleBillByVendorReferenceCount\(\)/);
+  assert.match(billPreparationApiSource, /billTypeNumeratorName = Invoicing[.]nameNumerator\(Invoicing[.]type\(/);
+  assert.match(billPreparationApiSource, /Invoicing[.]vendorReference\(Invoicing[.]Bill b\)/);
   assert.match(nativeReplenishmentFixtureSource, /billLineReceiptLinked = Invoicing[.]billLine/);
   assert.match(uiSmokeSource, /bill_prepare_payload.get\(field\) is not True/);
   assert.match(uiSmokeSource, /"billLineOrderLineMatches", "billLineReceiptLinked"/);

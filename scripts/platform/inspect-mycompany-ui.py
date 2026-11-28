@@ -1497,6 +1497,13 @@ def verify_supplier_bill_delivered_cancellation(
                 "La preparación de costo de factura delivered no terminó: "
                 + str(bill_prepare_payload)
             )
+        for field in ("billByOrderCount", "billByVendorReferenceCount"):
+            actual = bill_prepare_payload.get(field)
+            if actual != 1:
+                raise RuntimeError(
+                    f"La factura delivered debe tener exactamente una coincidencia en {field}; "
+                    + json.dumps(bill_prepare_payload, ensure_ascii=False, sort_keys=True)
+                )
         bill_number = str(bill_prepare_payload.get("billNumber") or "").strip()
         if not bill_number:
             raise RuntimeError(
