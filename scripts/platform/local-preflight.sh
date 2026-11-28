@@ -87,6 +87,7 @@ run_platform() {
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module InvLedger
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module MasterDataP
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module PurchaseOrder
+  run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module PurchaseOrderBill
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Invoice
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Pos
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Partner

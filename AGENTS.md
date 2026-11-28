@@ -17,6 +17,20 @@ Estas reglas aplican a toda tarea sobre Rubrova. No dependas de la memoria de un
 
 Cuando una tarea mencione un módulo o archivo LSF concreto, usar el directorio por nombre exacto. El comando `module-integration-route.mjs` es la forma obligatoria de resolver cualquier módulo de los snapshots, incluidos los que no tienen ficha manual todavía. Revisar tanto `REQUIRE` (dependencia de código) como consumidores directos y relaciones de negocio (documentos/ledgers); no son equivalentes. Si la salida marca un módulo fuera de `RubrovaCustom`, no asumir que está cargado o habilitado. Cuando el módulo no tenga análisis suficiente, completar la ficha con `MODULE_INTEGRATION_PASSPORT_TEMPLATE.md` antes de aprobar el cambio.
 
+### Procedimiento obligatorio de integración y pruebas
+
+Antes de implementar o ampliar una capacidad que toque MyCompany/lsFusion, seguir este orden y dejar evidencia:
+
+1. **Identificar la capacidad nativa:** ejecutar `node scripts/platform/module-integration-route.mjs --module NombreExacto` para el `MODULE` real; revisar directorio, REQUIRE, consumidores y módulos relacionados.
+2. **Leer la investigación existente:** consultar el pasaporte, mapas de dominio, decisión reuse-first y documentación upstream fijada. No volver a relevar lo que ya está documentado; identificar sólo brechas.
+3. **Seguir la implementación real:** leer formularios, acciones, propiedades, restricciones, eventos, estados, permisos, sesiones, transacciones, macros y efectos en documentos/ledgers.
+4. **Diseñar las iteraciones antes de implementarlas:** completar en la ficha la matriz de diseño previo con estado inicial, precondiciones/rol, acción exacta, datos (cantidades/importes/unidades/moneda), documentos derivados, vínculos, efectos esperados, errores, cancelación y persistencia.
+5. **Elegir el mecanismo correcto y justificarlo:** acción nativa dentro de la instancia lsFusion; API sólo si la operación expone un contrato API real; UI cuando haya diálogo, SHOW/NEWSESSION o confirmación interactiva. No usar HTTP interno ni escrituras directas para saltar el ciclo nativo.
+6. **Implementar pruebas contra el diseño:** comparar esperado y observado, incluyendo estados, vínculos, cantidades/importes, ledgers, permisos, errores, reversión y reinicio. Un HTTP 200, una pantalla abierta o un build exitoso no aceptan el caso.
+7. **Actualizar el conocimiento compartido:** dossier/pasaporte, decisión, evidencia observada, limitaciones, pendientes y `docs/ENGINEERING_MASTER.md`; agregar regresiones automáticas para los contratos descubiertos.
+
+**Gate:** no empezar a programar la iteración hasta que estén escritos su resultado esperado y el motivo del mecanismo elegido. Si falta conocimiento, diseñar primero una prueba de discriminación y dejar la hipótesis abierta.
+
 ## Regla reuse-first obligatoria
 
 Antes de proponer, diseñar o implementar una función o integración:

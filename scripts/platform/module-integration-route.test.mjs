@@ -289,6 +289,14 @@ test("renderiza una ruta que separa primera lectura, dependencias y límites del
   assert.match(output, /no sustituye una ficha de integración aceptada/i);
 });
 
+test("el preflight consulta la ruta exacta de facturación de proveedor", () => {
+  const preflight = read("scripts/platform/local-preflight.sh");
+  assert.ok(
+    preflight.includes("--module PurchaseOrderBill"),
+    "El preflight debe resolver el módulo nativo PurchaseOrderBill, no sólo PurchaseOrder.",
+  );
+});
+
 test("el preflight platform consulta módulos críticos de fabricación y proyectos", () => {
   const preflight = read("scripts/platform/local-preflight.sh");
   for (const moduleName of [
@@ -383,8 +391,37 @@ test("la plantilla de ficha conserva los controles mínimos de integración y ac
     "Ledgers y efectos",
     "Matriz de pruebas y evidencia",
     "Decisión reuse-first",
+    "11.0 Diseño de iteraciones previo a implementar",
+    "Estado inicial, configuración y precondiciones",
+    "Acción exacta / punto de entrada",
+    "Mecanismo elegido y justificación",
+    "cantidades, importes, unidad, moneda, fecha",
+    "documentos derivados esperados",
+    "Relaciones/identidades que deben preservarse",
+    "Efectos esperados en ledgers",
+    "Persistencia y lectura tras reinicio",
+    "Resultado observado frente a esperado",
     "No inferir",
   ]) {
     assert.ok(template.toLowerCase().includes(marker.toLowerCase()), `La ficha no cubre: ${marker}`);
+  }
+});
+
+
+test("AGENTS y WORKFLOW exigen el procedimiento de siete pasos antes de integrar", () => {
+  const requiredSteps = [
+    "Identificar la capacidad nativa",
+    "Leer la investigación existente",
+    "Seguir la implementación real",
+    "Diseñar las iteraciones antes de implementarlas",
+    "Elegir el mecanismo",
+    "Implementar pruebas contra el diseño",
+    "Actualizar el conocimiento compartido",
+  ];
+  for (const path of ["AGENTS.md", "docs/WORKFLOW.md"]) {
+    const guide = read(path);
+    for (const step of requiredSteps) {
+      assert.ok(guide.includes(step), `${path} no exige el paso: ${step}`);
+    }
   }
 });

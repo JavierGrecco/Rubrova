@@ -29,18 +29,23 @@ Esta regla es deliberada y tiene prioridad para este proyecto sobre flujos conve
 
 Cuando el cambio afecta un módulo concreto, el gate debe identificar **el `MODULE` exacto**, la ficha/dossier de lectura y sus consumidores directos. Si el módulo no tiene ficha suficiente, usar `MODULE_INTEGRATION_PASSPORT_TEMPLATE.md` y dejar los vacíos como pendientes; no resumir el dossier del dominio como si fuera una ficha individual.
 
-## Puerta obligatoria de mapeo y reutilización
+## Procedimiento obligatorio de integración, diseño y aceptación
 
-Ninguna función, integración, migración o ampliación que afecte al POS/ERP puede empezar desde la hipótesis de que "no existe" una solución nativa. Antes de diseñarla, la persona responsable debe:
+Ninguna función, integración, migración o ampliación que afecte al POS/ERP puede empezar desde la hipótesis de que "no existe" una solución nativa. La puerta se completa **antes de implementar**, en este orden:
 
-1. Consultar `docs/platform-audit/README.md` y los mapas pertinentes de MyCompany 6.2 y lsFusion 6.2.
-2. Localizar módulos, archivos, dependencias `REQUIRE`, extensiones y consumidores/productores; incluir módulos fuera del cierre actual y regionales cuando corresponda.
-3. Leer la implementación y la documentación relacionada. Seguir formulario/navegación, acción, propiedades, eventos, restricciones, permisos, documento/líneas, estados, ledgers, reportes y APIs afectados.
-4. Distinguir capacidades de lenguaje/plataforma de funciones de negocio de MyCompany. No inferir que algo está cargado o habilitado por el mero hecho de existir en `vendor/` o en un mapa.
-5. Registrar la decisión: reutilizar nativo, extender nativo, adaptar por contrato/API, construir módulo Rubrova, parchear upstream o sumar dependencia externa. Justificar la elección y dejar evidencia.
-6. Al cerrar, actualizar dossier, índice si cambia la cobertura, Manual técnico, roadmap y pruebas en el mismo cambio. Si no hay información suficiente, dejar el punto explícitamente abierto.
+1. **Identificar la capacidad nativa.** Ejecutar `node scripts/platform/module-integration-route.mjs --module NombreExacto` usando el nombre declarado en `MODULE`; revisar el directorio, REQUIRE, consumidores directos/transitivos y relaciones de negocio. Considerar también módulos opcionales/regionales cuando sean pertinentes.
+2. **Leer la investigación existente.** Consultar la primera lectura del CLI, pasaportes, mapas de dominio, decisiones reuse-first, mapa de capacidades lsFusion y documentación upstream de los commits fijados. No repetir análisis ya cubiertos: registrar qué brecha concreta permanece.
+3. **Seguir la implementación real.** Leer la fuente 6.2 de formularios/navegación, acciones, clases/propiedades, restricciones, eventos, macros/META, permisos, sesiones, APPLY/CANCEL/NEWSESSION, APIs y efectos sobre documentos, líneas, estados, ledgers, reportes y servicios externos. Distinguir lo declarado de lo cargado y ejecutable.
+4. **Diseñar las iteraciones antes de implementarlas.** Completar en `MODULE_INTEGRATION_PASSPORT_TEMPLATE.md` la matriz previa para cada iteración: estado inicial y configuración; actor/rol y permisos; precondiciones; acción exacta; datos de prueba con cantidades, importes, unidades, moneda y fechas; documentos derivados; identidades y vínculos; efectos esperados de cada ledger; rechazos/errores; cancelación/reversión; y lectura tras reinicio. Los criterios esperados no se redactan después de observar el resultado.
+5. **Elegir el mecanismo correcto y justificarlo por operación.**
+   - **Dentro de lsFusion/MyCompany:** consumir clases, propiedades, acciones, eventos y hooks nativos en la misma composición/transacción; no usar HTTP entre módulos internos.
+   - **API:** sólo si la fuente expone una API real para esa operación y su esquema, autenticación, semántica de escritura/lectura e idempotencia son adecuados.
+   - **UI:** usar la pantalla/diálogo nativo cuando intervengan `SHOW`, `DIALOG`, `NEWSESSION`, sesiones interactivas o confirmación del operador; el test debe aplicar la sesión por los controles nativos.
+   - **Base de datos:** no escribir directamente sobre documentos o ledgers para simular una operación de negocio.
+6. **Implementar pruebas contra el diseño.** Para cada iteración comparar valores y relaciones esperados con lo observado; comprobar permisos, documentos/estados, ledgers, efectos, errores, cancelación, reemisión cuando corresponda y persistencia. HTTP 200, formulario abierto, fixture preparada o compilación no equivalen a aceptación.
+7. **Actualizar el conocimiento compartido.** Registrar fuente y decisión, esperado frente a observado, nivel de evidencia, run/SHA/entorno, limitaciones y pendientes en el pasaporte/dossier y `docs/ENGINEERING_MASTER.md`; actualizar el índice si cambia la cobertura y agregar pruebas automáticas que protejan las conclusiones.
 
-Un cambio sin impacto en las plataformas base puede declarar el gate "no aplica", con una razón breve. Un cambio que sí las afecta no puede marcar el gate como omitido. La plantilla de PR incluye los campos y la lista de verificación; los commits directos a `main` deben dejar el mismo registro en la documentación/commit.
+**Gate obligatorio:** no se implementa la iteración hasta que su matriz previa y la decisión del mecanismo estén registradas. Si hay incertidumbre, la iteración debe discriminarla sin alterar ledgers ni forzar un resultado favorable. Los cambios sin impacto en las plataformas base pueden declarar el gate "no aplica", con una razón concreta.
 
 ## Durante el trabajo
 

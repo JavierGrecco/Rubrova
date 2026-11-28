@@ -130,6 +130,19 @@ Registrar filtros, orden, selección múltiple, edición en grilla, atajos, comp
 
 ## 6. Contratos de integración y comunicación
 
+### 6.0 Selección del mecanismo por operación
+
+Registrar el mecanismo por cada paso de escritura/lectura. No elegirlo sólo porque sea más sencillo automatizarlo.
+
+| Operación | Mecanismo elegido | Evidencia de que existe y aplica | Por qué no corresponde otro mecanismo |
+|---|---|---|---|
+| Operación interna entre módulos de la misma instancia | Acción/propiedad/hook lsFusion nativo | REQUIRE, firma, evento, transacción y consumidor | No introducir HTTP, cola o segunda base |
+| Operación expuesta a integración | API nativa documentada | Anotación/endpoint, método, esquema, auth, permisos y semántica | No inventar endpoints ni convertir una pantalla en API |
+| Operación interactiva | Formulario/diálogo UI nativo | SHOW, DIALOG, NEWSESSION, controles y confirmación del usuario | No sustituir la sesión/confirmación por una petición independiente |
+| Lectura técnica excepcional | Consulta de sólo lectura aprobada | Propiedad/API de lectura o diagnóstico controlado | No escribir documentos ni ledgers directamente |
+
+Cuando una acción nativa abra otra sesión o un diálogo, documentar cuándo se aplica/guarda la sesión y cuándo es seguro consultar el resultado desde otra petición. Las pruebas UI deben usar el control nativo; las APIs sólo preparan/leen lo que su contrato permite.
+
 ### 6.1 Integración dentro de lsFusion/MyCompany
 
 - Módulos REQUIRE y extensiones permitidas:
@@ -228,6 +241,19 @@ No asumir que un botón oculto es autorización suficiente. Verificar en servido
 
 ## 11. Matriz de pruebas y evidencia
 
+### 11.0 Diseño de iteraciones previo a implementar (obligatorio)
+
+Completar esta matriz **antes de escribir código, fixtures o automatización**. Una fila representa una iteración discriminante; dividir el recorrido cuando cambien la sesión, transacción, documento, efecto contable o condición de recuperación.
+
+| ID | Estado inicial, configuración y precondiciones | Actor/rol y permisos | Acción exacta / punto de entrada | Mecanismo elegido y justificación (lsFusion / API / UI) | Datos de prueba (cantidades, importes, unidad, moneda, fecha) | Resultado/documentos derivados esperados | Relaciones/identidades que deben preservarse | Efectos esperados en ledgers e invariantes | Errores, rechazos, cancelación y reversión | Persistencia y lectura tras reinicio |
+|---|---|---|---|---|---|---|---|---|---|---|
+| I-01 | | | | | | | | | | |
+| I-02 | | | | | | | | | | |
+
+**Gate antes de implementar:** no iniciar una iteración hasta completar estado inicial, acción, mecanismo y resultados esperados. Si un campo no aplica, escribir **No aplica** y explicar por qué. Las cantidades, importes, unidad, moneda, precisión, NULL/0/vacío y fechas deben fijarse antes de ejecutar la prueba. Enumerar qué hipótesis distingue cada iteración y qué observación la refutaría.
+
+### 11.1 Resultado observado frente a esperado
+
 | Prueba | Nivel (estática / build / runtime / E2E) | Datos/escenario | Resultado esperado | Resultado observado | Evidencia/commit |
 |---|---|---|---|---|---|
 | Camino feliz | | | | | |
@@ -239,7 +265,7 @@ No asumir que un botón oculto es autorización suficiente. Verificar en servido
 | Conciliación | | | | | |
 | Recuperación | | | | | |
 
-Etiquetar cada afirmación como hecho de fuente, hecho de prueba, interpretación, hipótesis, decisión o pendiente. Registrar SHA, entorno, configuración, datos sintéticos/anónimos y resultado reproducible.
+Etiquetar cada afirmación como hecho de fuente, hecho de prueba, interpretación, hipótesis, decisión o pendiente. La columna 'Resultado esperado' debe provenir de la matriz 11.0 y no redactarse retrospectivamente. Registrar SHA, entorno, configuración, datos sintéticos/anónimos y resultado reproducible. No aceptar una iteración sólo por HTTP 200, por abrir un formulario o por compilar; contrastar documentos, vínculos, permisos y ledgers según el diseño.
 
 ## 12. Decisión reuse-first y plan de integración
 
