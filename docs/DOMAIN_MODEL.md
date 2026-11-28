@@ -14,7 +14,14 @@
 - Territory: zona comercial/logística.
 - Project: trabajo u objetivo acotado.
 - ServiceContract / SupplyAgreement: compromisos con cliente y reglas de cumplimiento.
+- SectorProfile: composición versionada de capacidades y políticas operativas (por ejemplo, kiosco, supermercado, rotisería o panadería).
+- SectorCapability: capacidad sectorial reutilizable (pesaje/PLU, producción por tandas, cocina, lotes alimentarios, etc.).
+- SectorProfileAssignment: activación de uno o varios perfiles sobre una organización o sucursal, con vigencia y versión de configuración.
 
+
+### Perfiles y capacidades sectoriales
+
+Un perfil sectorial configura qué capacidades y reglas usa una operación; no es una BusinessUnit, ProfitCenter, Branch, Warehouse ni SalesChannel. Una sucursal puede combinar varios perfiles y una misma unidad de negocio puede operar en más de una sucursal. El perfil no es propietario de catálogos, ventas, pagos, caja o ledgers: referencia los dominios compartidos. Cuando una operación depende de una política sectorial, conserva la versión aplicada para que los informes históricos no reinterpretan transacciones con la configuración actual.
 ## Personas y clientes
 
 - Party: identidad común de persona u organización.

@@ -94,6 +94,17 @@ Ver [Arquitectura](ARCHITECTURE.md), [Modelo de dominio](DOMAIN_MODEL.md), [Chec
 
 Una cuenta de cliente compartida puede relacionarse con distintas áreas, pero la propiedad del maestro permanece en el módulo de clientes. Los contratos, acuerdos de suministro, pedidos y servicios referencian el mismo CustomerAccount.
 
+## Composición sectorial sin duplicación
+
+El mapa normativo de capas, propietarios de datos, dependencias y composiciones por perfil se mantiene en [Arquitectura modular distribuida](DISTRIBUTED_MODULAR_ARCHITECTURE.md); la cobertura funcional se mantiene en [Mapa de capacidades](PRODUCT_CAPABILITY_MAP.md) y los flujos visibles por rubro en [Perfiles sectoriales](SECTOR_PROFILES.md). Este documento fija el criterio de integración: los perfiles seleccionan capacidades existentes y reglas, pero no se convierten en módulos propietarios de los ledgers.
+
+- **Retail/minimercado:** activa el núcleo compartido de catálogo, precios, venta, pagos, caja, inventario, compras y costos.
+- **Supermercado:** reutiliza ese mismo núcleo y agrega capacidades de pesaje/PLU, múltiples cajas, empaque, ubicaciones y controles de inventario.
+- **Rotisería y panadería:** comparten un único motor de producción (recetas/BOM, órdenes, tandas, consumo, rendimiento, merma y costo); cada perfil aporta sus políticas, recetas, programación, vida comercial y flujos específicos.
+- **Cafetería/restaurante:** agrega servicio, mesas, comandas y cocina sobre ventas, pagos, stock y producción compartidos.
+
+Un local puede combinar perfiles; esto no crea una sucursal o unidad económica adicional. Si varias áreas utilizan el mismo producto, proveedor, cliente, caja o existencia, mantienen la misma identidad y autoridad. Los informes cruzan perfiles mediante dimensiones explícitas y hechos transaccionales únicos, no sumando copias sectoriales.
+
 ## Contratos entre pedido, envío y tracking
 
 El adaptador de transporte no crea la venta ni es dueño del inventario comercial. Recibe una orden de despacho, reserva/crea el envío, devuelve una referencia/guía cuando existe y publica eventos normalizados. La guía se puede registrar después de la venta, pero todo cambio se correlaciona con el Shipment y queda auditado.
