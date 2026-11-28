@@ -365,6 +365,19 @@ La fuente upstream `BillCanceled.lsf` implementa la cancelación dentro de `NEWS
 
 **Siguiente aceptación:** repetir el smoke; exigir `canceled(Bill)=true` y `active(Bill)=false` observados por lectura independiente, Receipt Done/activa, stock sin cambio, y capturar vínculo/costo/cantidades. Después probar persistencia tras reinicio, reemisión en un escenario separado y costo diferencial ($1.000 orden vs $1.250 factura) sólo desde el formulario nativo si el campo es editable.
 
+
+### 13.3 Run #648 — el estado diagnóstico de cancelación no sobrevivió entre peticiones
+
+El [run #648](https://github.com/JavierGrecco/Rubrova/actions/runs/46200723855), SHA f76338e7bb8c639625f489e45e33f7f924e7421f, pasó prevalidación, validación sintáctica Windows, compilación y empaquetado completos. El runtime nativo macOS ARM64 inició, cargó 723 módulos y autenticó la UI.
+
+La recepción de prueba se preparó y quedó Done/activa: PO ZKP/000004, Receipt PIC/000001, cantidad 2, stock 10→12 y una recepción Ready distinta para la unidad pendiente. La UI creó la Bill PDP/000001; la lectura anterior a cancelación confirmó una coincidencia por orden y por referencia, qty=2, price=$1.000, vínculo a OrderLine/ReceiptLine y costo $2.000. La UI ejecutó Cancelar factura y el control desapareció.
+
+La lectura independiente posterior devolvió HTTP 200 en 26 consultas, pero el JSON omitió los campos Bill-specific y las banderas cancellationPreparedObserved/cancellationCaptureRunObserved (NULL); sólo conservó datos derivados de orden y recepción: billableDeliveredObserved=0, billedOrderQuantityObserved=0, Receipt activa/Done, stock 12 sin cambio y costo 2.000. El smoke falló porque no pudo confirmar canceled(Bill)=true. Esto **no permite aceptar la cancelación**, pero tampoco demuestra que el clic nativo no haya cambiado el estado.
+
+**Causa probable encontrada en la fixture:** rubrovaPrepareSupplierBillDeliveredCancellationApi asigna rubrovaCIBillLifecycleOriginal, OriginalLine y CancellationPrepared, y luego exporta esos valores, pero terminaba sin APPLY. El endpoint posterior se ejecuta como una petición independiente. Los valores diagnósticos podían estar disponibles durante la primera petición sin quedar confirmados para la siguiente. Se agrega APPLY seguido de comprobación de canceled() antes de exportar y una regresión estática. Este cambio sólo confirma referencias/estado de la fixture; no asigna, cancela ni modifica Bill, BillLine, Receipt, deuda, stock ni ledgers.
+
+**Siguiente resultado requerido:** repetir el smoke y confirmar que la lectura post-cancel recupera Bill, número, referencia y estados. Sólo entonces evaluar por separado vínculo de ReceiptLine, disponibilidad de reemisión, costo después de cancelar y persistencia tras reinicio. La asimetría de fuente de los apartados 3.2 y 5 sigue siendo una hipótesis pendiente de runtime.
+
 ### 13.2 Diferenciar el productor del costo sin escribir la factura por API
 
 La revisión estática del MyCompany 6.2 fijado identifica una vía nativa que no exige alterar datos directamente:
@@ -381,6 +394,76 @@ Esto permite preparar una fixture separada con pedido a $1.000 y cambiar el prec
 **Límite importante:** la fuente habilita esta ruta, pero todavía no demuestra que el widget esté habilitado en el usuario, composición y runtime de Rubrova. La prueba debe inspeccionar el control visible y editable en UI, modificarlo sólo allí y luego guardar; si no está disponible, debe abortar sin sustituir el precio por API. Este caso se mantiene separado de SB-02/SB-04 para no alterar la fixture de aceptación de cancelación y reemisión.
 
 **Fuentes fijadas:** `Doc.lsf` SHA `dbaca2bcca0ebe7ddecf018b817cefb533f99bea`; `Bill.lsf` SHA `7d32b338359c27a10cd65132063419c51e0dc2da`; `BillReady.lsf` SHA `d108be3f3bc8e095f5a20a4e92e4d5ad5c519460`; `MyCompany.lsf` SHA `b1b518bccdd0b7828b48d38a651d15c5370454ba`; `ReceiptCost.lsf` SHA `a529318beaecf70de32fa04ae66db7d931c9d542`; `PurchaseOrderReceiptCost.lsf` SHA `3293da26718d84a5666542d60d38845e7ececc5b`; `BillReceiptCost.lsf` SHA `256b6e2f0bee3463dab986328180d837382b0892`.
+
+
+## 13.3 Práctica de industria, controles y política de costo recomendada
+
+La revisión de ERP empresariales, documentación contable, auditoría pública, investigaciones y foros converge en una regla: **pedido, recepción física, factura, deuda, pago y valuación son hechos relacionados, pero separados**. La coincidencia no se fuerza cambiando uno de esos documentos para que los importes cierren.
+
+### Conciliación de tres vías y excepciones
+
+Microsoft Dynamics 365 documenta la conciliación de dos vías (precio de factura contra orden) y de tres vías (además, cantidad de factura contra recepciones seleccionadas). También separa la comparación de precio unitario de la comparación de totales, incluyendo cargos y descuentos. Sus tolerancias pueden definirse para la entidad legal, proveedor/grupo, artículo/grupo y combinaciones específicas. Véanse [Invoice matching overview](https://learn.microsoft.com/en-us/dynamics365/finance/accounts-payable/accounts-payable-invoice-matching), [Three-way matching policies](https://learn.microsoft.com/en-us/dynamics365/finance/accounts-payable/three-way-matching-policies) y [Set up matching validation](https://learn.microsoft.com/en-us/dynamics365/finance/accounts-payable/tasks/set-up-accounts-payable-invoice-matching-validation).
+
+Para Rubrova la conciliación debe ser por línea y separar, como mínimo:
+- artículo/variante, unidad y conversión de SKU;
+- cantidad facturada frente a cantidad recibida, activa y elegible;
+- precio unitario neto y total de línea frente a la orden;
+- descuento, flete, seguro, manipulación, impuestos recuperables/no recuperables y otros cargos;
+- moneda y tipo de cambio por fecha;
+- tolerancia aplicada, resultado y autorizador.
+
+Una diferencia dentro de tolerancia puede pasar según política. Una diferencia por encima de tolerancia debe quedar en espera, mostrar su causa y requerir aprobación o documento correctivo; no debe modificar silenciosamente la orden ni la recepción. La tolerancia debe poder configurarse y versionarse por entidad, proveedor, categoría/artículo y combinación pertinente, con límite monetario además del porcentaje.
+
+### Valuación cuando factura y orden tienen precios diferentes
+
+No existe una única respuesta válida para todas las empresas: la política de valuación elegida y la norma contable aplicable determinan el tratamiento. La industria documenta al menos tres comportamientos:
+
+1. **Costo provisional de recepción y diferencia pendiente.** La recepción entra al costo de la orden/estimado; un saldo transitorio GR/IR o Stock Received But Not Billed mantiene el monto no conciliado hasta la factura o su ajuste. ERPNext documenta que, si no se activa la revaluación por tasa de factura, el inventario conserva la tasa de recepción y la diferencia queda en SRBNB.
+2. **Costo real de adquisición actualizado por factura.** La factura ajusta la valuación de la recepción y se reprocesan los movimientos posteriores: el stock que queda se revaloriza y el costo de lo ya vendido/consumido se corrige en COGS o gasto. ERPNext lo demuestra con 10 unidades recibidas a 100, 6 vendidas y una factura posterior a 80: al revalorizar, el inventario restante pasa de 400 a 320 y el COGS histórico de 600 a 480. El reproceso debe terminar correctamente antes de aceptar el costo.
+3. **Costo estándar.** El inventario se mantiene al valor estándar definido; la diferencia entre precio de factura y estándar se registra en una cuenta de variación de precio (PPV), no cambiando el costo unitario estándar.
+
+Los costos de flete, seguro, importación, manipulación y demás desembolsos directamente atribuibles se asignan mediante un mecanismo de costo puesto/landed cost, con base explícita (cantidad, valor, peso, volumen u otra política), sin mezclarlos indiscriminadamente con el precio unitario de factura. Fuentes: [ERPNext — rate variance and reposting](https://docs.frappe.io/erpnext/why-does-a-purchase-receipt-or-invoice-post-cogs-or-rate-variance-entries), [ERPNext — landed cost voucher](https://docs.frappe.io/erpnext/user/manual/en/landed-cost-voucher), [SAP — posting order price quantity variances](https://help.sap.com/docs/sap_erp/98eed63ea3a544af84eb972dc68b0e84/6f70b6531de6b64ce10000000a174cb4.html).
+
+### Referencia contable argentina
+
+La RT 54 (NUA), según el texto adoptado por el Consejo Profesional de Ciencias Económicas de CABA con vigencia informada para ejercicios iniciados desde el 1/1/2025, establece en el párrafo 103 que el costo de adquisición incluye precio neto de descuentos, aranceles e impuestos no recuperables, y costos directos para llevar el activo a la ubicación/destino previsto. Los párrafos 291–292 contemplan para bienes de cambio adquiridos costo de adquisición, costo de reposición o costo de última compra, con consistencia para cada clase salvo razones justificadas. Los párrafos 301–304 conectan la política del costo de bienes vendidos con la base usada para medir inventarios. La aplicación concreta depende del marco y jurisdicción de cada entidad y debe validarse con su profesional contable. Fuente: [RT 54 — NUA, texto adoptado por CPCECABA](https://www.consejo.org.ar/storage/attachments/RT54%20FACPCE.pdf-c1tTKvkePC.pdf). Como referencia internacional complementaria, IAS 2 incluye precio de compra, aranceles, impuestos no recuperables y costos directamente atribuibles; para bienes intercambiables contempla FIFO o promedio ponderado: [IAS 2](https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2021/issued/part-a/ias-2-inventories.pdf).
+
+**Decisión recomendada para Rubrova:** no imponer “la factura siempre reemplaza el precio de orden” como regla universal. Modelar la política por entidad legal y clase de inventario; guardar costo provisional, costo conciliado, origen del costo, moneda/tipo de cambio, cargos directos y versión de política. Mantener snapshots de documentos y registrar ajustes de valuación como movimientos trazables. La decisión inicial más simple para el piloto debe ser acordada con el contador del negocio; el sistema debe poder representar después tanto costo real/FIFO o promedio como costo estándar y costo de reposición cuando la política contable lo requiera.
+
+### Cancelación, corrección y reemisión
+
+La práctica de ERP líderes es revertir el efecto financiero y la conciliación de la factura, no borrar historia ni alterar por defecto la recepción física:
+- Oracle Fusion indica que cancelar una factura pone en cero importes y cuotas, revierte distribuciones contables y revierte matches con calendarios/distribuciones de compra. También restringe la cancelación según pagos, bloqueos, prepagos y cierre de órdenes. La guía está en [Oracle Fusion Payables — cancel invoice](https://docs.oracle.com/en/cloud/saas/financials/24b/fappp/using-payables-invoice-to-pay.pdf).
+- Microsoft Dynamics 365 indica que, si una factura ya fue contabilizada y vinculada erróneamente, primero debe revertirse o emitirse una nota de crédito; recién después se corrige la recepción. Para una diferencia parcial propone nota de crédito por la diferencia, y para devolución física una orden de devolución: [Microsoft — Can't reduce a product receipt quantity below the invoiced quantity](https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/support/dynamics-365/supply-chain/procurement/cant-correct-product-receipt-quantity-below-invoiced.md).
+- SAP con verificación de factura basada en recepción requiere cancelar la factura o mantener la referencia documental al registrar una nueva recepción/devolución; permite configurar si una recepción puede revertirse con factura ya contabilizada: [SAP — Return delivery in GR-based invoice verification](https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/91b21005dded4984bcccf4a69ae1300c/eb63bd534f22b44ce10000000a174cb4.html).
+
+Por tanto, si sólo estaba mal el precio o el documento del proveedor, Rubrova debe cancelar/revertir o corregir mediante nota de crédito y nueva factura, liberando el match financiero anterior sin tocar el stock recibido. Si la mercadería realmente se devuelve o la recepción se registró mal, se crea además una devolución/reversión física independiente, con su propio movimiento de inventario. El documento cancelado permanece auditable y la nueva factura debe tener nueva identidad/numeración, referencia a la corrección anterior y una única asignación activa de cantidades. Nunca se debe duplicar el cobro/pago ni facturar dos veces la misma cantidad recibida.
+
+**Riesgo específico del MyCompany 6.2 que debe conservarse abierto:** la fuente PurchaseOrderBillReceipt descarta una ReceiptLine si billLine(ReceiptLine) ya tiene cualquier BillLine, sin comprobar si esa Bill sigue activa; PurchaseOrderBill.billed, por su parte, sí excluye Bills canceladas. La relación parece quedar como referencia histórica cuando se cancela. Esto podría impedir la reemisión delivered aunque el pedido vuelva a mostrar cantidad facturable. La solución no es borrar el vínculo histórico: primero probar el ciclo; si se confirma, implementar una liberación/estado de match cancelado estrecha y trazable o una corrección compatible con el modelo nativo.
+
+### Control interno y gestión de excepciones
+
+La investigación de la Independent Commission Against Corruption de New South Wales recomienda la conciliación de tres vías, independencia entre quien solicita/crea la orden, quien certifica recepción y quien procesa pago, y pruebas de estrés del circuito de rechazo y reenvío de facturas. Advierte que una factura rechazada debe regresar por el flujo correcto y volver a pasar por cuentas por pagar, no saltarse controles al reenviarse: [Safeguarding Public Money (2014)](https://www.icac.nsw.gov.au/ArticleDocuments/232/Safeguarding%20public%20money%2C%20The%20importance%20of%20controlling%20invoice%20payments.pdf.aspx).
+
+### Investigación y uso de IA
+
+- Westerski et al., *Explainable anomaly detection for procurement fraud identification — lessons from practical deployments* (2021), estudió cuatro años y aproximadamente 216.000 transacciones de una organización pública de Singapur, formalizó 48 indicadores y reportó 67,1% de precisión@20 para el conjunto completo de indicadores PACE 2.0. Los autores describen puntuaciones explicables para que un auditor investigue; no es una aprobación automática de compras o facturas. [Preprint del artículo](https://www.adamwesterski.com/files/publications/itor2021/explainable_procurement_itor2021_preprint.pdf).
+- *Automated invoice processing: Machine learning-based information extraction for long tail suppliers* (2023) observa que los proveedores frecuentes dominan los datos de entrenamiento y que ese sesgo cambia el rendimiento entre modelos. Para Rubrova implica evaluar OCR/extracción también con proveedores nuevos, diseños poco frecuentes, escaneos y documentos argentinos, y dejar valores extraídos como propuestas revisables: [Intelligent Systems with Applications, 20 (2023), 200285](https://www.sciencedirect.com/science/article/pii/S2667305323001102).
+- En el [foro de Frappe sobre diferencias de precio](https://discuss.frappe.io/t/price-difference-account/160116), usuarios aconsejan landed cost o la opción de recalcular con la tasa de factura; uno advierte que en ERPNext v15 el reproceso podía ejecutarse en cola y no se debe generalizar a v16 sin probar. En el [caso de discrepancia por moneda y cantidad recibida](https://discuss.frappe.io/t/incorrect-stock-valuation-due-to-mismatch-in-purchase-invoice-and-purchase-receipt/162727), la comunidad propone nota de débito/crédito por la cantidad no recibida. Son experiencias útiles para detectar casos límite, no autoridad normativa.
+
+**Aplicación a Rubrova:** IA puede extraer proveedor, número, fecha, moneda, líneas, unidades, cantidades, precios, descuentos y cargos; sugerir coincidencias contra pedido/recepción y destacar anomalías explicables (precio fuera de tolerancia, factura duplicada, recepción faltante, proveedor inusual, cambio de cuenta o UOM incongruente). Un responsable confirma, aprueba o devuelve. IA nunca confirma la Bill, modifica la recepción, calcula un ajuste definitivo de inventario ni registra pagos por su cuenta.
+
+### Pruebas de aceptación derivadas de la industria
+
+1. **Match normal:** PO, dos recepciones parciales y factura parcial; comprobar cantidades acumuladas, vínculos por línea, moneda y saldo abierto.
+2. **Diferencia tolerable/no tolerable:** precio y cargos por separado; dentro de tolerancia pasa según política; fuera queda en hold con razón y autorización auditada.
+3. **Variación de precio discriminante:** PO $1.000, factura $1.250, dos unidades, tipo de cambio 1 y costo adicional 0. Registrar el costo calculado por cada productor y compararlo con el resultado de ReceiptCost; nunca usar el caso de precios iguales como prueba de precedencia.
+4. **Unidades ya vendidas:** repetir con una unidad todavía en stock y otra consumida/vendida; verificar inventario restante, COGS/variación y reproceso/persistencia.
+5. **Cancelación sin devolución física:** cancelar/revertir la factura, conservar Receipt Done/activa y stock; el match de factura debe liberarse y la reemisión sólo debe consumir una vez las mismas cantidades recibidas.
+6. **Corrección parcial y devolución física:** nota de crédito por precio/cantidad facturada incorrecta; si hubo devolución real, registrar aparte la salida física y comprobar GR/IR o cuenta transitoria.
+7. **Reinicio y duplicados:** reiniciar servidor, reconsultar vínculos/ledgers, reintentar requests con igual idempotency key y comprobar que no aparecen dos Bills, dos pagos ni dos efectos de stock.
+
+
 
 ## 14. Lecturas relacionadas
 

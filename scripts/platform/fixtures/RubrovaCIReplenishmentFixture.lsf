@@ -673,6 +673,12 @@ rubrovaPrepareSupplierBillDeliveredCancellationApi () {
         }
     }
 
+    // Confirmar las referencias de diagnóstico para que otra petición independiente
+    // pueda leerlas después de la acción UI ejecutada en NEWSESSION. No modifica Bill,
+    // BillLine, Receipt, deuda, stock ni ningún ledger operativo.
+    APPLY;
+    IF canceled() THEN RETURN;
+
     EXPORT JSON FROM
         executed = rubrovaCIBillLifecycleCancellationPrepared(),
         billTypeCount = Invoicing.countBillType(),

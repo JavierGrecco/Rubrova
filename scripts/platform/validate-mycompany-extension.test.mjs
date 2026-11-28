@@ -2096,6 +2096,11 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(billPreparationApiSource, /defaultBillTypeNumeratorName = Invoicing[.]nameNumerator\(Invoicing[.]defaultBillType\(\)\)/);
   assert.match(billPreparationApiSource, /billByOrderCount = rubrovaCIBillLifecycleBillByOrderCount\(\)/);
   assert.match(billPreparationApiSource, /billByVendorReferenceCount = rubrovaCIBillLifecycleBillByVendorReferenceCount\(\)/);
+  assert.match(
+    billPreparationApiSource,
+    /rubrovaCIBillLifecycleCancellationPrepared\(\) <- TRUE;[\s\S]*?APPLY;\s*IF canceled\(\) THEN RETURN;/,
+    "La identidad de Bill y el estado diagnóstico deben confirmarse para que el endpoint posterior, en otra petición, pueda leerlos."
+  );
   assert.match(billPreparationApiSource, /billTypeNumeratorName = Invoicing[.]nameNumerator\(Invoicing[.]type\(/);
   assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(Invoicing[.]Bill b\)/);
   assert.match(nativeReplenishmentFixtureSource, /billLineReceiptLinked = Invoicing[.]billLine/);

@@ -47,9 +47,9 @@ Rubrova es un producto propio bajo dirección de producto y responsabilidad expl
 >
 > **Corrección del diagnóstico:** el [run #647](https://github.com/JavierGrecco/Rubrova/actions/runs/46199159915), SHA `8414d8760990785027c6dfa19eb7d93076c7d01f`, pasó prevalidación, Windows y build, pero el runtime no inició porque una sonda usaba `FALSE` en una expresión lsFusion que requiere `NULL` para ausencia. La corrección está en `f76338e7bb8c639625f489e45e33f7f924e7421f`: usa `NULL` y protege la semántica con una regresión estática.
 >
-> **Revalidación en curso:** el [run #648](https://github.com/JavierGrecco/Rubrova/actions/runs/46200723855), sobre ese SHA, pasó prevalidación y validación sintáctica Windows. Al corte, la compilación de lsFusion/MyCompany 6.2 seguía en ejecución; todavía no hay resultado de build final ni smoke nativo. No se declara aceptada la cancelación.
+> **Revalidación #648:** el [run #648](https://github.com/JavierGrecco/Rubrova/actions/runs/46200723855), sobre ese SHA, pasó prevalidación, Windows, compilación y empaquetado; el servidor nativo macOS ARM64 inició y autenticó UI. La Bill PDP/000001 se creó y se confirmó con sus vínculos a pedido/recepción. Tras pulsar Cancelar, 26 lecturas independientes no recuperaron las referencias y banderas de Bill de la fixture, por lo que el smoke no pudo confirmar canceled(Bill)=true. No se acepta cancelación ni reemisión. La revisión identificó que el endpoint preparatorio no ejecutaba APPLY para confirmar las referencias diagnósticas entre peticiones; se corrige en la fixture y se repetirá el runtime.
 >
-> **Documentación:** el validador documental [#124](https://github.com/JavierGrecco/Rubrova/actions/runs/46200723856) pasó sobre el estado documental previo a esta actualización. La próxima validación debe cubrir también estos cambios.
+> **Documentación:** el validador documental [#125](https://github.com/JavierGrecco/Rubrova/actions/runs/46201240932) pasó para la actualización de arquitectura sectorial. La siguiente ejecución debe validar también este diagnóstico y la investigación incorporada al pasaporte.
 >
 > **Ramas y PR:** el propietario eliminó `work/pos-refund-cumulative-method-guard` mediante `git push origin --delete ...`. La verificación remota devuelve sólo `main` y cero PR abiertos. La protección de `main` todavía debe configurarse.
 >
@@ -193,7 +193,7 @@ La [postura de seguridad](docs/SECURITY_POSTURE.md) separa expresamente controle
 | Área | Estado actual |
 |---|---|
 | Fuentes y compilación propia lsFusion/MyCompany | Compilación completa aprobada en CI |
-| Runtime nativo macOS ARM64 | Smoke base POS aprobado en #600; #645 confirmó creación, numeración y vínculos de Supplier Bill, pero no cancelación. #647 detectó el uso inválido de `FALSE`; la sonda se corrigió a `NULL` en `f76338e`. #648 está revalidando esa revisión: prevalidación y Windows pasaron, la compilación sigue en curso. El ciclo Bill aún no está aceptado |
+| Runtime nativo macOS ARM64 | Smoke base POS aprobado en #600. #648 compiló, inició servidor/UI y confirmó creación y vínculos de Bill, pero falló la lectura independiente post-cancelación porque no recuperó el estado de diagnóstico. Se detectó falta de APPLY en la fixture preparatoria; corrección y repetición pendientes. El ciclo Bill aún no está aceptado |
 | POS básico | Venta sintética en efectivo, factura/pago, stock y cierre conciliados |
 | Exportación de reposición | API autenticada y exportación probadas contra fixtures sintéticas; conciliación con una base comercial real pendiente |
 | Planificador de reposición | Motor y adaptadores con suites aprobadas; no genera órdenes de compra |
