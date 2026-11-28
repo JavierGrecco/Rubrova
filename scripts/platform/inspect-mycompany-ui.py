@@ -1306,6 +1306,7 @@ def verify_supplier_bill_delivered_cancellation(
             timeout=45_000,
         )
         print(f"UI_SUPPLIER_BILL_DELIVERED_PREPARE_HTTP={prepare_response.status}")
+        print("UI_SUPPLIER_BILL_DELIVERED_PREPARE_RAW=" + prepare_response.text()[:4000])
         if prepare_response.status != 200:
             raise RuntimeError(
                 "La preparación de la recepción para factura delivered respondió "

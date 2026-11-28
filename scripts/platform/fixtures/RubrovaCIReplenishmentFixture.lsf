@@ -553,6 +553,9 @@ rubrovaCIBillLifecycleBillCanceledAfterCancel = DATA BOOLEAN ();
 rubrovaCIBillLifecycleBillLineLinkedAfterCancel = DATA BOOLEAN ();
 rubrovaCIBillLifecycleReceiptDoneAfterCancel = DATA BOOLEAN ();
 rubrovaCIBillLifecycleOrderPendingAfterCancel = DATA NUMERIC[16,3] ();
+rubrovaCIBillLifecycleLineDoneAfterAssignment = DATA NUMERIC[16,3] ();
+rubrovaCIBillLifecycleLineDoneAfterValidate = DATA NUMERIC[16,3] ();
+rubrovaCIBillLifecycleReceiptDoneAfterValidate = DATA BOOLEAN ();
 
 // Preparación sin interfaz: completar la recepción con las acciones nativas de Inventory.
 // La creación de Bill queda reservada a la acción UI Purchase.createBill, porque abre un formulario.
@@ -569,9 +572,18 @@ rubrovaPrepareSupplierBillDeliveredReceiptApi () {
         Inventory.done(rubrovaCIBillLifecycleReceiptLine()) <- 2;
         APPLY;
         IF canceled() THEN RETURN;
+        rubrovaCIBillLifecycleLineDoneAfterAssignment() <-
+            Inventory.done(rubrovaCIBillLifecycleReceiptLine());
+        APPLY;
+        IF canceled() THEN RETURN;
+
         Inventory.validate(rubrovaCIBillLifecycleReceipt());
         APPLY;
         IF canceled() THEN RETURN;
+        rubrovaCIBillLifecycleLineDoneAfterValidate() <-
+            Inventory.done(rubrovaCIBillLifecycleReceiptLine());
+        rubrovaCIBillLifecycleReceiptDoneAfterValidate() <-
+            Inventory.done(rubrovaCIBillLifecycleReceipt());
 
         rubrovaCIBillLifecycleReceivedStock() <- (OVERRIDE
             Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0);
@@ -586,6 +598,9 @@ rubrovaPrepareSupplierBillDeliveredReceiptApi () {
         orderNumber = Purchase.number(rubrovaCIBillLifecycleOrder()),
         receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceipt()),
         receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLine()),
+        lineDoneAfterAssignment = rubrovaCIBillLifecycleLineDoneAfterAssignment(),
+        lineDoneAfterValidate = rubrovaCIBillLifecycleLineDoneAfterValidate(),
+        receiptDoneAfterValidate = rubrovaCIBillLifecycleReceiptDoneAfterValidate(),
         deliveredBillableBefore = rubrovaCIBillLifecycleDeliveredBefore(),
         stockBeforeReceipt = rubrovaCIBillLifecycleBaseStock(),
         stockAfterReceipt = rubrovaCIBillLifecycleReceivedStock(),

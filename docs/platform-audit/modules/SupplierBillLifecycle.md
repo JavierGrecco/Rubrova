@@ -307,14 +307,16 @@ Pendiente de runtime:
 
 ## 13. Estado y próximos pasos
 
-**Estado actual:** fuente de 37 módulos relevada y relaciones/fórmulas documentadas. La asimetría potencial al cancelar una factura delivered (§3.2) tiene una fixture CI; el run #617 compiló/empaquetó la plataforma completa, pero el smoke nativo abortó durante la carga de datos por superar el límite `vendorReference varchar(30)`. Se corrigió la referencia y se agregó un guard de longitud en `main` (REP-062); todavía no se ha medido la secuencia Bill delivered/cancel en runtime. No existe aún una aceptación E2E completa de pedido→factura→recepción→costo→deuda→pago→saldo de cuenta. #613 acepta sólo Receipt/stock/put-away/costo, no factura, deuda ni pago.
+**Estado actual:** la fuente de 37 módulos y sus relaciones/fórmulas están documentadas. La asimetría potencial por enlace persistente al cancelar una factura delivered (§3.2) tiene una fixture CI, pero aún no hay aceptación funcional del ciclo Bill. El run [#623](https://github.com/JavierGrecco/Rubrova/actions/runs/46165889909), SHA `4e8bb3edee4f10ee8051d4f299ace9be9e87bf8f`, compiló y empaquetó correctamente lsFusion/MyCompany 6.2; el servidor nativo también inició y la UI respondió HTTP 200. El smoke se detuvo antes de crear Bill: el endpoint de preparación respondió HTTP 200 y confirmó `executed=true` y el `orderReference` esperado, pero devolvió `receiptQuantity=null` donde el inspector exige 2. La prueba #623 sí ejecutó y aceptó los escenarios previos de recepción Ready/Done, cancelación y persistencia; no midió `BillLine`, cancelación de factura, coste de factura ni reemisión. Se conserva como hecho no resuelto si la cantidad de línea se perdió en la transición `validate()` o si la lectura/exportación se está haciendo sobre una referencia distinta. No es evidencia de un defecto de MyCompany ni de la relación Bill/Receipt.
+
+**Diagnóstico agregado para la siguiente ejecución:** el fixture guarda el valor de `done(ReceiptLine)` inmediatamente después de asignarlo y después de ejecutar `Inventory.validate(Receipt)`, además de guardar el estado Done del encabezado. El inspector imprime el cuerpo JSON completo del endpoint antes de validar. Esto permite distinguir pérdida de cantidad, lectura nula o serialización sin sortear ninguna regla del runtime.
 
 Siguiente bloque de evidencia:
-1. Reejecutar CI sobre la referencia corregida y obtener el diagnóstico medido de Bill delivered/cancel; repetir lectura persistida después del reinicio.
-2. Según el resultado, corregir con un parche estrecho sólo si se confirma el defecto, preservando el historial documental.
-3. Después de resolver ese bloque, implementar una prueba UI para `BillPayment.registerPayment` con pagos parciales y totales, tipo de cuenta permitido y fondos suficientes. Medir Ready/Done/Cancel, imputación de deuda y balance sin duplicar movimientos.
-4. Probar la coincidencia automática por substring de referencia por separado; no mezclarla con la aceptación explícita de BillPayment.
-5. Conciliar después del reinicio OrderLine, BillLine, ReceiptLine, Debt, Payment y saldo de cuenta.
+1. Ejecutar la nueva sonda con snapshots y revisar el cuerpo JSON pre-validación. La cantidad debe ser 2, la Receipt debe quedar Done, el stock debe aumentar de 10 a 12 y `toBillShipped` debe reflejar 2 antes de navegar a la UI.
+2. Sólo cuando esas invariantes pasen, abrir el pedido y ejecutar `Purchase.createBill` desde Playwright; medir la línea, el coste, cancelar la factura y comprobar vínculo, saldo facturable, estado/stock/costo de Receipt y reemisión.
+3. Repetir lecturas después del reinicio sin volver a ejecutar operaciones.
+4. Después de aceptar ese ciclo, implementar la prueba UI de `BillPayment.registerPayment` con pagos parciales y totales, cuentas compatibles y fondos suficientes; medir Ready/Done/Cancel, deuda y saldo sin doble movimiento.
+5. Probar la coincidencia por substring de referencia aparte y conciliar OrderLine, BillLine, ReceiptLine, Debt, Payment y saldo de cuenta.
 
 
 ### Actualización de ejecución UI — 28 de noviembre de 2026
@@ -324,6 +326,10 @@ El workflow [#619](https://github.com/JavierGrecco/Rubrova/actions/runs/46162134
 La prueba queda separada en tres fases: (1) endpoint de preparación que sólo ejecuta las acciones nativas de recepción y conserva sus mediciones; (2) Playwright abre `Compras`, espera a que aparezca el submenú `Órdenes de compra`, lo abre, identifica el pedido sintético por `vendorReference` y pulsa el botón nativo `Crear factura`; (3) un endpoint distinto captura costo/enlaces y ejecuta únicamente la cancelación nativa de Bill. Después del reinicio, la sonda sólo lee las mediciones guardadas y no repite la creación ni la cancelación.
 
 **Estado a las revisiones #620/#621:** #620 quedó bloqueado antes del build por el recuento del glosario, al agregar `Create_Bill` en lugar de reutilizar `Create_bill`; REP-065 corrigió la clave y el lock. En #621 el glosario pasó, pero el test del ciclo Receipt/Bill falló por un `ReferenceError` de alcance: una aserción del bundle usó `entries`, variable local del test de glosario. REP-066 mueve la comprobación al bundle compartido. La ejecución UI y su lectura persistida siguen pendientes. No modificar upstream ni los ledgers antes de obtener esa evidencia.
+
+### Actualización de ejecución UI — 28 de noviembre de 2026, run #623
+
+El build/packaging completo pasó y el runtime nativo llegó a `Logics instance has successfully started`; Tomcat sirvió el login y `/main` con HTTP 200. La ejecución falló en la aserción previa a UI porque `rubrovaPrepareSupplierBillDeliveredReceiptApi` devolvió HTTP 200 con `executed=true` y el pedido sintético correcto, pero `receiptQuantity` llegó como `null` (esperado 2). La respuesta no se imprimía antes de la aserción, por lo que #623 no permite separar una lectura `done(ReceiptLine)` nula de un problema de exportación. REP-067 agrega snapshots antes/después de `Inventory.validate()` y conserva el JSON bruto en log. La recepción nativa Ready/Done y las pruebas anteriores pasaron; la ruta de creación/cancelación de Bill no llegó a ejecutarse. No modificar upstream ni declarar el riesgo REP-059 confirmado.
 
 ## 14. Lecturas relacionadas
 
