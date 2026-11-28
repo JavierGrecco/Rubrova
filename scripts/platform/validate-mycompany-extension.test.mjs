@@ -2066,6 +2066,7 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billBelongsToOrder"\) is not True/);
   assert.match(uiSmokeSource, /bill_prepare_payload.get\(field\)/);
   assert.match(uiSmokeSource, /"billByOrderCount", "billByVendorReferenceCount"/);
+  assert.match(uiSmokeSource, /if actual != 1:/);
   assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(Invoicing[.]Bill b\)/);
   assert.match(nativeReplenishmentFixtureSource, /billVendorReference = Invoicing[.]vendorReference/);
   assert.match(nativeReplenishmentFixtureSource, /billBelongsToOrder = Purchase[.]in/);
@@ -2081,7 +2082,7 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(billPreparationApiSource, /billByOrderCount = rubrovaCIBillLifecycleBillByOrderCount\(\)/);
   assert.match(billPreparationApiSource, /billByVendorReferenceCount = rubrovaCIBillLifecycleBillByVendorReferenceCount\(\)/);
   assert.match(billPreparationApiSource, /billTypeNumeratorName = Invoicing[.]nameNumerator\(Invoicing[.]type\(/);
-  assert.match(billPreparationApiSource, /Invoicing[.]vendorReference\(Invoicing[.]Bill b\)/);
+  assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(Invoicing[.]Bill b\)/);
   assert.match(nativeReplenishmentFixtureSource, /billLineReceiptLinked = Invoicing[.]billLine/);
   assert.match(uiSmokeSource, /bill_prepare_payload.get\(field\) is not True/);
   assert.match(uiSmokeSource, /"billLineOrderLineMatches", "billLineReceiptLinked"/);
