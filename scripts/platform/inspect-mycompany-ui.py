@@ -1214,10 +1214,7 @@ def verify_purchase_receipt_done_cancellation(context: Any, url: str) -> None:
 
 def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
     """Create the delivered Bill through MyCompany's real interactive order action."""
-    if not click_exact_link(page, "Compras"):
-        raise RuntimeError("No se pudo abrir el grupo de navegación Compras.")
-
-    if not click_exact_link(page, "Órdenes de compra"):
+    if not click_exact_link(page, "Compras", submenu_label="Órdenes de compra"):
         print(
             "UI_SUPPLIER_BILL_PURCHASE_NAVIGATION="
             + json.dumps(navigator_diagnostics(page), ensure_ascii=False)

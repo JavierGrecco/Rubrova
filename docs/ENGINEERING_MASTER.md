@@ -4055,5 +4055,14 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Workflow observado:** #619, SHA `41406291`, prevalidación, sintaxis Windows, compilación completa, empaquetado, arranque de servidor, autenticación UI y pruebas de recepción Ready/Done aprobaron. El paso de factura delivered falló con `UnsupportedOperationException: createFormInstance is not supported`.
 - **Causa raíz:** la acción upstream `PurchaseOrderBill.createBill` crea Bill/BillLine y finaliza con `SHOW bill OBJECTS b = nb DOCKED`. Invocarla desde un endpoint `@@api` carece de contexto interactivo para construir el formulario. No es una falla de inicialización MyCompany ni evidencia de bug funcional.
 - **Corrección de diseño:** separar la preparación del recibo (API de acciones nativas de Inventory), la creación de factura (Playwright navega `Compras → Órdenes de compra`, abre el pedido por `vendorReference` y pulsa `PROPERTY(createBill(o))`) y la captura/cancelación financiera (API sin formularios interactivos). El endpoint de lectura persiste los mismos valores y no vuelve a ejecutar acciones tras reinicio.
-- **Integridad:** no insertar BillLine/ReceiptLine ni editar ledgers manualmente; no copiar la implementación upstream de `createBill`; no parchear MyCompany para ocultar una limitación de contexto. El botón mantiene su semántica nativa y se traduce mediante `Create_Bill=Crear factura`.
+- **Integridad:** no insertar BillLine/ReceiptLine ni editar ledgers manualmente; no copiar la implementación upstream de `createBill`; no parchear MyCompany para ocultar una limitación de contexto. El botón mantiene su semántica nativa y se traduce mediante `Create_bill=Crear factura`.
 - **Estado:** refactorización preparada en `main`; todavía no hay aceptación runtime de cancelación Bill delivered. Sólo se acepta cuando build, smoke UI ARM64, lecturas antes/después de reinicio y conciliación de stock/costo/enlace pasan.
+
+
+### 2026-11-28 — REP-065 — Reutilizar la clave upstream Create_bill y estabilizar navegación
+
+- **Workflow:** #620, SHA `0fd0819`. La validación documental pasó; la prevalidación compartida se detuvo en el test del glosario: `localeEntries` medía 182 frente a 181 en el lock.
+- **Causa:** MyCompany 6.2 ya contiene la clave `Create_bill` (no `Create_Bill`). La traducción española fue agregada con distinta capitalización y se contó temporalmente como clave propia, sin actualizar el inventario de cobertura.
+- **Corrección:** reutilizar `Create_bill=Crear factura`, recalcular el lock (`localeEntries=182`, `upstreamKeysPresent=123`, `upstreamValuesChanged=122`, `upstreamKeysMissing=1436`) y proteger el valor en el test.
+- **Robustez UI:** el clic en Compras ahora espera la visibilidad del submenú Órdenes de compra en la misma operación, evitando una búsqueda inmediata antes de que el navegador termine de actualizarse.
+- **Estado:** corrección estática lista; no hay todavía build/smoke de la nueva ruta UI. La siguiente validación debe volver a pasar preflight, build, aceptación UI macOS ARM64 y persistencia.

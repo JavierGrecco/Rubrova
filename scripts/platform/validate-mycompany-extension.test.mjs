@@ -2032,11 +2032,11 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.doesNotMatch(nativeReplenishmentFixtureSource, /Purchase[.]createBill\(rubrovaCIBillLifecycleOrder\(\)\)/,
     "Purchase.createBill abre un formulario y debe ejecutarse desde la sesión UI, nunca por @@api.");
   assert.match(uiSmokeSource, /def open_supplier_bill_order_and_create_delivered_bill\(/);
-  assert.match(uiSmokeSource, /click_exact_link\(page, "Órdenes de compra"\)/);
+  assert.match(uiSmokeSource, /click_exact_link\(page, "Compras", submenu_label="Órdenes de compra"\)/);
   assert.match(uiSmokeSource, /PROPERTY\(createBill\(o\)\)/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Crear factura"\)/);
   assert.match(uiSmokeSource, /rubrovaPrepareSupplierBillDeliveredReceiptApi/);
-  assert.match(bundle, /^Create_Bill=Crear factura$/m);
+  assert.equal(entries.get("Create_bill"), "Crear factura");
   assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]cancel\(rubrovaCIBillLifecycleOriginal\(\)\)/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleReceiptCostAfterCancel/);
   assert.match(uiSmokeSource, /def verify_supplier_bill_delivered_cancellation\(/);
