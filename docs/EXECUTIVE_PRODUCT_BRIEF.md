@@ -1,7 +1,7 @@
 # Brief ejecutivo de producto — Rubrova
 
-**Revisión:** 26 de noviembre de 2026  
-**Etapa:** piloto integrado POS + ERP; no es una versión productiva.
+**Revisión:** 28 de noviembre de 2026  
+**Etapa:** cierre de validación transaccional y preparación del primer producto Retail; todavía no es una versión productiva.
 
 ## 1. Qué es Rubrova
 
@@ -38,6 +38,19 @@ El diseño contempla distintos perfiles sobre un núcleo compartido:
 | Administración y dirección | Caja, compras, costos, rentabilidad, riesgos y rendimiento por área/canal |
 
 Estos son segmentos previstos por el diseño; todavía no representan instalaciones ni clientes comerciales validados.
+
+## 3.1 Prioridad de entrada al mercado
+
+La primera entrada comercial se enfoca en **kioscos, almacenes y minimercados** con una sucursal, una caja y un depósito. Son el primer contexto para validar que una venta cotidiana quede conciliada con el cobro, la caja, el comprobante y el inventario, y que el administrador pueda abastecerse y controlar resultados sin operar un ERP complejo.
+
+El orden de expansión previsto es:
+1. Retail básico para kiosco/almacén/minimercado.
+2. Piloto real con una operación y catálogo representativos; consolidación de caja, stock, compras y soporte.
+3. Informes y sugerencias de reposición sobre los datos verificados que el negocio genere desde la primera venta.
+4. Rotisería como primer perfil de producción alimentaria; luego panadería sobre el mismo motor común.
+5. Multisucursal, supermercados, mayorista, ecommerce, marketplaces, WhatsApp, distribución y otros canales.
+
+Es una secuencia de enfoque, no una reducción de la visión de Rubrova. La arquitectura conserva las dimensiones futuras desde el inicio, pero no se intentan implementar ni lanzar todos los perfiles en paralelo. Los segmentos indicados son objetivos; no representan clientes ni instalaciones ya validados.
 
 ## 4. Propuesta de valor prevista
 
@@ -112,15 +125,18 @@ Hasta cerrar estas brechas, Rubrova se considera un proyecto de ingeniería en e
 
 ## 9. Próximos hitos
 
-1. Aceptar la exportación nativa autenticada en macOS ARM64 y Linux.
-2. Conciliar una exportación real con los ledgers de MyCompany en una base local aislada.
-3. Probar el primer arranque en un MacBook Air de usuario y documentar el recorrido local.
-4. Completar devoluciones, reintegros, arqueo y medios de pago del POS.
-5. Demostrar backup, restauración, actualización y rollback.
-6. Ampliar la base de datos histórica y recién entonces contrastar modelos de demanda con datos reales.
+1. Cerrar la aceptación runtime de venta, pago, caja, devolución/reintegro e inventario, más el ciclo factura de proveedor → costo → cancelación → reemisión → reinicio.
+2. Cerrar inventario/abastecimiento y los costos con documentos y ledgers nativos.
+3. Probar instalación local, continuidad ante cortes de Internet, backup/restauración en otro equipo, actualización y rollback; validar fiscalidad y medios externos antes de producción.
+4. Definir y aceptar el MVP de una sucursal/caja/depósito para kiosco, almacén y minimercado.
+5. Ejecutar un piloto comercial controlado y mejorar usabilidad, catálogo, caja, compras y soporte a partir de incidencias reales.
+6. Construir informes iniciales y sugerencias de reposición sobre los hechos históricos capturados desde la primera venta.
+7. Extender el núcleo aceptado a rotisería y luego panadería; después ampliar sucursales y canales.
 
 ## 10. Mensaje de posicionamiento
 
-**Rubrova busca ser el sistema operativo del negocio: una experiencia de venta sencilla respaldada por gestión, control y análisis de punta a punta.**
+**Una venta sencilla para quien atiende, una gestión completa para quien administra y una única información confiable para tomar decisiones.**
+
+Rubrova Retail comienza por el comercio minorista de proximidad y crece hacia producción alimentaria y operaciones más complejas sin duplicar las autoridades de ventas, pagos, stock ni auditoría.
 
 El mensaje público debe hablar de la dirección del producto y de la evidencia disponible. No debe prometer todavía operación offline comercial, integración fiscal, pagos reales, precisión predictiva ni disponibilidad productiva que aún no se hayan homologado.
