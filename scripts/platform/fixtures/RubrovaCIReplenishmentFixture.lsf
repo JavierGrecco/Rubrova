@@ -687,7 +687,7 @@ rubrovaPrepareSupplierBillDeliveredCancellationApi () {
         billTypeName = Invoicing.nameType(rubrovaCIBillLifecycleOriginal()),
         billTypeNumeratorName = Invoicing.nameNumerator(Invoicing.type(rubrovaCIBillLifecycleOriginal())),
         billVendorReference = Invoicing.vendorReference(rubrovaCIBillLifecycleOriginal()),
-        billBelongsToOrder = Purchase.in(rubrovaCIBillLifecycleOrder(), rubrovaCIBillLifecycleOriginal()),
+        billBelongsToOrder = Purchase.in(rubrovaCIBillLifecycleOrder(), rubrovaCIBillLifecycleOriginal()) > 0,
         billLineQuantity = rubrovaCIBillLifecycleBillLineQuantity(),
         billLinePrice = rubrovaCIBillLifecycleBillLinePrice(),
         billLineOrderLineMatches = Purchase.orderLine(rubrovaCIBillLifecycleOriginalLine())
