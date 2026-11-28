@@ -2026,7 +2026,14 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /verify_purchase_receipt_done_cancellation\(context, url\)/);
   assert.match(nativeSmokeSource, /UI_REPLENISHMENT_RECEIPT_DONE_CANCELLATION_VERIFIED=true/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaPrepareSupplierBillDeliveredReceiptApi/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaPrepareSupplierBillDeliveredCancellationApi/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleCancellationPrepared = DATA BOOLEAN/);
+  assert.doesNotMatch(nativeReplenishmentFixtureSource, /Invoicing[.]cancel\(rubrovaCIBillLifecycleOriginal\(\)\)/,
+    "La cancelación de Bill debe ejecutarse por el control UI nativo.");
+  assert.match(uiSmokeSource, /click_exact_action\(page, "Cancelar factura"\)/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_CANCEL_ACTION_CLICKED=true/);
+  assert.match(uiSmokeSource, /rubrovaPrepareSupplierBillDeliveredCancellationApi/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleLineDoneAfterAssignment/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleLineDoneAfterValidate/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIBillLifecycleReceiptOriginal = DATA Inventory[.]Receipt/);

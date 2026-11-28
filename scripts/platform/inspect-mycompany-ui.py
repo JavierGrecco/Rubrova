@@ -679,6 +679,7 @@ ACTION_CONTAINER_BY_LABEL = {
     # The upstream POS action is stable even when its caption falls back to English.
     "Nueva venta": "PROPERTY(newReceipt(s))",
     "Crear factura": "PROPERTY(createBill(o))",
+    "Cancelar factura": "PROPERTY(cancel(b))",
 }
 
 ACTION_LABEL_ALIASES = {
@@ -686,6 +687,7 @@ ACTION_LABEL_ALIASES = {
     # Se aceptan sólo estas variantes exactas de la acción nativa en español/inglés.
     "Nueva venta": ("Nueva venta", "Nueva venta (shift F12)", "New receipt (shift F12)"),
     "Crear factura": ("Crear factura", "Create Bill"),
+    "Cancelar factura": ("Cancelar", "Cancelar factura", "Cancel"),
 }
 
 
@@ -1364,11 +1366,67 @@ def verify_supplier_bill_delivered_cancellation(
         print("UI_SUPPLIER_BILL_DELIVERED_RECEIPT_PREPARED=true")
         open_supplier_bill_order_and_create_delivered_bill(page)
 
+    if not persisted_only:
+        prepare_bill_response = context.request.get(
+            endpoint + "rubrovaPrepareSupplierBillDeliveredCancellationApi",
+            timeout=45_000,
+        )
+        print(f"UI_SUPPLIER_BILL_DELIVERED_COST_PREPARE_HTTP={prepare_bill_response.status}")
+        print("UI_SUPPLIER_BILL_DELIVERED_COST_PREPARE_RAW=" + prepare_bill_response.text()[:4000])
+        if prepare_bill_response.status != 200:
+            raise RuntimeError(
+                "La preparación de costo de factura delivered respondió "
+                f"HTTP {prepare_bill_response.status}: {prepare_bill_response.text()[:1600]}"
+            )
+        try:
+            bill_prepare_payload = prepare_bill_response.json()
+        except ValueError as error:
+            raise RuntimeError(
+                "La preparación de costo de factura delivered no devolvió JSON válido."
+            ) from error
+        if isinstance(bill_prepare_payload, list):
+            bill_prepare_payload = bill_prepare_payload[0] if len(bill_prepare_payload) == 1 else {}
+        if not isinstance(bill_prepare_payload, dict) or bill_prepare_payload.get("executed") is not True:
+            raise RuntimeError(
+                "La preparación de costo de factura delivered no terminó: "
+                + str(bill_prepare_payload)
+            )
+        for field, expected in {
+            "billLineQuantity": 2.0,
+            "billLinePrice": 1250.0,
+            "receiptQuantity": 2.0,
+        }.items():
+            actual = bill_prepare_payload.get(field)
+            if isinstance(actual, bool) or not isinstance(actual, (int, float)) or abs(float(actual) - expected) > 0.001:
+                raise RuntimeError(
+                    f"Preparación de factura delivered incorrecta en {field}: "
+                    f"esperado {expected}, recibido {actual!r}"
+                )
+        print(
+            "UI_SUPPLIER_BILL_DELIVERED_COST_PREPARE_DIAGNOSTICS="
+            + json.dumps(bill_prepare_payload, ensure_ascii=False, sort_keys=True)
+        )
+        bill_cancel_action = page.locator('button[lsfusion-container="PROPERTY(cancel(b))"]')
+        if bill_cancel_action.count() != 1 or not bill_cancel_action.is_visible() or not bill_cancel_action.is_enabled():
+            raise RuntimeError("La acción nativa Cancelar de Bill no está única, visible y habilitada.")
+        if not click_exact_action(page, "Cancelar factura"):
+            raise RuntimeError("No se pudo ejecutar la acción UI nativa Cancelar factura.")
+        print("UI_SUPPLIER_BILL_DELIVERED_CANCEL_ACTION_CLICKED=true")
+        try:
+            bill_cancel_action.wait_for(state="hidden", timeout=25_000)
+        except PlaywrightTimeoutError as error:
+            visible_snapshot(page, "UI_SUPPLIER_BILL_CANCEL_ACTION_STILL_VISIBLE")
+            raise RuntimeError(
+                "La acción Cancelar se pulsó, pero la factura no dejó el estado activo."
+            ) from error
+        print("UI_SUPPLIER_BILL_DELIVERED_CANCEL_ACTION_HIDDEN=true")
+
     response = context.request.get(
         endpoint + "rubrovaTestSupplierBillDeliveredCancellationApi",
         timeout=45_000,
     )
     print(f"UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_HTTP={response.status}")
+    print("UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_RAW=" + response.text()[:5000])
     if response.status != 200:
         raise RuntimeError(
             "La sonda de factura delivered respondió "
@@ -1377,7 +1435,10 @@ def verify_supplier_bill_delivered_cancellation(
     try:
         payload = response.json()
     except ValueError as error:
-        raise RuntimeError("La sonda de factura delivered no devolvió JSON válido.") from error
+        raise RuntimeError(
+            "La lectura posterior a cancelar Bill delivered no devolvió JSON válido."
+            f" Cuerpo={response.text()[:1200]!r}"
+        ) from error
     if isinstance(payload, list):
         payload = payload[0] if len(payload) == 1 else {}
     if not isinstance(payload, dict) or payload.get("executed") is not True:

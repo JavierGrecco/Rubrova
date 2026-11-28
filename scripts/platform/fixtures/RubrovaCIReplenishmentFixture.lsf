@@ -630,15 +630,17 @@ rubrovaPrepareSupplierBillDeliveredReceiptApi () {
 } @@api;
 
 
-// Captura y cancelación financiera después de que el operador/Playwright creó Bill desde el pedido.
-// No ejecuta Purchase.createBill: esa acción termina en SHOW bill y sólo funciona en una sesión UI.
-rubrovaTestSupplierBillDeliveredCancellationApi () {
-    IF NOT rubrovaCIBillLifecycleRun() THEN {
+// Preparar precio/costo antes de cancelar. La cancelación se pulsa en la interfaz nativa.
+rubrovaCIBillLifecycleCancellationPrepared = DATA BOOLEAN ();
+
+rubrovaPrepareSupplierBillDeliveredCancellationApi () {
+    IF NOT rubrovaCIBillLifecycleCancellationPrepared() THEN {
         IF NOT rubrovaCIBillLifecyclePrepared()
             OR NOT rubrovaCIBillLifecycleReceiptOriginal()
             OR NOT rubrovaCIBillLifecycleReceiptLineOriginal() THEN RETURN;
         rubrovaCIBillLifecycleOriginal() <- (GROUP MAX Invoicing.Bill b
-            IF Purchase.in(rubrovaCIBillLifecycleOrder(), b) > 0);
+            IF Purchase.in(rubrovaCIBillLifecycleOrder(), b)
+                AND Invoicing.active(b));
         IF NOT rubrovaCIBillLifecycleOriginal() THEN RETURN;
         rubrovaCIBillLifecycleOriginalLine() <- (GROUP MAX Invoicing.BillLine bl
             IF Invoicing.bill(bl) = rubrovaCIBillLifecycleOriginal());
@@ -652,12 +654,30 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
         rubrovaCIBillLifecycleBillLinePrice() <- Invoicing.price(rubrovaCIBillLifecycleOriginalLine());
         rubrovaCIBillLifecycleReceiptCostAfterBill() <- (OVERRIDE
             Inventory.costAmount(rubrovaCIBillLifecycleReceiptOriginal()), 0);
-
-        // La cancelación es sólo financiera: no cancelar manualmente la Receipt ni tocar ledgers.
-        Invoicing.cancel(rubrovaCIBillLifecycleOriginal());
+        rubrovaCIBillLifecycleCancellationPrepared() <- TRUE;
         APPLY;
         IF canceled() THEN RETURN;
+    }
 
+    EXPORT JSON FROM
+        executed = rubrovaCIBillLifecycleCancellationPrepared(),
+        billNumber = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
+        billLineQuantity = rubrovaCIBillLifecycleBillLineQuantity(),
+        billLinePrice = rubrovaCIBillLifecycleBillLinePrice(),
+        billCostAfterInvoice = rubrovaCIBillLifecycleReceiptCostAfterBill(),
+        receiptNumber = Inventory.number(rubrovaCIBillLifecycleReceiptOriginal()),
+        receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal());
+} @@api;
+
+
+// Captura de sólo lectura posterior al clic UI en PROPERTY(cancel(b)).
+rubrovaTestSupplierBillDeliveredCancellationApi () {
+    IF NOT rubrovaCIBillLifecycleRun()
+        AND rubrovaCIBillLifecycleCancellationPrepared()
+        AND rubrovaCIBillLifecycleOriginal()
+        AND Invoicing.canceled(rubrovaCIBillLifecycleOriginal()) THEN {
+
+        // La cancelación financiera no debe borrar ni alterar el hecho físico recibido.
         rubrovaCIBillLifecycleBillableAfterCancel() <- (OVERRIDE
             Purchase.toBillShipped(rubrovaCIBillLifecycleOrder()), 0);
         rubrovaCIBillLifecycleBilledAfterCancel() <- (OVERRIDE
