@@ -1,6 +1,6 @@
 # Arquitectura modular distribuida
 
-**Revisión:** 20 de noviembre de 2026  
+**Revisión:** 28 de noviembre de 2026  
 **Estado:** decisión de arquitectura objetivo y reglas obligatorias para la evaluación. No implica que los servicios estén implementados ni desplegados.
 
 ## 1. Decisión de arquitectura
@@ -103,6 +103,92 @@ Los límites se definen por reglas y propiedad del dato, no por la cantidad de t
 | Plataforma y operaciones | Gateway, configuración, mensajería, backups, telemetría y despliegues |
 
 El primer corte de implementación debe comenzar por identidad/organización, catálogo/precios, ventas/checkout, inventario y pagos/caja. Los restantes servicios se habilitan según el flujo completo que se esté construyendo.
+
+## 3.1 Composición del producto: módulos compartidos y perfiles
+
+Rubrova no se organiza como una aplicación distinta por rubro. Se compone de **dominios funcionales con propiedad explícita del dato** y de **perfiles sectoriales que seleccionan y configuran esos dominios**. Un módulo representa una responsabilidad y sus invariantes; no equivale a una pantalla, una sucursal, un canal ni una unidad de negocio.
+
+La composición tiene cinco capas lógicas:
+
+| Capa | Responsabilidad | Regla |
+|---|---|---|
+| Fundaciones | Identidad, organización, entidades legales, sucursales, dispositivos, permisos, configuración, auditoría y soporte común | Proveen contexto y controles; no absorben las reglas de todos los dominios |
+| Dominios operativos compartidos | Catálogo, socios, unidades, precios, ventas, pagos, caja, inventario, compras, costos, fiscalidad, fulfillment y finanzas | Cada dominio es autoridad de sus propios hechos y expone capacidades reutilizables |
+| Capacidades sectoriales | Producción alimentaria, servicio gastronómico, mayorista y otras capacidades especializadas | Extienden procesos con sus propias reglas y consumen los dominios compartidos |
+| Perfiles de producto | Kiosco/minimercado, supermercado, rotisería, panadería, cafetería y combinaciones | Activan capacidades, políticas, formularios y recorridos; no crean copias de dominios ni ledgers |
+| Capacidades transversales y adaptadores | Documentos, notificaciones, workflows, telemetría, sincronización, ARCA, adquirentes, periféricos, marketplaces y transportistas | Conectan o dan soporte mediante contratos; no se convierten en una segunda autoridad operativa |
+
+Estas capas son **límites lógicos**, no una orden de desplegar cada módulo como microservicio. En la primera etapa, la composición nativa de MyCompany/lsFusion puede seguir operando como una única aplicación integrada. La separación de procesos, bases o despliegues sólo se adopta cuando exista una necesidad demostrable y se superen las puertas de aislamiento, contrato, recuperación y operación independiente.
+
+### Propiedad lógica de los hechos compartidos
+
+La matriz fija el propietario funcional previsto. La asignación concreta a clases, propiedades, acciones, documentos y ledgers nativos debe seguir validándose en los dossiers de MyCompany 6.2 y en la sección 7 de este manual; esta tabla no sustituye ese mapeo.
+
+| Hecho o capacidad | Propietario funcional | Consumidores habituales |
+|---|---|---|
+| Organización, entidad legal, sucursal, depósito, caja, dispositivo, usuario y permisos | Organización e identidad | Todos los módulos y perfiles |
+| Producto, variante, SKU, barcode, PLU, presentación y atributos | Catálogo / datos maestros | POS, compras, inventario, producción, logística y analítica |
+| Unidad, conversión y empaque | Unidades y presentaciones | Catálogo, ventas, compras, inventario y producción |
+| Lista, vigencia, precio aplicado, descuento y promoción | Precios y reglas comerciales | Ventas, canales, POS y analítica |
+| Cliente, proveedor y contactos | Socios / CRM según la relación | Ventas, compras, servicio, logística y cuentas |
+| Pedido, carrito confirmado, venta y líneas | Ventas; POS/checkout es una interfaz de interacción | Caja, pagos, inventario, fiscalidad, fulfillment y reportes |
+| Intento, resultado, aplicación, devolución y liquidación de pago | Pagos | POS, ventas, tesorería y conciliación |
+| Turno, fondo, ingreso/egreso de efectivo y arqueo | Caja | Todos los canales que cobren en una caja |
+| Existencia física, reserva, disponibilidad, movimiento, conteo y lote | Inventario / WMS | Retail, supermercado, producción, compras, fulfillment y analítica |
+| Orden de compra, recepción, factura de proveedor y relación documental | Compras / abastecimiento | Inventario, costos, cuentas por pagar y reportes |
+| Capa de valuación, costo planificado y costo real de movimiento | Costos / valuación | Compras, inventario, ventas, producción y rentabilidad |
+| Receta/BOM, orden de producción, tanda, consumo, rendimiento y merma | Producción | Rotisería, panadería y otros perfiles elaboradores |
+| Documento fiscal y autorización | Fiscalidad | Ventas, compras, devoluciones y contabilidad |
+| Preparación, despacho, envío y tracking | Fulfillment / logística | Venta minorista, ecommerce, mayorista y delivery |
+| Métrica, informe, pronóstico y recomendación | Inteligencia / analítica, en modo lectura | Administración y perfiles habilitados |
+
+**Una interfaz POS no es dueña de la venta, del pago ni del stock.** Coordina la experiencia y solicita operaciones a los dominios responsables. Un perfil de supermercado tampoco crea otro catálogo o inventario: agrega reglas de pesaje, PLU, empaque, múltiples cajas, promociones, ubicaciones y controles de escala sobre los mismos dominios.
+
+### Composición prevista por perfil
+
+| Perfil | Dominios compartidos | Capacidad o reglas especializadas |
+|---|---|---|
+| Retail básico — kiosco, almacén y minimercado | Catálogo, unidades, precios, ventas/POS, pagos, caja, inventario, compras, costos, fiscalidad y reportes operativos | Búsqueda rápida, barcode, artículos frecuentes, fiado cuando se habilite y reposición simple |
+| Supermercado / autoservicio | Los mismos dominios Retail | PLU y pesables, balanzas, empaque/fraccionamiento, varias cajas, sectores, precios masivos, promociones, lotes, vencimientos y conteos cíclicos |
+| Rotisería | Los mismos dominios Retail más Producción y trazabilidad alimentaria | Recetas, porciones, tandas, consumos reales, rendimientos, alimentos terminados, mermas, vencimientos y pedidos preparados |
+| Panadería / pastelería | Los mismos dominios Retail y el mismo motor de Producción alimentaria | Masas, procesos, hornadas, planificación, rendimientos, venta por peso/unidad, encargos y desperdicio |
+| Cafetería / restaurante | Catálogo, ventas, pagos, caja, inventario, compras, producción y clientes | Mesas, comandas, modificadores, cocina/barra, división de cuenta, propinas y reservas cuando se incorpore |
+
+Rotisería y panadería no deben convertirse en dos motores de fabricación. El módulo de Producción mantiene recetas/BOM versionadas, órdenes, tandas, consumos, rendimientos, subproductos y costos; cada perfil configura sus rutas, controles, calendarios, tipos de producto y reglas de vida útil. La implementación alimentaria debe extender los lotes y ledgers nativos, no duplicarlos.
+
+### Dependencias permitidas y límites
+
+1. Un perfil puede activar, configurar y combinar módulos; no puede escribir directamente en ledgers que pertenecen a Ventas, Pagos/Caja, Inventario, Costos o Fiscalidad.
+2. Un flujo de aplicación puede coordinar varios dominios mediante comandos/casos de uso y contratos explícitos. No puede saltarse las reglas del propietario ni modificar sus tablas privadas.
+3. Los dominios colaboran mediante contratos y eventos versionados. No se permiten dependencias circulares ni que una extensión sectorial sea requisito de un dominio general.
+4. Las fundaciones proveen identidad, contexto y políticas comunes; no se convierten en un módulo gigante con lógica comercial de todos los rubros.
+5. Una regla se comparte cuando representa el mismo concepto y las mismas invariantes. Cuando cambia el proceso, se agrega una política o extensión del dominio correspondiente, no una bifurcación permanente del núcleo.
+6. Los perfiles se activan/desactivan sin borrar datos históricos. Las migraciones deben ser aditivas y conservar compatibilidad con operaciones ya registradas.
+7. Las vistas consolidadas y los modelos analíticos son proyecciones de lectura. No crean ventas, pagos, movimientos físicos, costos ni autorizaciones paralelas.
+
+Para evitar abstracciones prematuras, una capacidad no se vuelve genérica sólo porque dos pantallas se parezcan. Debe existir una identidad o invariante compartida, un dueño claro y al menos dos consumidores reales o una necesidad transversal no negociable. Las diferencias que todavía no tengan evidencia permanecen como políticas explícitas y acotadas.
+
+## 3.2 Datos de origen, reportes e inteligencia
+
+La captura comienza cuando se registra el hecho operativo, no cuando se construya el tablero. Las ventas, líneas, pagos, precios/costos aplicados, descuentos, impuestos, proveedor, unidades, sucursal, canal, caja, operador, lotes, reservas, faltantes, devoluciones y movimientos deben conservar sus referencias de origen y sus valores efectivos al momento de la operación.
+
+La secuencia analítica será:
+
+`Hecho del dominio → evento/snapshot conciliable → almacenamiento de lectura → definición versionada de métrica → informe → pronóstico/recomendación`
+
+- El dominio transaccional conserva la autoridad y la historia.
+- Los modelos de lectura se pueden reconstruir y deben conciliar sus totales con los documentos/ledgers de origen.
+- Una métrica registra definición, período, filtros, cobertura, unidades, versión y linaje hasta los hechos que la componen.
+- Los pronósticos se comparan con resultados reales mediante backtesting; los faltantes observados se distinguen de la demanda cero.
+- La IA puede ayudar a explicar, explorar o priorizar hallazgos, pero no modifica ledgers ni genera compras, pagos, precios o ajustes automáticamente. Toda acción posterior requiere reglas, permisos, confirmación y auditoría.
+
+Ver [Captura de datos y base analítica](DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md), [Inteligencia de negocio](BUSINESS_INTELLIGENCE.md) y [Demanda y rentabilidad](DEMAND_AND_MARGIN_INTELLIGENCE.md).
+
+## 3.3 Secuencia de construcción sin duplicación
+
+El primer producto será una composición de Retail básico sobre los módulos compartidos que ya existan en MyCompany 6.2. El cierre transaccional y sus pruebas siguen teniendo prioridad: esta decisión de arquitectura no habilita saltar las pruebas de Supplier Bill, costos, ventas, caja, devoluciones, inventario, persistencia o recuperación.
+
+Después de aceptar el circuito comercial, se completa el MVP Retail y se valida en un piloto. Los informes operativos se construyen sobre los hechos capturados desde el primer día. Rotisería será la primera extensión sectorial de Producción; panadería reutilizará el mismo motor después de aceptar el flujo anterior. Supermercado, multisucursal y nuevos canales se habilitan cuando sus capacidades específicas tengan pruebas y un caso de uso real.
 
 ## 4. Comunicación entre servicios
 

@@ -1,6 +1,6 @@
 # Mapa integral de capacidades del producto
 
-**Revisión:** 20 de noviembre de 2026  
+**Revisión:** 28 de noviembre de 2026  
 **Estado:** alcance funcional consolidado; no implica que las capacidades estén implementadas.
 
 ## Qué estamos construyendo
@@ -40,17 +40,22 @@ No queremos una colección de aplicaciones inconexas ni un ERP rígido que oblig
 
 Kioscos y almacenes; supermercados y autoservicios; panaderías y pastelerías; rotiserías y comidas preparadas; restaurantes, cafeterías y gastronomía; comercios especializados y venta mayorista.
 
-Un negocio puede combinar perfiles. Los perfiles agregan flujos, campos y pantallas; no duplican catálogo, ventas, pagos, caja, stock ni auditoría.
+Un negocio puede combinar perfiles. Los perfiles agregan flujos, campos, políticas, formularios y pantallas; no duplican catálogo, ventas, pagos, caja, stock ni auditoría.
+
+Un **perfil sectorial es una composición de capacidades**, no una unidad de negocio ni un módulo propietario de datos. Una misma organización puede activar supermercado y rotisería en un establecimiento, o panadería y cafetería en otro. La unidad de negocio determina responsabilidad económica; la sucursal determina el lugar; el canal indica cómo se captó/atendió la operación; el perfil determina qué capacidades y reglas operativas se habilitan. No se deben modelar como si fueran el mismo concepto.
+
+La matriz de propiedad, los módulos compartidos, las dependencias permitidas y la composición de cada perfil están definidos en [Arquitectura modular distribuida](DISTRIBUTED_MODULAR_ARCHITECTURE.md).
 
 ## Capas de alcance
 
-**Núcleo transversal:** organización, identidad, catálogo, unidades, precios, checkout/venta, pagos, caja, inventario, auditoría, fiscalidad e integración.
+- **Fundaciones:** identidad, organización, entidades legales, sucursales, dispositivos, permisos, configuración y auditoría. Proveen contexto y controles comunes, sin absorber toda la lógica comercial.
+- **Dominios operativos compartidos:** catálogo y socios, unidades, precios, ventas, pagos, caja, inventario, compras, costos, fiscalidad, fulfillment y finanzas. Cada uno conserva un propietario funcional y sus invariantes.
+- **Capacidades sectoriales:** producción alimentaria, trazabilidad, servicio gastronómico, mayorista y otras extensiones con procesos especializados.
+- **Perfiles de producto:** Retail básico, supermercado, rotisería, panadería, cafetería y combinaciones. Seleccionan capacidades y políticas; no mantienen ledgers paralelos.
+- **Capacidades transversales y adaptadores:** documentos, workflows, notificaciones, observabilidad, sincronización, ARCA, adquirentes, periféricos, marketplaces y transportistas, conectados por contratos.
+- **Inteligencia y analítica:** modelos de lectura, métricas, informes y pronósticos que se concilian contra los hechos de origen y no escriben en los dominios transaccionales.
 
-**Módulos de expansión:** CRM/fidelización, compras avanzadas, WMS, producción, logística, personal, contabilidad, automatización y analítica avanzada.
-
-**Servicios externos:** ARCA, adquirentes/terminales, Mercado Pago, Mercado Libre, mensajería, transportistas y fuentes económicas/climáticas.
-
-Que algo sea posterior en el roadmap no significa que se haya perdido del diseño. La implementación se secuencia para conservar integridad y evitar construir todas las áreas a la vez.
+Que algo sea posterior en el roadmap no significa que se haya perdido del diseño. La implementación se secuencia para conservar integridad y evitar construir todas las áreas a la vez. No se crean microservicios por cada módulo lógico: la separación de procesos, bases y despliegues exige una necesidad probada y una puerta de aceptación propia.
 
 ## Criterios de coherencia
 
@@ -67,7 +72,7 @@ Que algo sea posterior en el roadmap no significa que se haya perdido del diseñ
 
 [Visión](PRODUCT_VISION.md) · [Alcance funcional](FUNCTIONAL_SCOPE.md) · [Modelo de dominio](DOMAIN_MODEL.md) · [POS](POS_REQUIREMENTS.md) · [Perfiles](SECTOR_PROFILES.md) · [Elaboración y trazabilidad alimentaria](FOOD_PRODUCTION_AND_TRACEABILITY.md) · [Canales](CHANNELS_AND_INTEGRATIONS.md) · [Inteligencia](BUSINESS_INTELLIGENCE.md) · [Implementación de demanda, rentabilidad y marcas](DEMAND_AND_MARGIN_INTELLIGENCE.md) · [Seguridad](SECURITY_AND_AUDIT.md) · [Arquitectura](ARCHITECTURE.md) · [Roadmap técnico](ENGINEERING_MASTER.md#roadmap-técnico-único-y-definición-de-terminado).
 
-Este mapa es la referencia de cobertura: una investigación o comparación de POS no debe reducir el proyecto a una caja registradora.
+Este mapa es la referencia de cobertura: una investigación o comparación de POS no debe reducir el proyecto a una caja registradora. La implementación debe seguir la matriz de propiedad y las reglas de dependencia de [la arquitectura modular](DISTRIBUTED_MODULAR_ARCHITECTURE.md).
 
 
 ## Unidades de negocio y operaciones empresariales

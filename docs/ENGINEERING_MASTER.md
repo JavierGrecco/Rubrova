@@ -287,6 +287,28 @@ Antes de construir un módulo, clase, ledger o API:
 
 No crear ledgers paralelos de stock, caja, cuentas por cobrar/pagar, facturación, devoluciones ni costos.
 
+### 3.4 Decisión de composición: dominios compartidos y perfiles sectoriales
+
+**Decisión vigente:** Rubrova se construye con dominios funcionales compartidos y perfiles sectoriales compuestos. Retail, Supermercado, Rotisería y Panadería no son ERP separados: usan los mismos propietarios de catálogo, socios, unidades, precios, ventas, pagos, caja, inventario, compras, costos, fiscalidad y analítica. Producción alimentaria es una capacidad especializada reutilizable por Rotisería y Panadería; cada perfil aporta sus procesos, reglas y experiencia, no una copia del motor.
+
+La regla operativa es distinguir:
+- **Fundaciones:** identidad, organización, permisos, configuración, auditoría y contexto de sucursal/caja/dispositivo.
+- **Dominios compartidos:** cada uno posee sus hechos y estados. POS coordina la interacción; no es propietario de ventas, pagos ni stock.
+- **Capacidades sectoriales:** producción, trazabilidad alimentaria y servicio gastronómico se activan cuando el perfil las necesita.
+- **Perfiles:** combinan capacidades y políticas. No son equivalentes a BusinessUnit, Branch ni SalesChannel.
+- **Analítica e inteligencia:** consumen hechos y proyecciones conciliables; nunca se convierten en una segunda autoridad transaccional.
+- **Adaptadores:** aíslan ARCA, adquirentes, hardware, canales y transportistas detrás de contratos reemplazables.
+
+La dirección, matriz de propiedad, reglas de dependencia y composición por perfil se mantienen en [Arquitectura modular distribuida](DISTRIBUTED_MODULAR_ARCHITECTURE.md) y se resumen en el [Mapa de capacidades](PRODUCT_CAPABILITY_MAP.md). Es una decisión lógica; no obliga a dividir MyCompany/lsFusion en microservicios. La composición nativa integrada sigue siendo válida mientras conserve autoridad única, contratos soportados, integridad y recuperación.
+
+**Reglas de diseño obligatorias:**
+1. Un hecho y su ledger tienen un único propietario; los demás módulos consultan o solicitan cambios al dueño mediante capacidades nativas y contratos.
+2. Un perfil puede activar políticas, formularios y flujos, pero nunca escribir directamente en el ledger de otro dominio.
+3. La reutilización exige el mismo concepto y las mismas invariantes. No se crea una abstracción genérica sólo porque dos pantallas sean parecidas.
+4. Las fundaciones no se convierten en un módulo gigante; los dominios especializados conservan sus reglas.
+5. Los informes, modelos y componentes de IA son de lectura frente a ventas, pagos, caja, inventario, costos y fiscalidad. Las recomendaciones requieren explicación, permiso y confirmación.
+6. La captura histórica y las dimensiones de organización, entidad legal, unidad de negocio, sucursal, depósito, caja, usuario, dispositivo y canal se contemplan desde el primer flujo, aunque el MVP opere en una sola sucursal/caja/depósito.
+
 ---
 
 ## 4. Cómo interactúan los módulos y cómo se extienden
@@ -579,7 +601,7 @@ Validar instalación limpia, actualización, backup y restauración completa en 
 La aceptación de este hito requiere prueba en hardware físico además del runner CI, restauración en otro equipo y conciliación de los saldos restaurados.
 
 ### Hito E — Rubrova Retail MVP: kiosco / almacén / minimercado
-Primer producto comercial con alcance deliberadamente acotado: una sucursal, una caja y un depósito para el piloto inicial. Debe permitir:
+Primer producto comercial con alcance deliberadamente acotado: una composición **Retail básico** de los dominios compartidos, una sucursal, una caja y un depósito para el piloto inicial. El perfil configura la experiencia y las políticas; no crea catálogo, venta, caja, pago, stock, compra ni costo propios. Debe permitir:
 - importar y mantener productos, categorías, presentaciones, unidades, SKU y códigos de barras;
 - vender rápido por lector, teclado o búsqueda, con precios, descuentos y permisos;
 - registrar los medios de pago admitidos y conciliar caja/turnos;
@@ -606,11 +628,11 @@ La captura histórica comienza en el Hito E; no se pospone hasta que exista BI. 
 Primero se entregan informes simples y reproducibles: venta por día/hora/producto/categoría, ticket y unidades, medios de pago, rotación, stock, compras, costos y margen con cobertura visible. Después se incorporan ABC, estacionalidad, pronósticos y sugerencias de compra explicables. Los hechos, las estimaciones y las hipótesis se muestran por separado. DuckDB + Parquet/CSV/XLSX y SQL versionado son candidatos de laboratorio, no dependencias ya aprobadas. Ninguna recomendación crea una compra automáticamente.
 
 ### Hito H — Rubrova Food: rotisería y luego panadería
-Extender el mismo catálogo, POS, inventario, compras, caja y analítica. Empezar por rotisería con recetas versionadas, ingredientes, unidades/conversiones, rendimientos, tandas, consumos reales, producto terminado, mermas, costos y pedidos preparados. Reutilizar `Inventory.Lot`, `ReceiptLot`, `ManufacturingOrderLot`, `InvoiceLot`, `PosDashboardLot`, `ShipmentLot` e `InvLedgerLot`; no crear otro POS ni ledger.
+Extender el mismo catálogo, POS, inventario, compras, caja y analítica mediante una capacidad compartida de Producción alimentaria. Rotisería y Panadería serán perfiles de ese motor, no motores de fabricación independientes. Empezar por rotisería con recetas versionadas, ingredientes, unidades/conversiones, rendimientos, tandas, consumos reales, producto terminado, mermas, costos y pedidos preparados. Reutilizar `Inventory.Lot`, `ReceiptLot`, `ManufacturingOrderLot`, `InvoiceLot`, `PosDashboardLot`, `ShipmentLot` e `InvLedgerLot`; no crear otro POS ni ledger.
 
 La seguridad alimentaria requiere metadata y estados de retención, vencimiento y elegibilidad; trazabilidad hacia atrás/adelante; control de devoluciones; y cantidades reales al cerrar la producción. FEFO sólo se habilita después de demostrar reservas y asignación por lote seguras ante concurrencia. Las condiciones de conservación deben configurarse y validarse con el establecimiento y un responsable competente, no inventarse como valores sanitarios universales.
 
-Una vez aceptado el ciclo de rotisería, extender el motor común a panadería: preparación de masas, tandas/hornadas, rendimiento, planificación diaria, venta por unidad/peso, pedidos anticipados y desperdicio. La especificación de base es [FOOD_PRODUCTION_AND_TRACEABILITY.md](FOOD_PRODUCTION_AND_TRACEABILITY.md).
+Una vez aceptado el ciclo de rotisería, reutilizar el mismo motor de producción para panadería: preparación de masas, tandas/hornadas, rendimiento, planificación diaria, venta por unidad/peso, pedidos anticipados y desperdicio. Las diferencias se expresan en recetas, rutas, calendarios, controles y políticas del perfil. La especificación de base es [FOOD_PRODUCTION_AND_TRACEABILITY.md](FOOD_PRODUCTION_AND_TRACEABILITY.md).
 
 ### Hito I — escala y canales adicionales
 Ampliar a varias sucursales/depósitos con transferencias y permisos; supermercado con promociones y fidelización; ecommerce, WhatsApp, marketplaces, mayorista, distribución, transporte y servicios B2B. Cada canal se integra mediante contratos idempotentes y conciliación; no duplica venta, pago, comprobante ni stock.
