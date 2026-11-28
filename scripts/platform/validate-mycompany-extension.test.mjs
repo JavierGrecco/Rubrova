@@ -2054,6 +2054,10 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /click_exact_action\(page, "Crear factura"\)/);
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_FORM_OPENED=true/);
   assert.match(uiSmokeSource, /page[.]get_by_role\("button", name="Guardar", exact=True\)/);
+  assert.match(uiSmokeSource, /page[.]get_by_text\("Guardar", exact=True\)/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_SAVE_TEXT_FALLBACK=true/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_SAVE_TEXT_DIAGNOSTICS/);
+  assert.match(uiSmokeSource, /visible_save_indexes/);
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NATIVE_SAVE_CLICKED=true/);
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NATIVE_SAVED=true/);
   assert.doesNotMatch(uiSmokeSource, /RUB-CI-DELIVERED-001|bill_number_field[.]fill|PROPERTY\(number\(b\)\)/,

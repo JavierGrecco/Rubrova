@@ -1298,13 +1298,74 @@ def open_supplier_bill_order_and_create_delivered_bill(page: Any) -> None:
     # createBill usa NEWSESSION y SHOW DOCKED. Aplicar esa sesión desde el formulario
     # nativo antes de leer el documento desde otra petición HTTP; no editar número ni precio.
     save_button = page.get_by_role("button", name="Guardar", exact=True)
-    if save_button.count() == 0:
-        save_button = page.locator('input[type="submit"][value="Guardar"]:visible')
-    if save_button.count() != 1 or not save_button.is_visible() or not save_button.is_enabled():
-        visible_snapshot(page, "UI_SUPPLIER_BILL_SAVE_ACTION_NOT_AVAILABLE")
-        raise RuntimeError(
-            "El formulario nativo Bill no expuso un único botón Guardar visible y habilitado."
-        )
+    if save_button.count() == 1 and save_button.is_visible() and save_button.is_enabled():
+        pass
+    else:
+        save_submit = page.locator('input[type="submit"][value="Guardar"]:visible')
+        if save_submit.count() == 1 and save_submit.is_visible() and save_submit.is_enabled():
+            save_button = save_submit
+        else:
+            # lsFusion 6.2 puede renderizar el control genérico de pie de formulario
+            # como texto dentro de un widget GWT, no como button/input accesible.
+            # Resolver por etiqueta completa y unicidad visible; nunca por coordenadas
+            # ni por posición fija en el DOM.
+            save_text = page.get_by_text("Guardar", exact=True)
+            save_text_count = save_text.count()
+            visible_save_indexes = []
+            save_text_diagnostics = []
+            for index in range(save_text_count):
+                candidate = save_text.nth(index)
+                is_visible = candidate.is_visible()
+                save_text_diagnostics.append({
+                    "index": index,
+                    "visible": is_visible,
+                    "dom": candidate.evaluate(
+                        """element => ({
+                            tag: element.tagName.toLowerCase(),
+                            text: (element.innerText || element.textContent || "").trim(),
+                            outerHTML: element.outerHTML.slice(0, 600),
+                            ancestors: Array.from((function* () {
+                                let node = element.parentElement;
+                                let depth = 0;
+                                while (node && depth < 5) {
+                                    yield node;
+                                    node = node.parentElement;
+                                    depth += 1;
+                                }
+                            })()).map(node => ({
+                                tag: node.tagName.toLowerCase(),
+                                role: node.getAttribute("role") || "",
+                                type: node.getAttribute("type") || "",
+                                className: typeof node.className === "string" ? node.className : "",
+                                container: node.getAttribute("lsfusion-container") || "",
+                                text: (node.innerText || node.textContent || "").trim().slice(0, 160),
+                                outerHTML: node.outerHTML.slice(0, 600)
+                            }))
+                        })"""
+                    ),
+                })
+                if is_visible:
+                    visible_save_indexes.append(index)
+
+            print(f"UI_SUPPLIER_BILL_SAVE_TEXT_MATCH_COUNT={save_text_count}")
+            print(
+                "UI_SUPPLIER_BILL_SAVE_TEXT_DIAGNOSTICS="
+                + json.dumps(save_text_diagnostics, ensure_ascii=False)
+            )
+            if len(visible_save_indexes) == 1:
+                save_button = save_text.nth(visible_save_indexes[0])
+                if not save_button.is_enabled():
+                    visible_snapshot(page, "UI_SUPPLIER_BILL_SAVE_TEXT_DISABLED")
+                    raise RuntimeError(
+                        "El control textual Guardar existe, pero está deshabilitado."
+                    )
+                print("UI_SUPPLIER_BILL_SAVE_TEXT_FALLBACK=true")
+            else:
+                visible_snapshot(page, "UI_SUPPLIER_BILL_SAVE_ACTION_NOT_AVAILABLE")
+                raise RuntimeError(
+                    "El formulario nativo Bill no expuso un único control Guardar visible "
+                    "por rol, submit o texto exacto."
+                )
 
     try:
         with page.expect_response(
