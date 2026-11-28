@@ -2059,7 +2059,13 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_SAVE_TEXT_DIAGNOSTICS/);
   assert.match(uiSmokeSource, /visible_save_indexes/);
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NATIVE_SAVE_CLICKED=true/);
-  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NATIVE_SAVED=true/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_NATIVE_SAVE_DISPATCHED=true/);
+  assert.doesNotMatch(uiSmokeSource, /UI_SUPPLIER_BILL_NATIVE_SAVED=true/);
+  assert.match(uiSmokeSource, /persistence_deadline = time[.]monotonic\(\) \+ 45[.]0/);
+  assert.match(uiSmokeSource, /timeout=8_000/);
+  assert.match(uiSmokeSource, /page[.]wait_for_timeout\(1000\)/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_COST_PREPARE_POLL_COUNT=/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_PERSISTED_AND_LINKED=true/);
   assert.doesNotMatch(uiSmokeSource, /RUB-CI-DELIVERED-001|bill_number_field[.]fill|PROPERTY\(number\(b\)\)/,
     "La numeración y el precio deben provenir del ciclo nativo, nunca de escritura UI/API.");
   assert.match(uiSmokeSource, /bill_prepare_payload.get\("billVendorReference"\) != "rubrova-ci-bill-delivered"/);
