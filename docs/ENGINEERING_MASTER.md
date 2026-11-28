@@ -555,31 +555,67 @@ Las claves de intercambio del export de reposición no son necesariamente PK: in
 
 ## 9. Roadmap técnico único y definición de terminado
 
-### Hito A — conocimiento y contratos
-**Consolidado en este manual.** Toda investigación futura actualiza este archivo; sus anexos preservan la historia.
+La estrategia de producto es entrar por **Rubrova Retail para kioscos, almacenes y minimercados**, cerrar una operación comercial diaria completa y después ampliar el mismo núcleo hacia rotiserías, panaderías y negocios de mayor complejidad. No se construyen productos sectoriales independientes ni se intenta lanzar todos los rubros en paralelo.
 
-### Hito B — POS transaccional seguro (prioridad activa)
-Cerrar devolución parcial, reintegros por medio, conciliación de caja y stock, cancelación y persistencia. Salida: venta→cobro→devolución parcial/total→reintegro→reingreso físico→caja/stock conciliados→reinicio.
+### Hito A — conocimiento, mapeo y contratos
+**Consolidado como procedimiento obligatorio.** El manual y los dossiers de `docs/platform-audit/` son la fuente de verdad técnica. Antes de cada cambio se verifica si MyCompany/lsFusion ya ofrece la capacidad; la decisión debe ser reutilizar, extender, adaptar, crear módulo propio o parchear upstream con motivo y evidencia.
 
-### Hito C — inventario y costos confiables
-Stocktake cero, FIFO temporal, SalesLedger de costo real, permisos por ubicación. Salida: conteos, ajustes, recepciones, despachos, transferencias y valoración histórica coherentes con ledgers nativos.
+### Hito B — cerrar el núcleo transaccional seguro (prioridad activa)
+Completar y aceptar los recorridos reales de POS y compras que permiten operar sin contradicciones:
+- venta → líneas → pagos por medio → comprobante → caja → ledger de inventario;
+- devolución parcial/total → reintegro por los medios originales → disposición/reingreso físico → conciliación;
+- apertura, movimientos, arqueo y cierre de caja;
+- pedido de compra → recepción parcial/total → factura de proveedor → costo → cancelación y reemisión;
+- persistencia después de reinicio y recuperación de errores sin duplicar documentos ni efectos.
 
-### Hito D — recuperación local
-Mac físico, offline, backup integral y restore en PC nueva. Salida: instalación y recuperación sin dependencia cloud, con datos, adjuntos y configuración verificables.
+La factura de proveedor debe aceptarse con número nativo, relación documental con el pedido, línea relacionada con OrderLine/ReceiptLine, costo medido antes y después de cancelar y comportamiento de reemisión demostrado. No basta un HTTP 200 ni la confirmación visual de Guardar.
 
-### Hito E bis — elaboración de alimentos y rotisería (diseño documentado; implementación pendiente)
-Reutilizar `Inventory.Lot`, `ReceiptLot`, `ManufacturingOrderLot`, `InvoiceLot`, `PosDashboardLot`, `ShipmentLot` y `InvLedgerLot`; no crear otro lote ni ledger. La primera extensión añade metadata alimentaria y una clasificación explícita de productos sujetos a control. Luego incorpora validación transaccional de lote elegible/saldo en consumo, venta y despacho; la recepción puede dejar lotes retenidos, y la devolución requiere inspección antes de volver a habilitar existencias. En fabricación se debe bloquear el cierre basado sólo en cantidades planificadas. FEFO queda desactivado hasta tener asignación/reserva por lote segura ante concurrencia; temperatura y otras listas de control se implementan como registros configurables, sin valores sanitarios universales. La fixture nativa aislada debe cubrir recepción → tanda → producto terminado → venta, trazabilidad inversa y hacia adelante, lotes retenidos/vencidos, merma, balances y reinicio. La aceptación comercial requiere validación del establecimiento y responsable competente. Especificación: [FOOD_PRODUCTION_AND_TRACEABILITY.md](FOOD_PRODUCTION_AND_TRACEABILITY.md).
+### Hito C — inventario, abastecimiento y costos confiables
+Aceptar stock físico/disponible/reservado, conteos y ajustes, ubicaciones, recepciones y despachos, costo de mercadería y trazabilidad histórica. El ledger nativo mantiene la autoridad. La valuación debe ser reproducible desde sus documentos y capas; precios y costos actuales del catálogo no sustituyen la fotografía histórica de una operación.
 
-### Hito E — ERP administrativo y localización argentina
-Compras, recepción parcial, proveedores, costo puesto, cuentas corrientes, bancos, ARCA e interoperabilidad contable. Salida: circuito comercial/contable/fiscal conciliado.
+### Hito D — preparación operativa local
+Validar instalación limpia, actualización, backup y restauración completa en un equipo controlado; incluir base de datos, adjuntos, documentos y configuración necesaria, sin sobrescribir una instalación existente por accidente. Probar continuidad de la aplicación local cuando Internet no está disponible. ARCA, adquirentes y otros proveedores externos deben mostrar estados pendientes/confirmados y mecanismos de reintento e idempotencia: la continuidad local no significa que esos servicios funcionen sin conexión.
 
-### Hito F — analítica
-Captura histórica correcta desde día uno; rentabilidad/demanda por producto, rubro, marca, canal, área, sucursal, cliente y temporada. Salida: métricas trazables, hechos separados de estimaciones y pruebas fuera de muestra.
+La aceptación de este hito requiere prueba en hardware físico además del runner CI, restauración en otro equipo y conciliación de los saldos restaurados.
 
-### Hito G — canales/logística
-Ecommerce, Mercado Libre, WhatsApp, mayorista, distribución, servicios B2B y transportistas. Salida: pedidos reconciliados sin duplicar venta, pago, comprobante ni stock.
+### Hito E — Rubrova Retail MVP: kiosco / almacén / minimercado
+Primer producto comercial con alcance deliberadamente acotado: una sucursal, una caja y un depósito para el piloto inicial. Debe permitir:
+- importar y mantener productos, categorías, presentaciones, unidades, SKU y códigos de barras;
+- vender rápido por lector, teclado o búsqueda, con precios, descuentos y permisos;
+- registrar los medios de pago admitidos y conciliar caja/turnos;
+- emitir el comprobante que corresponda al régimen fiscal habilitado;
+- gestionar compras, proveedores, recepciones parciales, facturas y costos;
+- controlar entradas, salidas, ajustes, conteos y existencias;
+- cancelar y devolver con vínculo a la operación original;
+- consultar ventas diarias, medios de pago, movimientos de stock, productos principales y alertas de reposición básicas.
 
-**Definition of done transversal:** el código está en main; contrato documentado; pruebas pertinentes pasan en el SHA integrado; se nombra plataforma/runtime; se concilian ledgers y estados; logs permiten diagnosticar; rollback/restore está definido; las limitaciones no probadas se declaran.
+Las dimensiones de organización, sucursal, depósito, caja, usuario, dispositivo y canal se capturan desde el principio, aunque el primer despliegue utilice una sola sucursal. No se habilita uso productivo sin validar fiscalidad argentina, instalación y restauración, permisos y conciliación.
+
+### Hito F — piloto comercial y mejora operativa
+Instalar Rubrova en un comercio piloto bajo alcance y soporte controlados. Importar un catálogo representativo; capacitar a cajero y administrador; ejecutar apertura, ventas, cobros, compras, recepción, devoluciones y cierre durante jornadas reales. Medir tiempo de venta, diferencias de caja, diferencias de inventario, fallos de comprobantes, operaciones duplicadas, errores de catálogo y recuperación ante corte/reinicio.
+
+La salida no depende de una fecha fija: exige que las operaciones habituales puedan completarse, que las diferencias sean explicables, que no se pierdan ni dupliquen movimientos y que el personal pueda operar sin intervención del desarrollador en el trabajo normal.
+
+### Hito G — inteligencia comercial sobre datos reales
+La captura histórica comienza en el Hito E; no se pospone hasta que exista BI. Seguir `DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md`:
+- conservar producto/presentación, precio y costo históricos, descuentos, impuestos, promociones, proveedor, unidad, cantidad, sucursal, canal, caja, operador, medio de pago, documentos y relaciones;
+- separar fecha ocurrida, registrada, efectiva y fecha comercial; versionar dimensiones y reglas;
+- registrar explícitamente disponibilidad y faltantes observados. Cero ventas durante un quiebre no equivale a demanda cero;
+- mantener documentos y ledgers operativos como autoridad; la capa analítica es de lectura y conciliada contra el ERP.
+
+Primero se entregan informes simples y reproducibles: venta por día/hora/producto/categoría, ticket y unidades, medios de pago, rotación, stock, compras, costos y margen con cobertura visible. Después se incorporan ABC, estacionalidad, pronósticos y sugerencias de compra explicables. Los hechos, las estimaciones y las hipótesis se muestran por separado. DuckDB + Parquet/CSV/XLSX y SQL versionado son candidatos de laboratorio, no dependencias ya aprobadas. Ninguna recomendación crea una compra automáticamente.
+
+### Hito H — Rubrova Food: rotisería y luego panadería
+Extender el mismo catálogo, POS, inventario, compras, caja y analítica. Empezar por rotisería con recetas versionadas, ingredientes, unidades/conversiones, rendimientos, tandas, consumos reales, producto terminado, mermas, costos y pedidos preparados. Reutilizar `Inventory.Lot`, `ReceiptLot`, `ManufacturingOrderLot`, `InvoiceLot`, `PosDashboardLot`, `ShipmentLot` e `InvLedgerLot`; no crear otro POS ni ledger.
+
+La seguridad alimentaria requiere metadata y estados de retención, vencimiento y elegibilidad; trazabilidad hacia atrás/adelante; control de devoluciones; y cantidades reales al cerrar la producción. FEFO sólo se habilita después de demostrar reservas y asignación por lote seguras ante concurrencia. Las condiciones de conservación deben configurarse y validarse con el establecimiento y un responsable competente, no inventarse como valores sanitarios universales.
+
+Una vez aceptado el ciclo de rotisería, extender el motor común a panadería: preparación de masas, tandas/hornadas, rendimiento, planificación diaria, venta por unidad/peso, pedidos anticipados y desperdicio. La especificación de base es [FOOD_PRODUCTION_AND_TRACEABILITY.md](FOOD_PRODUCTION_AND_TRACEABILITY.md).
+
+### Hito I — escala y canales adicionales
+Ampliar a varias sucursales/depósitos con transferencias y permisos; supermercado con promociones y fidelización; ecommerce, WhatsApp, marketplaces, mayorista, distribución, transporte y servicios B2B. Cada canal se integra mediante contratos idempotentes y conciliación; no duplica venta, pago, comprobante ni stock.
+
+**Definition of done transversal:** código en `main`; mapeo reuse-first consultado; contrato y propietario del dato documentados; pruebas pertinentes aprobadas sobre el mismo SHA; plataforma/runtime nombrados; ledgers y estados conciliados; persistencia/reinicio probados; logs diagnósticos; rollback/restore definido; y limitaciones no probadas declaradas. Jobs omitidos o no bloqueantes no cuentan como aceptación.
 
 ---
 
@@ -4140,3 +4176,12 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Riesgo tras cancelar:** la condición de `BillReceiptCost` comprueba vínculo BillLine, crédito y dataCost, no el estado activo/cancelado de Bill. Si `billLine(ReceiptLine)` persiste luego de cancelar, el costo podría continuar basado en Bill y la ReceiptLine podría seguir excluida del cálculo delivered. SB-04 ya captura costo, vínculo y cantidades; interpretar el runtime antes de decidir reemisión.
 - **Diseño discriminante:** una fixture aparte variará el precio de BillLine mediante UI nativa ($1.250 frente a OrderLine $1.000), con 2 unidades, rate 1, coeficiente 1 y extraCost 0. Medir costo antes y después de cancelar, incluyendo `ReceiptCostLedger`/ `costAmount(Receipt)`.
 - **Límite:** análisis de fuente, no resultado funcional. No limpiar relaciones, modificar precio por API ni introducir un patch upstream hasta observar el comportamiento nativo.
+
+### 2026-11-28 — REP-076 — Primer foco comercial Retail y corrección de la relación Order-Bill
+
+- **Decisión de producto:** el primer objetivo comercial será Rubrova Retail para kioscos, almacenes y minimercados; el piloto inicial se limita a una sucursal, una caja y un depósito. Rotisería será la primera expansión sectorial y panadería vendrá después, sobre el mismo POS, catálogo, compras, inventario, caja y datos. Supermercado, multisuucursal, mayorista y canales externos se escalan luego del piloto.
+- **Datos desde la primera operación:** la especificación `docs/DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md` ya define dimensiones, temporalidad, fotografías históricas de producto/precio/costo, ventas, compras/recepciones, inventario, pagos, caja, devoluciones, calidad y exportación. Es una especificación, no evidencia de implementación completa. No crear una base analítica paralela ni postergar captura; primero validar las autoridades nativas y luego construir una capa de informes de sólo lectura, conciliada. Candidatos iniciales: DuckDB + Parquet y SQL versionado; no se aceptan como dependencias de producción todavía.
+- **Resultado del run #643:** preflight (40/40 en la suite de extensión y suites complementarias), Windows y build/packaging completos pasaron. El servidor nativo macOS ARM64 arrancó. La UI ejecutó la acción nativa Crear factura y Guardar; la lectura independiente observó una única Bill por relación con el pedido y por referencia, número `PDP/000001`, cantidad 2, precio 1.000, vínculos OrderLine/ReceiptLine y costo 2.000. El smoke falló al comprobar `billBelongsToOrder`: `Purchase.in(Order, Bill)` retorna un conteo numérico (1), mientras Python exigía identidad booleana `is True`. No era ausencia de relación ni fallo de numeración; cancelación aún no se ejecutó.
+- **Corrección en main:** fixture `RubrovaCIReplenishmentFixture.lsf` convierte el conteo en condición booleana `Purchase.in(...) > 0` (commit `7aeeab10d1090139094e25ab1af122754d0aeaa8`); regresión estática actualizada (commit `839dde0adccbc7923f2ee47a250b8def114b1180`). La prevalidación y Windows de #645 pasan; al registrar esta entrada, la compilación completa estaba en curso. Run [#645](https://github.com/JavierGrecco/Rubrova/actions/runs/46197696231) es la próxima evidencia; no declarar cancelación, costo posterior, reemisión ni reinicio aceptados hasta observar sus resultados.
+- **Cambio de secuencia del roadmap:** cerrar primero ciclos transaccionales y de costos; después preparación local, Retail MVP, piloto, informes/analítica, rotisería, panadería y escala de canales. El diseño admite futuras sucursales desde el inicio, pero el primer despliegue no las exige.
+
