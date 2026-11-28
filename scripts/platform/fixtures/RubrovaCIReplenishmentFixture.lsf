@@ -765,7 +765,7 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
         // Lectura directa, siempre disponible, incluso si la acción UI aún no se reflejó.
         cancellationPreparedObserved = rubrovaCIBillLifecycleCancellationPrepared(),
         cancellationCaptureRunObserved = rubrovaCIBillLifecycleRun(),
-        billExistsObserved = IF rubrovaCIBillLifecycleOriginal() THEN TRUE ELSE FALSE,
+        billExistsObserved = IF rubrovaCIBillLifecycleOriginal() THEN TRUE ELSE NULL,
         billNumberObserved = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
         billVendorReferenceObserved = Invoicing.vendorReference(rubrovaCIBillLifecycleOriginal()),
         billBelongsToOrderObserved = Purchase.in(

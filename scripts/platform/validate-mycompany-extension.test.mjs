@@ -2121,6 +2121,9 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /def verify_supplier_bill_delivered_cancellation\(/);
   assert.match(uiSmokeSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
   assert.match(cancellationApiSource, /billCanceledObserved = Invoicing[.]canceled/);
+  assert.match(cancellationApiSource, /billExistsObserved = IF rubrovaCIBillLifecycleOriginal[\\(\\)]* THEN TRUE ELSE NULL/);
+  assert.doesNotMatch(cancellationApiSource, /billExistsObserved = IF [^\\n]* ELSE FALSE/,
+    "lsFusion 6.2 usa NULL como ausencia; FALSE no es un literal booleano válido.");
   assert.match(cancellationApiSource, /billActiveObserved = Invoicing[.]active/);
   assert.match(cancellationApiSource, /billLineReceiptLinkedObserved = Invoicing[.]billLine/);
   assert.match(cancellationApiSource, /receiptCostObserved = \(OVERRIDE/);

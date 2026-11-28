@@ -353,7 +353,7 @@ La fuente de numeración declara la serie `PDP` en `BillInitial` y genera `numbe
 
 **Siguiente aceptación:** repetir CI y exigir una Bill única identificada por vínculo, referencia coincidente, número nativo no vacío y líneas enlazadas a OrderLine/ReceiptLine; luego pulsar Cancelar desde UI y leer estado, enlaces, stock y costo. Sólo después diseñar reemisión y persistencia; no limpiar `billLine(ReceiptLine)` ni avanzar a pagos mientras no se resuelva SB-04.
 
-### REP-073 — Run #645: creación Bill confirmada y cancelación aún no conciliada
+### REP-077 — Run #645: creación Bill confirmada y cancelación aún no conciliada
 
 El [run #645](https://github.com/JavierGrecco/Rubrova/actions/runs/46197696231), SHA `839dde0adccbc7923f2ee47a250b8def114b1180`, pasó prevalidación, validación Windows, compilación/empaquetado completos e inicio del runtime macOS ARM64; cargó 723 módulos y autenticó la UI. Los escenarios de recepción previos a Bill también pasaron.
 

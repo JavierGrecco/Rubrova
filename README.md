@@ -189,7 +189,7 @@ La [postura de seguridad](docs/SECURITY_POSTURE.md) separa expresamente controle
 | Área | Estado actual |
 |---|---|
 | Fuentes y compilación propia lsFusion/MyCompany | Compilación completa aprobada en CI |
-| Runtime nativo macOS ARM64 | Smoke base POS aprobado en #600; #645 confirmó creación, numeración y vínculos de Supplier Bill, pero falló al verificar su cancelación persistida. El ciclo Bill aún no está aceptado |
+| Runtime nativo macOS ARM64 | Smoke base POS aprobado en #600; #645 confirmó creación, numeración y vínculos de Supplier Bill, pero no su cancelación. #647 pasó build y falló en una expresión de fixture al iniciar el runtime; corrección y repetición pendientes. El ciclo Bill aún no está aceptado |
 | POS básico | Venta sintética en efectivo, factura/pago, stock y cierre conciliados |
 | Exportación de reposición | API autenticada y exportación probadas contra fixtures sintéticas; conciliación con una base comercial real pendiente |
 | Planificador de reposición | Motor y adaptadores con suites aprobadas; no genera órdenes de compra |
