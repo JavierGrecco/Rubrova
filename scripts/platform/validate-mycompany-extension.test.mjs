@@ -2127,7 +2127,8 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /cancellation_deadline = time[.]monotonic\(\) \+ 25[.]0/);
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_CANCELLATION_POLL_COUNT=/);
   assert.match(uiSmokeSource, /payload[.]get\("billCanceledObserved"\) is True/);
-  assert.match(uiSmokeSource, /La lectura independiente no confirmó canceled[\\(]Bill[\\)][\\]=true/);
+  assert.ok(uiSmokeSource.includes("no confirmó canceled(Bill)=true"),
+    "El smoke debe informar claramente que la lectura independiente no confirmó la cancelación.");
   assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true/);
   assert.match(nativeSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true/);
 });
