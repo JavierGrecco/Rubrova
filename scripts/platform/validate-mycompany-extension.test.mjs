@@ -2080,7 +2080,7 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /if actual != 1:/);
   assert.match(nativeReplenishmentFixtureSource, /Invoicing[.]vendorReference\(Invoicing[.]Bill b\)/);
   assert.match(nativeReplenishmentFixtureSource, /billVendorReference = Invoicing[.]vendorReference/);
-  assert.match(nativeReplenishmentFixtureSource, /billBelongsToOrder = Purchase[.]in/);
+  assert.match(nativeReplenishmentFixtureSource, /billBelongsToOrder = Purchase[.]in\([\s\S]*?\) > 0/);
   const billPreparationApiSource = nativeReplenishmentFixtureSource.slice(
     nativeReplenishmentFixtureSource.indexOf("rubrovaPrepareSupplierBillDeliveredCancellationApi () {"),
     nativeReplenishmentFixtureSource.indexOf("rubrovaTestSupplierBillDeliveredCancellationApi () {")
