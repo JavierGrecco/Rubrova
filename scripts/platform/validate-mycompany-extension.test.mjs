@@ -345,6 +345,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /UI_TEST_PRODUCT_ADDED_TO_RECEIPT=true/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Select \(DBLCLK\)"\)/);
   assert.ok(uiSmokeSource.includes('[lsfusion-container="GRID(l)"]'), "El smoke debe comprobar el grid real de líneas de InvoiceLine.");
+  assert.match(uiSmokeSource, /receipt_grid_candidates = page[.]locator\(/);
+  assert.match(uiSmokeSource, /matching_receipt_grids = \[\]/);
+  assert.match(uiSmokeSource, /UI_RECEIPT_GRID_SELECTED_BY_PRODUCT_LINE=true/);
+  assert.doesNotMatch(uiSmokeSource, /receipt_grid = page[.]locator\('\[lsfusion-container="GRID\(l\)"\]'\)\s*\n\s*try:/);
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINE_COUNT/);
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINES/);
   assert.match(posSearchSource, /selectPosSearch 'Select' \(Invoice i, Item it\)/);

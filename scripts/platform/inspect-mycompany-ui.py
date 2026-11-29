@@ -3389,35 +3389,90 @@ def inspect_page(url: str) -> int:
                     )
                 print("UI_TEST_PRODUCT_SELECTION_ACTION_CLICKED=true")
 
-                receipt_grid = page.locator('[lsfusion-container="GRID(l)"]')
-                try:
-                    receipt_grid.wait_for(state="visible", timeout=15_000)
-                except PlaywrightTimeoutError as error:
-                    print(f"UI_RECEIPT_GRID_MATCH_COUNT={receipt_grid.count()}")
-                    visible_snapshot(page, "UI_RECEIPT_GRID_NOT_AVAILABLE")
-                    raise RuntimeError(
-                        "No apareció el grid de líneas del recibo (GRID(l)); "
-                        "el resultado de búsqueda no demuestra una venta."
-                    ) from error
-
-                cart_deadline = time.monotonic() + 20
+                # MyCompany puede mantener varias instancias GRID(l) montadas para
+                # pestañas/formularios y conservar nodos ocultos en el DOM. No asumir
+                # que el identificador lsFusion es globalmente único: resolver la grilla
+                # que efectivamente contiene la línea añadida al recibo POS.
+                receipt_grid_candidates = page.locator('[lsfusion-container="GRID(l)"]')
+                receipt_grid = None
                 receipt_rows: list[str] = []
                 product_rows: list[str] = []
                 receipt_digits = ""
+                receipt_grid_diagnostics: list[dict[str, Any]] = []
+                cart_deadline = time.monotonic() + 20
                 while time.monotonic() < cart_deadline:
-                    receipt_rows = receipt_grid.locator(
-                        "tr.data-grid-row:not(.data-grid-column-row)"
-                    ).all_inner_texts()
-                    product_rows = [row for row in receipt_rows if product_name in row]
-                    receipt_digits = "".join(
-                        character for row in product_rows for character in row
-                        if character.isdigit()
-                    )
-                    if len(product_rows) == 1 and "1250" in receipt_digits:
+                    matching_receipt_grids = []
+                    receipt_grid_diagnostics = []
+                    for grid_index in range(receipt_grid_candidates.count()):
+                        candidate = receipt_grid_candidates.nth(grid_index)
+                        candidate_visible = candidate.is_visible()
+                        candidate_rows = (
+                            candidate.locator(
+                                "tr.data-grid-row:not(.data-grid-column-row)"
+                            ).all_inner_texts()
+                            if candidate_visible
+                            else []
+                        )
+                        candidate_product_rows = [
+                            row for row in candidate_rows if product_name in row
+                        ]
+                        candidate_digits = "".join(
+                            character
+                            for row in candidate_product_rows
+                            for character in row
+                            if character.isdigit()
+                        )
+                        receipt_grid_diagnostics.append({
+                            "index": grid_index,
+                            "visible": candidate_visible,
+                            "rowCount": len(candidate_rows),
+                            "productRows": candidate_product_rows,
+                            "outerHTML": candidate.evaluate(
+                                "element => element.outerHTML.slice(0, 1200)"
+                            ),
+                        })
+                        if (
+                            candidate_visible
+                            and len(candidate_product_rows) == 1
+                            and "1250" in candidate_digits
+                        ):
+                            matching_receipt_grids.append(
+                                (candidate, candidate_rows, candidate_product_rows, candidate_digits)
+                            )
+                    if len(matching_receipt_grids) == 1:
+                        receipt_grid, receipt_rows, product_rows, receipt_digits = (
+                            matching_receipt_grids[0]
+                        )
                         break
+                    if len(matching_receipt_grids) > 1:
+                        print(
+                            "UI_RECEIPT_GRID_CANDIDATES="
+                            + json.dumps(receipt_grid_diagnostics, ensure_ascii=False)
+                        )
+                        raise RuntimeError(
+                            "Más de una grilla visible GRID(l) contiene la línea del "
+                            "producto con el precio esperado; la prueba no puede elegir "
+                            "una por posición."
+                        )
                     page.wait_for_timeout(500)
 
-                print(f"UI_RECEIPT_GRID_MATCH_COUNT={receipt_grid.count()}")
+                if receipt_grid is None:
+                    print(
+                        f"UI_RECEIPT_GRID_MATCH_COUNT={receipt_grid_candidates.count()}"
+                    )
+                    print(
+                        "UI_RECEIPT_GRID_CANDIDATES="
+                        + json.dumps(receipt_grid_diagnostics, ensure_ascii=False)
+                    )
+                    visible_snapshot(page, "UI_RECEIPT_GRID_NOT_AVAILABLE")
+                    raise RuntimeError(
+                        "La acción nativa de selección se ejecutó, pero ninguna grilla "
+                        "visible GRID(l) mostró una única línea del producto con precio "
+                        "1250. La prueba no acepta la fila de búsqueda como venta."
+                    )
+
+                print(f"UI_RECEIPT_GRID_MATCH_COUNT={receipt_grid_candidates.count()}")
+                print("UI_RECEIPT_GRID_SELECTED_BY_PRODUCT_LINE=true")
                 print(f"UI_RECEIPT_LINE_COUNT={len(receipt_rows)}")
                 print(f"UI_RECEIPT_PRODUCT_LINE_COUNT={len(product_rows)}")
                 print("UI_RECEIPT_PRODUCT_LINES=" + json.dumps(receipt_rows, ensure_ascii=False))
