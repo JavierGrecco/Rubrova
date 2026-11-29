@@ -1109,6 +1109,11 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
     .split('print("UI_RETURN_DRAFT_DISCARD_CONFIRMATION_ACCEPTED=true")')[1]
     ?.split('after = read_session_state("after")')[0] ?? "";
   assert.ok(restoredReceiptBlock.includes("receipt_grid_candidates = page.locator("));
+  assert.ok(restoredReceiptBlock.includes("header_context = ("));
+  assert.ok(restoredReceiptBlock.includes("candidate.evaluate("));
+  assert.ok(restoredReceiptBlock.includes("for (let depth = 0; node && depth <= 5; depth += 1"));
+  assert.ok(restoredReceiptBlock.includes("if (hasItem && hasQuantity && hasPrice)"));
+  assert.ok(restoredReceiptBlock.includes('"headerSource": header_source'));
   assert.ok(restoredReceiptBlock.includes("has_item_column"));
   assert.ok(restoredReceiptBlock.includes('("qty", "cant.", "cantidad")'));
   assert.ok(restoredReceiptBlock.includes('"price" in header_folded or "precio" in header_folded'));

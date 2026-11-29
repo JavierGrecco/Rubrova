@@ -2754,6 +2754,46 @@ def verify_native_return_draft(
                 else []
             )
             header_text = " ".join(header_rows).strip()
+            # lsFusion 6.2 can render the headers of an empty grid in the surrounding
+            # layout row rather than inside GRID(l)'s data-row container. Resolve only
+            # the nearest ancestor of this visible grid that contains the full column
+            # signature; never fall back to arbitrary page/body text.
+            header_context = (
+                candidate.evaluate(
+                    """element => {
+                        let node = element;
+                        const chain = [];
+                        for (let depth = 0; node && depth <= 5; depth += 1, node = node.parentElement) {
+                            const text = (node.innerText || "").replace(/\\s+/g, " ").trim();
+                            const folded = text.toLocaleLowerCase();
+                            const hasItem = /art[ií]culo/.test(folded);
+                            const hasQuantity = /\\b(qty|cant(?:idad)?\\.?)\\b/.test(folded);
+                            const hasPrice = /\\b(price|precio)\\b/.test(folded);
+                            const entry = {
+                                depth,
+                                tag: node.tagName,
+                                className: typeof node.className === "string" ? node.className : "",
+                                container: node.getAttribute("lsfusion-container") || "",
+                                text: text.slice(0, 900),
+                                hasItem,
+                                hasQuantity,
+                                hasPrice
+                            };
+                            chain.push(entry);
+                            if (hasItem && hasQuantity && hasPrice) {
+                                return { ...entry, matched: true, chain };
+                            }
+                        }
+                        return { matched: false, chain };
+                    }"""
+                )
+                if candidate_visible
+                else {"matched": False, "chain": []}
+            )
+            header_source = "grid-column-row"
+            if not header_text and header_context.get("matched"):
+                header_text = str(header_context.get("text") or "")
+                header_source = f"ancestor:{header_context.get('depth')}"
             header_folded = header_text.casefold()
             candidate_rows = (
                 candidate.locator(
@@ -2773,6 +2813,8 @@ def verify_native_return_draft(
                 "index": grid_index,
                 "visible": candidate_visible,
                 "header": header_text,
+                "headerSource": header_source,
+                "headerContext": header_context if not header_text or header_source != "grid-column-row" else None,
                 "rows": candidate_rows[:8],
                 "hasItem": has_item_column,
                 "hasQuantity": has_quantity_column,
