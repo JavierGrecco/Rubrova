@@ -2113,6 +2113,10 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   ]) assert.ok(nativeReplenishmentFixtureSource.includes(fragment), "Falta paso Receipt Done: " + fragment);
   assert.match(uiSmokeSource, /def verify_purchase_receipt_done_cancellation\(/);
   assert.match(uiSmokeSource, /verify_purchase_receipt_done_cancellation\(context, url\)/);
+  assert.match(uiSmokeSource, /persisted_only = os[.]environ[.]get\("RUBROVA_UI_VERIFY_PERSISTED_ONLY"/);
+  assert.match(uiSmokeSource, /"persistedMain": 12 if persisted_only else 10/);
+  assert.match(uiSmokeSource, /"putCanceledMain": 10/);
+  assert.match(uiSmokeSource, /"plainCanceledMain": 10/);
   assert.match(nativeSmokeSource, /UI_REPLENISHMENT_RECEIPT_DONE_CANCELLATION_VERIFIED=true/);
   const putCancelAt = nativeReplenishmentFixtureSource.indexOf("Inventory.cancel(rubrovaCIDonePutOriginal())");
   const putCaptureAt = nativeReplenishmentFixtureSource.indexOf("rubrovaCIDonePutCanceledMain() <-");

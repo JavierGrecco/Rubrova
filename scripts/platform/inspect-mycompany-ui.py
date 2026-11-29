@@ -1150,6 +1150,7 @@ def verify_purchase_receipt_cancellation_reservation(context: Any, url: str) -> 
 
 def verify_purchase_receipt_done_cancellation(context: Any, url: str) -> None:
     """Reconcile native Done receipt cancellation, child put-away and cost."""
+    persisted_only = os.environ.get("RUBROVA_UI_VERIFY_PERSISTED_ONLY", "false").lower() == "true"
     endpoint = application_endpoint_url(url, "exec/Rubrova.")
     response = context.request.get(endpoint + "rubrovaTestPurchaseReceiptDoneCancellationApi", timeout=45_000)
     print(f"UI_REPLENISHMENT_RECEIPT_DONE_CANCELLATION_HTTP={response.status}")
@@ -1186,7 +1187,11 @@ def verify_purchase_receipt_done_cancellation(context: Any, url: str) -> None:
         "plainReceivedQuantity": 4, "plainPutQuantity": 0, "plainLedgerDone": 0, "plainReceivedPending": 0,
         "plainCanceledMain": 10, "plainCanceledChild": 0, "plainCanceledCost": 0, "plainCanceledPending": 4,
         "plainReplacementDemand": 4,
-        "persistedMain": 10, "persistedChild": 0, "persistedPutCost": 0, "persistedPlainCost": 0,
+        # The post-restart pass runs after the separate supplier Bill receipt has added
+        # two legitimate units and verified that its Done receipt remains active. The
+        # two cancellation snapshots above must stay at 10 in both passes.
+        "persistedMain": 12 if persisted_only else 10,
+        "persistedChild": 0, "persistedPutCost": 0, "persistedPlainCost": 0,
     }
     for field, target in expected.items():
         actual = q(field)
