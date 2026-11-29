@@ -384,6 +384,10 @@ rubrovaCIDonePutReceivedMain = DATA NUMERIC[16,3] ();
 rubrovaCIDonePutReceivedChild = DATA NUMERIC[16,3] ();
 rubrovaCIDonePutReceivedCost = DATA NUMERIC[14,2] ();
 rubrovaCIDonePutReceivedPending = DATA NUMERIC[16,3] ();
+rubrovaCIDonePutCanceledMain = DATA NUMERIC[16,3] ();
+rubrovaCIDonePutCanceledChild = DATA NUMERIC[16,3] ();
+rubrovaCIDonePutCanceledCost = DATA NUMERIC[14,2] ();
+rubrovaCIDonePutCanceledPending = DATA NUMERIC[16,3] ();
 
 rubrovaCIDonePlainBaseMain = DATA NUMERIC[16,3] ();
 rubrovaCIDonePlainBaseChild = DATA NUMERIC[16,3] ();
@@ -393,6 +397,10 @@ rubrovaCIDonePlainReceivedMain = DATA NUMERIC[16,3] ();
 rubrovaCIDonePlainReceivedChild = DATA NUMERIC[16,3] ();
 rubrovaCIDonePlainReceivedCost = DATA NUMERIC[14,2] ();
 rubrovaCIDonePlainReceivedPending = DATA NUMERIC[16,3] ();
+rubrovaCIDonePlainCanceledMain = DATA NUMERIC[16,3] ();
+rubrovaCIDonePlainCanceledChild = DATA NUMERIC[16,3] ();
+rubrovaCIDonePlainCanceledCost = DATA NUMERIC[14,2] ();
+rubrovaCIDonePlainCanceledPending = DATA NUMERIC[16,3] ();
 
 rubrovaTestPurchaseReceiptDoneCancellationApi () {
     IF NOT rubrovaCIDoneReceiptRun() THEN {
@@ -431,6 +439,11 @@ rubrovaTestPurchaseReceiptDoneCancellationApi () {
         Inventory.cancel(rubrovaCIDonePutOriginal());
         APPLY;
         IF canceled() THEN RETURN;
+        // Capture this scenario before the independent no-put-away scenario mutates the same product/location.
+        rubrovaCIDonePutCanceledMain() <- (OVERRIDE Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0);
+        rubrovaCIDonePutCanceledChild() <- (OVERRIDE Inventory.onHand(rubrovaCIDoneChild(), Sales.rubrovaCITestProduct()), 0);
+        rubrovaCIDonePutCanceledCost() <- (OVERRIDE Inventory.costAmount(rubrovaCIDonePutOriginal()), 0);
+        rubrovaCIDonePutCanceledPending() <- (OVERRIDE Purchase.toReceive(rubrovaCIDonePutOrderLine()), 0);
         rubrovaCIDonePutReplacement() <- Purchase.reserveReceipt(rubrovaCIDonePutOrder());
 
         // B: independent order, receive 4 without put-away, then cancel.
@@ -451,6 +464,11 @@ rubrovaTestPurchaseReceiptDoneCancellationApi () {
         Inventory.cancel(rubrovaCIDonePlainOriginal());
         APPLY;
         IF canceled() THEN RETURN;
+        // Capture before exporting the final combined persistence state.
+        rubrovaCIDonePlainCanceledMain() <- (OVERRIDE Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0);
+        rubrovaCIDonePlainCanceledChild() <- (OVERRIDE Inventory.onHand(rubrovaCIDoneChild(), Sales.rubrovaCITestProduct()), 0);
+        rubrovaCIDonePlainCanceledCost() <- (OVERRIDE Inventory.costAmount(rubrovaCIDonePlainOriginal()), 0);
+        rubrovaCIDonePlainCanceledPending() <- (OVERRIDE Purchase.toReceive(rubrovaCIDonePlainOrderLine()), 0);
         rubrovaCIDonePlainReplacement() <- Purchase.reserveReceipt(rubrovaCIDonePlainOrder());
 
         rubrovaCIDoneReceiptRun() <- TRUE;
@@ -472,10 +490,10 @@ rubrovaTestPurchaseReceiptDoneCancellationApi () {
         putLedgerDone = (OVERRIDE Inventory.ledgerDone(rubrovaCIDonePutOriginalLine()), 0),
         putReceivedPending = rubrovaCIDonePutReceivedPending(),
         putDocumentFlag = Inventory.putAway(rubrovaCIDonePutOriginal()),
-        putCanceledMain = (OVERRIDE Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0),
-        putCanceledChild = (OVERRIDE Inventory.onHand(rubrovaCIDoneChild(), Sales.rubrovaCITestProduct()), 0),
-        putCanceledCost = (OVERRIDE Inventory.costAmount(rubrovaCIDonePutOriginal()), 0),
-        putCanceledPending = (OVERRIDE Purchase.toReceive(rubrovaCIDonePutOrderLine()), 0),
+        putCanceledMain = rubrovaCIDonePutCanceledMain(),
+        putCanceledChild = rubrovaCIDonePutCanceledChild(),
+        putCanceledCost = rubrovaCIDonePutCanceledCost(),
+        putCanceledPending = rubrovaCIDonePutCanceledPending(),
         putOriginalReady = Inventory.ready(rubrovaCIDonePutOriginal()),
         putOriginalDone = Inventory.done(rubrovaCIDonePutOriginal()),
         putOriginalCanceled = Inventory.canceled(rubrovaCIDonePutOriginal()),
@@ -499,10 +517,10 @@ rubrovaTestPurchaseReceiptDoneCancellationApi () {
         plainLedgerDone = (OVERRIDE Inventory.ledgerDone(rubrovaCIDonePlainOriginalLine()), 0),
         plainReceivedPending = rubrovaCIDonePlainReceivedPending(),
         plainDocumentFlag = Inventory.putAway(rubrovaCIDonePlainOriginal()),
-        plainCanceledMain = (OVERRIDE Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0),
-        plainCanceledChild = (OVERRIDE Inventory.onHand(rubrovaCIDoneChild(), Sales.rubrovaCITestProduct()), 0),
-        plainCanceledCost = (OVERRIDE Inventory.costAmount(rubrovaCIDonePlainOriginal()), 0),
-        plainCanceledPending = (OVERRIDE Purchase.toReceive(rubrovaCIDonePlainOrderLine()), 0),
+        plainCanceledMain = rubrovaCIDonePlainCanceledMain(),
+        plainCanceledChild = rubrovaCIDonePlainCanceledChild(),
+        plainCanceledCost = rubrovaCIDonePlainCanceledCost(),
+        plainCanceledPending = rubrovaCIDonePlainCanceledPending(),
         plainOriginalReady = Inventory.ready(rubrovaCIDonePlainOriginal()),
         plainOriginalDone = Inventory.done(rubrovaCIDonePlainOriginal()),
         plainOriginalCanceled = Inventory.canceled(rubrovaCIDonePlainOriginal()),

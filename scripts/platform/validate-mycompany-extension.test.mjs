@@ -2103,6 +2103,10 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
     "Inventory.done(rubrovaCIDonePlainOriginalLine()) <- 4",
     "Inventory.validate(rubrovaCIDonePlainOriginal())",
     "Inventory.cancel(rubrovaCIDonePlainOriginal())",
+    "rubrovaCIDonePutCanceledMain() <- (OVERRIDE Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0)",
+    "rubrovaCIDonePlainCanceledMain() <- (OVERRIDE Inventory.onHand(rubrovaCIDoneLocation(), Sales.rubrovaCITestProduct()), 0)",
+    "putCanceledMain = rubrovaCIDonePutCanceledMain()",
+    "plainCanceledMain = rubrovaCIDonePlainCanceledMain()",
     "Inventory.costAmount(rubrovaCIDonePutOriginal())",
     "Inventory.costAmount(rubrovaCIDonePlainOriginal())",
     "rubrovaCIDoneReceiptRun() <- TRUE"
@@ -2110,6 +2114,16 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /def verify_purchase_receipt_done_cancellation\(/);
   assert.match(uiSmokeSource, /verify_purchase_receipt_done_cancellation\(context, url\)/);
   assert.match(nativeSmokeSource, /UI_REPLENISHMENT_RECEIPT_DONE_CANCELLATION_VERIFIED=true/);
+  const putCancelAt = nativeReplenishmentFixtureSource.indexOf("Inventory.cancel(rubrovaCIDonePutOriginal())");
+  const putCaptureAt = nativeReplenishmentFixtureSource.indexOf("rubrovaCIDonePutCanceledMain() <-");
+  const putReplacementAt = nativeReplenishmentFixtureSource.indexOf("rubrovaCIDonePutReplacement() <- Purchase.reserveReceipt");
+  assert.ok(putCancelAt >= 0 && putCancelAt < putCaptureAt && putCaptureAt < putReplacementAt,
+    "La medición de cancelación con put-away debe capturarse antes del siguiente escenario.");
+  const plainCancelAt = nativeReplenishmentFixtureSource.indexOf("Inventory.cancel(rubrovaCIDonePlainOriginal())");
+  const plainCaptureAt = nativeReplenishmentFixtureSource.indexOf("rubrovaCIDonePlainCanceledMain() <-");
+  const plainReplacementAt = nativeReplenishmentFixtureSource.indexOf("rubrovaCIDonePlainReplacement() <- Purchase.reserveReceipt");
+  assert.ok(plainCancelAt >= 0 && plainCancelAt < plainCaptureAt && plainCaptureAt < plainReplacementAt,
+    "La medición sin put-away debe capturarse antes de exportar el estado final.");
   assert.match(nativeReplenishmentFixtureSource, /rubrovaPrepareSupplierBillDeliveredReceiptApi/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaPrepareSupplierBillDeliveredCancellationApi/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
