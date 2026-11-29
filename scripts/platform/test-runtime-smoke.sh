@@ -529,7 +529,7 @@ loadDefaultData () + {
 
     // loadDefaultData se ejecuta en el servidor; inicializar ambos filtros del catálogo POS.
     canBeSold(item('rubrova-ci-product')) <- TRUE;
-    archived(item('rubrova-ci-product')) <- FALSE;
+    archived(item('rubrova-ci-product')) <- NULL;
 
     IF NOT itemBarCode('7790000000013') THEN
         NEW barcodeCI = BarCode {

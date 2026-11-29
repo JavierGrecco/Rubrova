@@ -85,7 +85,8 @@ loadDefaultData () + {
 
     // La carga inicial es del lado servidor; fijar explícitamente los filtros nativos del POS.
     canBeSold(item('rubrova-demo-product')) <- TRUE;
-    archived(item('rubrova-demo-product')) <- FALSE;
+    // archived es DATA BOOLEAN: NULL representa el estado no archivado en MyCompany.
+    archived(item('rubrova-demo-product')) <- NULL;
 
     IF NOT itemBarCode('7790000000099') THEN
         NEW barcodeDemo = BarCode {

@@ -3246,7 +3246,8 @@ def inspect_page(url: str) -> int:
                         raise RuntimeError(
                             "El producto CI existe, pero canBeSold no es TRUE; el filtro nativo del POS lo excluye."
                         )
-                    if catalog_product.get("productActive") is not True or catalog_product.get("productArchived") is not False:
+                    # MyCompany representa archived=false mediante NULL, no mediante FALSE explícito.
+                    if catalog_product.get("productActive") is not True or catalog_product.get("productArchived") is True:
                         raise RuntimeError(
                             "El producto CI existe, pero su estado archived/active no permite mostrarlo en el POS."
                         )

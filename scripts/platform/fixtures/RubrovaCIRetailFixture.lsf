@@ -110,7 +110,8 @@ loadDefaultData () + {
     // loadDefaultData se ejecuta en el servidor: no depender del evento WHEN LOCAL SET de ItemSales.
     // El buscador POS filtra por canBeSold y active; ambos estados deben persistir explícitamente.
     canBeSold(item('rubrova-ci-product')) <- TRUE;
-    archived(item('rubrova-ci-product')) <- FALSE;
+    // archived es DATA BOOLEAN: NULL representa el estado no archivado en MyCompany.
+    archived(item('rubrova-ci-product')) <- NULL;
 
     IF NOT itemBarCode('7790000000013') THEN
         NEW barcodeCI = BarCode {
