@@ -63,6 +63,7 @@ const itemAttributeSource = read("vendor/mycompany/src/main/lsfusion/masterdata/
 const adjustmentListSource = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf");
 const markdownViewerSource = read("vendor/mycompany/src/main/lsfusion/utils/MarkdownViewer.lsf");
 const runtimeWorkflowSource = read(".github/workflows/platform-extension.yml");
+const vendorSourceWorkflowSource = read(".github/workflows/vendor-upstream-sources.yml");
 const plannerWorkflowSource = read(".github/workflows/replenishment-planner.yml");
 const localPreflightSource = read("scripts/platform/local-preflight.sh");
 const mockProviderSource = read("scripts/platform/mock-integration-provider.py");
@@ -1314,7 +1315,8 @@ test("el ensamblado del runtime omite sólo los JAR de fuentes auxiliares upstre
   assert.match(sourcePatch, /if not apply_optional_shaded_sources_guard\(\):/);
   assert.match(sourcePatcherTestsSource, /class ShadedSourcesPackagingGuardTests/);
   assert.match(sourcePatcherTestsSource, /test_running_shaded_sources_guard_twice_is_idempotent/);
-  assert.match(runtimeWorkflowSource, /apply-rubrova-source-patches[.]py[\s\S]*?mvn -B -ntp -f build\/rubrova\/pom[.]xml/);
+  assert.match(runtimeWorkflowSource, /apply-rubrova-source-patches[.]py[\\s\\S]*?mvn -B -ntp -f build\\/rubrova\\/pom[.]xml/);
+  assert.match(vendorSourceWorkflowSource, /apply-rubrova-source-patches[.]py[\\s\\S]*?git add vendor\\//);
 
   for (const relativePath of [
     "vendor/platform/build/assemble/pom.xml",
@@ -1322,9 +1324,14 @@ test("el ensamblado del runtime omite sólo los JAR de fuentes auxiliares upstre
   ]) {
     const pom = read(relativePath);
     assert.equal(
-      (pom.match(/<createSourcesJar>true<\\/createSourcesJar>/g) || []).length,
+      pom.split("<createSourcesJar>false</createSourcesJar>").length - 1,
       1,
-      "La revisión fijada debe conservar exactamente la configuración upstream original antes de aplicar el parche."
+      "El snapshot Rubrova debe contener una única configuración de fuentes auxiliares desactivada."
+    );
+    assert.equal(
+      pom.split("<createSourcesJar>true</createSourcesJar>").length - 1,
+      0,
+      "No se deben versionar fuentes sombreadas habilitadas después de aplicar el patcher."
     );
   }
 });
