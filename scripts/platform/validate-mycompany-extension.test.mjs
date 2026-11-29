@@ -1306,6 +1306,29 @@ test("los movimientos de caja usan la clave española de fecha en lugar de un ca
   assert.ok(bundle.includes("Date=Fecha"));
 });
 
+test("el ensamblado del runtime omite sólo los JAR de fuentes auxiliares upstream", () => {
+  assert.match(sourcePatch, /SHADED_SOURCE_POM_TARGETS/);
+  assert.match(sourcePatch, /SHADED_SOURCE_JAR_ENABLED/);
+  assert.match(sourcePatch, /SHADED_SOURCE_JAR_DISABLED/);
+  assert.match(sourcePatch, /def apply_optional_shaded_sources_guard\(\)/);
+  assert.match(sourcePatch, /if not apply_optional_shaded_sources_guard\(\):/);
+  assert.match(sourcePatcherTestsSource, /class ShadedSourcesPackagingGuardTests/);
+  assert.match(sourcePatcherTestsSource, /test_running_shaded_sources_guard_twice_is_idempotent/);
+  assert.match(runtimeWorkflowSource, /apply-rubrova-source-patches[.]py[\s\S]*?mvn -B -ntp -f build\/rubrova\/pom[.]xml/);
+
+  for (const relativePath of [
+    "vendor/platform/build/assemble/pom.xml",
+    "vendor/platform/build/platform-assemble/pom.xml"
+  ]) {
+    const pom = read(relativePath);
+    assert.equal(
+      (pom.match(/<createSourcesJar>true<\\/createSourcesJar>/g) || []).length,
+      1,
+      "La revisión fijada debe conservar exactamente la configuración upstream original antes de aplicar el parche."
+    );
+  }
+});
+
 test("todas las llamadas HTTP heredadas tienen un límite global efectivo", () => {
   const callHttpSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/dev/integration/external/to/CallHTTPAction.java");
   assert.match(callHttpSource, /RUBROVA_DEFAULT_EXTERNAL_HTTP_TIMEOUT_MS = 10_000L/);

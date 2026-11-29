@@ -306,5 +306,87 @@ class ReceiptCancellationReservationPatchTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
 
+class ShadedSourcesPackagingGuardTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="rubrova-shaded-sources-")
+        root = Path(self.temp_dir.name)
+        self.targets = (
+            root / "assemble" / "pom.xml",
+            root / "platform-assemble" / "pom.xml",
+        )
+        for target in self.targets:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(
+                "<project><build><plugins><plugin><artifactId>maven-shade-plugin</artifactId>"
+                "<configuration>" + PATCHER.SHADED_SOURCE_JAR_ENABLED
+                + "</configuration></plugin></plugins></build></project>",
+                encoding="utf-8",
+            )
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def apply_patch(self) -> tuple[bool, str, str]:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.object(PATCHER, "SHADED_SOURCE_POM_TARGETS", self.targets):
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                result = PATCHER.apply_optional_shaded_sources_guard()
+        return result, stdout.getvalue(), stderr.getvalue()
+
+    def test_clean_upstream_poms_disable_only_optional_sources_jars(self) -> None:
+        originals = [target.read_text(encoding="utf-8") for target in self.targets]
+        result, output, error = self.apply_patch()
+
+        self.assertTrue(result, error)
+        self.assertIn("se omiten sólo los JAR de fuentes", output)
+        for target, original in zip(self.targets, originals, strict=True):
+            updated = target.read_text(encoding="utf-8")
+            self.assertEqual(updated.count(PATCHER.SHADED_SOURCE_JAR_DISABLED), 1)
+            self.assertNotIn(PATCHER.SHADED_SOURCE_JAR_ENABLED, updated)
+            self.assertEqual(
+                updated.replace(PATCHER.SHADED_SOURCE_JAR_DISABLED, PATCHER.SHADED_SOURCE_JAR_ENABLED, 1),
+                original,
+                "El ajuste no debe modificar el sombreado del binario ni otros parámetros.",
+            )
+
+    def test_running_shaded_sources_guard_twice_is_idempotent(self) -> None:
+        first, _, first_error = self.apply_patch()
+        self.assertTrue(first, first_error)
+        contents = [target.read_text(encoding="utf-8") for target in self.targets]
+
+        second, output, second_error = self.apply_patch()
+
+        self.assertTrue(second, second_error)
+        self.assertEqual([target.read_text(encoding="utf-8") for target in self.targets], contents)
+        self.assertIn("ya están desactivados", output)
+
+    def test_upstream_drift_fails_without_mutating_either_pom(self) -> None:
+        originals = [target.read_text(encoding="utf-8") for target in self.targets]
+        self.targets[1].write_text("<project><configuration/></project>", encoding="utf-8")
+        originals[1] = self.targets[1].read_text(encoding="utf-8")
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("Se esperaba exactamente una configuración habilitada", error)
+        self.assertEqual(
+            [target.read_text(encoding="utf-8") for target in self.targets],
+            originals,
+            "La validación de ambos POM debe completarse antes de escribir cambios.",
+        )
+
+    def test_missing_target_fails_without_creating_or_modifying_files(self) -> None:
+        original = self.targets[0].read_text(encoding="utf-8")
+        self.targets[1].unlink()
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("No se encontró el POM upstream de sombreado", error)
+        self.assertEqual(self.targets[0].read_text(encoding="utf-8"), original)
+        self.assertFalse(self.targets[1].exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

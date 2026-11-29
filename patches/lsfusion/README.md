@@ -11,6 +11,18 @@ Reglas:
 
 ## Parches activos
 
+### lsFusion 6.2 — POMs de ensamblado y fuentes auxiliares
+
+Archivos afectados durante el build: `vendor/platform/build/assemble/pom.xml` y `vendor/platform/build/platform-assemble/pom.xml`.
+
+- **Problema:** ambos POM upstream configuran `maven-shade-plugin` 3.2.1 con `createSourcesJar=true`. Al volver a empaquetar el servidor y el cliente para el runtime, Shade intenta resolver el clasificador `-sources` de cada dependencia. Fuentes no publicadas o artefactos asociados a otro identificador de repositorio provocan esperas repetidas. El log de CI mostró intentos de aproximadamente 30 segundos y el empaquetado secundario terminó por el límite de 8 minutos (exit code 124).
+- **Motivo del ajuste:** Rubrova necesita `server.jar`, `logics.jar` y `client.war` para ejecutar el runtime. Ninguno consume los JAR auxiliares de fuentes sombreadas; su generación no verifica ni modifica los binarios incluidos.
+- **Cambio mínimo:** el patcher sustituye únicamente `createSourcesJar=true` por `false` en esos dos POM. Se mantienen el plugin Shade, el conjunto de dependencias, las transformaciones, clases, recursos, GWT, `server.jar` y `client.war`. El parche no desactiva el empaquetado del servidor ni omite dependencias binarias.
+- **Seguridad del parche:** valida ambos POM antes de escribir cualquiera, exige una única configuración esperada por archivo, falla ante drift/estado parcial y es idempotente. La segunda ejecución del patcher confirma que ambos ya están desactivados.
+- **Regresión:** `test_apply_rubrova_source_patches.py` cubre aplicación limpia, idempotencia, drift y objetivo faltante; `validate-mycompany-extension.test.mjs` verifica que los POM versionados conserven la configuración upstream original y que el patcher la ajuste durante el build.
+- **Alcance:** es una optimización de construcción, no una modificación del comportamiento del runtime ni de la lógica de negocio. Si una futura entrega necesita fuentes sombreadas para distribución o depuración, se habilitarán en un build de fuentes separado, no dentro del empaquetado de runtime.
+
+
 ### lsFusion — `ZipServerSocket.java`
 
 `ZipServerSocket.java` incorpora la propiedad optativa `lsfusion.rmi.bindAddress`:

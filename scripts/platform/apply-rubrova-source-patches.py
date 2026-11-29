@@ -246,6 +246,56 @@ RMI_SERVER_SOCKET_AFTER = """    public ZipServerSocket(int port) throws IOExcep
     }"""
 RMI_SERVER_SOCKET_MARKER = 'System.getProperty("lsfusion.rmi.bindAddress")'
 
+# These attached source JARs are not consumed by Rubrova's executable runtime artifacts.
+# maven-shade-plugin 3.2.1 otherwise resolves a -sources classifier for every shaded dependency.
+SHADED_SOURCE_POM_TARGETS = (
+    ROOT / "vendor/platform/build/assemble/pom.xml",
+    ROOT / "vendor/platform/build/platform-assemble/pom.xml",
+)
+SHADED_SOURCE_JAR_ENABLED = "<createSourcesJar>true</createSourcesJar>"
+SHADED_SOURCE_JAR_DISABLED = "<createSourcesJar>false</createSourcesJar>"
+
+
+def apply_optional_shaded_sources_guard() -> bool:
+    # Validate both POMs completely before writing either one; upstream drift must fail closed.
+    pending_updates: list[tuple[Path, str]] = []
+    for target in SHADED_SOURCE_POM_TARGETS:
+        if not target.is_file():
+            print(f"No se encontró el POM upstream de sombreado: {target}", file=sys.stderr)
+            return False
+
+        source = target.read_text(encoding="utf-8")
+        enabled_count = source.count(SHADED_SOURCE_JAR_ENABLED)
+        disabled_count = source.count(SHADED_SOURCE_JAR_DISABLED)
+        if enabled_count == 0 and disabled_count == 1:
+            continue
+        if enabled_count != 1 or disabled_count != 0:
+            print(
+                "No se desactivó la generación opcional de fuentes sombreadas. "
+                f"Se esperaba exactamente una configuración habilitada en {target}; "
+                f"true={enabled_count}, false={disabled_count}.",
+                file=sys.stderr,
+            )
+            return False
+
+        updated = source.replace(SHADED_SOURCE_JAR_ENABLED, SHADED_SOURCE_JAR_DISABLED, 1)
+        if updated.count(SHADED_SOURCE_JAR_DISABLED) != 1 or SHADED_SOURCE_JAR_ENABLED in updated:
+            print(f"El ajuste de fuentes sombreadas quedó incompleto en {target}.", file=sys.stderr)
+            return False
+        pending_updates.append((target, updated))
+
+    for target, updated in pending_updates:
+        target.write_text(updated, encoding="utf-8")
+
+    if pending_updates:
+        print(
+            "Empaquetado Rubrova optimizado: se omiten sólo los JAR de fuentes "
+            "auxiliares de los dos módulos ensambladores."
+        )
+    else:
+        print("Los JAR de fuentes auxiliares del sombreado ya están desactivados.")
+    return True
+
 
 def apply_rmi_server_bind_address() -> bool:
     target = RMI_SERVER_SOCKET_TARGET
@@ -752,6 +802,9 @@ def apply_newsession_guards() -> bool:
 
 
 def main() -> int:
+    if not apply_optional_shaded_sources_guard():
+        return 1
+
     if not apply_rmi_server_bind_address():
         return 1
 
