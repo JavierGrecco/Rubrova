@@ -3303,11 +3303,28 @@ def inspect_page(url: str) -> int:
                     if demo_mode
                     else "Producto de prueba Rubrova"
                 )
-                product_result = page.get_by_text(product_name, exact=True)
+                # El nombre se renderiza dentro de una celda de GRID(it), no como un
+                # nodo independiente. Buscar texto exacto en todo el documento falla
+                # cuando GWT envuelve la celda o superpone el tooltip de ayuda.
+                item_search_grid = page.locator('[lsfusion-container="GRID(it)"]')
+                item_search_rows = item_search_grid.locator(
+                    "tr.data-grid-row:not(.data-grid-column-row)"
+                ).filter(has_text=product_name)
                 try:
-                    product_result.first.wait_for(state="visible", timeout=15_000)
+                    item_search_grid.wait_for(state="visible", timeout=15_000)
+                    item_search_rows.first.wait_for(state="visible", timeout=15_000)
                 except PlaywrightTimeoutError as error:
                     print("UI_TEST_PRODUCT_FOUND=false")
+                    print(f"UI_ITEM_SEARCH_GRID_MATCHES={item_search_grid.count()}")
+                    print(
+                        "UI_ITEM_SEARCH_GRID_ROWS="
+                        + json.dumps(
+                            item_search_grid.locator(
+                                "tr.data-grid-row:not(.data-grid-column-row)"
+                            ).all_inner_texts(),
+                            ensure_ascii=False
+                        )
+                    )
                     print(
                         "UI_ITEM_SEARCH_VISIBLE_TEXT="
                         + page.locator("body").inner_text(timeout=5_000)[:5000]
@@ -3330,16 +3347,16 @@ def inspect_page(url: str) -> int:
                         )
                     )
                     raise RuntimeError(
-                        "El producto sintético no apareció en la búsqueda del POS; "
+                        "El producto sintético no apareció en una fila visible del grid de búsqueda POS; "
                         "no se puede validar el catálogo."
                     ) from error
 
-                search_match_count = product_result.count()
-                print(f"UI_TEST_PRODUCT_FOUND=true")
+                search_match_count = item_search_rows.count()
+                print("UI_TEST_PRODUCT_FOUND=true")
                 print(f"UI_TEST_PRODUCT_SEARCH_MATCHES={search_match_count}")
                 if search_match_count != 1:
                     raise RuntimeError(
-                        "La búsqueda debe devolver exactamente un artículo de prueba; "
+                        "La búsqueda debe devolver exactamente una fila del artículo de prueba; "
                         f"devolvió {search_match_count}."
                     )
 
@@ -3358,7 +3375,12 @@ def inspect_page(url: str) -> int:
                 # MyCompany implementa la selección mediante selectPosSearch, expuesta
                 # como acción de toolbar "Select (DBLCLK)". Ver el artículo en searchItems
                 # no demuestra que se haya creado una línea en el recibo.
-                product_result.first.click(no_wait_after=True)
+                # Cerrar el tooltip contextual para que no intercepte el primer click
+                # de la fila en resoluciones estrechas.
+                page.keyboard.press("Escape")
+                product_row = item_search_rows.first
+                product_row.scroll_into_view_if_needed()
+                product_row.locator("td").first.click(no_wait_after=True)
                 print("UI_TEST_PRODUCT_ROW_SELECTED=true")
                 if not click_exact_action(page, "Select (DBLCLK)"):
                     raise RuntimeError(

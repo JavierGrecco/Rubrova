@@ -338,6 +338,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /Buscar artículos/);
   assert.match(uiSmokeSource, /Producto de prueba Rubrova/);
   assert.match(uiSmokeSource, /UI_TEST_PRODUCT_FOUND=true/);
+  assert.ok(uiSmokeSource.includes('[lsfusion-container="GRID(it)"]'), "La búsqueda del POS debe inspeccionar el grid real de artículos.");
+  assert.match(uiSmokeSource, /item_search_rows = item_search_grid[.]locator\(/);
+  assert.match(uiSmokeSource, /tr[.]data-grid-row:not\([.]data-grid-column-row\)/);
+  assert.doesNotMatch(uiSmokeSource, /page[.]get_by_text\(product_name, exact=True\)/);
   assert.match(uiSmokeSource, /UI_TEST_PRODUCT_ADDED_TO_RECEIPT=true/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Select \(DBLCLK\)"\)/);
   assert.ok(uiSmokeSource.includes('[lsfusion-container="GRID(l)"]'), "El smoke debe comprobar el grid real de líneas de InvoiceLine.");
