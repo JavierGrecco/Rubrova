@@ -237,3 +237,71 @@ Todos los importes son sintéticos en ARS, sin impuestos; tasa=1, coeficiente SK
 - [Issue #20](https://github.com/JavierGrecco/Rubrova/issues/20), [run #654](https://github.com/JavierGrecco/Rubrova/actions/runs/46224941275), [run #669](https://github.com/JavierGrecco/Rubrova/actions/runs/46301121593).
 
 **Definición de terminado:** Bill1 cancelada y consultable; Bill2 nueva identidad y creación nativa; una asignación activa por ReceiptLine; historia tipada preservada; stock/reservas sin duplicados; costos/deuda conciliados; concurrencia, rollback y reinicio verificados en el mismo SHA. Completar la ficha no equivale a aceptar el código.
+
+
+## 14. Aclaraciones de secuencia y configuración incorporadas tras #669
+
+**Orden del hook:** la documentación oficial de lsFusion 6.x establece que todas las implementaciones de `ABSTRACT LIST` se ejecutan secuencialmente; por defecto, una implementación agregada se añade al final (`LAST`), salvo que se utilice `FIRST`. La declaración nativa `fill ABSTRACT LIST (Bill,Order)` está en `PurchaseOrderBill.lsf`. Esto confirma que una extensión adicional `fill(Bill,Order)+` se ejecuta después de la implementación nativa. Ya no queda pendiente investigar el orden abstracto; lo que sigue pendiente es verificar con runtime 6.2 el alcance real de NEWSESSION/APPLY, el cierre del formulario docked, el descarte/cancelación de una sesión y el rollback de la fila histórica y la reasignación del puntero.
+
+**Configuración AutoReceipt:** `BillReceipt.lsf` contiene un evento que llama `newReceipt(Bill)` cuando una Bill se vuelve Ready y `autoCreateReceipt(type(Bill))` está activo. Esa acción genera una Receipt inmediata/Done a partir de las BillLines. Como en la ruta delivered desde Purchase la recepción física ya está registrada, esta opción puede crear una segunda recepción y duplicar stock. La fixture de CI la deja en NULL. La configuración efectiva del BillType debe verificarse antes de habilitar la reemisión; no se debe alternar una bandera global durante la operación.
+
+**Costo observado:** #669 midió `receiptCostAfterBillCancel=2000` antes y después de cancelar Bill1. El puntero a la BillLine cancelada seguía vigente, y el productor de costo la seguía utilizando. La prueba no incluye aún una Bill2 con precio distinto; por lo tanto, no acepta el comportamiento de costos tras reemisión.
+
+Referencias upstream: [ABSTRACT operator — lsFusion 6.x](https://docs.lsfusion.org/v6/ABSTRACT_action_operator/) y [Change operators — lsFusion 6.x](https://docs.lsfusion.org/v6/Change_operators_SET_CHANGED_etc/).
+
+
+## 15. Conciliación del CostLedger: revisión del productor de recepción
+
+La revisión adicional de `ReceiptCost.lsf`, `BillReceiptCost.lsf` y `CostLedger.lsf` precisa el efecto que debe comprobar RI-08:
+
+- `ReceiptCostLedger` es una clase `AGGR` construida desde ReceiptLines Done cuya Receipt esté activa.
+- `ReceiptCostLedger.calcAmount` toma `cost(ReceiptLine)`.
+- `InCostLedger.amount` materializa el valor calculado o un `dataAmount` explícito.
+- `BillReceiptCost.cost(ReceiptLine)` obtiene el precio y tipo de cambio del `billLine(ReceiptLine)` vigente; `BillReceiptCostService.extraCost` también usa ese puntero.
+
+Por lo tanto, el importe contable no debe suponerse congelado ni suponerse recalculado sólo por cambiar el puntero. La fuente conecta ambos niveles, pero el efecto materializado debe probarse en runtime 6.2 con BillLine anterior a $1.000 y sustituta a $1.250, consultando el registro `ReceiptCostLedger` y el costo agregado por ubicación/producto antes y después. Si se requiere un ajuste de valuación, debe diseñarse como operación propia del CostLedger, nunca como escritura directa a una propiedad materializada ni como movimiento compensatorio improvisado.
+
+
+### RI-08 — condición adicional: costo manual y costos de servicio
+
+`ReceiptCost.lsf` agrega primero `cost(ReceiptLine) += WHEN dataCost(line) THEN dataCost(line)`. `BillReceiptCost.cost` sólo calcula desde la BillLine si `NOT dataCost(line)`. Por lo tanto, la fixture de reemisión debe comprobar `dataCost(ReceiptLine)=NULL` para medir el efecto de cambiar `billLine(ReceiptLine)`; una sobreescritura manual de costo es un caso separado y no se debe borrar para hacer pasar el escenario. Además, `BillReceiptCostService.extraCost` distribuye costo de servicios a través de `costAllocated(billLine(ReceiptLine))`, que también debe medirse por separado si la factura contiene servicios.
+
+## 16. Historial de la relación BillLine↔ReceiptLine
+
+El requisito de trazabilidad de Issue #20 exige separar el historial visual nativo del registro tipado que conserva las relaciones reales.
+
+### 16.1 Reutilización de macros nativos
+
+- `ObjectUtils.lsf` define `defineHistoryProperty(obj, prop, capt, nameProp)`. Ante `WHEN CHANGED(prop(obj))`, si no se trata de un objeto eliminado y `NOT disableHistory()`, crea `obj##History` con fecha/hora, usuario, equipo, tipo y descripción que contiene `PREV(nameProp(obj))` y el valor nuevo. Es útil para mostrar el cambio, pero no debe ser la única prueba del vínculo porque puede desactivarse con la opción global `disableHistory()`.
+- `Doc.lsf` define `defineDocHistoryLineProperty(doc, docLine, prop, capt, descrProp)`. Registra cambios de una propiedad de línea en `doc##History` cuando el documento ya no está en borrador y el historial está habilitado. La descripción incluye `PREV(prop(line))` y el valor nuevo.
+- `Receipt.lsf` ya aplica `@defineDocHistory(receipt, r, product, scheduledDateTime)` y `@defineDocHistoryLineProperty(receipt, ReceiptLine, initialDemand, 'Initial demand', nameProduct)`. La ampliación visual para `billLine(ReceiptLine)` es el punto reuse-first, una vez probado el descriptor que identifique Bill y BillLine en el texto de Receipt History.
+
+### 16.2 Relación tipada autoritativa Rubrova
+
+Crear una entidad propia de historial de match con, como mínimo: ReceiptLine afectada; BillLine anterior (nullable para asignación inicial); BillLine nueva; tipo de operación; fecha/hora; usuario; y correlación de la operación/documento.
+
+La transición Bill1→Bill2 debe generar exactamente una fila con ambos objetos tipados. La reasignación del puntero nativo y la inserción del historial deben compartir la misma sesión/transacción: cancelar el formulario docked o fallar antes de confirmar no puede dejar Bill2, puntero ni fila histórica huérfanos. El historial no debe ofrecer edición/borrado ordinario; verificar permisos por rol y acceso por empresa/documento. Debe consultarse desde Receipt, Bill1 y Bill2, porque al reasignar el puntero actual desaparece el vínculo derivado nativo de Bill1.
+
+### 16.3 Semántica PREV/CHANGED y bajas
+
+En lsFusion 6.2, `PREV(prop)` y `CHANGED(prop)` comparan contra el estado al inicio de la sesión de cambios, no contra cada asignación intermedia. Para Bill1→Bill2, realizar una única transición final en la sesión nativa de creación de Bill2 y crear una fila por cambio persistido; no encadenar liberaciones y reasignaciones temporales para obtener múltiples eventos en una sola sesión.
+
+Los eventos `WHEN CHANGED` también pueden evaluarse para objetos eliminados. Un handler del puntero debe proteger que la línea siga siendo ReceiptLine (por ejemplo, `rl IS ReceiptLine`) y gestionar explícitamente `DROPPED`/bajas. Pruebas obligatorias: asignación inicial, Bill1→Bill2, cancelación del formulario Bill2 antes de guardar, eliminación de ReceiptLine y `disableHistory=false/true`. Con `disableHistory=true`, la entrada visual genérica puede faltar, pero la relación tipada debe seguir preservándose.
+
+### 16.4 AutoReceipt y origen de ReceiptLine
+
+`PurchaseOrderReceipt` crea la recepción normal del pedido como reserva Ready, sin marcar `immediate=TRUE`. `BillReceipt.newReceipt(Bill)`, en cambio, crea Receipt inmediata y Done, establece `immediate(r)=TRUE` y enlaza sus ReceiptLines a las BillLines. El hook `PurchaseOrderBillReceipt.fill(ReceiptLine,BillLine)` también copia `orderLine` a esas líneas inmediatas. Por eso **no basta con que una ReceiptLine tenga OrderLine** para ser elegible: la extensión debe exigir literalmente `NOT immediate(receipt(rl))`, además de relación al pedido, Receipt activa/Done y una Bill anterior cancelada.
+
+Cuando `autoCreateReceipt(type(Bill))` está activo, el evento de BillReceipt crea una Receipt inmediata al pasar Bill a Ready. Otro evento, al cancelar la Bill, puede cancelar Receipt(s) derivadas que cumplan `in(Bill,Receipt)` y `countBill(Receipt)=1`. En Purchase→Receipt física→Bill esto puede duplicar la recepción y cambiar el estado de una Receipt relacionada. La ruta delivered debe verificar la configuración efectiva del BillType antes de crear la factura; no alternar el flag global en caliente. Probar NULL y FALSE como configuración desactivada y TRUE como caso negativo incompatible.
+
+### 16.5 RI-12 — Historial, origen de Receipt y cancelación de formulario
+
+| Caso | Acción | Resultado exigido | Estado |
+|---|---|---|---|
+| RI-12a | Bill1 normal; cancelar Bill1; crear Bill2 y guardar | Match tipado Bill1→Bill2, consultable desde Receipt/Bill1/Bill2 | Pendiente |
+| RI-12b | Repetir con `disableHistory=true` | Historial visual genérico puede faltar; relación tipada permanece íntegra | Pendiente |
+| RI-12c | Crear Bill2 y descartar/cancelar formulario antes de confirmar | Sin Bill2 persistida, reasignación ni historia huérfana | Pendiente crítico |
+| RI-12d | Eliminar una ReceiptLine mientras se evalúan hooks | No crear match apuntando a línea eliminada; gestionar `DROPPED` | Pendiente |
+| RI-12e | BillType `autoCreateReceipt=NULL`, `FALSE` y `TRUE` aislados | NULL/FALSE no generan Receipt inmediata; TRUE crea Receipt inmediata y se rechaza para Purchase delivered | Pendiente |
+
+Fuentes fijadas: `ObjectUtils.lsf` SHA `53aeeb0e5d8f4e95e21814e95afe31d25da3417a`; `Doc.lsf` SHA `dbaca2bcca0ebe7ddecf018b817cefb533f99bea`; `Receipt.lsf` SHA `d7249c8de5a630d274e21c98899f2d4df4e53222`; `BillReceipt.lsf` SHA `3480d3498b7ce411f19ea5522b0db3fbee96c2fa`.

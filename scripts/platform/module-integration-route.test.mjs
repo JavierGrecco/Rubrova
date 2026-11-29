@@ -71,6 +71,20 @@ const fixtureCatalog = {
       makeModule("Pos", { domain: "retail", path: "vendor/mycompany/src/main/lsfusion/retail/pos/Pos.lsf" }),
       makeModule("Partner", { domain: "masterdata", path: "vendor/mycompany/src/main/lsfusion/masterdata/partners/Partner.lsf" }),
       makeModule("PurchaseOrderReceipt", { domain: "purchase", path: "vendor/mycompany/src/main/lsfusion/purchase/inventory/receipts/orders/PurchaseOrderReceipt.lsf" }),
+      makeModule("PurchaseOrderBill", { domain: "purchase", path: "vendor/mycompany/src/main/lsfusion/purchase/invoicing/bills/orders/PurchaseOrderBill.lsf" }),
+      makeModule("BillReceipt", { domain: "invoicing", path: "vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceipt.lsf" }),
+      makeModule("PurchaseOrderBillReceipt", {
+        domain: "purchase",
+        path: "vendor/mycompany/src/main/lsfusion/purchase/invoicing/bills/orders/PurchaseOrderBillReceipt.lsf",
+        namespace: "Purchase",
+        requires: ["PurchaseOrderBill", "PurchaseOrderReceipt", "BillReceipt"],
+      }),
+      makeModule("Purchase", { domain: "purchase", path: "vendor/mycompany/src/main/lsfusion/purchase/Purchase.lsf", requires: ["PurchaseOrderBillReceipt"] }),
+      makeModule("PurchaseOrderBillReceiptInitial", {
+        domain: "purchase",
+        path: "vendor/mycompany/src/main/lsfusion/purchase/invoicing/bills/orders/PurchaseOrderBillReceiptInitial.lsf",
+        requires: ["PurchaseOrderBillReceipt"],
+      }),
       makeModule("PurchaseOrder", { domain: "purchase", path: "vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrder.lsf" }),
       makeModule("Bom", { domain: "manufacturing", path: "vendor/mycompany/src/main/lsfusion/manufacturing/bom/Bom.lsf" }),
       makeModule("ManufacturingOrder", { domain: "manufacturing", path: "vendor/mycompany/src/main/lsfusion/manufacturing/orders/ManufacturingOrder.lsf" }),
@@ -219,9 +233,21 @@ test("un módulo sin pasaporte individual lo declara y conserva el dossier de do
   assert.ok(route.related.some(item => item.path === "docs/platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md"));
 });
 
+test("resuelve el pasaporte y los consumidores de PurchaseOrderBillReceipt", () => {
+  const route = resolveModuleIntegrationRoute(fixtureCatalog, "PurchaseOrderBillReceipt");
+  assert.equal(route.found, true);
+  assert.equal(route.domain, "purchase");
+  assert.equal(route.namespace, "Purchase");
+  assert.equal(route.passport.path, "docs/platform-audit/modules/PurchaseOrderBillReceipt.md");
+  assert.equal(route.guide.path, "docs/platform-audit/MYCOMPANY_6_2_PURCHASE_REPLENISHMENT_MAP.md");
+  assert.deepEqual(route.requires, ["PurchaseOrderBill", "PurchaseOrderReceipt", "BillReceipt"]);
+  assert.deepEqual(route.consumers.map(item => item.moduleName), ["Purchase", "PurchaseOrderBillReceiptInitial"]);
+});
+
 test("prioriza pasaportes de compra, facturación, POS y entidades maestras", () => {
   const expected = {
     PurchaseOrder: "docs/platform-audit/modules/PurchaseOrder.md",
+    PurchaseOrderBillReceipt: "docs/platform-audit/modules/PurchaseOrderBillReceipt.md",
     Invoice: "docs/platform-audit/modules/Invoice.md",
     Bill: "docs/platform-audit/modules/Bill.md",
     Pos: "docs/platform-audit/modules/Pos.md",
@@ -292,7 +318,7 @@ test("renderiza una ruta que separa primera lectura, dependencias y límites del
 test("el preflight consulta la ruta exacta de facturación de proveedor", () => {
   const preflight = read("scripts/platform/local-preflight.sh");
   assert.ok(
-    preflight.includes("--module PurchaseOrderBill"),
+    preflight.includes("--module PurchaseOrderBill") && preflight.includes("--module PurchaseOrderBillReceipt"),
     "El preflight debe resolver el módulo nativo PurchaseOrderBill, no sólo PurchaseOrder.",
   );
 });
@@ -345,7 +371,7 @@ test("el directorio manual enlaza archivos LSF existentes y módulos del catálo
 
 test("cada módulo con pasaporte individual enlaza su ficha directamente en la fila rápida", () => {
   const directory = read("docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md");
-  const names = ["InvLedger", "ResLedger", "CostLedger", "Receipt", "SalesOrder", "Session", "PurchaseOrder", "Invoice", "Bill", "Pos", "Product", "Partner"];
+  const names = ["InvLedger", "ResLedger", "CostLedger", "Receipt", "SalesOrder", "Session", "PurchaseOrder", "PurchaseOrderBillReceipt", "Invoice", "Bill", "Pos", "Product", "Partner"];
   for (const name of names) {
     const row = directory.split("\n").find(line => line.startsWith("| `" + name + "` |"));
     assert.ok(row, "No existe ruta rápida para " + name);
@@ -378,7 +404,7 @@ test("los nombres del directorio coinciden con MODULE declarado en cada archivo 
 
 test("la plantilla de ficha conserva los controles mínimos de integración y aceptación", () => {
   const template = read("docs/platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md");
-  for (const moduleName of ["InvLedger", "ResLedger", "CostLedger", "Receipt", "SalesOrder", "Session", "PurchaseOrder", "Invoice", "Bill", "Pos", "Product", "Partner"]) {
+  for (const moduleName of ["InvLedger", "ResLedger", "CostLedger", "Receipt", "SalesOrder", "Session", "PurchaseOrder", "PurchaseOrderBillReceipt", "Invoice", "Bill", "Pos", "Product", "Partner"]) {
     const passportPath = `docs/platform-audit/modules/${moduleName}.md`;
     assert.ok(existsSync(path.join(root, passportPath)), `Falta ficha individual de ${moduleName}`);
     assert.ok(read(passportPath).includes(`Ficha de integración — ${moduleName}`));

@@ -56,6 +56,15 @@ const paymentMethodSource = read("vendor/mycompany/src/main/lsfusion/retail/pos/
 const cashAccountSource = read("vendor/mycompany/src/main/lsfusion/invoicing/accounts/cash/CashAccount.lsf");
 const bankAccountSource = read("vendor/mycompany/src/main/lsfusion/invoicing/accounts/bank/BankAccount.lsf");
 const billSource = read("vendor/mycompany/src/main/lsfusion/invoicing/bills/Bill.lsf");
+const billReceiptSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceipt.lsf");
+const receiptCostSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/ReceiptCost.lsf");
+const billReceiptCostSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceiptCost.lsf");
+const billReceiptCostServiceSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceiptCostService.lsf");
+const costLedgerSource = read("vendor/mycompany/src/main/lsfusion/inventory/ledgers/cost/CostLedger.lsf");
+const objectUtilsHistorySource = read("vendor/mycompany/src/main/lsfusion/utils/ObjectUtils.lsf");
+const docHistorySource = read("vendor/mycompany/src/main/lsfusion/utils/Doc.lsf");
+const receiptHistorySource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf");
+const passportSourceForReissue = read("docs/platform-audit/modules/PurchaseOrderBillReceipt.md");
 const invoiceSource = read("vendor/mycompany/src/main/lsfusion/invoicing/invoices/Invoice.lsf");
 const incomingPaymentSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/incoming/IncomingPayment.lsf");
 const outgoingPaymentSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPayment.lsf");
@@ -2262,4 +2271,39 @@ test("la sonda de recepción Done guarda el pendiente inmediatamente después de
   assert.match(uiSmokeSource, /"putCanceledPending": 3/);
   assert.match(uiSmokeSource, /"plainReceivedPending": 0/);
   assert.match(uiSmokeSource, /"plainCanceledPending": 4/);
+});
+
+ 
+test("la reemisión delivered protege AutoReceipt y los contratos de CostLedger", () => {
+  assert.ok(
+    nativeReplenishmentFixtureSource.includes("Invoicing.autoCreateReceipt(Invoicing.billType('bill')) <- NULL;"),
+    "La fixture Purchase→Receipt→Bill debe desactivar AutoReceipt para no crear una segunda recepción física."
+  );
+  assert.ok(billReceiptSource.includes("AND autoCreateReceipt(type(b)) AND countProductLines(b) DO"));
+  assert.ok(billReceiptSource.includes("newReceipt(b);"));
+  assert.ok(billReceiptSource.includes("immediate(nr) <- TRUE;"));
+  assert.ok(billReceiptSource.includes("done(nr) <- TRUE;"));
+  assert.ok(receiptCostSource.includes("CLASS ReceiptCostLedger 'Receipt' : InCostLedger;"));
+  assert.ok(receiptCostSource.includes("costLedger = AGGR ReceiptCostLedger WHERE done(ReceiptLine line) AND active(receipt(line));"));
+  assert.ok(receiptCostSource.includes("calcAmount (ReceiptCostLedger l) += cost(line(l));"));
+  assert.ok(costLedgerSource.includes("amount '{Amount}' (InCostLedger l) = OVERRIDE dataAmount(l), calcAmount(l) MATERIALIZED;"));
+  assert.ok(billReceiptCostSource.includes("AND NOT dataCost(l) THEN"));
+  assert.ok(billReceiptCostServiceSource.includes("extraCost (ReceiptLine rl) += NUMERIC[14,2](costAllocated(billLine(rl)));"));
+});
+
+
+test("la reemisión conserva la historia tipada y reutiliza el historial documental sin depender de él", () => {
+  assert.ok(objectUtilsHistorySource.includes("META defineHistoryProperty(obj, prop, capt, nameProp)"));
+  assert.ok(objectUtilsHistorySource.includes("AND NOT disableHistory() DO"));
+  assert.ok(objectUtilsHistorySource.includes("user(l) <- currentUser();"));
+  assert.ok(objectUtilsHistorySource.includes("computer(l) <- currentComputer();"));
+  assert.ok(objectUtilsHistorySource.includes("PREV(nameProp(let))"));
+  assert.ok(docHistorySource.includes("META defineDocHistoryLineProperty(doc, docLine, prop, capt, descrProp)"));
+  assert.ok(docHistorySource.includes("AND NOT status(d) = ###doc##Status.draft AND NOT disableHistory() DO"));
+  assert.ok(docHistorySource.includes("PREV(prop(l)), prop(l)"));
+  assert.ok(receiptHistorySource.includes("@defineDocHistory(receipt, r, product, scheduledDateTime);"));
+  assert.ok(receiptHistorySource.includes("@defineDocHistoryLineProperty(receipt, ReceiptLine, initialDemand, 'Initial demand', nameProduct);"));
+  assert.ok(passportSourceForReissue.includes("BillLine anterior"));
+  assert.ok(passportSourceForReissue.includes("disableHistory=true"));
+  assert.ok(passportSourceForReissue.includes("NOT immediate(receipt(rl))"));
 });

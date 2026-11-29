@@ -137,6 +137,7 @@ Cada avance registra una decisión explícita —reutilizar, extender, adaptar, 
 | Reempaquetado para repetir Supplier Bill | [Run #46202846306](https://github.com/JavierGrecco/Rubrova/actions/runs/46202846306), SHA `69dbe98`; [run #46204941590](https://github.com/JavierGrecco/Rubrova/actions/runs/46204941590), SHA `68e0bf7` | #462028 agotó el timeout específico de 8 minutos mientras resolvía JAR de fuentes opcionales. El patcher los desactiva de forma acotada en los dos POM. #462049 pasó preflight, Windows y compilación principal, pero el job agotó el timeout global de 25 minutos 18 segundos después de iniciar el empaquetado; no valida ni refuta el parche. Este commit eleva el presupuesto global a 45 minutos y conserva el límite del paso de 8 minutos; artefactos y smoke siguen pendientes |
 | Runtime y cancelación Supplier Bill | [Run #654](https://github.com/JavierGrecco/Rubrova/actions/runs/46224941275), SHA `79cf854` | Build, empaquetado de 8 minutos y publicación de los tres artefactos aprobados; runtime macOS ARM64 inició 723 módulos. Bill `PDP/000001` creada y cancelada desde UI; lectura independiente confirma canceled=true, Receipt activa/Done y stock sin cambio. Smoke falla por comparación entero/booleano en la relación Order-Bill. Se confirma que billLine(ReceiptLine) queda vinculado y toBillShipped=0: reemisión delivered bloqueada. Corregir sonda y diseñar reemisión sin borrar historia; costo diferencial y persistencia pendientes |
 | Revalidación de cancelación y diagnóstico de reemisión Supplier Bill | [Run #669](https://github.com/JavierGrecco/Rubrova/actions/runs/46301121593), SHA `bf0ba29` | `success`: prevalidación, Windows, build/packaging y smoke nativo macOS ARM64. Reconfirma `canceled(Bill)=true`, Receipt activa/Done, stock 12 y enlace ReceiptLine→BillLine persistente; `toBillShipped=0` tras cancelar. El bloqueo se captura como diagnóstico esperado; no se crea Bill2. Linux/Docker omitidos. SB-04 confirmado; reemisión, costo diferencial e historia tras reinicio pendientes |
+| Revalidación integral y diagnóstico Supplier Bill | [Run #670](https://github.com/JavierGrecco/Rubrova/actions/runs/46304407048), SHA `5ac7d99` | `success`: prevalidación, Windows, build/packaging y smoke nativo macOS ARM64. UI crea y cancela `PDP/000001`; lectura independiente confirma `canceled=true`, Receipt activa/Done, stock 10→12 sin reversión, puntero ReceiptLine→BillLine conservado, `billed=0` y `toBillShipped=0`. El reissue sigue explícitamente bloqueado; no crea Bill2. Costo leído ARS 2.000 con precios Order/Bill iguales; no discrimina productor. UI, runtime y persistencia general tras restart pasaron; la persistencia específica Bill1/Bill2+historial no se probó. Linux/Docker omitidos; offline no probado; egreso no bloqueado |
 
 | Localización MyCompany es_AR | Bundle base 6.2 frente al bundle Rubrova | Cotejo estático: 1.559 claves base; 122 presentes en es_AR (121 con valor distinto del inglés, una idéntica), 1.437 sin entrada local y 59 claves propias. No equivale a cobertura visual |
 | Regresiones del patcher y compilación de snapshots fijados | [Run #522](https://github.com/JavierGrecco/Rubrova/actions/runs/46040538593) y [run #27](https://github.com/JavierGrecco/Rubrova/actions/runs/46040538788), SHA `3c0d49e` | 7/7 pruebas unitarias del patcher; prevalidación compartida, build y empaquetado MyCompany/lsFusion aprobados; incorporación de fuentes fijadas aprobada |
@@ -4238,3 +4239,43 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Diseño permitido, todavía no implementado:** módulo Rubrova aislado que contribuya a `toBill(Order)` y agregue implementación `fill(Bill,Order)`; registro histórico tipado append-only para match anterior/nuevo. No borrar Bill1 ni escribir SQL, stock, costo, deuda o pagos directamente.
 - **Consumidores a proteger:** `BillReceipt.done(BillLine)`, `BillReceiptCost.cost(ReceiptLine)`, `BillReceiptCostService.extraCost(ReceiptLine)`; excluir `immediate(Receipt)` y permitir sólo una Bill activa por cantidad.
 - **Pendientes:** orden ABSTRACT LIST en lsFusion 6.2; semántica CHANGED/PREV/DROPPED; atomicidad/rollback de puntero e historia; concurrencia; costo Bill vs Order; permisos negativos; persistencia tras reinicio. SB-04 confirmado; SB-05, SB-06 y SB-07 pendientes.
+
+
+### REP-080 — Hallazgo AutoReceipt y efecto de costo (2026-11-29)
+
+- La fuente `BillReceipt.lsf` puede crear Receipt inmediata desde Bill Ready cuando `autoCreateReceipt(type(Bill))` está activo. Para el flujo Purchase→Receipt→Bill, donde la recepción física ya existe, es una precondición que el flag del BillType esté en NULL/FALSE; la fixture CI lo desactiva. No alternar ese dato global desde la acción de reemisión.
+- #669 observó `receiptCostAfterBillCancel=2000`: el costo continúa utilizando la BillLine cancelada mientras el puntero nativo permanezca asignado. No hay aceptación de Bill2 ni de costo diferencial.
+- La semántica upstream de `ABSTRACT LIST` está documentada: ejecución secuencial y LAST por defecto. El gate pendiente es runtime 6.2 para NEWSESSION/APPLY, cancelación del formulario y rollback de relación + historia tipada.
+
+
+### REP-081 — Efecto de reasignación de BillLine sobre CostLedger (2026-11-29)
+
+- `ReceiptCostLedger` se define como AGGR de ReceiptLines Done cuya Receipt permanece activa. `calcAmount(ReceiptCostLedger)` consume `cost(ReceiptLine)`, mientras `InCostLedger.amount` es MATERIALIZED.
+- `BillReceiptCost.cost(ReceiptLine)` consulta el BillLine vigente; `BillReceiptCostService.extraCost` también se distribuye usando el mismo puntero.
+- El valor medido por #669 tras cancelar Bill1 fue ARS 2.000, pero aún no hay sustituta. Una reasignación a Bill2 podría alterar la fuente calculada sin que esté probado cómo se actualiza el importe materializado y sus agregados.
+- Gate RI-08 ampliado: PO $1.000 / Bill1 $1.000 / Bill2 $1.250; leer costo de ReceiptLine, registro ReceiptCostLedger y agregados por ubicación/producto antes y después. No escribir `dataAmount` ni generar ajuste compensatorio hasta comprobar el mecanismo nativo y aprobar una política de valuación.
+
+
+### REP-082 — RI-08: costo manual y servicios (2026-11-29)
+
+- `ReceiptCost.cost` prioriza `dataCost(ReceiptLine)` cuando existe; `BillReceiptCost.cost` sólo aporta precio de BillLine si `NOT dataCost`. RI-08 debe confirmar que el campo manual está NULL para el caso dinámico y probar el override manual por separado.
+- `BillReceiptCostService.extraCost` usa `costAllocated(billLine(ReceiptLine))`; agregar escenario de servicio cuando se acepta costo diferencial.
+
+
+### REP-083 — Historial tipado y protección de Receipt inmediata (2026-11-29)
+
+- La auditoría visual reutilizará el historial documental de Receipt mediante `defineDocHistoryLineProperty`, luego de validar la presentación de Bill/BillLine anterior/nueva. `defineHistoryProperty` genérico aporta fecha, usuario, equipo y PREV, pero obedece `disableHistory()`; no es autoritativo.
+- La fuente de verdad será un historial Rubrova tipado append-only (ReceiptLine, BillLine anterior/nueva, tipo, fecha/hora, usuario y correlación). Su inserción debe confirmar/revertir en la misma sesión que la reasignación; proteger objetos eliminados con IS ReceiptLine y gestionar DROPPED.
+- `PREV/CHANGED` compara con el estado inicial de la sesión. Un Bill1→Bill2 produce un único match por transición final.
+- `BillReceipt.newReceipt` marca Receipt generada como immediate y Done; su evento de cancelación de Bill puede cancelar Receipt relacionada cuando AutoReceipt está activo. Excluir immediate aunque exista OrderLine, porque el hook BillReceipt copia orderLine a la Receipt inmediata.
+- RI-12 agrega historial con `disableHistory` activo, rollback al descartar formulario, bajas de ReceiptLine y configuración AutoReceipt NULL/FALSE/TRUE.
+
+
+### 2026-11-29 — REP-084 — Revalidación integral #670 sobre main
+
+- **SHA probado:** `5ac7d9941e0ff240d6b6a3d65f1cd11002a5a4b7`. [Workflow #670](https://github.com/JavierGrecco/Rubrova/actions/runs/46304407048) terminó `success`; [mapa documental #134](https://github.com/JavierGrecco/Rubrova/actions/runs/46304407120) también terminó `success`.
+- **Jobs bloqueantes en success:** prevalidación local compartida, validación Windows, compilación completa del fork lsFusion 6.2 + MyCompany 6.2 y smoke del servidor nativo macOS ARM64. Los diagnósticos de Linux x86_64 nativo y Docker/Linux quedaron `skipped`, no aprobados.
+- **Runtime general:** RMI y PostgreSQL ligados a loopback; interfaz HTTP 200; autenticación y UI POS aceptadas; cierre ordenado y liberación de puertos; backup/restauración PostgreSQL del entorno de prueba; prueba general de persistencia tras reinicio; demo local aceptada. `RUBROVA_NATIVE_EGRESS_BLOCKED=false` y `RUBROVA_NATIVE_OFFLINE_ACCEPTANCE=not_tested`.
+- **Supplier Bill:** el flujo de UI creó `PDP/000001` a partir de orden `ZKP/000004` y Receipt `PIC/000004`, con 2 unidades Done. La cancelación nativa fue confirmada por lectura independiente: `canceled(Bill)=true`; Receipt activa/Done; stock 10→12 antes y después de cancelar. La referencia singular ReceiptLine→BillLine quedó vinculada; `billed(OrderLine)=0`, `toBillShipped(Order)=0` y `UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true`. Esto vuelve a aceptar el diagnóstico: cancelar Bill no libera automáticamente la ReceiptLine para reemisión.
+- **Límite de la aceptación:** no se creó Bill2 ni se probó persistencia específica de Bill1/Bill2 y match tipado tras reiniciar. El costo reportado ARS 2.000 usa precio de orden y factura ambos ARS 1.000; no discrimina productores ni valida costo diferencial. No es evidencia de aceptación de RI-06…RI-12.
+- **Siguiente trabajo:** cerrar el route exacto de `PurchaseOrderBillReceipt`, proteger AutoReceipt y CostLedger con regresiones estáticas, validar la ficha y diseñar el match tipado/rollback. Sólo después abrir un test runtime dedicado para Bill2, precio diferencial, concurrencia, permisos y restart.

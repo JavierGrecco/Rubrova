@@ -122,6 +122,10 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/PurchaseOrder.md",
     title: "Ficha de integración — PurchaseOrder",
   },
+  PurchaseOrderBillReceipt: {
+    path: "docs/platform-audit/modules/PurchaseOrderBillReceipt.md",
+    title: "Ficha de integración — PurchaseOrderBillReceipt",
+  },
   Invoice: {
     path: "docs/platform-audit/modules/Invoice.md",
     title: "Ficha de integración — Invoice",
@@ -216,6 +220,7 @@ const PASSPORT_OVERRIDES = {
   PurchaseOrder: "§2 — pedido de compra y líneas.",
   PurchaseOrderReceipt: "§3 — pedido a recepción.",
   PurchaseOrderBill: "§4 — pedido a factura de proveedor.",
+  PurchaseOrderBillReceipt: "§4 — facturación delivered desde ReceiptLine; preservar el match cancelado y consultar BillReceipt/ReceiptCost.",
   PurchaseOrderShipmentAuto: "§6 — reposición automática nativa por proveedor/periodo.",
   Invoice: "§2.1 — factura de venta y su relación con deuda/pagos.",
   Bill: "§2.2 — factura de proveedor y su relación con costo/deuda/pagos.",

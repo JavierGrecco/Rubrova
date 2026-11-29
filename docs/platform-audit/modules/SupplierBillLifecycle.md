@@ -503,3 +503,44 @@ La fuente fijada fue contrastada nuevamente. `defineDocLineRelation` genera una 
 Se agrega la ficha individual [PurchaseOrderBillReceipt](PurchaseOrderBillReceipt.md), con ruta exacta, dependencias, consumidores, contrato, y matriz RI-01…RI-11. **SB-04 queda confirmado**; **SB-05 (persistencia de ambas facturas y la historia tras reinicio) sigue pendiente**; **SB-06 (crear Bill2 nativa) sigue bloqueado y no se implementó**; **SB-07 (costo diferencial) permanece pendiente**. La extensión candidata amplía `toBill(Order)` y `fill(Bill,Order)` en un módulo Rubrova aislado, con historia tipada append-only. Antes de escribir la lógica se deben probar orden de ABSTRACT LIST, CHANGED/PREV/DROPPED, atomicidad/rollback, recepción inmediata, consumidores de costo y concurrencia.
 
 Linux nativo y Docker/Linux permanecieron omitidos/no bloqueantes. Tampoco se probó offline, bloqueo de egreso, hardware, fiscalidad argentina ni operación comercial real.
+
+
+### REP-080 — Aclaración de hook y configuración AutoReceipt posterior a #669
+
+La documentación de lsFusion 6.x confirma que `ABSTRACT LIST` ejecuta sus implementaciones en secuencia y agrega nuevas implementaciones al final por defecto. Para `fill(Bill,Order)`, una extensión adicional se ejecutará después del llenado ordered/delivered nativo. La prueba pendiente es el límite transaccional del formulario docked y su cancelación, no el orden abstracto.
+
+El run #669 observó costo de recepción ARS 2.000 después de cancelar Bill1 porque `billLine(ReceiptLine)` aún apunta a la BillLine cancelada. No hay evidencia de recalculo con un sustituto de precio distinto.
+
+**Precondición nueva:** verificar `autoCreateReceipt(type(Bill))` del BillType que usa Purchase delivered. `BillReceipt.lsf` crea automáticamente una Receipt inmediata/Done desde Bill Ready si la opción está activa; eso puede duplicar la recepción física. La fixture de CI la desactiva a NULL. La integración no debe cambiar el flag global en caliente; si está activo, tratar el tipo como incompatible hasta diseñar y probar un tipo de factura separado.
+
+
+### REP-081 — CostLedger y costo tras cambio de BillLine
+
+La lectura de `ReceiptCost.lsf` muestra `ReceiptCostLedger` como AGGR de ReceiptLines Done con Receipt activa; su `calcAmount` consume `cost(ReceiptLine)`. `InCostLedger.amount` es MATERIALIZED. La fórmula de `BillReceiptCost.cost` utiliza el BillLine vigente y el servicio adicional utiliza el mismo puntero. Esto no demuestra todavía que el importe materializado del ledger se actualice automáticamente al reasignar ReceiptLine→BillLine.
+
+RI-08 debe consultar tanto `cost(ReceiptLine)` como el registro `ReceiptCostLedger` y sus agregados por ubicación/producto con precios PO $1.000 / Bill1 $1.000 / Bill2 $1.250. No escribir el importe materializado ni compensar el ledger manualmente; primero determinar el efecto nativo y la política de valuación correcta.
+
+
+### REP-082 — Guardas de costo manual y distribución de servicios
+
+El test de reemisión debe comprobar que `dataCost(ReceiptLine)` es NULL antes de comparar PO/Bill1/Bill2: `ReceiptCost.cost` prioriza el dato manual y `BillReceiptCost.cost` sólo se aplica cuando ese override no existe. Las líneas de servicio se deben cubrir aparte porque `BillReceiptCostService.extraCost` usa `costAllocated(billLine(ReceiptLine))`. No borrar datos manuales ni recalcular ledgers para forzar el resultado.
+
+
+### REP-083 — Historial tipado, eventos y origen de ReceiptLine
+
+La issue #20 identifica dos capas para la trazabilidad: reutilizar `defineDocHistoryLineProperty` para mostrar el cambio del puntero en el historial visual de Receipt, y añadir una entidad Rubrova con referencias tipadas a ReceiptLine, BillLine anterior/nueva, fecha, usuario y operación. El macro genérico `defineHistoryProperty` omite registros cuando `disableHistory()` está activo; por eso sólo es la vista legible, no la fuente autoritativa.
+
+`PREV/CHANGED` se compara con el estado inicial de la sesión; Bill1→Bill2 debe ser una única transición en la sesión que confirma Bill2. Los eventos deben proteger ReceiptLine eliminadas con `IS ReceiptLine` y considerar `DROPPED`. Se prueban el descarte del formulario antes de guardar, `disableHistory=false/true` y la persistencia tipada. La reasignación y la fila de historia deben compartir transacción.
+
+Se precisa el riesgo de AutoReceipt: al habilitarlo, BillReceipt genera una Receipt inmediata/Done; al cancelar Bill, su evento también puede cancelar la Receipt relacionada si cumple `in(Bill,Receipt)` y `countBill(Receipt)=1`. La extensión debe excluir `immediate(receipt(rl))`; tener OrderLine no distingue una Receipt normal de una creada desde Bill porque BillReceipt copia la OrderLine a la última.
+
+
+### REP-084 — Run #670: cancelación Supplier Bill revalidada en main
+
+El [run #670](https://github.com/JavierGrecco/Rubrova/actions/runs/46304407048) validó sobre main SHA `5ac7d9941e0ff240d6b6a3d65f1cd11002a5a4b7` el flujo de factura mediante UI nativa. La preparación confirmó orden `ZKP/000004`, Receipt `PIC/000004` activa/Done de 2 unidades y stock 10→12. Se creó Bill `PDP/000001`, qty=2 y precio ARS 1.000, ligada a OrderLine y ReceiptLine. Tras pulsar la acción nativa de cancelar, una lectura independiente confirmó `canceled(Bill)=true`, Receipt activa/Done y stock aún en 12.
+
+La relación singular `billLine(ReceiptLine)` siguió asignada a la BillLine cancelada. La cantidad `billed(OrderLine)` quedó en cero, pero `toBillShipped(Order)` siguió en cero porque excluye ReceiptLines que todavía tienen `billLine`. El marcador `UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true` sigue siendo el resultado esperado de diagnóstico. **#670 no implementa ni acepta Bill2.**
+
+El costo observado fue ARS 2.000 antes y después de cancelar; tanto OrderLine como BillLine valían ARS 1.000. Ese escenario no distingue si domina el productor de costo por pedido o el de Bill. No se cambió costo ni ledger.
+
+El mismo workflow aceptó preflight, Windows, build/packaging, UI POS, smoke nativo macOS ARM64, apagado ordenado y persistencia general del entorno después de reiniciar. No contiene una prueba específica de Bill1/Bill2 más historial tras restart. Linux nativo y Docker/Linux fueron omitidos. Offline no se probó y el egreso no estuvo bloqueado.
