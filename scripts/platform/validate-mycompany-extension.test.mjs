@@ -1112,6 +1112,8 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(restoredReceiptBlock.includes("header_context = ("));
   assert.ok(restoredReceiptBlock.includes("candidate.evaluate("));
   assert.ok(restoredReceiptBlock.includes("for (let depth = 0; node && depth <= 5; depth += 1"));
+  assert.ok(restoredReceiptBlock.includes('["qty", "cant.", "cantidad"].some(marker => folded.includes(marker))'));
+  assert.ok(restoredReceiptBlock.includes('["price", "precio"].some(marker => folded.includes(marker))'));
   assert.ok(restoredReceiptBlock.includes("if (hasItem && hasQuantity && hasPrice)"));
   assert.ok(restoredReceiptBlock.includes('"headerSource": header_source'));
   assert.ok(restoredReceiptBlock.includes("has_item_column"));

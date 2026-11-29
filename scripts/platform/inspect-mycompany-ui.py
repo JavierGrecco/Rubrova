@@ -2767,8 +2767,10 @@ def verify_native_return_draft(
                             const text = (node.innerText || "").replace(/\\s+/g, " ").trim();
                             const folded = text.toLocaleLowerCase();
                             const hasItem = /art[ií]culo/.test(folded);
-                            const hasQuantity = /\\b(qty|cant(?:idad)?\\.?)\\b/.test(folded);
-                            const hasPrice = /\\b(price|precio)\\b/.test(folded);
+                            // GWT concatenates adjacent column captions (for example "ArtículoCant.Precio"),
+                            // so word-boundary matching would incorrectly reject the visible empty grid.
+                            const hasQuantity = ["qty", "cant.", "cantidad"].some(marker => folded.includes(marker));
+                            const hasPrice = ["price", "precio"].some(marker => folded.includes(marker));
                             const entry = {
                                 depth,
                                 tag: node.tagName,
