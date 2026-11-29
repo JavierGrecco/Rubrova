@@ -2281,8 +2281,8 @@ test("la reemisión delivered protege AutoReceipt y los contratos de CostLedger"
   );
   assert.ok(billReceiptSource.includes("AND autoCreateReceipt(type(b)) AND countProductLines(b) DO"));
   assert.ok(billReceiptSource.includes("newReceipt(b);"));
-  assert.ok(billReceiptSource.includes("immediate(nr) <- TRUE;"));
-  assert.ok(billReceiptSource.includes("done(nr) <- TRUE;"));
+  assert.ok(billReceiptSource.includes("immediate(r) <- TRUE;"));
+  assert.ok(billReceiptSource.includes("done(r) <- TRUE;"));
   assert.ok(receiptCostSource.includes("CLASS ReceiptCostLedger 'Receipt' : InCostLedger;"));
   assert.ok(receiptCostSource.includes("costLedger = AGGR ReceiptCostLedger WHERE done(ReceiptLine line) AND active(receipt(line));"));
   assert.ok(receiptCostSource.includes("calcAmount (ReceiptCostLedger l) += cost(line(l));"));
