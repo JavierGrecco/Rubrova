@@ -1105,6 +1105,15 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes("UI_RETURN_ACTION_CLICKED=true"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_GRID_RENDERED=true"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_PAYMENT_ACTION_PRESENT=true"));
+  const restoredReceiptBlock = uiSmokeSource
+    .split('print("UI_RETURN_DRAFT_DISCARD_CONFIRMATION_ACCEPTED=true")')[1]
+    ?.split('after = read_session_state("after")')[0] ?? "";
+  assert.ok(restoredReceiptBlock.includes("receipt_grid_candidates = page.locator("));
+  assert.ok(restoredReceiptBlock.includes("has_item_column"));
+  assert.ok(restoredReceiptBlock.includes("has_quantity_column"));
+  assert.ok(restoredReceiptBlock.includes("has_price_column"));
+  assert.ok(restoredReceiptBlock.includes("UI_RETURN_DRAFT_RESTORED_GRID_SELECTED_BY_COLUMNS=true"));
+  assert.ok(!restoredReceiptBlock.includes("receipt_grid = page.locator('[lsfusion-container=\"GRID(l)\"]')"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_DISCARDED=true"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_NO_LEDGER_EFFECT=true"));
   assert.ok(uiSmokeSource.includes('"returnsCount": 0'));

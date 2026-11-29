@@ -2732,14 +2732,86 @@ def verify_native_return_draft(
             + discard_confirmation
         )
     print("UI_RETURN_DRAFT_DISCARD_CONFIRMATION_ACCEPTED=true")
-    receipt_grid = page.locator('[lsfusion-container="GRID(l)"]')
-    try:
-        receipt_grid.wait_for(state="visible", timeout=15_000)
-    except PlaywrightTimeoutError as error:
+
+    # Varias pestañas/formularios de MyCompany conservan GRID(l) montadas al mismo
+    # tiempo. Resolver el recibo del POS por su firma de columnas, no por un selector
+    # global ni por la posición de la grilla en el DOM.
+    receipt_grid_candidates = page.locator('[lsfusion-container="GRID(l)"]')
+    receipt_grid = None
+    receipt_grid_header = ""
+    receipt_grid_rows: list[str] = []
+    grid_diagnostics: list[dict[str, Any]] = []
+    restore_deadline = time.monotonic() + 15
+    while time.monotonic() < restore_deadline:
+        matching_receipt_grids = []
+        grid_diagnostics = []
+        for grid_index in range(receipt_grid_candidates.count()):
+            candidate = receipt_grid_candidates.nth(grid_index)
+            candidate_visible = candidate.is_visible()
+            header_rows = (
+                candidate.locator("tr.data-grid-column-row").all_inner_texts()
+                if candidate_visible
+                else []
+            )
+            header_text = " ".join(header_rows).strip()
+            header_folded = header_text.casefold()
+            candidate_rows = (
+                candidate.locator(
+                    "tr.data-grid-row:not(.data-grid-column-row)"
+                ).all_inner_texts()
+                if candidate_visible
+                else []
+            )
+            has_item_column = "artículo" in header_folded or "articulo" in header_folded
+            has_quantity_column = "cant." in header_folded or "cantidad" in header_folded
+            has_price_column = "precio" in header_folded
+            diagnostic = {
+                "index": grid_index,
+                "visible": candidate_visible,
+                "header": header_text,
+                "rows": candidate_rows[:8],
+                "hasItem": has_item_column,
+                "hasQuantity": has_quantity_column,
+                "hasPrice": has_price_column,
+            }
+            grid_diagnostics.append(diagnostic)
+            if (
+                candidate_visible
+                and has_item_column
+                and has_quantity_column
+                and has_price_column
+            ):
+                matching_receipt_grids.append(
+                    (candidate, header_text, candidate_rows)
+                )
+
+        if len(matching_receipt_grids) == 1:
+            receipt_grid, receipt_grid_header, receipt_grid_rows = matching_receipt_grids[0]
+            break
+        if len(matching_receipt_grids) > 1:
+            break
+        page.wait_for_timeout(300)
+
+    print(f"UI_RETURN_DRAFT_RESTORED_GRID_MATCHES={len(matching_receipt_grids)}")
+    print(f"UI_RETURN_DRAFT_RESTORED_GRID_CANDIDATES={receipt_grid_candidates.count()}")
+    if receipt_grid is None:
+        print(
+            "UI_RETURN_DRAFT_RESTORED_GRID_DIAGNOSTICS="
+            + json.dumps(grid_diagnostics, ensure_ascii=False)
+        )
         visible_snapshot(page, "UI_RETURN_DRAFT_RECEIPT_NOT_RESTORED")
         raise RuntimeError(
-            "La acción 'Nueva venta' no restauró el panel de recibo después de cancelar la nota."
-        ) from error
+            "La acción 'Nueva venta' no restauró una grilla POS única con las columnas "
+            "Artículo, Cantidad y Precio. No se seleccionará una grilla por índice DOM: "
+            + json.dumps(grid_diagnostics, ensure_ascii=False)
+        )
+
+    print("UI_RETURN_DRAFT_RESTORED_GRID_SELECTED_BY_COLUMNS=true")
+    print(f"UI_RETURN_DRAFT_RESTORED_GRID_HEADER={receipt_grid_header}")
+    print(
+        "UI_RETURN_DRAFT_RESTORED_GRID_ROWS="
+        + json.dumps(receipt_grid_rows, ensure_ascii=False)
+    )
 
     after = read_session_state("after")
     for field, expected in {
