@@ -4279,3 +4279,20 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Supplier Bill:** el flujo de UI creó `PDP/000001` a partir de orden `ZKP/000004` y Receipt `PIC/000004`, con 2 unidades Done. La cancelación nativa fue confirmada por lectura independiente: `canceled(Bill)=true`; Receipt activa/Done; stock 10→12 antes y después de cancelar. La referencia singular ReceiptLine→BillLine quedó vinculada; `billed(OrderLine)=0`, `toBillShipped(Order)=0` y `UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true`. Esto vuelve a aceptar el diagnóstico: cancelar Bill no libera automáticamente la ReceiptLine para reemisión.
 - **Límite de la aceptación:** no se creó Bill2 ni se probó persistencia específica de Bill1/Bill2 y match tipado tras reiniciar. El costo reportado ARS 2.000 usa precio de orden y factura ambos ARS 1.000; no discrimina productores ni valida costo diferencial. No es evidencia de aceptación de RI-06…RI-12.
 - **Siguiente trabajo:** cerrar el route exacto de `PurchaseOrderBillReceipt`, proteger AutoReceipt y CostLedger con regresiones estáticas, validar la ficha y diseñar el match tipado/rollback. Sólo después abrir un test runtime dedicado para Bill2, precio diferencial, concurrencia, permisos y restart.
+
+
+### REP-085 — Ciclo nativo de sesión de Supplier Bill (2026-11-29)
+
+- Fuente 6.2: `PurchaseOrderBill.createBill` hace APPLY de la orden; inicia NEWSESSION; crea la Bill y líneas ordered; llama `fill(nb,o)`; ejecuta `executeLocalEvents()`; y abre `SHOW bill OBJECTS b=nb DOCKED` dentro de la sesión.
+- La extensión de reemisión debe limitarse a `toBill(Order)+=` y `fill(Bill,Order)+`; no copiar createBill ni interponer HTTP. La asignación de BillLine nueva, puntero vigente e historial tipado se crean dentro del mismo hook antes de mostrar Bill2.
+- La guía lsFusion 6.x indica que SHOW espera por defecto (WAIT), que DOCKED es presentación como pestaña y que el formulario puede ser dueño de la sesión. Guardar aplica la sesión; Cancelar descarta sus cambios. APPLY ejecuta eventos de aplicación dentro de la transacción.
+- Diseño respaldado por fuente/documentación: Bill2+puntero+match tipado deberían commit/rollback juntos si todas las escrituras ocurren en esa NEWSESSION. La aceptación runtime sigue pendiente.
+- RI-13 agrega Guardar, Cancelar, Cerrar, eventos y concurrencia. No se debe marcar el diseño como aceptado hasta probar RI-13a/b/c/d/e en el runtime de la versión fijada.
+
+
+### REP-086 — Control de concurrencia al guardar Bill2 (2026-11-29)
+
+- lsFusion v6 documenta que APPLY usa el aislamiento predeterminado de base; APPLY SERIALIZABLE se debe pedir explícitamente. PurchaseOrderBill.createBill sólo declara APPLY para guardar la orden antes de NEWSESSION; el formulario Bill DOCKED aplica después con su ciclo estándar y la fuente no especifica SERIALIZABLE.
+- Rubrova tiene precedente en la protección de reintegros acumulados POS: patch fuente RETURN_PAYMENT_APPLY_AFTER agrega APPLY SERIALIZABLE y el smoke enfrenta dos solicitudes concurrentes.
+- No inferir que una constraint o un puntero singular evita carreras. Evaluar ON APPLY BEFORE como interceptación o un botón de confirmación único con APPLY SERIALIZABLE; ambos requieren test de Save/Cancel/reintento y de cierre.
+- RI-14a…d prueba serialización efectiva, doble operador, timeout/conflicto y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.

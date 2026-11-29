@@ -56,6 +56,8 @@ const paymentMethodSource = read("vendor/mycompany/src/main/lsfusion/retail/pos/
 const cashAccountSource = read("vendor/mycompany/src/main/lsfusion/invoicing/accounts/cash/CashAccount.lsf");
 const bankAccountSource = read("vendor/mycompany/src/main/lsfusion/invoicing/accounts/bank/BankAccount.lsf");
 const billSource = read("vendor/mycompany/src/main/lsfusion/invoicing/bills/Bill.lsf");
+const purchaseOrderBillSource = read("vendor/mycompany/src/main/lsfusion/purchase/invoicing/bills/orders/PurchaseOrderBill.lsf");
+const billCanceledSource = read("vendor/mycompany/src/main/lsfusion/invoicing/bills/BillCanceled.lsf");
 const billReceiptSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceipt.lsf");
 const receiptCostSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/ReceiptCost.lsf");
 const billReceiptCostSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceiptCost.lsf");
@@ -2306,4 +2308,49 @@ test("la reemisión conserva la historia tipada y reutiliza el historial documen
   assert.ok(passportSourceForReissue.includes("BillLine anterior"));
   assert.ok(passportSourceForReissue.includes("disableHistory=true"));
   assert.ok(passportSourceForReissue.includes("NOT immediate(receipt(rl))"));
+});
+
+
+test("la reemisión conserva el ciclo nativo createBill y la sesión del formulario", () => {
+  assert.ok(purchaseOrderBillSource.includes("toBill = ABSTRACT VALUE BOOLEAN (Order);"));
+  assert.ok(purchaseOrderBillSource.includes("fill ABSTRACT LIST (Bill, Order);"));
+  const createBillStart = purchaseOrderBillSource.indexOf("createBill 'Create Bill' (Order o) {");
+  const createBillEnd = purchaseOrderBillSource.indexOf("\n}\n\nFORM orderBillShow", createBillStart);
+  assert.ok(createBillStart >= 0 && createBillEnd > createBillStart, "Debe encontrarse el bloque nativo completo createBill.");
+  const createBill = purchaseOrderBillSource.slice(createBillStart, createBillEnd);
+  const sequence = [
+    "APPLY;",
+    "IF canceled() THEN RETURN;",
+    "NEWSESSION {",
+    "NEW nb = Bill {",
+    "fill(nb, o);",
+    "executeLocalEvents();",
+    "SHOW bill OBJECTS b = nb DOCKED;",
+  ];
+  let previous = -1;
+  for (const statement of sequence) {
+    const current = createBill.indexOf(statement);
+    assert.ok(current > previous, "El ciclo nativo debe mantener el orden: " + sequence.join(" → "));
+    previous = current;
+  }
+  assert.ok(billCanceledSource.includes("canceled(b) <- TRUE;"));
+  assert.doesNotMatch(billCanceledSource, /billLine\s*\(\s*ReceiptLine[^\n]*<-\s*NULL/);
+  assert.ok(passportSourceForReissue.includes("## 17. Ciclo nativo de sesión"));
+  assert.ok(passportSourceForReissue.includes("SHOW bill OBJECTS b = nb DOCKED"));
+  assert.ok(passportSourceForReissue.includes("RI-13b"));
+});
+
+
+test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
+  const createBillStart = purchaseOrderBillSource.indexOf("createBill 'Create Bill' (Order o) {");
+  const createBillEnd = purchaseOrderBillSource.indexOf("\n}\n\nFORM orderBillShow", createBillStart);
+  assert.ok(createBillStart >= 0 && createBillEnd > createBillStart);
+  const createBill = purchaseOrderBillSource.slice(createBillStart, createBillEnd);
+  assert.ok(createBill.includes("APPLY;"));
+  assert.doesNotMatch(createBill, /APPLY\s+SERIALIZABLE/,
+    "El APPLY inicial guarda la orden; no prueba el aislamiento del formulario Bill DOCKED.");
+  assert.ok(sourcePatch.includes("APPLY SERIALIZABLE"),
+    "Rubrova ya usa serialización explícita en el circuito concurrente de reintegros POS.");
+  assert.ok(passportSourceForReissue.includes("RI-14b"));
+  assert.ok(passportSourceForReissue.includes("el aislamiento predeterminado de la base"));
 });

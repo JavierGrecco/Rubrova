@@ -544,3 +544,19 @@ La relación singular `billLine(ReceiptLine)` siguió asignada a la BillLine can
 El costo observado fue ARS 2.000 antes y después de cancelar; tanto OrderLine como BillLine valían ARS 1.000. Ese escenario no distingue si domina el productor de costo por pedido o el de Bill. No se cambió costo ni ledger.
 
 El mismo workflow aceptó preflight, Windows, build/packaging, UI POS, smoke nativo macOS ARM64, apagado ordenado y persistencia general del entorno después de reiniciar. No contiene una prueba específica de Bill1/Bill2 más historial tras restart. Linux nativo y Docker/Linux fueron omitidos. Offline no se probó y el egreso no estuvo bloqueado.
+
+
+### REP-085 — Ciclo de sesión de createBill y aceptación del formulario
+
+La lectura de `PurchaseOrderBill.lsf` demuestra que la acción nativa aplica la sesión de la orden y luego ejecuta la creación dentro de `NEWSESSION`. En ese contexto crea Bill/OrderLines, ejecuta `fill(Bill,Order)`, `executeLocalEvents()` y abre el formulario `SHOW bill OBJECTS b = nb DOCKED`. La reemisión debe permanecer en la implementación Rubrova de `fill(Bill,Order)`; no copiar `createBill` ni abrir HTTP interno.
+
+La documentación oficial v6 describe `SHOW` como síncrono por defecto (`WAIT`), y la opción `DOCKED` como presentación acoplada. El formulario puede ser propietario de la NEWSESSION y sus controles Save/Cancel aplican o descartan esa sesión. Esta es la base técnica para hacer atómica la Bill2, el puntero ReceiptLine→BillLine y el match tipado, pero no sustituye la prueba runtime exacta.
+
+Se agrega RI-13: guardar, cancelar, cerrar sin guardar, verificar eventos y dos sesiones concurrentes. RI-13b es gate crítico: descartar Bill2 debe dejar inexistentes la factura sustituta, reasignación y fila histórica.
+
+
+### REP-086 — Aislamiento transaccional del Guardar y concurrencia de reemisión
+
+La documentación v6 establece que APPLY usa por defecto el nivel de aislamiento configurado en la base; SERIALIZABLE debe solicitarse explícitamente. El createBill upstream tiene un APPLY inicial para la orden y después crea Bill2 en NEWSESSION, pero el Guardar del formulario DOCKED no tiene un APPLY SERIALIZABLE visible en esa acción. No asumir que la relación singular o NEWSESSION impiden dos Bill2 concurrentes.
+
+El precedente de Rubrova es APPLY SERIALIZABLE en reintegros acumulados POS, probado con dos peticiones concurrentes. Se evaluarán dos mecanismos para Bill: interceptar APPLY BEFORE y ejecutar serializable evitando el APPLY estándar, o un botón nativo de confirmación único que reemplace Guardar. Ninguno está seleccionado hasta probar reentrada del evento, CANCEL, fallo de transacción y visibilidad del formulario. RI-14a…d pasa a ser gate crítico.

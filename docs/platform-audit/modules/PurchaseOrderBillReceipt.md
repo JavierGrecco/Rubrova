@@ -305,3 +305,72 @@ Cuando `autoCreateReceipt(type(Bill))` está activo, el evento de BillReceipt cr
 | RI-12e | BillType `autoCreateReceipt=NULL`, `FALSE` y `TRUE` aislados | NULL/FALSE no generan Receipt inmediata; TRUE crea Receipt inmediata y se rechaza para Purchase delivered | Pendiente |
 
 Fuentes fijadas: `ObjectUtils.lsf` SHA `53aeeb0e5d8f4e95e21814e95afe31d25da3417a`; `Doc.lsf` SHA `dbaca2bcca0ebe7ddecf018b817cefb533f99bea`; `Receipt.lsf` SHA `d7249c8de5a630d274e21c98899f2d4df4e53222`; `BillReceipt.lsf` SHA `3480d3498b7ce411f19ea5522b0db3fbee96c2fa`.
+
+
+## 17. Ciclo nativo de sesión: creación, formulario y cancelación
+
+### 17.1 Secuencia observada en la fuente MyCompany 6.2
+
+`PurchaseOrderBill.lsf` define `createBill(Order)` en esta secuencia:
+
+1. `APPLY` de la sesión de la orden; si el usuario cancela ese APPLY, la acción retorna.
+2. Abre `NEWSESSION` para crear la Bill y sus líneas.
+3. Inicializa la cabecera de Bill.
+4. Crea líneas ordered mediante `toBillOrdered` y ejecuta `fill(BillLine,OrderLine)`.
+5. Ejecuta `fill(Bill,Order)`: aquí se agrega el hook delivered nativo y, por orden LAST de `ABSTRACT LIST`, se añadirá la implementación Rubrova para ReceiptLines de Bills canceladas.
+6. Ejecuta `executeLocalEvents()`, completa impuestos y presenta `SHOW bill OBJECTS b = nb DOCKED` dentro de esa NEWSESSION.
+
+La extensión de reemisión no debe copiar ni sustituir `createBill`. El puntero ReceiptLine→BillLine y el match tipado se deben cambiar dentro de la misma llamada `fill(Bill,Order)`, antes de cerrar los eventos locales y mostrar el formulario. Así el documento, la línea y el historial quedan en el mismo contexto de cambios que el formulario de Bill2.
+
+### 17.2 Qué se sabe de SAVE/CANCEL y qué falta probar
+
+La documentación oficial de lsFusion 6.x distingue la sesión de cambios de la presentación del formulario:
+- `SHOW` es síncrono por defecto (`WAIT`); `DOCKED` determina que el formulario se muestre como pestaña/acoplado, no que la acción termine antes de que el operador resuelva el formulario.
+- Un formulario que se abre en una sesión sin propietario previo puede quedar como propietario de esa sesión. Sus operaciones nativas `Guardar` (`formApply`) y `Cancelar` (`formCancel`) aplican o descartan los cambios de esa sesión. `NEWSESSION` separa los cambios de Bill2 de los cambios ya aplicados de la orden.
+- `APPLY` confirma los cambios y ejecuta los eventos de aplicación dentro de la transacción correspondiente. Esto respalda el diseño de que la reasignación y la fila tipada se confirmen o reviertan juntas, siempre que ambas escrituras permanezcan en esa sesión y no se lance una sesión o transacción separada.
+
+**Límite:** fuente y documentación explican la secuencia; todavía no hay un runtime que haya creado Bill2 y descartado el formulario para comprobar que el objeto Bill2, la reasignación y el historial tipado desaparecen juntos. Tampoco se probó el botón Cerrar ni una doble sesión concurrente. Además, el APPLY implícito del botón Guardar usa el aislamiento predeterminado de la base; la secuencia createBill no solicita SERIALIZABLE. La integración se considera diseño, no implementación aceptada.
+
+### 17.3 RI-13 — Ciclo del formulario de Bill2
+
+| Caso | Acción | Resultado exigido | Estado |
+|---|---|---|---|
+| RI-13a Guardar | Crear Bill2 desde la orden por UI nativa; pulsar Guardar | Bill2, nuevo puntero y exactamente un match tipado Bill1→Bill2 persisten juntos | Pendiente |
+| RI-13b Cancelar | Crear Bill2; pulsar Cancelar en el formulario antes de guardar | Bill2 no existe después; ReceiptLine sigue vinculada a Bill1; no hay match tipado huérfano | Pendiente crítico |
+| RI-13c Cerrar | Crear Bill2 y usar Cerrar sin Guardar | Comprobar mensaje/decisión y estado persistido; no asumir que Cerrar equivale a Cancelar | Pendiente |
+| RI-13d Eventos | Verificar los eventos locales/globales disparados en Save y Cancel | No crear dos matches; eventos y ledger corresponden sólo a la Bill persistida | Pendiente |
+| RI-13e Concurrencia | Dos operadores abren createBill antes de que cualquiera guarde | Sólo una Bill2 puede consumir la ReceiptLine; el segundo operador obtiene rechazo y ninguna cantidad/deuda duplicada | Pendiente crítico |
+
+Fuentes:
+- [PurchaseOrderBill.lsf](../../../vendor/mycompany/src/main/lsfusion/purchase/invoicing/bills/orders/PurchaseOrderBill.lsf), MyCompany 6.2 fijado.
+- [SHOW / DIALOG — lsFusion 6.x](https://docs.lsfusion.org/v6/Interactive_view/).
+- [SHOW operator — lsFusion 6.x](https://docs.lsfusion.org/v6/SHOW_operator/).
+- [NEWSESSION — lsFusion 6.x](https://docs.lsfusion.org/v6/How-to_NEWSESSION/).
+- [Interactive view, session owner — lsFusion 6.x](https://docs.lsfusion.org/v6/Interactive_view/).
+- [APPLY — lsFusion 6.x](https://docs.lsfusion.org/v6/Apply_changes/).
+
+
+## 18. Concurrencia: no presumir SERIALIZABLE en el Guardar nativo
+
+La documentación v6 indica que APPLY usa por defecto el nivel de aislamiento configurado en la base; APPLY SERIALIZABLE lo solicita explícitamente para una operación que necesita protección más estricta. La fuente nativa PurchaseOrderBill.createBill contiene un APPLY inicial que guarda la orden antes de abrir NEWSESSION, pero no declara APPLY SERIALIZABLE para el posterior Guardar del formulario Bill. No es válido inferir aislamiento serializable por el solo hecho de usar NEWSESSION, ni asumir que el puntero singleton evita que dos formularios abiertos al mismo tiempo consuman la misma ReceiptLine.
+
+### 18.1 Precedente Rubrova existente
+
+La protección de reintegros acumulados POS ya usa un APPLY SERIALIZABLE explícito en el flujo de confirmación y un test runtime de dos peticiones concurrentes que compiten por el mismo saldo. Ese precedente demuestra que Rubrova ya adopta serialización explícita cuando el resultado depende de una lectura y una escritura concurrentes; no demuestra todavía cómo interceptar el Guardar de un formulario DOCKED de Bill.
+
+### 18.2 Alternativas a demostrar, no seleccionadas
+
+1. Interceptar el ciclo del formulario Bill en APPLY BEFORE, ejecutar el guardado con APPLY SERIALIZABLE, y cancelar el APPLY estándar para evitar que el mismo formulario se confirme dos veces. Antes de adoptarlo se debe demostrar que no hay recursión del evento, que el formulario se cierra o queda en un estado claro, que un fallo conserva los cambios sin caer a un APPLY normal, y que el handler no se ejecuta dos veces.
+2. Si la intervención del ciclo de formulario no es segura en 6.2, evaluar una acción de confirmación propia que ejecute APPLY SERIALIZABLE y reemplace el Guardar visible, conservando la posibilidad de Cancelar. No dejar dos caminos de guardado con distintos niveles de aislamiento.
+3. Una restricción funcional CONSTRAINT debe volver a comprobar la relación anterior en el APPLY, pero por sí sola no se acepta como protección de concurrencia hasta que una prueba real demuestre que el aislamiento y la base evitan dos Bill activas. No usar un NEWSESSION separado para reservar un puntero y luego abrir la factura: eso introduce una reserva huérfana si el operador cancela o el proceso cae.
+
+### 18.3 RI-14 — Guardado serializable y dos operadores
+
+| Caso | Acción | Resultado exigido | Estado |
+|---|---|---|---|
+| RI-14a | Guardar Bill2 con el mecanismo serializable elegido | Una sola transacción confirma Bill2, reasignación e historia tipada; no queda un segundo APPLY ordinario | Pendiente |
+| RI-14b | Dos operadores abren createBill cuando la misma ReceiptLine está ligada a Bill1 cancelada; ambos intentan Guardar | Exactamente una Bill2 activa; la otra operación recibe rechazo/reintento explícito; una única reasignación y un único match; sin deuda/cantidad duplicada | Pendiente crítico |
+| RI-14c | Forzar conflicto/timeout de APPLY SERIALIZABLE | La operación puede reintentarse sin duplicar el match tipado ni realizar efectos externos irreversibles | Pendiente |
+| RI-14d | Primer operador cancela mientras el segundo guarda | Una sola Bill2 y una única historia si el segundo commit gana; si ninguno guarda, no hay cambios persistidos | Pendiente |
+
+El nivel real de aislamiento de PostgreSQL y el resultado de conflicto deben quedar en la evidencia del test. No codificar SERIALIZABLE como una etiqueta documental: el runtime debe demostrar que el Guardar usa esa ruta.
