@@ -1315,8 +1315,15 @@ test("el ensamblado del runtime omite sólo los JAR de fuentes auxiliares upstre
   assert.match(sourcePatch, /if not apply_optional_shaded_sources_guard\(\):/);
   assert.match(sourcePatcherTestsSource, /class ShadedSourcesPackagingGuardTests/);
   assert.match(sourcePatcherTestsSource, /test_running_shaded_sources_guard_twice_is_idempotent/);
-  assert.match(runtimeWorkflowSource, /apply-rubrova-source-patches[.]py[\\s\\S]*?mvn -B -ntp -f build\\/rubrova\\/pom[.]xml/);
-  assert.match(vendorSourceWorkflowSource, /apply-rubrova-source-patches[.]py[\\s\\S]*?git add vendor\\//);
+  const platformPatchPosition = runtimeWorkflowSource.indexOf("python3 scripts/platform/apply-rubrova-source-patches.py");
+  const platformBuildPosition = runtimeWorkflowSource.indexOf("mvn -B -ntp -f build/rubrova/pom.xml");
+  assert.ok(platformPatchPosition >= 0 && platformBuildPosition > platformPatchPosition,
+    "La plataforma debe aplicar el patcher antes de compilar.");
+
+  const vendorPatchPosition = vendorSourceWorkflowSource.indexOf("python3 scripts/platform/apply-rubrova-source-patches.py");
+  const vendorCommitPosition = vendorSourceWorkflowSource.indexOf("git add vendor/");
+  assert.ok(vendorPatchPosition >= 0 && vendorCommitPosition > vendorPatchPosition,
+    "La incorporación de fuentes debe versionar los ajustes Rubrova después de aplicarlos.");
 
   for (const relativePath of [
     "vendor/platform/build/assemble/pom.xml",
