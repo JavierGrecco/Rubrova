@@ -421,6 +421,11 @@ for marker in \
     exit 1
   }
 done
+if ! grep -Fq "UI_SUPPLIER_BILL_DELIVERED_REISSUE_AVAILABLE=true" "$UI_LOG_FILE" \
+    && ! grep -Fq "UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true" "$UI_LOG_FILE"; then
+  echo "La prueba no clasificó la disponibilidad de reemisión de Supplier Bill." >&2
+  exit 1
+fi
 # Several web RMI connections may be initialized at once for the same user.
 # Fail if PostgreSQL/lsFusion reports the previously observed client-locale write conflict.
 AUTH_CONTEXT_CONFLICT="SQLConflictException: UPDATE_CONFLICT UPDATE Authentication_customUser SET Authentication_clientLanguage_CustomUser"
@@ -519,6 +524,11 @@ for marker in "${RESTART_REQUIRED_MARKERS[@]}"; do
     exit 1
   }
 done
+if ! grep -Fq "UI_SUPPLIER_BILL_DELIVERED_REISSUE_AVAILABLE=true" "$RESTART_UI_LOG_FILE" \
+    && ! grep -Fq "UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true" "$RESTART_UI_LOG_FILE"; then
+  echo "La lectura tras reinicio no clasificó la disponibilidad de reemisión de Supplier Bill." >&2
+  exit 1
+fi
 echo "RUBROVA_NATIVE_RESTART_PERSISTENCE=passed"
 
 echo "6/7 Cerrando la instancia de persistencia y liberando sus puertos"

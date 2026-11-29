@@ -746,7 +746,7 @@ rubrovaTestSupplierBillDeliveredCancellationApi () {
         receiptQuantity = Inventory.done(rubrovaCIBillLifecycleReceiptLineOriginal()),
         billNumber = Invoicing.number(rubrovaCIBillLifecycleOriginal()),
         billVendorReference = Invoicing.vendorReference(rubrovaCIBillLifecycleOriginal()),
-        billBelongsToOrder = Purchase.in(rubrovaCIBillLifecycleOrder(), rubrovaCIBillLifecycleOriginal()),
+        billBelongsToOrder = Purchase.in(rubrovaCIBillLifecycleOrder(), rubrovaCIBillLifecycleOriginal()) > 0,
         billLineOrderLineMatches = Purchase.orderLine(rubrovaCIBillLifecycleOriginalLine())
             = rubrovaCIBillLifecycleOrderLine(),
         billLineReceiptLinked = Invoicing.billLine(rubrovaCIBillLifecycleReceiptLineOriginal())

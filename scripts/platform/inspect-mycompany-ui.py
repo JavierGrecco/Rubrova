@@ -1735,7 +1735,10 @@ def verify_supplier_bill_delivered_cancellation(
         if payload.get(field) is not True:
             raise RuntimeError(f"Falta {field}=true en sonda delivered.")
 
-    if payload.get("billActiveAfterCancel") is not False:
+    # lsFusion representa FALSE como NULL; la ausencia del campo es válida sólo porque
+    # billCanceledAfterCancel ya se exigió explícitamente como TRUE arriba.
+    bill_active_after_cancel = payload.get("billActiveAfterCancel")
+    if bill_active_after_cancel not in (None, False):
         raise RuntimeError("La factura cancelada continúa activa en el ledger de deuda.")
     cost_after_bill = quantity("billCostAfterInvoice")
     cost_after_cancel = quantity("receiptCostAfterBillCancel")
@@ -1756,6 +1759,32 @@ def verify_supplier_bill_delivered_cancellation(
             sort_keys=True,
         )
     )
+    # MyCompany 6.2 filtra NOT billLine(ReceiptLine) sin comprobar si la Bill
+    # vinculada está cancelada. No borrar ese vínculo: clasificar la reemisión.
+    bill_line_still_linked = payload.get("billLineStillLinkedAfterCancel")
+    billable_after_cancel = quantity("billableDeliveredAfterCancel")
+    replacement_allowed = payload.get("replacementBillAllowedAfterCancel")
+    if replacement_allowed is True and billable_after_cancel > 0:
+        print("UI_SUPPLIER_BILL_DELIVERED_REISSUE_AVAILABLE=true")
+    elif (
+        replacement_allowed in (None, False)
+        and bill_line_still_linked is True
+        and billable_after_cancel <= 0
+    ):
+        print("UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true")
+    else:
+        raise RuntimeError(
+            "No se pudo clasificar la disponibilidad de reemisión sin ambigüedad: "
+            + json.dumps(
+                {
+                    "replacementBillAllowedAfterCancel": replacement_allowed,
+                    "billLineStillLinkedAfterCancel": bill_line_still_linked,
+                    "billableDeliveredAfterCancel": billable_after_cancel,
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            )
+        )
     if not persisted_only:
         print("UI_SUPPLIER_BILL_DELIVERED_CREATE_ACTION_EXECUTED=true")
     print("UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true")

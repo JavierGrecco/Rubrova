@@ -2154,6 +2154,16 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(cancellationApiSource, /billBelongsToOrder = Purchase[.]in/);
   assert.match(cancellationApiSource, /billLineOrderLineMatches = Purchase[.]orderLine/);
   assert.match(cancellationApiSource, /billLineReceiptLinked = Invoicing[.]billLine/);
+  assert.match(cancellationApiSource, /billBelongsToOrder = Purchase[.]in\\([\\s\\S]*?\\) > 0/,
+    "La sonda post-cancelación debe exportar la relación Order-Bill como booleano, no como conteo.");
+  assert.match(uiSmokeSource, /bill_active_after_cancel = payload[.]get\\("billActiveAfterCancel"\\)/);
+  assert.match(uiSmokeSource, /bill_active_after_cancel not in \\(None, False\\)/,
+    "El booleano falso de lsFusion se representa como NULL; canceled=true se exige por separado.");
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_REISSUE_AVAILABLE=true/);
+  assert.match(uiSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true/);
+  assert.match(nativeSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_REISSUE_AVAILABLE=true/);
+  assert.match(nativeSmokeSource, /UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true/);
+  assert.match(nativeSmokeSource, /RESTART_UI_LOG_FILE/);
   assert.match(uiSmokeSource, /persisted_bill_number/);
   assert.match(uiSmokeSource, /payload.get\("billVendorReference"\) != "rubrova-ci-bill-delivered"/);
   assert.doesNotMatch(nativeReplenishmentFixtureSource,
