@@ -37,7 +37,7 @@ Rubrova es una plataforma de gestión comercial en desarrollo. Busca reunir la o
 Rubrova es un producto propio bajo dirección de producto y responsabilidad explícita sobre su evolución. Esto comprende la definición de visión y alcance funcional, priorización de módulos y roadmap, reglas de negocio, criterios de aceptación, evaluación de arquitectura y seguridad, y validación de cada entrega. Las capacidades planificadas se presentan como evolución progresiva; el estado técnico y la documentación distinguen qué está implementado, probado, en validación o pendiente.
 
 
-> **Estado del proyecto · 28 de noviembre de 2026**
+> **Estado del proyecto · 29 de noviembre de 2026**
 >
 > Rubrova sigue en etapa de ingeniería y validación; **no es una versión productiva**.
 >
@@ -53,7 +53,7 @@ Rubrova es un producto propio bajo dirección de producto y responsabilidad expl
 >
 > **Revalidación del presupuesto — run #46204941590:** [la ejecución](https://github.com/JavierGrecco/Rubrova/actions/runs/46204941590) pasó prevalidación, Windows y compilación principal. El paso 7 comenzó a las 00:33:45 UTC, pero GitHub canceló el job a las 00:34:03 UTC al alcanzarse el límite global de 25 minutos; el empaquetado sólo tuvo unos 18 segundos y no llegó a probar el límite propio de ocho minutos. No hubo artefactos ni smoke macOS. No se interpreta como fallo del parche ni como validación del empaquetado. Este commit eleva el presupuesto global a 45 minutos y conserva los ocho minutos específicos del reempaquetado.
 >
-> **Build y cancelación Supplier Bill — run #654:** [la ejecución](https://github.com/JavierGrecco/Rubrova/actions/runs/46224941275) completó compilación, reempaquetado dentro de ocho minutos y publicación de `server.jar`, `logics.jar` y `client.war`. El runtime macOS ARM64 inició y cargó 723 módulos. Se creó `PDP/000001` y la lectura posterior confirmó `canceled(Bill)=true`, Receipt activa/Done y stock 12 sin reversión. El smoke falló por una aserción de tipo: `Purchase.in(Order, Bill)` devolvió `1` y el inspector esperaba `true`; no fue un fallo de cancelación. La misma lectura confirmó un bloqueo real de reemisión: la relación `billLine(ReceiptLine)` persiste y `toBillShipped=0` después de cancelar. Corregimos la sonda por separado; no se borra la relación histórica. Reemisión, costo diferencial y persistencia tras reinicio siguen pendientes.
+> **Cancelación Supplier Bill y diagnóstico de reemisión — run #654 / #669:** el [run #654](https://github.com/JavierGrecco/Rubrova/actions/runs/46224941275) confirmó desde UI y lectura independiente que `PDP/000001` quedó cancelada, mientras la Receipt permanece activa/Done y el stock físico no se revierte. El [run #669](https://github.com/JavierGrecco/Rubrova/actions/runs/46301121593), SHA `bf0ba29cd33f22a485ef422b8922651eb85f9582`, pasó prevalidación, Windows, compilación/empaquetado y smoke nativo macOS ARM64. Reconfirmó que el vínculo singular ReceiptLine→BillLine persiste y que `toBillShipped=0`; `UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true` es un diagnóstico esperado. **Run #669 verde no significa que la reemisión esté resuelta:** no se creó Bill2; el historial tras reinicio, costo diferencial y ciclo completo siguen pendientes.
 
 
 **Documentación:** el validador documental [#125](https://github.com/JavierGrecco/Rubrova/actions/runs/46201240932) pasó para la actualización de arquitectura sectorial. La siguiente ejecución debe validar también este diagnóstico y la investigación incorporada al pasaporte.

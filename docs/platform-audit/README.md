@@ -4,8 +4,8 @@
 
 **Este es el punto de entrada obligatorio para cualquier integrante, desarrollador o agente que trabaje en Rubrova.** Su propósito es localizar toda la investigación existente, indicar el orden de lectura según la tarea y conectar los mapas de dominio con los documentos de arquitectura, producto, seguridad, runtime y reutilización. No alcanza con abrir un único mapa y asumir que la funcionalidad está aislada.
 
-**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.139 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
-- **101 documentos mantenidos por Rubrova fuera de `vendor/`**: los **97 documentos Markdown en `docs/`** (55 generales + 42 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
+**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.140 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
+- **102 documentos mantenidos por Rubrova fuera de `vendor/`**: los **98 documentos Markdown en `docs/`** (55 generales + 43 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
 - **1.038 archivos Markdown dentro de `vendor/`**: 1.031 páginas de documentación upstream incluidas en las cinco raíces que indexa `audit-source-docs.mjs` (347 MyCompany + 684 lsFusion), más 7 README/CHANGELOG/guías de soporte del snapshot.
 
 El catálogo de documentos mantenidos por Rubrova está enlazado en este archivo; las 1.031 páginas upstream se enumeran por ruta, idioma, título y encabezados en el registro generado `rubrova-source-document-catalog`. Los siete Markdown adicionales del snapshot se enumeran expresamente en la sección 9. Los archivos binarios/imagenes upstream también quedan listados en el catálogo generado, pero ni el índice ni el registro afirman que cada página o imagen haya sido leída funcionalmente.
@@ -137,6 +137,7 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 | SalesOrder | [Ficha SalesOrder](modules/SalesOrder.md) · `docs/platform-audit/modules/SalesOrder.md` | Pedido, entidades, estados y documentos derivados |
 | Session | [Ficha Session](modules/Session.md) · `docs/platform-audit/modules/Session.md` | Apertura/cierre de POS, hooks y conciliación del turno |
 | PurchaseOrder | [Ficha PurchaseOrder](modules/PurchaseOrder.md) · `docs/platform-audit/modules/PurchaseOrder.md` | Pedido de compra, proveedor, parciales y documentos derivados |
+| PurchaseOrderBillReceipt | [Ficha PurchaseOrderBillReceipt](modules/PurchaseOrderBillReceipt.md) · `docs/platform-audit/modules/PurchaseOrderBillReceipt.md` | Facturación delivered, ReceiptLine elegible, hooks `toBill/fill` y reemisión tras cancelar Bill |
 | Invoice | [Ficha Invoice](modules/Invoice.md) · `docs/platform-audit/modules/Invoice.md` | Factura de venta, deuda, cobros y notas de crédito |
 | Bill | [Ficha Bill](modules/Bill.md) · `docs/platform-audit/modules/Bill.md` | Factura proveedor, costos, deuda y pagos |
 | SupplierBillLifecycle (grupo) | [Pasaporte SupplierBillLifecycle](modules/SupplierBillLifecycle.md) · `docs/platform-audit/modules/SupplierBillLifecycle.md` | Pedido→Bill ordered/delivered→BillReceipt/costo→Debt→OutgoingPayment→Payment |
@@ -154,7 +155,7 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 | ProjectManufacturingOrder | [Ficha ProjectManufacturingOrder](modules/ProjectManufacturingOrder.md) · `docs/platform-audit/modules/ProjectManufacturingOrder.md` | Asociación proyecto–orden y propagación desde ventas |
 | ProjectManufacturingOrderTimeEntry | [Ficha ProjectManufacturingOrderTimeEntry](modules/ProjectManufacturingOrderTimeEntry.md) · `docs/platform-audit/modules/ProjectManufacturingOrderTimeEntry.md` | Partes de horas por orden y costo laboral |
 
-**Estado de fichas individuales:** hay veintidós fichas individuales disponibles, con análisis específico. Para cualquier otro módulo, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria.
+**Estado de fichas individuales:** hay veintitrés fichas individuales disponibles, con análisis específico. Para cualquier otro módulo, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria.
 
 ### 4.0 Integración por módulo exacto — ruta obligatoria
 
