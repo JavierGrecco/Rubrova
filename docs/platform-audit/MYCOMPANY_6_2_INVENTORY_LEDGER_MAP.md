@@ -51,6 +51,16 @@ El costo tiene registros y cálculos separados del movimiento físico y de la re
 
 La regresión mínima debe incluir: ingreso del 10 de abril, egreso del 12 de abril, segundo ingreso del 15 de abril; costo FIFO del egreso del 12 no debería consumirse de un ingreso del 15. Repetir luego de registrar movimientos fuera de orden y recalcular el costo desde distintas fechas.
 
+**Consulta API y brecha de disponibilidad para canales externos**
+
+El módulo `InvLedgerAPI` expone `Inventory.getInventory(category, location)` con `@@api`. La implementación revisada exporta identificador de producto, identificador de ubicación y `onHand`, filtrando entidades activas y opcionalmente por categoría/ubicación. No exporta `available`, `planned`, `expected` ni las reservas que explican la diferencia entre existencia física y vendible.
+
+Por tanto, esta API sirve para consultar existencia física, no para responder al cliente “hay X unidades disponibles”. La disponibilidad nativa deriva de `onHand - planned`; `planned` incluye reservas y movimientos esperados según `ResLedger`, y respeta los movimientos con `skipAvailable`. No reconstruir esa fórmula en el chatbot ni asumir que restar sólo reservas visibles alcanza.
+
+Antes de habilitar canales externos, exponer una consulta de sólo lectura que delegue en las propiedades nativas de disponibilidad por producto, ubicación, fecha y unidad; probar concurrencia con ventas/órdenes, reservas, recepciones esperadas, cancelaciones, transferencias, ubicaciones jerárquicas y `positiveAvailable`. La respuesta deberá identificar qué ubicación se consultó y cuándo se obtuvo. Si no hay una fuente confiable o la lectura está vencida, informar que requiere confirmación, nunca inferir stock vendible desde `onHand`.
+
+La presencia de `@@api` indica exposición declarada en la fuente; no acredita autenticación/autorización, límites, paginación, trazabilidad ni aceptación runtime. Registrar esos puntos en la ficha de seguridad/contrato antes de consumo externo.
+
 ## 2. Recepción: esperado → recepción efectiva → ubicación interna
 
 **Pasaporte de integración relacionado:** [ReceiptLifecycle](modules/ReceiptLifecycle.md), que sigue ReceiptRes, ReceiptInv, ReceiptPutAway, ReceiptCost, PurchaseOrderReceipt y las reglas de cancelación/conciliación aceptadas en los runs #609 y #613.

@@ -170,9 +170,11 @@ Cuando se selecciona un artículo o se habilita un tipo de precio, se puede here
 
 ### 3.5 API de precios
 
-\`SalesPricelistAPI.lsf\` declara \`getPrices(type, time)\` con marca \`@@api\`. Busca el tipo de precio y exporta JSON con ID de artículo y precio vigente para la fecha pedida. Si no encuentra el tipo de precio, lanza una excepción.
+\`SalesPricelistAPI.lsf\` declara \`Sales.getPrices(type, time)\` con marca \`@@api\`. La implementación busca el \`PriceType\` por código y exporta JSON con \`id(Item)\` y el resultado de \`priceB(priceType, item, time)\` para artículos con precio en esa fecha. Si el tipo no existe, lanza \`Price type not found\`.
 
-**Pendiente:** contrato HTTP completo, autenticación/autorización, paginación, artículos sin ID, moneda, impuestos incluidos, vigencia horaria, duplicados, control de cambios e idempotencia. La marca \`@@api\` no sustituye la ficha de seguridad del endpoint.
+La respuesta observada no incluye moneda, tratamiento fiscal, si el precio es final/con impuestos, unidad/pack aplicado ni una etiqueta de vigencia. No asumir que un precio aislado alcanza para cotizar al público. Debe acompañarse con el tipo de precio, moneda, política tributaria, UOM/ratio y timestamp que Rubrova haya verificado.
+
+**Pendiente:** autenticación/autorización, formato y zona horaria de fecha, catálogo de tipos habilitados por sucursal/canal, moneda, impuestos incluidos/separados, descuentos/promociones, UOM/pack, permisos, control de cambios, errores y prueba runtime. La marca \`@@api\` no sustituye la ficha de seguridad del endpoint.
 
 ## 4. Descuentos
 
@@ -268,13 +270,15 @@ También hay reportes específicos de inventario y despachos en subcarpetas. Cad
 
 ## 7. API, móvil y conectores
 
-- \`SalesOrderAPI\` importa pedidos y líneas desde JSON mediante una acción expuesta con \`@@api\`; el código incluye borrado de pedidos en borrador según número de referencia.
-- \`SalesPricelistAPI\` exporta precios vigentes por tipo y fecha.
-- \`SalesOrderMobile\` / \`SalesOrderMobileSearch\` aportan formularios de trabajo móvil.
-- \`SalesOrderGeo\` agrega datos de ubicación.
-- \`SalesOrderEmail\` agrega correo/impresión al pedido.
+- \`SalesOrderAPI.newOrders(FILE json)\` importa cabeceras y líneas a las clases nativas \`Order\` / \`OrderLine\`. En la fuente se observan los campos de cabecera \`number\`, \`type\`, \`time\`, \`company\`, \`customer\`, \`note\`; y de línea \`item\`, \`description\`, \`quantity\`, \`price\`, \`discount\`, \`discountPrice\`, \`amount\`. Resuelve socios/artículos mediante las claves internas y aplica la importación.
+- La condición \`NOT order(number(order))\` evita crear otra cabecera cuando ya existe un pedido con ese número. Esto **no demuestra idempotencia de integración**: el número debe estar bajo control del emisor, no hay clave externa de evento/WhatsApp ni acuse completo por línea. Repeticiones, números colisionados, payload parcial y transacciones deben probarse antes de reintentar.
+- La acción no confirma el pedido, no genera por sí sola despacho/reserva, pago o factura fiscal. La creación nativa de un \`Order\` tampoco equivale a una venta cerrada.
+- \`SalesPricelistAPI.getPrices(type,time)\` exporta \`id(Item)\` y \`priceB\` para un tipo/fecha; la respuesta observada no expone moneda ni detalle tributario.
+- \`SalesOrderMobile\` / \`SalesOrderMobileSearch\` aportan formularios de trabajo móvil; \`SalesOrderGeo\` agrega ubicación; \`SalesOrderEmail\` agrega correo/impresión.
 
-Estos endpoints y capacidades requieren contratos separados: autenticación, permisos, límites, formato, errores, duplicados, consistencia y protección de datos.
+Los archivos están dentro del módulo \`Sales\`, que forma parte de la composición base revisada de MyCompany. La marca \`@@api\` identifica el punto de exposición en la fuente, pero no certifica autenticación/autorización, permisos por empresa/sucursal, límites, paginación, esquema HTTP exacto, controles de seguridad ni aceptación runtime.
+
+**Diseño de integración para canales:** el conector externo debe traducir la conversación a una propuesta y validar IDs/variantes/UOM, tipo de precio, impuestos, ubicación y disponibilidad mediante fuentes nativas. Sólo después de la aceptación explícita, un adaptador probado podrá crear un pedido borrador nativo. No insertar/editar tablas por SQL, no confirmar por el bot, no deducir pago y no generar documentos fiscales desde el canal.
 
 ## 8. Matriz de conciliación y pruebas
 

@@ -48,7 +48,9 @@ Product requiere Item y CountryP; el módulo base Item es el dueño de buena par
 
 ## 5. Integración, importación y APIs
 
-El mapa Master Data identifica ItemAPI, ItemAttributeAPI y ProductImport como mecanismos a revisar. Esta fuente Product no declara una API propia. No inferir que ProductGtin esté cargado ni que un GTIN sea clave única por el solo hecho de existir módulo consumidor.
+`ItemAPI` es la API de consulta de catálogo localizada; no es una API propia de Product. `MasterData.getItems(category, extended)` exporta Item activos con ID interno, nombre, clase, referencia, barcode, categoría, UOM y país de origen; imagen y descripción son opcionales mediante `extended`. La respuesta no contiene precio, stock ni disponibilidad: esas propiedades tienen autoridades separadas en Sales e Inventory.
+
+El ID es el identificador de Item, y Product lo especializa. Las variantes deben mapearse a IDs nativos de ItemVariant cuando aplique. **No usar `reference` como clave única:** no se ha probado unicidad y la fuente agrupa referencias compartidas. Un catálogo externo necesita un mapeo persistente y auditable a Item/variante; no derivar identidad desde el nombre ni asumir que ProductGtin está cargado o que su GTIN es único por existir el módulo consumidor.
 
 Los imports deben respetar IDs/códigos externos, categoría, unidad, variantes, lotes y relaciones; definir política de duplicados y actualizaciones sin sobrescribir datos manuales sin regla explícita.
 

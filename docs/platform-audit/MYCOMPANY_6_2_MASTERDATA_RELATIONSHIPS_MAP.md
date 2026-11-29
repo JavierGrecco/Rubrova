@@ -153,6 +153,12 @@ Varios importadores verifican referencias a categorías, unidades, países, soci
 
 Los métodos usan la marca `@@api`. Esto identifica un punto de exposición, pero no demuestra por sí solo autenticación/autorización. Documentar ruta, método, permisos, validación, errores, límites y campos devueltos.
 
+**Hallazgo específico de ItemAPI:** `MasterData.getItems(category, extended)` está declarado en `ItemAPI.lsf`, requiere `Product`, `BarCode` e `ItemImage`, y exporta solamente artículos activos con ID, nombre, clase, referencia, código de barras, categoría, UOM y país de origen; imagen y descripción se incluyen cuando `extended=true`. La consulta se puede filtrar por categoría.
+
+El ID exportado es el identificador de `Item`; Product especializa Item y las variantes tienen que resolverse mediante el modelo nativo de ItemVariant. El campo `reference` **no debe tratarse como clave única**: la fuente agrupa referencias compartidas y no impone aquí unicidad. Para cualquier catálogo externo se necesita un mapeo estable, explícito y auditable de `product_retailer_id` a Item/variante, con política para cambios, archivo, pack/UOM y códigos de barras. No generar ese identificador a partir del nombre, ni asumir que GTIN está cargado o es único.
+
+La API no incorpora precio, stock ni disponibilidad; esas consultas pertenecen a las capacidades de Sales e Inventory, respectivamente.
+
 ## 11. Relaciones transversales
 
 | Dato maestro | Consumidores/efecto |

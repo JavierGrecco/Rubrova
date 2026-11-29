@@ -54,9 +54,11 @@ La acción copy crea un nuevo pedido y copia datos comerciales y líneas; no reu
 ## 5. Contratos y comunicación
 
 - Los submódulos consumen/extienden las clases y propiedades del pedido; no duplicar cabecera ni líneas.
-- La fuente declara @@api para showOrder y existe consumidor SalesOrderAPI; esta ficha no certifica autenticación, esquema, endpoints ni idempotencia.
+- `SalesOrderAPI.newOrders(FILE json)` importa `Order`/ `OrderLine` por número, tipo, fecha/hora, empresa, cliente, nota y líneas (Item, descripción, cantidad, precio, descuentos e importe). La condición observada evita duplicar una cabecera que ya tenga el mismo número, pero no cubre una clave externa de evento ni acredita idempotencia completa.
+- `SalesPricelistAPI.getPrices(type,time)` consulta el tipo/fecha y devuelve ID de Item y precio. Moneda, impuestos, unidad comercial y autorización no se resuelven en esa respuesta.
 - Doc, MetaTax, TaxItem, PartnerSales, ItemSales, PaymentTermsSales y LocationEmployee participan del contrato. Revisar sus reglas antes de sobreescribir propiedades.
-- Documentos derivados deben conservar referencias al pedido/líneas para parcialidad y conciliación.
+- Ambas APIs tienen `@@api` en fuente y pertenecen a la composición Sales; autenticación/autorización y contrato HTTP siguen pendientes de prueba. No tomar la anotación como control de acceso.
+- Documentos derivados deben conservar referencias al pedido/líneas para parcialidad y conciliación. El importador no confirma, despacha, reserva, cobra ni factura por sí solo.
 
 ## 6. Estados, transacciones y riesgos
 
@@ -75,7 +77,7 @@ El módulo usa macros de estado documental, impuestos, descuentos, historial y o
 7. API showOrder/SalesOrderAPI: autenticación, permisos, IDs inválidos, empresa y contrato.
 8. Conciliación pedido↔despacho↔factura↔cobro y cancelaciones.
 
-**Estado de aceptación:** análisis de fuente detallado; runtime, API y conciliación E2E pendientes.
+**Estado de aceptación:** análisis de fuente detallado; runtime, API y conciliación E2E pendientes. La importación externa permanece bloqueada hasta probar autenticación, permisos por tenant/empresa/sucursal, formato exacto, IDs inválidos, duplicados, reintentos, aislamiento transaccional y estado creado en la UI nativa.
 
 ## 8. Lecturas siguientes
 
