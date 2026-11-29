@@ -345,10 +345,18 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /UI_TEST_PRODUCT_ADDED_TO_RECEIPT=true/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Select \(DBLCLK\)"\)/);
   assert.ok(uiSmokeSource.includes('[lsfusion-container="GRID(l)"]'), "El smoke debe comprobar el grid real de líneas de InvoiceLine.");
-  assert.match(uiSmokeSource, /receipt_grid_candidates = page[.]locator\(/);
-  assert.match(uiSmokeSource, /matching_receipt_grids = \[\]/);
-  assert.match(uiSmokeSource, /UI_RECEIPT_GRID_SELECTED_BY_PRODUCT_LINE=true/);
-  assert.doesNotMatch(uiSmokeSource, /receipt_grid = page[.]locator\('\[lsfusion-container="GRID\(l\)"\]'\)\s*\n\s*try:/);
+  const posReceiptSelectionSmoke = uiSmokeSource
+    .split('print("UI_TEST_PRODUCT_SELECTION_ACTION_CLICKED=true")')[1]
+    ?.split("# Leer la configuración efectiva del POS")[0] ?? "";
+  assert.ok(posReceiptSelectionSmoke.includes("receipt_grid_candidates = page.locator("));
+  assert.ok(posReceiptSelectionSmoke.includes("matching_receipt_grids = []"));
+  assert.ok(posReceiptSelectionSmoke.includes("candidate_visible"));
+  assert.ok(posReceiptSelectionSmoke.includes("product_name in row"));
+  assert.ok(posReceiptSelectionSmoke.includes("UI_RECEIPT_GRID_SELECTED_BY_PRODUCT_LINE=true"));
+  assert.ok(
+    !posReceiptSelectionSmoke.includes("receipt_grid = page.locator('[lsfusion-container=\"GRID(l)\"]')"),
+    "La aceptación POS no debe elegir GRID(l) mediante un selector ambiguo.",
+  );
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINE_COUNT/);
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINES/);
   assert.match(posSearchSource, /selectPosSearch 'Select' \(Invoice i, Item it\)/);
