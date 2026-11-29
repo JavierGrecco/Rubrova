@@ -75,7 +75,7 @@ jobs:
     name: Compilar el fork lsFusion + MyCompany de Rubrova
     runs-on: ubuntu-latest
     needs: validate
-    timeout-minutes: 25
+    timeout-minutes: 45
     concurrency:
       group: rubrova-build-fork-${{ github.ref }}
       cancel-in-progress: true

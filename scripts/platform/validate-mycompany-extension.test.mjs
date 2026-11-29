@@ -579,6 +579,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeWorkflowSource, /mvn -B -ntp -f vendor/);
   assert.match(runtimeWorkflowSource, /-DskipTests -Dgwt[.]skipCompilation=true package/);
   assert.match(runtimeWorkflowSource, /GWT compilation is skipped/);
+  const buildForkJobSource = runtimeWorkflowSource.split("  build-fork:\\n")[1]?.split("\\n  native-runtime-smoke:")[0];
+  assert.ok(buildForkJobSource, "Debe existir el job build-fork y conservar sus límites propios.");
+  assert.match(buildForkJobSource, /^\\s{4}timeout-minutes: 45$/m, "El presupuesto global debe permitir compilación y empaquetado.");
+  assert.match(buildForkJobSource, /timeout --signal=TERM --kill-after=30s 8m/, "El reempaquetado debe conservar su límite estricto de ocho minutos.");
   assert.match(runtimeWorkflowSource, /if grep -Fq "Compiling module lsfusion[.]gwt[.]main"/);
   assert.match(runtimeWorkflowSource, /GWT_BOOTSTRAP/);
   assert.match(runtimeWorkflowSource, /GWT_FRAGMENT/);
