@@ -106,8 +106,8 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
-  assert.equal(docsFiles.length, 96, "Cambió el inventario de docs/: actualizar el catálogo.");
-  assert.equal(files.length, 100, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
+  assert.equal(docsFiles.length, 97, "Cambió el inventario de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 101, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
   for (const file of files) {
     assert.ok(index.includes(file), `Documento fuera de vendor sin clasificar en el índice integral: ${file}`);
   }
@@ -182,13 +182,13 @@ test("el índice mantiene las rutas de lectura, relaciones cruzadas y anexos his
     "Inventario, stock, depósitos, conteos y costos",
     "Facturación, impuestos, deuda, pagos y contabilidad argentina",
     "800 módulos LSF",
-    "96 documentos Markdown en",
-    "1.138 archivos Markdown",
-    "100 documentos mantenidos por Rubrova",
+    "97 documentos Markdown en",
+    "1.139 archivos Markdown",
+    "101 documentos mantenidos por Rubrova",
     "1.038 archivos Markdown",
     "1.031 páginas de documentación upstream",
     "retención de 30 días",
-    "104 archivos",
+    "105 archivos",
     "demand-monthly-history.json",
     "mycompany-native-replenishment-export.json",
     "platform-evaluation.json",
