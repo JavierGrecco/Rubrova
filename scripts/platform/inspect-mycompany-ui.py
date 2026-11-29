@@ -2763,8 +2763,12 @@ def verify_native_return_draft(
                 else []
             )
             has_item_column = "artículo" in header_folded or "articulo" in header_folded
-            has_quantity_column = "cant." in header_folded or "cantidad" in header_folded
-            has_price_column = "precio" in header_folded
+            # MyCompany 6.2 may retain the native English captions Qty/Price
+            # even when the item column and the surrounding application are localized.
+            has_quantity_column = any(
+                marker in header_folded for marker in ("qty", "cant.", "cantidad")
+            )
+            has_price_column = "price" in header_folded or "precio" in header_folded
             diagnostic = {
                 "index": grid_index,
                 "visible": candidate_visible,
