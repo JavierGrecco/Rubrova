@@ -83,6 +83,10 @@ loadDefaultData () + {
             salesPrice(productDemo) <- 1250;
         }
 
+    // La carga inicial es del lado servidor; fijar explícitamente los filtros nativos del POS.
+    canBeSold(item('rubrova-demo-product')) <- TRUE;
+    archived(item('rubrova-demo-product')) <- FALSE;
+
     IF NOT itemBarCode('7790000000099') THEN
         NEW barcodeDemo = BarCode {
             id(barcodeDemo) <- '7790000000099';

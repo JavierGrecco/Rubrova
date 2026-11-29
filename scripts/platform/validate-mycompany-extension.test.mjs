@@ -467,6 +467,16 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeSalesFixtureSource, /rubrovaTestSalesReconciliationApi/);
   assert.match(nativeSalesFixtureSource, /rubrovaTestSessionCloseApi/);
   assert.match(nativeRetailFixtureSource, /Caja de prueba Rubrova/);
+  assert.ok(nativeRetailFixtureSource.includes("canBeSold(item('rubrova-ci-product')) <- TRUE;"));
+  assert.ok(nativeRetailFixtureSource.includes("archived(item('rubrova-ci-product')) <- FALSE;"));
+  assert.ok(nativeLocalDemoRetailSource.includes("canBeSold(item('rubrova-demo-product')) <- TRUE;"));
+  assert.ok(nativeLocalDemoRetailSource.includes("archived(item('rubrova-demo-product')) <- FALSE;"));
+  assert.ok(runtimeSmokeSource.includes("canBeSold(item('rubrova-ci-product')) <- TRUE;"));
+  assert.ok(runtimeSmokeSource.includes("archived(item('rubrova-ci-product')) <- FALSE;"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestPosCatalogProductApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaTestPosCatalogProductApi"));
+  assert.ok(posSearchSource.includes("FILTERS canBeSold(it),"));
+  assert.ok(posSearchSource.includes("            active(it)"));
   assert.match(nativeIntegrationFixtureSource, /rubrovaTestHttpRecovery/);
   assert.match(nativePreviewSource, /RubrovaCIReplenishmentFixture[.]lsf/);
   assert.match(nativePreviewSource, /RubrovaCIReplenishmentFixture/);

@@ -136,6 +136,9 @@ class NativePreviewTests(unittest.TestCase):
             self.assertIn("rubrovaTestSalesReconciliationApi", sales_fixture)
             self.assertIn("rubrovaTestSessionCloseApi", sales_fixture)
             self.assertIn("Caja de prueba Rubrova", retail_fixture)
+            self.assertIn("canBeSold(item('rubrova-ci-product')) <- TRUE;", retail_fixture)
+            self.assertIn("archived(item('rubrova-ci-product')) <- FALSE;", retail_fixture)
+            self.assertIn("rubrovaTestPosCatalogProductApi", sales_fixture)
             self.assertIn("http://127.0.0.1:18766/slow?delay=5", integration_fixture)
 
     def test_ci_sales_fixture_rejects_invalid_mock_provider_port(self) -> None:
@@ -179,6 +182,8 @@ class NativePreviewTests(unittest.TestCase):
             inventory_fixture = (logics_dir / "RubrovaLocalDemoInventory.lsf").read_text(encoding="utf-8")
             self.assertIn("Caja de demostración Rubrova", retail_fixture)
             self.assertIn("Producto de demostración Rubrova", retail_fixture)
+            self.assertIn("canBeSold(item('rubrova-demo-product')) <- TRUE;", retail_fixture)
+            self.assertIn("archived(item('rubrova-demo-product')) <- FALSE;", retail_fixture)
             self.assertIn("rubrova-demo", retail_fixture)
             bank_creation = retail_fixture.index("NEW bankDemo = Bank {")
             bank_account_creation = retail_fixture.index("NEW cardAccountDemo = BankAccount {")

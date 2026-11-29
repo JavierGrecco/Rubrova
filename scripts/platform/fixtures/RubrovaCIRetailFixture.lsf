@@ -107,6 +107,11 @@ loadDefaultData () + {
             salesPrice(productCI) <- 1250;
         }
 
+    // loadDefaultData se ejecuta en el servidor: no depender del evento WHEN LOCAL SET de ItemSales.
+    // El buscador POS filtra por canBeSold y active; ambos estados deben persistir explícitamente.
+    canBeSold(item('rubrova-ci-product')) <- TRUE;
+    archived(item('rubrova-ci-product')) <- FALSE;
+
     IF NOT itemBarCode('7790000000013') THEN
         NEW barcodeCI = BarCode {
             id(barcodeCI) <- '7790000000013';

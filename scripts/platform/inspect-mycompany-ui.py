@@ -3227,6 +3227,36 @@ def inspect_page(url: str) -> int:
                             f"detalle={json.dumps(session_selection, ensure_ascii=False)}"
                         )
                     print("UI_POS_SESSION_BOUND_TO_REQUESTED_REGISTER=true")
+                    catalog_api_base = application_endpoint_url(url, "exec/Sales.")
+                    catalog_response = context.request.get(
+                        catalog_api_base + "rubrovaTestPosCatalogProductApi", timeout=12_000
+                    )
+                    if catalog_response.status != 200:
+                        raise RuntimeError(
+                            "La lectura independiente del artículo POS respondió HTTP "
+                            f"{catalog_response.status}: {catalog_response.text()[:1200]}"
+                        )
+                    catalog_product = catalog_response.json()
+                    if isinstance(catalog_product, list):
+                        catalog_product = catalog_product[0] if catalog_product else {}
+                    print("UI_POS_CATALOG_PRODUCT=" + json.dumps(catalog_product, ensure_ascii=False))
+                    if int(catalog_product.get("productFound") or 0) != 1:
+                        raise RuntimeError("La fixture CI no creó el producto sintético esperado en MasterData.")
+                    if catalog_product.get("productCanBeSold") is not True:
+                        raise RuntimeError(
+                            "El producto CI existe, pero canBeSold no es TRUE; el filtro nativo del POS lo excluye."
+                        )
+                    if catalog_product.get("productActive") is not True or catalog_product.get("productArchived") is not False:
+                        raise RuntimeError(
+                            "El producto CI existe, pero su estado archived/active no permite mostrarlo en el POS."
+                        )
+                    catalog_name = " ".join(str(catalog_product.get("productName") or "").split())
+                    if "Producto de prueba Rubrova" not in catalog_name:
+                        raise RuntimeError(
+                            "El nombre persistido del producto CI no coincide con la prueba: "
+                            + json.dumps(catalog_product, ensure_ascii=False)
+                        )
+                    print("UI_POS_CATALOG_FIXTURE_STATE_VALID=true")
                 session_screenshot = screenshot_path.with_name(
                     screenshot_path.stem + "-session" + screenshot_path.suffix
                 )

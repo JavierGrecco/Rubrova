@@ -152,6 +152,17 @@ rubrovaTestPosSessionSelectionApi () {
         refundSessionNumber = Retail.number(Retail.openedSession(Retail.pos('rubrova-ci-refund')));
 } @@api;
 
+// Lectura independiente del catálogo: separa un fixture mal sembrado de un fallo del buscador.
+rubrovaTestPosCatalogProductApi () {
+    EXPORT JSON FROM
+        productFound = CASE WHEN rubrovaCITestProduct() THEN 1 ELSE 0,
+        productName = MasterData.name(rubrovaCITestProduct()),
+        productCanBeSold = MasterData.canBeSold(rubrovaCITestProduct()),
+        productActive = MasterData.active(rubrovaCITestProduct()),
+        productArchived = MasterData.archived(rubrovaCITestProduct()),
+        productSalesPrice = MasterData.salesPrice(rubrovaCITestProduct());
+} @@api;
+
 rubrovaTestSalesReconciliationApi () {
     EXPORT JSON FROM
         salesCount = rubrovaCISaleCount(),
