@@ -5,7 +5,18 @@
 
 ## 1. Decisión de arquitectura
 
-Usar **Meta WhatsApp Cloud API oficial** como transporte y un adaptador propio de Rubrova para webhooks, catálogo, mensajes y operaciones. La conversación puede interpretar intenciones y acompañar una compra, pero no es un segundo ERP ni una autoridad comercial.
+**Prioridad obligatoria: cero costos incrementales.** No contratar BSP/proveedor, CRM, bandeja alojada, motor de chatbot, modelo de IA por consumo, hosting nuevo ni suscripción. La automatización sólo se habilita cuando el costo medido y los límites técnicos permitan mantener el gasto de Meta en cero.
+
+Hay dos modalidades compatibles con esa regla:
+
+1. **WhatsApp Business App gratuito como base:** usar el catálogo y las funciones manuales de la aplicación, con respuestas rápidas, etiquetas y atención por operador. No necesita API, proveedor ni tarifa por mensaje. La contrapartida es explícita: no ofrece a Rubrova un webhook programático para leer/escribir conversaciones, ni un bot totalmente automático ni sincronización automática con el ERP. Es el modo de respaldo y el primero que puede utilizarse.
+2. **Automatización acotada mediante Cloud API directa, sólo si se cumplen todas las condiciones de costo cero:** cuenta del propio comercio, sin BSP ni proveedor con cargo; conversación iniciada por el cliente; respuestas clasificadas como servicio dentro de la ventana de atención; como máximo los primeros 1.000 mensajes de servicio entregados por número empresarial y mes calendario, que Meta publica como gratuitos desde el 1/10/2026; contador propio y corte preventivo antes de superar el cupo. No enviar plantillas de Marketing, Utility ni Authentication, ni utilizar Meta Business Agent: tienen tarifas propias. La API directa no tiene un cargo adicional de acceso, pero los mensajes por encima del cupo sí se cobran. Si no puede garantizarse el corte, el modo automático se deshabilita y queda la atención manual.
+
+La Cloud API directa sólo puede usarse si ya existe infraestructura pública segura para recibir webhooks sin contratar ni ampliar servicios pagos. No asumir que un servidor local detrás de una red doméstica es accesible desde Meta. La coexistencia con WhatsApp Business App se habilita únicamente si Meta la ofrece para la cuenta/número sin contratar un proveedor; si no, no cambiar ni migrar el número comercial para forzar la integración.
+
+La conversación puede interpretar intenciones con reglas y búsqueda determinística local. No usar modelos externos facturados por tokens ni funciones de Meta Business Agent. Cualquier alternativa que no pueda garantizar costo total cero queda fuera del alcance.
+
+El adaptador propio, cuando pase las condiciones anteriores, sólo administra transporte, estado conversacional e integración. No es un segundo ERP ni una autoridad comercial.
 
 MyCompany/Rubrova sigue siendo la fuente de verdad para:
 
@@ -20,9 +31,11 @@ No usar automatización de WhatsApp Web/Baileys como transporte transaccional de
 
 ## 2. Qué puede hacer el cliente
 
-La experiencia puede empezar con mensajes de producto y catálogo de WhatsApp, enlazados al catálogo de la cuenta comercial. El cliente podrá recorrer artículos, abrir fichas, seleccionar cantidades y enviar un carrito.
+En el modo sin API, el comercio mantiene el catálogo manualmente en WhatsApp Business App y atiende mensajes de manera humana. Rubrova puede ofrecer un enlace `wa.me` con texto precargado y copiar una propuesta desde el POS; el operador abre WhatsApp en la aplicación/dispositivo vinculado. Esa modalidad no promete leer la conversación desde un panel de Rubrova ni sincronizar cambios automáticamente.
 
-Ese carrito significa **intención de compra**, no reserva, cotización aceptada, pedido confirmado ni pago. Los contenidos pueden quedar desactualizados entre la selección y el envío. Antes de ofrecer una propuesta definitiva, Rubrova debe volver a resolver cada línea por ID nativo, variante, unidad/pack, precio, impuesto y disponibilidad actual.
+En el modo Cloud API de costo cero (sólo con el cupo protegido), el cliente inicia la conversación y puede recorrer catálogo/carrito compatibles con WhatsApp. El bot usa menús, botones y búsqueda local determinística; si el cliente pregunta algo que no puede resolver, deriva al operador. No hay mensajes salientes iniciados por la empresa ni plantillas pagas.
+
+En ambos casos, el carrito significa **intención de compra**, no reserva, cotización aceptada, pedido confirmado ni pago. Los contenidos pueden quedar desactualizados entre la selección y el envío. Antes de ofrecer una propuesta definitiva, Rubrova debe volver a resolver cada línea por ID nativo, variante, unidad/pack, precio, impuesto y disponibilidad actual.
 
 Mapeo obligatorio:
 
@@ -34,7 +47,7 @@ Mapeo obligatorio:
 | Stock mostrado | Inventory + ResLedger | Nunca inferir disponible desde `onHand` |
 | Teléfono | Identificador de contacto del canal | Normalizar y asociar Partner/Lead sin duplicar |
 
-El catálogo sincronizado hacia Meta es una **proyección de lectura**, no otra base maestra. Debe tener registro de última sincronización, fallos, artículos no publicados y correspondencia de IDs. La publicación de precio/stock debe respetar las restricciones de producto, canal, sucursal y privacidad.
+Si se utiliza Cloud API, el catálogo sincronizado hacia Meta es una **proyección de lectura**, no otra base maestra. Debe tener registro de última sincronización, fallos, artículos no publicados y correspondencia de IDs. Si la modalidad gratuita no permite mantener esa sincronización sin servicios pagos, utilizar el catálogo manual de Business App y no construir un sincronizador que implique un costo oculto.
 
 ## 3. Capacidades nativas de MyCompany identificadas
 
@@ -63,13 +76,13 @@ La primera versión no debe invocar el importador de pedidos. La fase posterior 
 
 ## 4. Flujo conversacional propuesto
 
-1. **Entrada:** recibir mensaje, identificar número/canal, aplicar opt-out, resolver contacto y crear/continuar conversación.
-2. **Descubrimiento:** mostrar catálogo o preguntar categoría, uso, marca, tamaño, presupuesto y cantidad. No inventar artículos ni resolver ambigüedades a ciegas.
-3. **Selección:** aceptar texto, botones, producto/carro nativo y, más adelante, audio/imagen con confirmación de lo interpretado.
-4. **Validación:** volver a consultar Item/Variant, UOM/pack, tipo de precio, impuestos y disponibilidad de la sucursal/ubicación elegida. Mostrar timestamp o aclarar que requiere confirmación.
-5. **Propuesta:** devolver líneas, cantidades, precio, total, vigencia y modalidad de retiro/entrega. No reservar ni afirmar que el precio seguirá vigente fuera de la vigencia.
-6. **Transferencia:** derivar al operador ante ambigüedad, falta de stock, discrepancia, reclamo, pago, devolución, excepciones, baja confianza o pedido de una persona.
-7. **Pedido:** sólo en una fase posterior, crear pedido borrador nativo por el adaptador tras aprobación explícita y prueba de idempotencia. Confirmar su número/estado leyendo nuevamente MyCompany.
+1. **Entrada:** el cliente inicia el contacto mediante QR/enlace o escribe al número comercial. Aplicar opt-out y reglas de consentimiento.
+2. **Descubrimiento:** usar catálogo manual de Business App o catálogo nativo de WhatsApp sólo si está disponible sin costo. Preguntar categoría, uso, marca, tamaño y cantidad con reglas locales.
+3. **Selección:** aceptar texto, botones y carrito sólo en el modo API con cupo gratuito protegido. No añadir audio, imagen ni un modelo pago como dependencia.
+4. **Validación:** consultar Item/Variant, UOM/pack, tipo de precio, impuestos y disponibilidad de la ubicación. Si no hay endpoint seguro ya validado, el operador confirma manualmente.
+5. **Propuesta:** generar una propuesta desde datos nativos, sin reservar stock ni prometer vigencia indefinida.
+6. **Transferencia:** pasar al operador ante ambigüedad, falta de stock, discrepancia, reclamo, pago, devolución, excepción o cuando el cupo gratuito se agote.
+7. **Pedido:** sólo en una fase posterior, crear pedido borrador nativo después de una aceptación explícita y pruebas de idempotencia.
 
 Nunca enviar a la vez desde el bot y un operador. Un traspaso debe pausar el bot; reactivarlo exige acción explícita y registro.
 
@@ -91,10 +104,11 @@ No incrustar un clon de Chatwoot/CRM con segundo catálogo dentro de Retail. Pri
 - Aceptar rápidamente el webhook sólo después de persistir de forma duradera el evento o su referencia en una cola segura. Procesar de forma asíncrona.
 - Dedupe por `wamid` y por ID de evento/operación; preservar orden por conversación cuando sea posible. Reintentos idempotentes y DLQ/conciliación para fallos permanentes.
 - Toda escritura externa/interna requiere idempotency key, correlación, timeout, deadline, circuit breaker y estado incierto/pendiente. Nunca reenviar a ciegas ante timeout.
-- Respetar ventana de servicio, categorías/plantillas, opt-in/opt-out, bloqueos, límites y política anti-spam. Los mensajes de marketing requieren consentimiento y control más estricto.
-- Minimizar datos personales y contenido retenido; controles de acceso por sucursal/rol, auditoría y borrado/retención definidos. No enviar información sensible a un modelo externo sin contrato, base legal y configuración aprobada.
-- Costos de Meta dependen del país, categoría, fecha y mensajes entregados; la tarjeta de tarifas puede cambiar. No fijar tarifas históricas en código. Registrar consumo y costo con la tarifa vigente y evaluar costo por conversación/pedido.
-- No almacenar credenciales/tokens en mensajes, logs, capturas ni fixtures. El ambiente de prueba debe usar números, catálogo y clientes sintéticos.
+- Respetar ventana de servicio, categorías/plantillas, opt-in/opt-out, bloqueos, límites y política anti-spam.
+- **Corte de gasto obligatorio:** mantener contador mensual por número empresarial y sólo habilitar respuestas de servicio gratuitas. Ante 900 mensajes de servicio entregados, pasar a modo de aviso/atención manual; bloquear nuevos envíos de Cloud API antes del mensaje 1.001. El cupo y período deben recalibrarse cuando Meta cambie su política. No enviar plantillas Marketing, Utility o Authentication ni activar Meta Business Agent.
+- La restricción de costo se aplica también a hosting, base de datos, almacenamiento, monitoreo, modelos, proveedores y soporte. Reutilizar infraestructura ya existente; si exige contratar recursos, la integración se pausa.
+- Minimizar datos personales y contenido retenido; controles de acceso por sucursal/rol, auditoría y borrado/retención definidos. La interpretación se realiza con reglas locales; no enviar conversaciones a un modelo externo facturado.
+- No almacenar credenciales/tokens en mensajes, logs, capturas ni fixtures. El ambiente de prueba usa números, catálogo y clientes sintéticos.
 
 ### Coexistencia con WhatsApp Business App
 
@@ -102,7 +116,9 @@ Meta documenta un enrolamiento Embedded Signup para algunos números que ya usan
 
 ### Costos
 
-Meta actualiza las tarifas periódicamente y factura por categorías/mensajes entregados según país del destinatario. La gratuidad de mensajes de servicio tiene un cupo y no convierte mensajes Utility/Marketing en gratuitos. Mantener tabla de tarifas versionada por país/moneda/fecha y conciliación mensual; no usar un único USD fijo como supuesto financiero. Añadir costos propios de alojamiento, proveedor y modelo cuando correspondan.
+**Política de costo cero (vigente para el alcance inicial):** la aplicación WhatsApp Business es gratuita; la plataforma Cloud API tiene mensajes facturables. Desde el 1/10/2026, Meta publica los primeros 1.000 mensajes de servicio gratuitos por número empresarial y mes; el mensaje de servicio 1.001 tiene cargo. Marketing, Utility y Authentication tienen precio por mensaje entregado desde el inicio; Meta Business Agent se cobra por tokens. La tarifa publicada para Argentina a partir del 1/10/2026 es USD 0,026 por mensaje Service/Utility/Authentication y USD 0,0618 por Marketing, antes de impuestos. No se presupuestará ni enviará ninguno de esos mensajes facturables.
+
+Para sostener costo cero, el sistema contará los mensajes de servicio y detendrá envíos programáticos antes del límite; la contingencia será atención manual en Business App o pausa, nunca continuar y generar un cargo. No usar BSP, suscripción, bandeja SaaS, modelo por tokens ni hosting nuevo. Si Meta modifica el cupo o la tarifa, el adaptador se mantiene deshabilitado hasta revisar la política.
 
 ## 7. Proyectos y licencias revisados
 
@@ -117,7 +133,7 @@ La investigación de repositorios es una evaluación preliminar; no equivale a a
 | [Evolution API](https://github.com/evolution-foundation/evolution-api) | Apache 2.0 con condiciones adicionales publicadas por el proyecto; integra opciones basadas en WhatsApp Web/Baileys. | No seleccionar como transporte transaccional principal. Revisar aviso/licencia comercial si se evalúa para otro uso. |
 | [Typebot](https://github.com/baptisteArno/typebot.io) | FSL-1.1-Apache-2.0, con restricción de Competing Use. | No usar como base de un producto competidor/comercial sin análisis legal específico. |
 
-Preferencia: reutilizar protocolos/APIs oficiales y patrones, no incorporar un monolito ajeno antes de cerrar el dominio nativo. Chatwoot es el candidato de bandeja externa si el piloto necesita atención humana sin esperar una UI propia.
+Preferencia de costo cero: no incorporar Chatwoot ni otro CRM/bandeja externa en producción inicial, aunque el núcleo de un proyecto tenga licencia libre; sigue teniendo costo de hosting, operación y recursos. Los repositorios de la tabla quedan como referencias de diseño. La bandeja inicial será la atención manual gratuita de Business App; un panel nativo de Rubrova podrá mostrar estado comercial, pero no fingirá que recibe mensajes que WhatsApp no expone sin API.
 
 ## 8. Secuencia y criterios de salida
 
@@ -125,10 +141,10 @@ Preferencia: reutilizar protocolos/APIs oficiales y patrones, no incorporar un m
 |---|---|---|
 | 0. Auditoría | Cerrar issue #18 y mapa de composición/autoridad. Resolver bloqueos de estabilidad relacionados. | Gate 9.7 aceptado con evidencia; no sólo documentación o tests estáticos. |
 | 1. Contratos read-only | Probar Item, variantes, precio, impuestos, UOM y disponibilidad nativa. | Contratos autenticados, filtrados por empresa/sucursal, con tests de permisos, errores y concurrencia. |
-| 2. WhatsApp de consulta | Cloud API, opt-in, webhook duradero, catálogo nativo, mensajes y bandeja externa/panel de sólo lectura. | Sin escrituras comerciales ni dobles mensajes; dedupe, takeover, opt-out y conciliación verificados. |
+| 2. WhatsApp gratuito | Business App manual y catálogo gratuito; opcionalmente Cloud API directa sólo con customer-initiated service replies y hard cap bajo 1.000/mes. | Cero gasto real de Meta/proveedor/hosting/modelo; si no se puede garantizar, seguir sólo con App manual. |
 | 3. Propuestas | Validar precio/stock en tiempo real y emitir cotización no vinculante con vigencia. | El cliente ve disponibilidad condicional; operador puede corregir/aprobar. |
 | 4. Pedido borrador | Crear Order nativo tras aceptación explícita por adaptador autenticado. | Idempotencia, transacción, estado/ID y recuperación tras reinicio verificados. Confirmación, reserva, pago y factura siguen procesos nativos. |
-| 5. Escala | Varias sucursales, plantillas, analítica, costos, audio/imagen y automatización avanzada. | Medir conversión, tiempo de atención, costo por pedido, error, derivación y opt-out. |
+| 5. Escala | Más sucursales y funciones locales; plantillas/marketing sólo si el dueño cambia expresamente el requisito de costo cero. | Sin costos recurrentes no aprobados; toda nueva capacidad vuelve a pasar por el control de costos. |
 
 ## 9. Pruebas mínimas antes de producción
 
@@ -139,12 +155,42 @@ Preferencia: reutilizar protocolos/APIs oficiales y patrones, no incorporar un m
 - Pedido: mismo evento repetido, dos eventos concurrentes, número colisionado, Item inactivo, cliente inexistente, línea inválida, fallo parcial, rollback y consulta posterior del documento.
 - Seguridad: firma inválida, secreto rotado, permisos entre sucursales, PII en logs, retención/borrado, caída del proveedor y recuperación.
 
-## 10. Fuentes oficiales para mantener vigentes
+## 10. Mercado Libre: integración y ventas con costo cero
 
+La API de desarrolladores de Mercado Libre se documenta como gratuita para integrar una cuenta y gestionar su propio contenido. No contratar gestores de publicaciones, integradores SaaS ni aplicaciones del App Store con suscripción. Las condiciones oficiales permiten limitar llamadas y reservan a Mercado Libre la facultad de cobrar o suspender accesos que excedan los límites asignados; implementar rate limiting y respetar cuotas. No usar scraping ni automatización del sitio.
+
+La API gratuita **no elimina los cargos por vender**. La documentación oficial para vendedores indica que publicar es gratuito y que se paga un cargo por la venta realizada. El calculador `/sites/MLA/listing_prices` informa `listing_fee_amount`, `sale_fee_amount`, `fixed_fee`, `percentage_fee`, costos de financiación y otros detalles según precio, categoría, publicación y logística. Para Argentina deben incluirse los parámetros logísticos requeridos (por ejemplo, `logistic_type`, `shipping_mode` y `billable_weight`) para evitar una cotización incorrecta.
+
+El tipo de publicación `free` existe, con exposición más baja que las opciones comerciales. Sólo se puede elegir cuando la cuenta, categoría y producto lo permitan y el calculador vigente devuelva **cero en todos los cargos aplicables**. No inferirlo por el nombre `free`, por una respuesta histórica o por el ejemplo de otra categoría. Antes de publicar y antes de cada cambio de precio/logística, Rubrova debe consultar y registrar el costo real. Si el cálculo arroja un monto distinto de cero o exige una modalidad de envío que genere costo al vendedor, no publicar en Mercado Libre bajo la política de costo cero.
+
+No asumir que una venta por Mercado Libre puede ser universalmente gratuita: las publicaciones Clásica/Premium y otros servicios generan cargos y/o costos logísticos. El modo sin costo es condicional a la elegibilidad de la publicación gratuita y a que el costo real total para el vendedor sea cero. Si no se cumple, utilizar canales directos sin comisión de marketplace en lugar de ocultar o trasladar un costo al precio.
+
+### Reglas del conector sin suscripciones
+
+- Acceso directo del vendedor a su propia API, sin proveedor intermediario.
+- Sincronizar catálogo/precio/stock sólo cuando la llamada y la infraestructura estén dentro de límites gratuitos y existentes.
+- Calcular costo por item/categoría/logística y bloquear la creación o actualización cuando haya cargos.
+- No prometer envío gratuito al comprador si el costo lo absorbe el vendedor.
+- No scrape, no reutilizar datos de otros vendedores y no distribuir contenido de Mercado Libre fuera de los usos permitidos por sus términos.
+- La API y el calculador son lectura/administración de plataforma; la comisión de venta y la logística siguen siendo costos independientes.
+
+Fuentes oficiales:
+- [API de Mercado Libre — quiénes somos y gratuidad de la API](https://developers.mercadolibre.com.ar/es_ar/como-empezar/quienes-somos).
+- [Términos y condiciones del programa de desarrolladores](https://developers.mercadolibre.com.ar/es_ar/es-ar-terminos-y-condiciones).
+- [Costo por vender y calculador de listing prices](https://developers.mercadolibre.com.ar/es_ar/comision-por-vender).
+- [Publicar por primera vez: publicación gratuita y cargo por venta](https://vendedores.mercadolibre.com.ar/nota/como-publicar-en-mercado-libre-por-primera-vez).
+- [Tipos de publicación](https://developers.mercadolibre.com.ar/es_ar/envios-fulfillment/tipos-de-publicacion-y-actualizaciones-de-articulos).
+
+## 11. Fuentes oficiales de WhatsApp para mantener vigentes
+
+- [WhatsApp Business App y Platform — FAQ oficial y tarifas](https://whatsappbusiness.com/resources/faq/).
+- [WhatsApp Business App — información oficial de catálogo](https://faq.whatsapp.com/es/26000275/).
 - [WhatsApp Business Platform — Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/cloud-api/).
 - [WhatsApp Business App Coexistence / Embedded Signup](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/).
 - [WhatsApp Business Platform — Pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/).
 - [WhatsApp Business Platform — Webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/).
 - [WhatsApp Business Platform — Product messages](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/product-messages/).
 
-Volver a verificar elegibilidad, restricciones, nombres de campos, límites y tarifas antes de cada lanzamiento. Las páginas de Meta pueden cambiar sin que cambie el código versionado en Rubrova.
+Volver a verificar elegibilidad, restricciones, nombres de campos, límites y tarifas antes de cada lanzamiento. Las páginas de Meta y Mercado Libre pueden cambiar sin que cambie el código versionado en Rubrova.
+
+**Criterio de aceptación económica:** el modo de producción inicial debe demostrar costo incremental de plataforma = 0, costo de proveedor = 0, costo de IA = 0 y costo de hosting nuevo = 0. El incumplimiento de cualquiera de esas condiciones bloquea el canal automatizado; no se permite pasar un gasto inadvertido al comercio.

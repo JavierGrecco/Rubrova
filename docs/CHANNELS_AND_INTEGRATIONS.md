@@ -60,7 +60,9 @@ Usar identificador interno único y claves de idempotencia; verificar firma y au
 La investigación, los límites de reutilización y la arquitectura propuesta están en [Comercio conversacional por WhatsApp](WHATSAPP_COMMERCE_ARCHITECTURE.md). El canal **no está implementado** y no se habilita para producción hasta cerrar la auditoría 9.7 de MyCompany/lsFusion (issue #18) y aprobar los contratos nativos.
 
 Principios obligatorios:
-- Meta WhatsApp Cloud API oficial detrás de un adaptador propio; no usar una sesión no oficial de WhatsApp Web/Baileys como transporte transaccional.
+- **Costo incremental cero:** primero WhatsApp Business App (catálogo y atención manual, sin API ni suscripción). Cloud API directa sólo si el cliente inicia, se responde como Service y se corta automáticamente antes de exceder los 1.000 mensajes Service gratuitos/mes/número; no se envían plantillas pagas ni se usa Meta Business Agent.
+- No contratar BSP, Chatwoot/CRM alojado, motor de IA por consumo, hosting ni middleware pago. Si la modalidad automática requiere cualquier gasto, no se habilita.
+- No usar una sesión no oficial de WhatsApp Web/Baileys como transporte transaccional.
 - Rubrova/MyCompany conserva la autoridad de catálogo, identidad de artículos/variantes, precios, disponibilidad, clientes, pedidos, cobros y comprobantes. El bot y la bandeja no mantienen copias editables de esos datos.
 - Catálogo y carrito nativos son mecanismos de presentación/selección. Un carrito recibido no reserva stock, no congela precio, no constituye pedido confirmado ni autoriza facturación o cobro. Revalidar artículo, unidad, precio, impuestos y disponibilidad antes de emitir una propuesta.
 - Webhooks autenticados, persistencia duradera, deduplicación por identificador externo, correlación, reintentos acotados y conciliación. Los eventos repetidos o fuera de orden no pueden duplicar operaciones.
@@ -70,6 +72,10 @@ Principios obligatorios:
 No entrenar modelos con conversaciones de clientes por defecto. Cualquier tratamiento, retención o uso posterior requiere base legal, propósito definido, información al usuario y controles de acceso. No se activará envío masivo ni campañas hasta implementar consentimiento y control de plantillas/categorías/costos.
 
 La arquitectura es por etapas: lectura de catálogo; consulta de precio y disponibilidad nativa; propuesta; después, y sólo con contrato de API, aprobación humana y pruebas, creación de pedido borrador nativo. No duplicar caja, ventas, pagos, facturación ni libro de stock.
+
+## Mercado Libre
+
+La integración directa mediante la API de desarrolladores no exige una suscripción de acceso según la documentación de Mercado Libre; sin embargo, la venta puede generar cargos por publicación/venta/logística. El conector debe consultar el calculador oficial de listing prices por artículo, categoría, tipo y logística. Bajo el requisito de costo cero sólo se publica con tipo `free` cuando es elegible y todos los cargos aplicables (incluidos logística y financiación) resultan exactamente cero. En otro caso se bloquea la publicación/actualización y se recomienda canal directo. No usar aplicaciones SaaS con suscripción ni scraping; respetar cuotas y términos de API.
 
 ## Hardware e integraciones
 
