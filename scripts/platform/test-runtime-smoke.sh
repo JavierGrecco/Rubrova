@@ -454,7 +454,7 @@ if source.count(old) != 1:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PY
 
-for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaPaymentTerminals.lsf RubrovaReplenishmentExport.lsf RubrovaRetailReturns.lsf RubrovaRetailRefundLimits.lsf RubrovaCISalesFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
+for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaPaymentTerminals.lsf RubrovaReplenishmentExport.lsf RubrovaRetailReturns.lsf RubrovaRetailRefundLimits.lsf RubrovaRetailCashExpenses.lsf RubrovaCISalesFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
   [[ -s "$COMPOSE_DIR/docker-server/$module_file" ]] || {
     echo "No se preparó el archivo de extensión: $module_file" >&2
     exit 1
@@ -1319,6 +1319,7 @@ RUBROVA_RESILIENCE_LOG_EVIDENCE=false
 RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE=false
 RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE=false
 RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE=false
+RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE=false
 RUBROVA_CI_SALES_LOG_EVIDENCE=false
 echo "Archivos creados en docker-server (primeros 80):"
 find "$COMPOSE_DIR/docker-server" -maxdepth 3 -type f -print | sort | head -n 80 || true
@@ -1333,7 +1334,7 @@ if [[ -d "$LOG_DIR" ]]; then
         tail -n 80 "$log_file"
         ;;
     esac
-    matches="$(grep -Ein 'RubrovaCustom|RubrovaPOSLocalization|RubrovaIntegrationResilience|RubrovaPaymentTerminals|RubrovaReplenishmentExport|RubrovaRetailReturns|RubrovaRetailRefundLimits|RubrovaCISalesFixture|topModule|Exception|ERROR|Failed|not found|syntax|module|successfully started' "$log_file" | tail -n 40 || true)"
+    matches="$(grep -Ein 'RubrovaCustom|RubrovaPOSLocalization|RubrovaIntegrationResilience|RubrovaPaymentTerminals|RubrovaReplenishmentExport|RubrovaRetailReturns|RubrovaRetailRefundLimits|RubrovaRetailCashExpenses|RubrovaCISalesFixture|topModule|Exception|ERROR|Failed|not found|syntax|module|successfully started' "$log_file" | tail -n 40 || true)"
     if [[ -n "$matches" ]]; then
       printf '%s\n%s\n' "--- Coincidencias: $(basename "$log_file") ---" "$matches"
       if grep -Fq 'RubrovaCustom' <<< "$matches"; then
@@ -1353,6 +1354,9 @@ if [[ -d "$LOG_DIR" ]]; then
       fi
       if grep -Fq 'RubrovaRetailRefundLimits' <<< "$matches"; then
         RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE=true
+      fi
+      if grep -Fq 'RubrovaRetailCashExpenses' <<< "$matches"; then
+        RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE=true
       fi
       if grep -Fq 'RubrovaCISalesFixture' <<< "$matches"; then
         RUBROVA_CI_SALES_LOG_EVIDENCE=true
@@ -1386,6 +1390,9 @@ if [[ -n "$SERVER_MATCHES" ]]; then
   if grep -Fq 'RubrovaRetailRefundLimits' <<< "$SERVER_MATCHES"; then
     RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE=true
   fi
+  if grep -Fq 'RubrovaRetailCashExpenses' <<< "$SERVER_MATCHES"; then
+    RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE=true
+  fi
   if grep -Fq 'RubrovaCISalesFixture' <<< "$SERVER_MATCHES"; then
     RUBROVA_CI_SALES_LOG_EVIDENCE=true
   fi
@@ -1394,8 +1401,8 @@ else
   printf '%s\n' "$SERVER_LOGS" | tail -n 60
 fi
 
-if [[ "$RUBROVA_CUSTOM_LOG_EVIDENCE" != "true" || "$RUBROVA_LOCALIZATION_LOG_EVIDENCE" != "true" || "$RUBROVA_RESILIENCE_LOG_EVIDENCE" != "true" || "$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_SALES_LOG_EVIDENCE" != "true" ]]; then
-  echo "No se encontró evidencia de carga de los siete módulos propios de Rubrova y el fixture de precios CI: RubrovaCustom=$RUBROVA_CUSTOM_LOG_EVIDENCE, RubrovaPOSLocalization=$RUBROVA_LOCALIZATION_LOG_EVIDENCE, RubrovaIntegrationResilience=$RUBROVA_RESILIENCE_LOG_EVIDENCE, RubrovaReplenishmentExport=$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE, RubrovaRetailReturns=$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE, RubrovaRetailRefundLimits=$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE, RubrovaCISalesFixture=$RUBROVA_CI_SALES_LOG_EVIDENCE." >&2
+if [[ "$RUBROVA_CUSTOM_LOG_EVIDENCE" != "true" || "$RUBROVA_LOCALIZATION_LOG_EVIDENCE" != "true" || "$RUBROVA_RESILIENCE_LOG_EVIDENCE" != "true" || "$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_SALES_LOG_EVIDENCE" != "true" ]]; then
+  echo "No se encontró evidencia de carga de los ocho módulos propios de Rubrova y el fixture de precios CI: RubrovaCustom=$RUBROVA_CUSTOM_LOG_EVIDENCE, RubrovaPOSLocalization=$RUBROVA_LOCALIZATION_LOG_EVIDENCE, RubrovaIntegrationResilience=$RUBROVA_RESILIENCE_LOG_EVIDENCE, RubrovaReplenishmentExport=$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE, RubrovaRetailReturns=$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE, RubrovaRetailRefundLimits=$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE, RubrovaRetailCashExpenses=$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE, RubrovaCISalesFixture=$RUBROVA_CI_SALES_LOG_EVIDENCE." >&2
   exit 1
 fi
 echo "Los registros confirman los módulos Rubrova y el fixture de precios CI."

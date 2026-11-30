@@ -100,10 +100,10 @@ loadDefaultData () + {
     Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseOther()) <- TRUE;
 }
 
-rubrovaNewCashExpense 'New cash expense' (Pos p) {
-    IF NOT openedSession(p) THEN
-        MESSAGE 'Open a POS session before registering a cash expense'
-    ELSE
+rubrovaNewCashExpense 'Registrar gasto de caja' (Pos p) {
+    IF NOT openedSession(p) THEN {
+        MESSAGE 'Abrí un turno de caja antes de registrar un gasto';
+    } ELSE {
         NEWSESSION {
             NEW op = Invoicing.OutgoingPayment {
                 Invoicing.type(op) <- rubrovaRetailCashExpenseType();
@@ -115,15 +115,16 @@ rubrovaNewCashExpense 'New cash expense' (Pos p) {
                 }
             }
         }
+    }
 }
 
-rubrovaMarkCashExpensePaid 'Mark expense as paid' (Invoicing.OutgoingPayment op) {
+rubrovaMarkCashExpensePaid 'Marcar como pagado' (Invoicing.OutgoingPayment op) {
     APPLY;
     IF canceled() THEN RETURN;
     NEWSESSION {
-        IF NOT opened(session(op)) THEN
-            MESSAGE 'The POS session is not open. The expense cannot be marked as paid.'
-        ELSE {
+        IF NOT opened(session(op)) THEN {
+            MESSAGE 'El turno de caja ya está cerrado. No se puede pagar este gasto desde ese turno';
+        } ELSE {
             Invoicing.done(op) <- TRUE;
             APPLY;
         }
@@ -139,31 +140,31 @@ rubrovaPendingCashExpenseCount(Session s) = GROUP SUM 1
 
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND Invoicing.ready(op)
-    MESSAGE 'A cash expense cannot be marked as pending payment. Use Draft until the cash is paid';
+    MESSAGE 'Un gasto de caja no puede quedar en estado pendiente. Usá Borrador hasta que el efectivo salga';
 
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND (NOT session(op)
         OR Invoicing.company(op) != company(pos(session(op)))
         OR Invoicing.companyAccount(op) != cashAccount(pos(session(op))))
-    MESSAGE 'A cash expense must use the company and cash account of its POS session';
+    MESSAGE 'El gasto debe usar la empresa y la cuenta de efectivo del turno POS asociado';
 
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND Invoicing.done(op)
     AND (Invoicing.amount(op) <= 0 OR NOT Invoicing.note(op) OR NOT Invoicing.analyticAccount(op))
-    MESSAGE 'A paid cash expense needs a positive amount, description and analytic category';
+    MESSAGE 'Un gasto pagado requiere importe positivo, descripción y categoría';
 
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND Invoicing.done(op) AND Invoicing.canceled(op)
-    MESSAGE 'A paid cash expense cannot be canceled without a compensating cash movement';
+    MESSAGE 'Un gasto pagado no se puede cancelar sin registrar un movimiento compensatorio';
 
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND Invoicing.done(op) AND Invoicing.autoCreateIncomingPayment(Invoicing.type(op))
-    MESSAGE 'A cash expense cannot create a mirrored incoming payment';
+    MESSAGE 'Un gasto operativo no puede crear un cobro espejo';
 
 CONSTRAINT DROPPED(Invoicing.OutgoingPayment op IS Invoicing.OutgoingPayment)
     AND PREV(Invoicing.type(op)) = rubrovaRetailCashExpenseType()
     AND PREV(Invoicing.done(op))
-    MESSAGE 'A paid cash expense cannot be deleted';
+    MESSAGE 'Un gasto ya pagado no se puede eliminar';
 
 WHEN SET(Invoicing.done(Invoicing.OutgoingPayment op))
     AND Invoicing.type(op) = rubrovaRetailCashExpenseType() DO
@@ -172,7 +173,7 @@ WHEN SET(Invoicing.done(Invoicing.OutgoingPayment op))
 beforeClose(Session s) + {
     IF rubrovaPendingCashExpenseCount(s) > 0 THEN {
         breakSession() <- TRUE;
-        MESSAGE 'There are draft cash expenses for this shift. Mark them as paid or delete them before closing the session.';
+        MESSAGE 'Hay gastos de caja en borrador. Pagalos o eliminá los borradores antes de cerrar el turno';
     }
 }
 
@@ -206,21 +207,5 @@ DESIGN posDashboard {
     }
     sessionDetails {
         MOVE BOX(rce) { caption = 'Cash expenses'; }
-    }
-}
-
-DESIGN Invoicing.outgoingPayment {
-    primaryActions {
-        PROPERTY(Invoicing.markAsDoneDraft(p)) {
-            showIf = Invoicing.type(p) != rubrovaRetailCashExpenseType();
-        }
-        PROPERTY(Invoicing.markAsToDo(p)) {
-            showIf = Invoicing.type(p) != rubrovaRetailCashExpenseType();
-        }
-    }
-    secondaryActions {
-        PROPERTY(Invoicing.cancel(p)) {
-            showIf = Invoicing.type(p) != rubrovaRetailCashExpenseType();
-        }
     }
 }

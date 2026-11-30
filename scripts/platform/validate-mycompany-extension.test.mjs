@@ -781,7 +781,14 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(retailCashExpensesSource.includes("Invoicing.analyticAccount(op)"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.done(op) <- TRUE;"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.dataReadonly(op) <- TRUE;"));
+  assert.match(retailCashExpensesSource, /IF NOT openedSession\(p\) THEN \{\s*MESSAGE [^;]+;\s*\} ELSE \{/);
+  assert.match(retailCashExpensesSource, /IF NOT opened\(session\(op\)\) THEN \{\s*MESSAGE [^;]+;\s*\} ELSE \{/);
+  assert.doesNotMatch(retailCashExpensesSource, /DESIGN Invoicing[.]outgoingPayment/);
+  assert.ok(retailCashExpensesSource.includes("Registrar gasto de caja"));
+  assert.ok(retailCashExpensesSource.includes("Marcar como pagado"));
   assert.ok(moduleSource.includes("RubrovaRetailCashExpenses"));
+  assert.ok(runtimeSmokeSource.includes("RubrovaRetailCashExpenses.lsf"));
+  assert.ok(runtimeSmokeSource.includes("RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE"));
 });
 
 test("el guard acumulado es visible para el POS sin crear un ciclo con MyCompany", () => {
