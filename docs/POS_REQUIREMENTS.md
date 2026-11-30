@@ -1,176 +1,116 @@
-# Requisitos del punto de venta
+# Requisitos del producto — Rubrova Retail operativo
 
-**Estado:** requisitos de producto para la evaluación y primera entrega; no implica que exista un POS implementado.
+**Prioridad vigente:** dejar operable un comercio minorista real y registrar su actividad interna. Esta versión no es un sistema de emisión fiscal ni de contabilidad legal.
 
-## 1. Objetivo
+## 1. Objetivo del MVP
 
-El POS debe ser la puerta más rápida y confiable hacia la operación comercial. No puede depender de que el cajero conozca el ERP ni mostrarle reglas administrativas que no necesita. Al mismo tiempo, cada venta debe quedar correctamente vinculada con catálogo, precios, cliente cuando corresponda, inventario, pagos, caja, auditoría y estado fiscal.
+Rubrova debe permitir abrir el local, vender, cobrar, controlar la caja, recibir y mover mercadería, registrar compras y gastos, hacer devoluciones, cerrar el turno y consultar cómo le fue al negocio. Los movimientos deben quedar vinculados y ser auditables; no se deben mantener planillas o ledgers paralelos a MyCompany para la misma operación.
 
-No es una caja aislada que mantenga productos o stock propios: utiliza los servicios maestros del sistema y no inventa una segunda autoridad de inventario o contabilidad.
+Los documentos internos de venta conservan líneas, importes, medio de pago, usuario, fecha y efectos sobre stock/caja. No deben presentarse como facturas fiscales ni como comprobantes autorizados por ARCA. La numeración, los tickets y los reportes de esta etapa son registros de gestión del comercio.
 
-## 2. Inicio de turno y contexto de la caja
+## 2. Alcance y exclusiones
 
-- Identificar operador, dispositivo, sucursal, caja, depósito y unidad de negocio.
-- Abrir turno con fondo inicial por medio de pago.
-- Mostrar estado de conexión local, disponibilidad de servicios críticos y pendientes de sincronización.
-- Recuperar de forma segura una sesión interrumpida sin volver a crear ventas o cobros.
-- Restringir operaciones de acuerdo con rol, sucursal, caja, horario y límites de autorización.
+### Incluido en las primeras etapas
 
-## 3. Selección de artículos y carrito
+- Una sucursal, una caja y un depósito para el primer piloto, con el modelo preparado para más de uno.
+- Catálogo: artículos, categorías, SKU, códigos de barras, variantes/presentaciones, unidades, costos y precios.
+- POS: búsqueda/escaneo, carrito, descuentos permitidos, venta interna, pagos y devolución vinculada.
+- Caja: apertura de turno, fondo inicial, cobros, vuelto, ingresos/retiros, gastos pagados desde caja, arqueo físico, diferencias y cierre.
+- Inventario: recepción, entrada/salida, transferencias, ajustes, conteos y consulta de existencia.
+- Compras y proveedores: pedidos/registros internos de compra, recepción parcial, costo de mercadería y saldos pendientes.
+- Registro de gastos operativos: alquiler, servicios, fletes, comisiones, mantenimiento, insumos y otros conceptos.
+- Cuentas internas: saldos a cobrar/pagar y pagos/cobros imputados a su origen, sin pretender llevar libros societarios o tributarios.
+- Auditoría operativa: quién, cuándo, desde qué caja/sucursal, qué cambió y por qué.
+- Informes diarios y mensuales conciliables con los documentos y ledgers fuente.
 
-- Buscar por código de barras, SKU, PLU, código alternativo, nombre, marca o descripción.
-- Agregar artículos mediante lector, teclado o selección táctil.
-- Soportar variantes, presentaciones, packs, cajas, combos y servicios.
-- Soportar productos por unidad, peso y otras unidades configuradas; conservar cantidad y precisión.
-- Mostrar precio vigente, unidad, disponibilidad y avisos relevantes.
-- Permitir cliente opcional en ventas de mostrador y selección de cliente empresarial/cuenta corriente cuando corresponda. Ofrecer asociar la compra a una cuenta existente mediante QR/código de fidelización, sesión autenticada o dato verificado; nunca forzar nombre, DNI, teléfono o email para cobrar.
-- Mantener el carrito como operación editable: antes de iniciar el cobro se pueden quitar líneas, reducir cantidades o cambiar artículos.
-- Recalcular descuentos, promociones, impuestos y total al editar; liberar reservas temporales de líneas retiradas.
-- No crear venta confirmada, salida de stock, pago ni documento fiscal por artículos retirados del carrito.
+### Fuera del MVP
 
-## 4. Precios, descuentos y promociones
+- Emisión de facturas/boletas fiscales, CAE/CAEA, ARCA/AFIP, puntos de venta fiscales y controlador fiscal.
+- Presentaciones impositivas, libros legales, liquidación de impuestos, balance contable profesional o cumplimiento societario.
+- Integración obligatoria con terminal bancaria, adquirentes o billeteras. Inicialmente se pueden registrar cobros manuales verificados por el operador; una integración física se incorpora después de probar su modelo y proveedor.
+- Ecommerce, marketplace y WhatsApp como canales transaccionales de esta primera entrega.
+- Pronósticos automáticos o compras automáticas antes de contar con datos históricos completos y conciliados.
 
-- Aplicar listas, escalas, acuerdos, promociones y precios por cliente/canal/sucursal con fecha de vigencia.
-- Registrar precio base, precio aplicado, descuento, regla y motivo.
-- Permitir descuentos manuales sólo según permisos y límites.
-- Separar descuento de línea, carrito, cupón, combo y promoción automática.
-- Definir si las reglas se acumulan o excluyen entre sí.
-- Congelar una fotografía de precio, impuestos, descuentos y condiciones al confirmar la venta.
-- No permitir que un cambio posterior de precio altere una operación histórica.
-- Una excepción superior al límite requiere autorización identificable.
+La arquitectura puede reservar interfaces para integraciones fiscales o de pago futuras, pero no deben condicionar la operación retail inicial ni ser tareas bloqueantes.
 
-## 5. Totales, moneda e impuestos
+## 3. Venta interna y caja
 
-- Calcular importes con unidades menores enteras y reglas explícitas de redondeo; evitar coma flotante en dinero.
-- Desglosar subtotal, descuentos, impuestos, recargos, costo financiero cuando aplique y total.
-- Mostrar la moneda y la cotización usada si hay multimoneda.
-- No confundir ticket comercial con comprobante fiscal.
-- La venta comercial puede quedar registrada mientras la emisión fiscal mantiene su estado separado y visible.
-- Un resultado incierto de ARCA se consulta y concilia antes de reintentar; nunca se emite una segunda factura a ciegas.
+La venta interna debe seguir un recorrido simple:
 
-## 6. Cobro y pagos
+1. Abrir la caja/turno y registrar el fondo inicial por medio de pago.
+2. Buscar o escanear artículos y revisar cantidad, precio y total.
+3. Confirmar la venta interna y registrar el cobro, incluyendo pagos mixtos y vuelto cuando corresponda.
+4. Conciliar la venta con el medio de pago, la caja y el movimiento de inventario.
+5. Emitir un ticket o referencia interna opcional; nunca rotularlo como comprobante fiscal.
 
-- Efectivo exacto, exceso y faltante: calcular vuelto exacto y mostrar cuánto falta.
-- Tarjetas, transferencias, QR, billeteras y medios que el proveedor realmente habilite.
-- Pagos mixtos y parciales: las asignaciones deben sumar el total y conservar importe, moneda, proveedor y estado de cada componente.
-- Diferenciar solicitado, en proceso, aprobado, rechazado, cancelado, pendiente/indeterminado y reembolsado.
-- No marcar una venta como pagada por una captura del cliente ni por una pantalla sin confirmación del proveedor.
-- Un timeout después de que el cliente pudo haber pagado exige consultar y conciliar antes de otro intento.
-- Una devolución o reembolso referencia la venta y el pago originales.
-- No guardar PAN completo, CVV, PIN ni credenciales de terminal. El adquirente/PSP devuelve un resultado de pago y referencias de conciliación; esos datos no identifican automáticamente al comprador.
-- Diferenciar CustomerAccount, comprador, pagador y titular del instrumento. Un nombre/documento de pagador o una referencia de tarjeta/cuenta no fusiona clientes automáticamente.
-- Los campos de pagador que el proveedor limite a conciliación no se exponen a CRM/RFM/campañas. La ficha de cliente se vincula por identidad voluntaria/verificada y permanece anónima si no existe.
-- Cada componente de un pago mixto se concilia por separado, pero mantiene la misma venta y el cliente confirmado (o anónimo) de esa operación.
+El cliente es opcional para ventas de mostrador. No se debe solicitar DNI, teléfono, email ni datos personales como condición para registrar una venta de contado.
 
-### Efectivo y vuelto
+La caja debe distinguir el efectivo esperado, el efectivo contado, los medios electrónicos registrados, los ingresos/retiros/gastos y la diferencia por medio de pago.
 
-La pantalla solicita el importe recibido del cliente, calcula el vuelto exacto y muestra el faltante cuando el efectivo no alcanza. En un pago mixto, el efectivo que ingresa a caja es el efectivo recibido menos el vuelto; no se registra como efectivo todo el total cobrado por varios medios.
+Fórmula de referencia para efectivo esperado: fondo inicial + cobros en efectivo − vuelto − reintegros en efectivo + ingresos autorizados − retiros/gastos en efectivo. Los medios electrónicos no se suman al efectivo del cajón.
 
-### Terminal bancaria integrada
+**El saldo calculado del ledger no es un arqueo físico.** El cierre debe conservar el importe declarado por el operador, el importe esperado, la diferencia, quién realizó el conteo, fecha/hora y motivo/observación cuando exista diferencia. No debe permitir cerrar silenciosamente un turno con conteo faltante o diferencia sin explicación; la política de autorización se valida en runtime.
 
-Cada adquirente y modelo de terminal se conecta mediante un adaptador. El adaptador sólo publica capacidades que se hayan probado: iniciar pago, consultar, cancelar, reembolsar, recibir notificaciones, cerrar lote o imprimir voucher. No se presume que todos los modelos soporten todas las operaciones.
+## 4. Compras, costos e inventario
 
-Una vez enviada una orden a la terminal, el importe y carrito quedan congelados mientras procesa. Para modificar la venta se cancela primero la orden pendiente y se espera confirmación. Si el pago ya fue aprobado, el cambio se resuelve mediante devolución/reembolso o una nueva operación vinculada, nunca con edición silenciosa.
+- Toda recepción física debe tener proveedor/documento interno de origen, artículo, unidad, cantidad, ubicación, fecha y usuario.
+- La recepción confirma stock físico; la factura del proveedor no es requisito para registrar que la mercadería llegó.
+- El costo de mercadería debe tener trazabilidad al método y documento que lo originó. Una corrección de costo no debe sobrescribir silenciosamente una venta histórica.
+- El pedido, la recepción, el pago al proveedor y el costo de inventario son hechos relacionados, pero diferentes.
+- Las compras parciales y recepciones parciales deben dejar pendientes visibles.
+- Ajustes de stock requieren motivo, operador y cantidad; no se permite editar una existencia calculada directamente.
+- La devolución comercial, el reembolso y el reingreso físico de mercadería son efectos distintos. Un producto dañado/vencido no vuelve automáticamente a stock vendible.
 
-## 7. Caja, turnos y movimientos
+## 5. Gastos y resultado interno
 
-- Apertura y cierre por operador, dispositivo y caja.
-- Fondo inicial por medio de pago.
-- Ingresos, retiros, gastos, depósitos y transferencias con concepto, usuario y autorización.
-- Arqueo ciego y conteo real por medio de pago.
-- Efectivo esperado = fondo inicial + cobros en efectivo − vuelto − retiros/gastos + ingresos autorizados.
-- Mostrar diferencia por medio de pago; no compensar diferencias entre efectivo y tarjeta.
-- Cierre de turno, cierre de lote externo y liquidación bancaria son hechos distintos.
-- Permitir supervisión y re-apertura controlada con auditoría cuando la política lo habilite.
+Todo gasto operativo debe guardar, como mínimo: fecha, concepto/categoría, importe, moneda, medio/cuenta de pago, proveedor o destinatario cuando se conozca, usuario, caja/ubicación y observación/comprobante adjunto opcional.
 
-## 8. Confirmación de venta e inventario
+Debe diferenciarse:
+- gasto pagado;
+- gasto pendiente de pago;
+- compra de mercadería que forma parte del costo de inventario;
+- retiro/transferencia de efectivo que no constituye gasto por sí mismo.
 
-- Antes de confirmar, consultar disponibilidad y crear una reserva con idempotencia.
-- Inventario conserva el ledger de movimientos y es la autoridad de las cantidades.
-- La venta confirmada emite un comando al inventario para convertir la reserva en salida o consumo; el resultado se conserva con su correlación.
-- Idempotencia evita repetir la misma venta; CAS/reserva evita que dos ventas distintas consuman la última unidad.
-- En sucursal, varias cajas conectadas utilizan el servicio local como autoridad de reservas.
-- Si el POS pierde conexión con el coordinador, aplica cuotas exclusivas previamente asignadas o registra la venta como pendiente de conciliación de stock según política; no afirma disponibilidad garantizada.
-- Una venta, pago y salida de stock deben conciliarse y poder rastrearse entre servicios.
+Un pago a proveedor de mercadería no debe contarse dos veces como gasto operativo: el costo de venta se reconoce mediante la mercadería vendida y su ledger de costo. Las categorías de gastos son para informes internos y no representan una clasificación contable/impositiva oficial.
 
-## 9. Ticket, voucher y comprobante fiscal
+## 6. Informes y aprovechamiento de datos
 
-Son documentos diferentes:
+Los primeros informes deben ser operativos, reproducibles y reconciliables:
 
-- **Ticket de venta:** detalle comercial de Rubrova y referencia de la operación.
-- **Voucher de terminal:** comprobante del proveedor de pago, si corresponde.
-- **Documento fiscal:** factura/ticket fiscal o nota autorizada por ARCA.
+- ventas por día, turno, caja, operador, producto y categoría;
+- unidades, tickets, ticket promedio, descuentos y devoluciones;
+- cobros por medio, efectivo esperado, efectivo contado y diferencias;
+- ingresos, retiros, gastos y saldos por cuenta/caja;
+- inventario actual, movimientos, faltantes, reservas y valorización;
+- compras/recepciones, pendientes y costo de reposición;
+- margen bruto de mercadería y gastos operativos en columnas separadas.
 
-Pueden imprimirse en dispositivos distintos. La impresión desde una terminal sólo se habilita para modelos y firmware cuya documentación la soporte. Cada documento conserva su identificador y relación con la venta.
+**No llamar ganancia neta al margen bruto.** El margen bruto estimado de mercadería se calcula a partir de ventas netas menos costo histórico de los artículos vendidos. El resultado operativo interno resta, además, los gastos operativos registrados. Debe indicar cobertura: si hay costos faltantes, gastos no cargados o ventas sin conciliar, el informe lo advierte y no presenta una cifra como definitiva.
 
-### Política de impresión por medio de pago
+Las métricas predictivas, ABC avanzado, estacionalidad y sugerencias de compra se incorporan después de reunir suficiente historia, cubrir quiebres de stock y validar la calidad de los costos.
 
-- **Efectivo:** ticket comercial en impresora térmica conectada a la caja.
-- **Transferencia bancaria:** ticket comercial en impresora de caja cuando el ingreso esté verificado; si queda pendiente, mostrar claramente ese estado.
-- **QR y tarjeta:** preferimos que la terminal inteligente vinculada a Rubrova imprima el ticket comercial completo generado por el sistema y el voucher que corresponda. Exige soporte documentado y probado del modelo/firmware. Si solo imprime el voucher bancario, la impresora de caja imprime el ticket detallado.
-- La impresora de caja es el mecanismo universal y respaldo para QR/tarjeta.
-- Evitar duplicar el ticket comercial cuando se imprime desde la terminal; permitir reimpresión auditada sin duplicar operaciones.
-- Factura/comprobante fiscal conserva su propio flujo y no se reemplaza por ticket ni voucher.
+## 7. Seguridad, auditoría y recuperación
 
-## 10. Devoluciones, anulaciones y cambios
+- Roles mínimos: cajero, supervisor y administrador. El cajero no administra precios, permisos ni ajustes sensibles sin autorización.
+- Venta, pago, devolución, movimiento de caja y ajuste de stock tienen identificador e idempotencia o protección equivalente.
+- No se borran movimientos confirmados para corregir el pasado: se registra una reversión o ajuste vinculado.
+- Reinicio, corte de energía y reintento no deben duplicar ventas, pagos o movimientos.
+- Backup y restauración deben preservar ventas, compras, gastos, sesiones, pagos, stock y trazabilidad.
+- Los datos de pago deben evitar PAN completo, CVV, PIN y credenciales de proveedores.
 
-- Devolución total o parcial con referencia a venta y líneas originales.
-- Motivo, operador, autorización, cantidades, estado del producto y destino físico.
-- Distinguir devolución comercial, reintegro de dinero, reposición de stock y nota de crédito fiscal.
-- No borrar ventas ni pagos confirmados: registrar movimientos compensatorios.
-- Permitir cambio por otro artículo como operación vinculada y auditable.
-- Una devolución de un producto usado, dañado o vencido no regresa automáticamente a stock disponible.
+## 8. Criterios de aceptación del retail inicial
 
-## 11. Offline y recuperación
+1. Venta interna en efectivo exacto, con vuelto y con pago mixto registrado.
+2. Dos medios de pago separados y total conciliado con el documento interno.
+3. Devolución parcial vinculada, reintegro correcto y efecto físico independiente.
+4. Abrir turno, registrar fondo inicial y controlar que no existan dos turnos abiertos para la misma caja.
+5. Registrar depósito, retiro y gasto con concepto, importe, medio/cuenta, actor y vínculo a turno.
+6. Cerrar turno con arqueo físico, diferencia calculada, explicación y autorización cuando corresponda.
+7. Registrar compra y recepción parcial, consultar pendiente y conciliar existencias/costo.
+8. Realizar conteo/ajuste de inventario con cero distinguido de dato ausente.
+9. Consultar ventas, pagos, caja, gastos, compras y stock; cada total debe reconciliarse con su fuente.
+10. Reiniciar el servidor y demostrar que registros y saldos permanecen sin duplicados.
+11. Restaurar un backup en una base aislada y repetir las consultas operativas.
+12. Probar permisos negativos para cajero, supervisor y administrador.
 
-- El funcionamiento local no depende de Internet para operaciones que puedan resolverse con datos y autoridades locales.
-- Los servicios externos (terminal, ARCA, ecommerce) informan su estado y dejan los procesos pendientes cuando no se puede confirmar.
-- Cada comando posee una clave idempotente estable; el mismo comando repetido devuelve el resultado anterior.
-- Los eventos externos se deduplican por identidad del proveedor, cuenta y evento.
-- La interfaz diferencia guardado local, venta confirmada, stock pendiente, pago pendiente y comprobante fiscal pendiente.
-- Reiniciar o cerrar abruptamente el proceso POS no pierde ni duplica operaciones confirmadas.
-- La sincronización reenvía sólo lo que falta; los conflictos quedan visibles y conciliables.
-
-## 12. Informes disponibles para el operador y supervisor
-
-Desde la primera entrega deben existir informes operativos simples:
-
-- Ventas por turno, caja, operador y período.
-- Total neto, descuentos, devoluciones, tickets y ticket promedio.
-- Cobros por medio de pago y efectivo esperado.
-- Diferencia de caja y movimientos manuales.
-- Artículos/cantidades vendidos y consulta de stock.
-- Ventas pendientes de pago, de conciliación fiscal o de conciliación de stock.
-
-Los análisis de margen, rentabilidad por área, rotación y pronósticos se amplían cuando compras, costos y contabilidad estén conciliados.
-
-## 13. Experiencia, rendimiento y accesibilidad
-
-- La tarea habitual de escanear, revisar y cobrar debe requerir pocos pasos.
-- El foco vuelve al campo de escaneo después de agregar un artículo.
-- Los controles principales son utilizables con teclado, lector y pantalla táctil.
-- El carrito, el total y el estado de cobro permanecen claros y visibles.
-- Mensajes concretos: qué ocurrió, qué quedó confirmado y qué acción puede tomar el operador.
-- No mostrar al cajero menús administrativos, herramientas de integración ni complejidad de servicios.
-- Medir tiempo de búsqueda, escaneo, recálculo, persistencia y confirmación en el equipo objetivo; establecer umbrales de aceptación con los resultados del laboratorio y no con estimaciones no probadas.
-- Cumplir WCAG 2.2 AA en componentes web aplicables: contraste, foco, etiquetas, tamaño de objetivos y navegación por teclado.
-
-## 14. Escenarios mínimos de aceptación
-
-1. Venta en efectivo exacto y con vuelto.
-2. Venta con dos medios de pago y vuelto correcto.
-3. Retirar una línea del carrito antes del pago sin crear salida ni cobro.
-4. Producto por peso, variante y pack con redondeo correcto.
-5. Precio/promoción vigente y descuento manual con autorización.
-6. Cliente de mostrador y cliente con cuenta corriente.
-7. Apertura, arqueo ciego, diferencia y cierre de caja.
-8. Pago en terminal aprobado, rechazado, cancelado y con respuesta incierta.
-9. Webhook y comando de pago repetidos sin duplicar efectos.
-10. Dos cajas intentando vender la última unidad: una reserva y la otra recibe conflicto/alternativa.
-11. Desconexión, reinicio abrupto y reintento sin pérdida ni duplicado.
-12. Devolución parcial, reintegro, stock en cuarentena y nota de crédito vinculada.
-13. ARCA no disponible: estado fiscal pendiente y recuperación sin doble emisión.
-14. Restaurar backup y repetir consulta de venta, pago, caja e inventario.
-15. El cajero no puede ejecutar una operación administrativa no autorizada.
-
-Ver [Checkout y terminales](CHECKOUT_AND_PAYMENT_TERMINALS.md) y el [Manual técnico canónico](ENGINEERING_MASTER.md) para la integración nativa y las pruebas transversales.
+La emisión fiscal y el cumplimiento legal no forman parte de estos criterios de salida. Si un comercio necesita esos servicios en el futuro, se incorpora un adaptador separado y se valida con un profesional habilitado.
