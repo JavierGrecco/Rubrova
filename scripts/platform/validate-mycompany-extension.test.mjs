@@ -2353,4 +2353,13 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
     "Rubrova ya usa serialización explícita en el circuito concurrente de reintegros POS.");
   assert.ok(passportSourceForReissue.includes("RI-14b"));
   assert.ok(passportSourceForReissue.includes("el aislamiento predeterminado de la base"));
+  assert.ok(passportSourceForReissue.includes("`APPLY BEFORE`"));
+  assert.ok(passportSourceForReissue.includes("antes de iniciar la transacción"));
+  assert.ok(passportSourceForReissue.includes("acción explícita de confirmación"));
+  assert.ok(passportSourceForReissue.includes("`APPLY SERIALIZABLE`"));
+  assert.ok(passportSourceForReissue.includes("retirar u ocultar el `Guardar` estándar"));
+  assert.ok(passportSourceForReissue.includes("puede volver a ejecutarse automáticamente"));
+  assert.ok(passportSourceForReissue.includes("efectos externos irreversibles"));
+  assert.ok(passportSourceForReissue.includes("RI-14e"));
+  assert.doesNotMatch(passportSourceForReissue, /interceptar APPLY BEFORE y ejecutar serializable/);
 });
