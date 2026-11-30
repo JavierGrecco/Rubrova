@@ -15,7 +15,7 @@ Session representa el turno de una caja POS: apertura, cierre, número y POS aso
 
 **REQUIRE directos:** MetaNumerator, Time, DateUtils, RetailSettings, Pos.
 
-**Consumidores directos:** Retail, PosDashboard y SessionInvoice.
+**Consumidores directos:** Retail, PosDashboard, SessionInvoice y `PosDashboardCash` (la asociación de pagos de efectivo con Session se declara en este último módulo).
 
 ## 2. Entidad y reglas
 
@@ -60,7 +60,8 @@ Los hooks abstractos son beforeOpen, afterOpen, beforeClose y afterClose. Son pu
 - Pos es requisito y determina la caja de la sesión.
 - PosDashboard consume la sesión para operar en caja.
 - SessionInvoice vincula facturas/notas al turno y calcula ventas, devoluciones y neto.
-- SessionPayment presenta cobros/reintegros por medio; revisar su relación con IncomingPayment/OutgoingPayment.
+- `PosDashboardCash` declara `Retail.session(IncomingPayment)` y `Retail.session(OutgoingPayment)`; la segunda relación es genérica y puede reutilizarse para gastos operativos.
+- `SessionPayment` presenta cobros/reintegros por medio para facturas y notas de crédito; sus resúmenes salientes se limitan a pagos asociados a `Bill`, por lo que no incluyen gastos genéricos sólo por tener `Retail.session(OutgoingPayment)`.
 - SessionShipment relaciona despachos con el turno.
 - Session no reemplaza la autoridad de factura, pago, caja/banco ni stock.
 
@@ -87,7 +88,7 @@ No cerrar la sesión si conciliaciones u operaciones pendientes no concluyeron, 
 ## 8. Lecturas siguientes
 
 - [Mapa Retail/POS](../MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md) §§2–5 y §11.
-- Pos, PosDashboard, SessionInvoice, SessionPayment, SessionShipment.
+- Pos, PosDashboard, SessionInvoice, SessionPayment, SessionShipment, PosDashboardCash.
 - [Facturación y pagos](../MYCOMPANY_6_2_INVOICING_LEDGER_MAP.md) y [ventas](../MYCOMPANY_6_2_SALES_PRICING_LEDGER_MAP.md).
 - [Capacidades lsFusion](../LSFUSION_6_2_CAPABILITY_MAP.md) para NEWSESSION/APPLY/CANCEL y hooks.
 - [Resiliencia](../../INTEGRATION_RESILIENCE_AND_ERROR_HANDLING.md) para interrupciones y operaciones inciertas.

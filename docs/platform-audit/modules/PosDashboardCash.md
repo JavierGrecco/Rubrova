@@ -9,14 +9,14 @@
 
 ## 0. Resumen de integración — 2 minutos
 
-`PosDashboardCash` agrega al tablero del POS dos operaciones: depositar efectivo y retirar efectivo. Cada operación crea un pago nativo ya marcado como terminado y le asigna la sesión abierta del POS. La configuración inicial conecta los tipos de ingreso y egreso con pagos espejo automáticos entre la caja del POS y otra cuenta de la empresa.
+`PosDashboardCash` agrega al tablero del POS dos operaciones: depositar efectivo y retirar efectivo. Cada operación crea un pago nativo ya marcado como terminado y le asigna la sesión abierta del POS. El módulo declara asociaciones Session tanto para IncomingPayment como para OutgoingPayment; la segunda es genérica y también puede reutilizarse para gastos operativos. La configuración inicial conecta los tipos de ingreso y egreso de depósito/retiro con pagos espejo entre la caja del POS y otra cuenta de la empresa.
 
 **No es un módulo de gastos ni de arqueo.** La transferencia de dinero entre la caja del POS y la cuenta central no debe contabilizarse como gasto operativo. Tampoco se encontró en este módulo una captura de efectivo contado, diferencia de arqueo, motivo de diferencia ni aprobación de cierre.
 
 | Pregunta | Respuesta |
 |---|---|
 | Responsabilidad | Operaciones manuales de depósito/retiro de efectivo desde el dashboard POS |
-| Datos propios | Ninguna clase/documento propio; extiende formularios y añade asociaciones `Session` a pagos entrantes/salientes |
+| Datos propios | Ninguna clase/documento propio; extiende formularios y añade asociaciones `Session` genéricas a `IncomingPayment` y `OutgoingPayment` |
 | Autoridad financiera | `IncomingPayment`, `OutgoingPayment` y `Payment` |
 | Autoridad de turno | `Session` |
 | Punto de escritura | Acciones `deposit(Pos)` y `withdraw(Pos)`, con diálogo de importe y `NEWSESSION` |
@@ -89,7 +89,7 @@ Las relaciones `IncomingPaymentOutgoing` y `OutgoingPaymentIncoming` sincronizan
 | Dato | Autoridad | Semántica relevante |
 |---|---|---|
 | Caja/POS | `Pos`, `PosPaymentMethod` | Empresa, caja lógica y cuenta asignada por medio |
-| Turno | `Session` | Apertura, cierre y POS; no contiene campos de arqueo físico |
+| Turno | `Session` + `Retail.session(OutgoingPayment)` / `Retail.session(IncomingPayment)` | Apertura, cierre y POS; PosDashboardCash vincula movimientos de efectivo con el turno, pero Session no contiene campos de arqueo físico |
 | Depósito | `IncomingPayment` | Cobro/entrada nativa con estado |
 | Retiro | `OutgoingPayment` | Egreso nativo con estado |
 | Contrapartida | `IncomingPaymentOutgoing` / `OutgoingPaymentIncoming` | Pago espejo de transferencia según configuración del tipo |
@@ -107,6 +107,8 @@ La fuente de `Payment` calcula el saldo como la suma de `signedAmount` de pagos 
 - La cuenta no puede quedar negativa salvo que `allowNegative(account)` lo permita.
 
 El saldo esperado del sistema no es una medición del dinero que realmente está en el cajón. Un conteo físico es un dato independiente que debe compararse con el saldo esperado al mismo corte temporal.
+
+`PosDashboardPayment` descuenta el vuelto antes de crear el `IncomingPayment` de efectivo: el importe que entra al ledger es el efectivo neto que permanece en el cajón. Por tanto, cuando `Payment.balanceA(cashAccount, cutoff)` se utilice como saldo esperado, no se debe volver a restar el vuelto.
 
 ## 5. Gastos: capacidad nativa reutilizable y brecha
 
@@ -136,27 +138,29 @@ La macro de cuentas analíticas asigna automáticamente la única categoría hab
 
 Esto constituye una **capacidad nativa reutilizable**, pero todavía no un flujo de gasto listo para Retail. La integración requiere una pantalla/acción que cree `OutgoingPayment` con tipo y caja validados, permita elegir categoría y registrar detalle, y marque Done sólo cuando el dinero salió.
 
-### Vínculo al turno: brecha confirmada
+### Vínculo al turno: capacidad nativa existente, integración pendiente
 
-`SessionPayment` no relaciona genéricamente todo `OutgoingPayment` con `Session`. Sus pagos salientes están tipados como pagos de una `Bill` (nota de crédito/reintegro); el turno se obtiene desde `SessionInvoice.session(Bill)`. Un gasto operativo que no pertenece a una Bill no recibe ese vínculo.
+`PosDashboardCash.lsf` ya declara `session = DATA Session (OutgoingPayment) INDEXED` dentro del namespace `Retail`, además de la asociación equivalente para `IncomingPayment`. La acción nativa `withdraw(Pos)` asigna `session(op) <- openedSession(p)`. Esta propiedad no está limitada a retiros: puede reutilizarse en cualquier `OutgoingPayment`, incluido un gasto operativo.
 
-La extensión propia deberá añadir una única referencia explícita, por ejemplo `rubrovaCashExpenseSession(OutgoingPayment)`, con reglas que:
+`SessionPayment` tiene una responsabilidad distinta: sus resúmenes salientes se basan en `paymentMethod(Bill, OutgoingPayment)` y `session(Bill)`, porque cubre los pagos de notas de crédito/reintegros. Por eso un gasto operativo asociado mediante `Retail.session(op)` no aparecerá automáticamente en el total de `SessionPayment`; el informe de gastos/caja debe agregar los pagos activos por esa asociación genérica, sin modificar los importes de cobros ni devoluciones.
 
-1. la sesión pertenezca al POS cuya `cashAccount` se usa como cuenta de empresa;
-2. la fecha de registro/pago esté dentro del intervalo permitido de la sesión;
-3. la sesión esté abierta al momento de confirmar el pago;
-4. el egreso quede asociado a una sola sesión;
-5. los cierres con egresos borrador/pendientes sigan una política definida y no los oculten del arqueo.
+La extensión propia no debe crear otra propiedad de sesión. Debe validar que:
 
-**Decisión de integración:** no crear una clase de gasto paralela ni escribir otro saldo. Extender el formulario/flujo nativo de `OutgoingPayment`, conservar categoría y ledger MyCompany, y añadir solamente el vínculo al turno y las validaciones específicas de caja. Mantener `withdraw` y los tipos `depositpos/withdrawpos` exclusivamente como transferencias.
+1. `Retail.session(op)` sea la sesión abierta del POS que originó la operación.
+2. `company(op)` coincida con `company(pos(session(op)))`.
+3. `companyAccount(op)` sea `cashAccount(pos(session(op)))`, con titularidad de la misma empresa.
+4. el egreso se confirme únicamente cuando el efectivo haya salido; los estados `Ready` también participan del saldo del ledger.
+5. el tipo de gasto sea no interno y no cree un `IncomingPayment` espejo.
+6. el gasto quede ligado a una sola sesión y no pueda trasladarse a otro turno después de confirmarse.
 
+**Decisión de integración:** reutilizar `Retail.session(OutgoingPayment)` y `OutgoingPaymentAnalyticAccount`; no crear una clase de gasto paralela, una segunda relación a `Session` ni otro ledger. Mantener `withdraw` y los tipos `depositpos/withdrawpos` exclusivamente como transferencias internas.
 ## 6. Arqueo físico: brecha demostrada
 
-La ficha `Session` de la versión fijada contiene `openingDateTime`, `closingDateTime`, POS y número; la acción de cierre asigna la fecha/hora, llama a `beforeClose`, aplica la sesión y luego ejecuta `afterClose`. `SessionPayment` resume importes asociados al turno y medios de pago.
+La ficha `Session` de la versión fijada contiene `openingDateTime`, `closingDateTime`, POS y número; la acción de cierre asigna la fecha/hora, llama a `beforeClose`, aplica la sesión y luego ejecuta `afterClose`. `SessionPayment` resume cobros de facturas y reintegros de notas de crédito por medio; los gastos genéricos se consultan mediante `Retail.session(OutgoingPayment)`.
 
 En las fuentes revisadas no se encontró un campo ni un flujo que registre:
 
-- efectivo inicial contado/fondo de apertura;
+- conteo físico de apertura y fondo operativo declarado; distinguir el conteo del movimiento financiero de fondeo inicial o de un depósito desde la cuenta central;
 - ventas cobradas en efectivo, depósitos, retiros y gastos separados para calcular efectivo esperado;
 - contado físico por denominación;
 - diferencia firmada;
@@ -190,20 +194,21 @@ Los importes siguientes son **datos de prueba propuestos**, no resultados ya obs
 |---|---|---|---|
 | CASH-01 | Cuenta central ARS 100.000; cajón POS ARS 10.000; turno abierto | Depósito ARS 5.000 por acción UI nativa | Caja POS 15.000; cuenta central 95.000; total conjunto 110.000; un par vinculado; depósito asociado al turno |
 | CASH-02 | Resultado CASH-01; misma sesión abierta | Retiro ARS 2.000 por acción UI nativa | Caja POS 13.000; central 97.000; total conjunto 110.000; contrapartida espejo única |
-| CASH-03 | Cuenta POS ARS 13.000; pago saliente no interno configurado para categoría Servicios | Crear pago saliente ARS 3.500 y asignar categoría por mecanismo nativo; comprobar si puede ligarse al turno sin duplicar ledgers | Caja POS 9.500; central sin contrapartida automática; gasto clasificable y trazable. La prueba debe determinar si la asociación a Session es extensible o requiere un módulo propio |
+| CASH-03 | Cuenta POS ARS 13.000; pago saliente no interno configurado para categoría Servicios | Crear pago saliente ARS 3.500 y asignar la sesión abierta del POS mediante `Retail.session(op)` | Caja POS 9.500; central sin contrapartida automática; gasto clasificable y trazable; no se agrega un segundo vínculo a Session ni otro ledger |
 | CASH-04 | Cuenta con `allowNegative = FALSE`, saldo ARS 1.000 | Intentar egreso ARS 1.001 | Rechazo del ledger; saldo sin cambios; sin contrapartida huérfana |
 | CASH-05 | Depósito/retiro terminados y ambos lados enlazados | Cancelar por el mecanismo permitido | Ambos lados dejan de impactar saldo una sola vez; no quedan pagos espejo activos |
 | CASH-06 | Sesión abierta y pagos CASH-01/CASH-02/CASH-03 persistidos | Reiniciar el runtime y volver a consultar sesión, pagos y cuentas | Identidades, estados, asociación y saldos conservados sin duplicados |
 | CASH-07 | Saldo esperado de efectivo ARS 13.000; operador cuenta ARS 12.500 | Registrar arqueo por UI | Diferencia -500, usuario, hora y motivo obligatorios; no crear ajuste automático no aprobado |
 | CASH-08 | Arqueo con diferencia abierta de -500 | Recuento ARS 13.000 y cierre autorizado / o rechazo según política | Historial de ambos conteos preservado; cierre refleja la aprobación y la diferencia final, sin borrar el primer conteo |
 | CASH-09 | Usuario de caja sin permiso de aprobar retiros ni diferencias | Intentar crear egreso/cambiar arqueo/aprobar cierre | Rechazo en servidor, no sólo botón oculto; ningún ledger alterado |
+| CASH-10 | Venta ARS 1.000; se reciben ARS 1.100 en efectivo y se devuelve ARS 100 | Confirmar el cobro nativo y consultar `Payment.balance` | El IncomingPayment y el incremento de caja son ARS 1.000; no descontar otros ARS 100 en el arqueo |
 
 **Criterio de aceptación:** conciliar por cuenta, pago origen, pago espejo, estado, turno y fecha de corte; reiniciar y volver a conciliar. Un HTTP 200, una grilla visible o la compilación no bastan.
 
 ## 9. Decisiones de diseño para el próximo incremento
 
 1. Mantener `PosDashboardCash` como propietario de las acciones nativas de transferencia de efectivo.
-2. Extender `OutgoingPayment` como único documento y ledger del gasto; tipo no interno, cuenta de empresa POS, categoría analítica validada, vínculo propio a `Session`, pago Done sólo cuando el dinero sale y compensación auditada para correcciones posteriores.
+2. Extender `OutgoingPayment` como único documento y ledger del gasto; tipo no interno, cuenta de empresa POS, categoría analítica validada, reutilizar `Retail.session(OutgoingPayment)`, pago Done sólo cuando el dinero sale y compensación auditada para correcciones posteriores.
 3. Definir un registro separado e inmutable de arqueo ligado a `Session`, con conteo por denominación, snapshot del saldo esperado, operador, corte, diferencia, motivo, recuentos y aprobación; no generar movimientos de caja automáticamente.
 4. Definir política de fondo inicial y de efectivo esperado: saldo inicial validado + cobros en efectivo + depósitos − retiros − gastos pagados en efectivo − reintegros en efectivo, sin sumar movimientos no efectivo.
 5. Definir si el cierre se bloquea ante diferencias o requiere una aprobación excepcional; registrar la decisión y sus permisos.

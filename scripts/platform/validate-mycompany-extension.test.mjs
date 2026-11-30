@@ -75,6 +75,7 @@ const sqlTimeoutExceptionSourceForReissue = read("vendor/platform/server/src/mai
 const sqlRetryExceptionSourceForReissue = read("vendor/platform/server/src/main/java/lsfusion/server/data/sql/exception/SQLRetryException.java");
 const invoiceSource = read("vendor/mycompany/src/main/lsfusion/invoicing/invoices/Invoice.lsf");
 const incomingPaymentSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/incoming/IncomingPayment.lsf");
+const posPaymentSource = read("vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/PosDashboardPayment.lsf");
 const outgoingPaymentSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPayment.lsf");
 const outgoingPaymentTypeSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentType.lsf");
 const outgoingPaymentDoneSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentDone.lsf");
@@ -1388,10 +1389,13 @@ test("los gastos de caja reutilizan OutgoingPayment sin duplicar transferencias 
   assert.ok(outgoingPaymentAnalyticSource.includes("@definePaymentAnalytic(outgoing);"));
   assert.ok(analyticAccountSource.includes("WHEN LOCAL CHANGED(type(###pay###Payment p)) AND countAnalyticAccount(type(p)) = 1 DO"));
   assert.ok(analyticAccountSource.includes("The analytic account must correspond to the type of payment"));
+  assert.ok(cashMovementSource.includes("session = DATA Session (OutgoingPayment) INDEXED;"));
+  assert.ok(cashMovementSource.includes("session(op) <- openedSession(p);"));
   assert.ok(sessionPaymentSource.includes("paymentMethod = DATA PaymentMethod (Bill, OutgoingPayment);"));
   assert.ok(sessionPaymentSource.includes("IF session(b) = s"));
-  assert.doesNotMatch(outgoingPaymentSource, /session\s*=\s*DATA Session\s*\(\s*OutgoingPayment\s*\)/);
-  assert.ok(cashManagementPassportSource.includes("Un gasto operativo que no pertenece a una Bill no recibe ese vínculo."));
+  assert.ok(posPaymentSource.includes("FOR am = (amount(PaymentMethod ppm) (-) (change(i) IF isCash(ppm))) DO NEW p = IncomingPayment {"));
+  assert.ok(cashManagementPassportSource.includes("Retail.session(OutgoingPayment)"));
+  assert.ok(cashManagementPassportSource.includes("no se debe volver a restar el vuelto"));
   assert.ok(cashManagementPassportSource.includes("un pago en estado **Ready ya reduce el saldo**"));
   assert.ok(cashManagementPassportSource.includes("una corrección posterior al pago necesita un movimiento compensatorio"));
   assert.ok(cashManagementPassportSource.includes("snapshot inmutable"));

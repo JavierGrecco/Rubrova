@@ -61,7 +61,7 @@ Al abrir, se crea una sesión asociada a la caja si no existe otra abierta. Si y
 - cantidad de devoluciones;
 - neto de sesión = ventas menos devoluciones.
 
-`SessionShipment` añade relación con los despachos generados durante la sesión. `SessionPayment` muestra importes cobrados/devueltos por medio de pago.
+`SessionShipment` añade relación con los despachos generados durante la sesión. `SessionPayment` muestra importes cobrados/devueltos por medio para facturas y notas de crédito; los gastos genéricos se vinculan mediante `Retail.session(OutgoingPayment)` declarado por `PosDashboardCash`, no mediante la relación de pagos de `Bill`.
 
 **Pendiente:** probar un turno con facturas sin cobrar, pagos parciales, notas canceladas, depósitos/retiros, cambio de día, desconexión, cierre interrumpido y reapertura. También demostrar qué documentos pueden quedar asociados a una sesión cerrada.
 
@@ -89,10 +89,13 @@ La validación impide confirmar si el pago total es menor que la factura o si lo
 
 Al confirmar:
 - crea un `IncomingPayment` por cada medio con importe aplicado;
+- para efectivo, descuenta el vuelto antes de crear el pago; el `IncomingPayment` representa el efectivo neto que queda en el cajón;
 - lo marca como terminado;
 - copia empresa, caja/cuenta, cliente y método de pago;
 - aplica el monto a la factura mediante el ledger;
 - registra la asociación medio de pago ↔ factura ↔ cobro.
+
+Por tanto, el saldo nativo `Payment.balance(cashAccount)` ya es neto del vuelto. El arqueo basado en ese ledger no debe restar el vuelto una segunda vez.
 
 Un mismo cobro puede aplicarse parcialmente a más de una factura en el modelo de facturación general; el cálculo de reintegros de Rubrova usa el importe efectivamente imputado a cada factura y no el total bruto de ese cobro.
 
@@ -112,9 +115,9 @@ Estas operaciones crean movimientos nativos:
 - depósito: `IncomingPayment`;
 - retiro: `OutgoingPayment`.
 
-Se marcan como terminados, usan tipos específicos configurados y se relacionan con la caja, la empresa, las cuentas y la sesión. El módulo inicial registra tipos/numeradores para transferencias y depósitos/retiros.
+Se marcan como terminados, usan tipos específicos configurados y se relacionan con la caja, la empresa, las cuentas y la sesión. `PosDashboardCash` declara `session = DATA Session (OutgoingPayment) INDEXED`; es una relación genérica reutilizable para gastos y no una propiedad exclusiva de `withdraw`. El módulo inicial registra tipos/numeradores para transferencias y depósitos/retiros.
 
-**Pendiente:** validar si cada movimiento requiere contrapartida en caja central, cuenta bancaria u otra caja, si hay límites por operador, y cómo se concilia saldo esperado contra arqueo físico y diferencias.
+**Pendiente:** validar si cada movimiento requiere contrapartida en caja central, cuenta bancaria u otra caja, si hay límites por operador, y cómo se concilia saldo esperado contra arqueo físico y diferencias. Los gastos no deben usar los tipos internos `depositpos/withdrawpos` ni la auto-creación de pagos espejo.
 
 ## 6. Dashboard, búsqueda, touch, atajos y stock
 
@@ -233,7 +236,7 @@ Estas extensiones deben mantenerse separadas del código upstream y contar con p
 | Venta con dos medios | Importe aplicado a cada medio, vuelto y saldo |
 | Venta con pago electrónico | Medio, cuenta, respuesta del proveedor y conciliación bancaria |
 | Depósito/retiro | Pago entrante/saliente, caja POS, cuenta central y sesión |
-| Cierre de turno | Ventas, devoluciones, pagos, depósitos, retiros y saldo esperado |
+| Cierre de turno | Ventas, devoluciones, pagos, depósitos, retiros, gastos vinculados por `Retail.session(OutgoingPayment)`, saldo esperado y conteo físico con diferencia/aprobación |
 | Devolución parcial | Cantidad original, devolución acumulada, nota, recepción y stock |
 | Reintegro mixto | Importe cobrado/reintegrado por cada medio y saldo disponible |
 | Nota cancelada | Estado de nota y estado del egreso; evitar reintegros huérfanos |
