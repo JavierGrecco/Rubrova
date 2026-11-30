@@ -433,7 +433,7 @@ test("los nombres del directorio coinciden con MODULE declarado en cada archivo 
 
 test("la plantilla de ficha conserva los controles mínimos de integración y aceptación", () => {
   const template = read("docs/platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md");
-  for (const moduleName of ["InvLedger", "ResLedger", "CostLedger", "Receipt", "SalesOrder", "Session", "PurchaseOrder", "PurchaseOrderBillReceipt", "Invoice", "Bill", "Pos", "Product", "Partner"]) {
+  for (const moduleName of ["InvLedger", "ResLedger", "CostLedger", "Receipt", "SalesOrder", "Session", "PurchaseOrder", "PurchaseOrderBillReceipt", "Invoice", "Bill", "Pos", "PosDashboardCash", "Product", "Partner"]) {
     const passportPath = `docs/platform-audit/modules/${moduleName}.md`;
     assert.ok(existsSync(path.join(root, passportPath)), `Falta ficha individual de ${moduleName}`);
     assert.ok(read(passportPath).includes(`Ficha de integración — ${moduleName}`));
