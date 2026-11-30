@@ -771,9 +771,14 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.equal((retailCashExpensesSource.match(/^NAMESPACE /gm) || []).length, 1);
   assert.ok(retailCashExpensesSource.includes("Invoicing.OutgoingPayment"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.cash(expenseType) <- TRUE;"));
-  assert.ok(retailCashExpensesSource.includes("Invoicing.bank(expenseType) <- FALSE;"));
-  assert.ok(retailCashExpensesSource.includes("Invoicing.interpay(expenseType) <- FALSE;"));
-  assert.ok(retailCashExpensesSource.includes("Invoicing.autoCreateIncomingPayment(expenseType) <- FALSE;"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.bank(expenseType) <- NULL;"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.interpay(expenseType) <- NULL;"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.autoCreateIncomingPayment(expenseType) <- NULL;"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.analyticAccount(op) <- rubrovaRetailExpenseOther();"));
+  assert.match(retailCashExpensesSource, /OR NOT opened\(session\(op\)\)/);
+  assert.ok(retailCashExpensesSource.includes("rubrova.pos.new_cash_expense"));
+  assert.ok(retailCashExpensesSource.includes("rubrova.expense.mark_paid"));
+  assert.ok(retailCashExpensesSource.includes("rubrova.pos.cash_expenses"));
   assert.ok(retailCashExpensesSource.includes("session(op) <- openedSession(p);"));
   assert.ok(retailCashExpensesSource.includes("beforeClose(Session s) +"));
   assert.ok(retailCashExpensesSource.includes("rubrovaPendingCashExpenseCount(s) > 0"));

@@ -21,10 +21,12 @@ loadDefaultData () + {
         NEW expenseType = Invoicing.OutgoingPaymentType {
             Invoicing.name(expenseType) <- 'Gastos operativos (caja)';
             Invoicing.id(expenseType) <- 'rubrova-cash';
-            Invoicing.interpay(expenseType) <- FALSE;
+            // En lsFusion, FALSE en propiedades DATA se representa como NULL.
+            // Las capacidades deshabilitadas deben permanecer vacías, no asignarse a FALSE.
+            Invoicing.interpay(expenseType) <- NULL;
             Invoicing.cash(expenseType) <- TRUE;
-            Invoicing.bank(expenseType) <- FALSE;
-            Invoicing.autoCreateIncomingPayment(expenseType) <- FALSE;
+            Invoicing.bank(expenseType) <- NULL;
+            Invoicing.autoCreateIncomingPayment(expenseType) <- NULL;
 
             NEW expenseNumerator = Invoicing.Numerator {
                 Invoicing.name(expenseNumerator) <- 'Gastos operativos de caja';
@@ -100,7 +102,7 @@ loadDefaultData () + {
     Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseOther()) <- TRUE;
 }
 
-rubrovaNewCashExpense 'Registrar gasto de caja' (Pos p) {
+rubrovaNewCashExpense '{rubrova.pos.new_cash_expense}' (Pos p) {
     IF NOT openedSession(p) THEN {
         MESSAGE 'Abrí un turno de caja antes de registrar un gasto';
     } ELSE {
@@ -110,6 +112,8 @@ rubrovaNewCashExpense 'Registrar gasto de caja' (Pos p) {
                 Invoicing.company(op) <- company(p);
                 Invoicing.companyAccount(op) <- cashAccount(p);
                 session(op) <- openedSession(p);
+                // Categoría inicial segura: el cajero puede cambiarla en el formulario.
+                Invoicing.analyticAccount(op) <- rubrovaRetailExpenseOther();
                 DIALOG Invoicing.outgoingPayment OBJECTS p = op DO {
                     APPLY;
                 }
@@ -118,7 +122,7 @@ rubrovaNewCashExpense 'Registrar gasto de caja' (Pos p) {
     }
 }
 
-rubrovaMarkCashExpensePaid 'Marcar como pagado' (Invoicing.OutgoingPayment op) {
+rubrovaMarkCashExpensePaid '{rubrova.expense.mark_paid}' (Invoicing.OutgoingPayment op) {
     APPLY;
     IF canceled() THEN RETURN;
     NEWSESSION {
@@ -150,8 +154,11 @@ CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpen
 
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND Invoicing.done(op)
-    AND (Invoicing.amount(op) <= 0 OR NOT Invoicing.note(op) OR NOT Invoicing.analyticAccount(op))
-    MESSAGE 'Un gasto pagado requiere importe positivo, descripción y categoría';
+    AND (Invoicing.amount(op) <= 0
+        OR NOT Invoicing.note(op)
+        OR NOT Invoicing.analyticAccount(op)
+        OR NOT opened(session(op)))
+    MESSAGE 'Un gasto pagado requiere importe positivo, descripción y categoría, y un turno que siga abierto';
 
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND Invoicing.done(op) AND Invoicing.canceled(op)
@@ -206,6 +213,6 @@ DESIGN posDashboard {
         }
     }
     sessionDetails {
-        MOVE BOX(rce) { caption = 'Cash expenses'; }
+        MOVE BOX(rce) { caption = '{rubrova.pos.cash_expenses}'; }
     }
 }
