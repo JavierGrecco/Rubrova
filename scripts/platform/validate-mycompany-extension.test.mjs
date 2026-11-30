@@ -789,8 +789,8 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.match(retailCashExpensesSource, /IF NOT openedSession\(p\) THEN \{\s*MESSAGE [^;]+;\s*\} ELSE \{/);
   assert.match(retailCashExpensesSource, /IF NOT opened\(session\(op\)\) THEN \{\s*MESSAGE [^;]+;\s*\} ELSE \{/);
   assert.doesNotMatch(retailCashExpensesSource, /DESIGN Invoicing[.]outgoingPayment/);
-  assert.ok(retailCashExpensesSource.includes("Registrar gasto de caja"));
-  assert.ok(retailCashExpensesSource.includes("Marcar como pagado"));
+  assert.ok(retailCashExpensesSource.includes("rubrovaNewCashExpense '{rubrova.pos.new_cash_expense}'"));
+  assert.ok(retailCashExpensesSource.includes("rubrovaMarkCashExpensePaid '{rubrova.expense.mark_paid}'"));
   assert.ok(moduleSource.includes("RubrovaRetailCashExpenses"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailCashExpenses.lsf"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE"));
