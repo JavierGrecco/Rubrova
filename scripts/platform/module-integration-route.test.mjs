@@ -285,6 +285,35 @@ test("prioriza fichas individuales de fabricación y proyectos integrados", () =
   }
 });
 
+test("resuelve la ruta exacta de PosDashboardCash y sus consumidores", () => {
+  const catalog = buildSourceCatalog();
+  const route = resolveModuleIntegrationRoute(catalog, "PosDashboardCash");
+  assert.equal(route.found, true);
+  assert.equal(route.moduleName, "PosDashboardCash");
+  assert.equal(route.product, "MyCompany 6.2");
+  assert.equal(route.domain, "retail");
+  assert.equal(route.namespace, "Retail");
+  assert.equal(route.path, "vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/cash/PosDashboardCash.lsf");
+  assert.equal(route.sourceCommit, "d21ca6978717b98b6300d90267f9767db7414008");
+  assert.equal(route.compositionState, "INCLUIDO EN EL CIERRE DE RubrovaCustom");
+  assert.equal(route.passport.path, "docs/platform-audit/modules/PosDashboardCash.md");
+  assert.equal(route.guide.path, "docs/platform-audit/MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md");
+  assert.deepEqual([...route.requires].sort(), [
+    "IncomingPaymentDone",
+    "IncomingPaymentOutgoing",
+    "OutgoingPaymentDone",
+    "OutgoingPaymentIncoming",
+    "PosDashboard",
+    "PosPaymentMethod",
+  ]);
+  assert.deepEqual(route.consumers.map(item => item.moduleName).sort(), [
+    "CashRegisterFiscal",
+    "PosDashboardCashInitial",
+    "Retail",
+  ]);
+  assert.match(route.passportNote, /transferencias nativas/);
+});
+
 test("advierte cuando un módulo existe pero queda fuera del cierre actual", () => {
   const route = resolveModuleIntegrationRoute(fixtureCatalog, "OptionalModule");
   assert.equal(route.found, true);
@@ -371,7 +400,7 @@ test("el directorio manual enlaza archivos LSF existentes y módulos del catálo
 
 test("cada módulo con pasaporte individual enlaza su ficha directamente en la fila rápida", () => {
   const directory = read("docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md");
-  const names = ["InvLedger", "ResLedger", "CostLedger", "Receipt", "SalesOrder", "Session", "PurchaseOrder", "PurchaseOrderBillReceipt", "Invoice", "Bill", "Pos", "Product", "Partner"];
+  const names = ["InvLedger", "ResLedger", "CostLedger", "Receipt", "SalesOrder", "Session", "PurchaseOrder", "PurchaseOrderBillReceipt", "Invoice", "Bill", "Pos", "PosDashboardCash", "Product", "Partner"];
   for (const name of names) {
     const row = directory.split("\n").find(line => line.startsWith("| `" + name + "` |"));
     assert.ok(row, "No existe ruta rápida para " + name);
