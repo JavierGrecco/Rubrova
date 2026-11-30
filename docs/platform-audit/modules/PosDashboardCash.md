@@ -266,13 +266,15 @@ La lectura de las fuentes fijadas detecta dos rutas de costo que deben conciliar
 
 La existencia de los módulos en `Sales.lsf` no basta para demostrar que cada venta POS produjo una salida de costo. Hay que leer el vínculo `InvoiceLine → ShipmentLine → OutCostLedger` y conciliarlo con `CostLedger`, incluyendo la política de costo del producto. `CostProduct` contempla `standardPrice`, `avco` y `fifo`; el valor por defecto de producto es FIFO salvo que la categoría establezca otra política.
 
+La condición exacta de `ShipmentCost.outCostLedger` es: línea de despacho Done, despacho activo y `costLocation(location(shipment(line))) != costLocation(toLocation(shipment(line)))`. El constructor de `InvoiceShipment.newShipment` asigna el origen desde `location(invoice)`, pero no asigna directamente `toLocation`; ese dato puede provenir de defaults o de otros hooks. Por tanto, la prueba debe conservar en su evidencia `location(shipment)`, `toLocation(shipment)`, ambos `costLocation`, `done(ShipmentLine)`, `active(Shipment)` y la existencia/importes de `OutCostLedger`. Sin esa evidencia, no se afirma que el costo de despacho haya sido registrado.
+
 **Regla de presentación:** hasta aprobar la prueba de procedencia de costo, llamar a `SalesSummary.markupAmount` “margen calculado por SalesLedger”, no “ganancia neta”. La utilidad operativa debe descontar gastos propios sólo después de conciliar COGS, devoluciones y gastos; no restar dos veces el costo de mercadería ni mezclar impuestos con margen.
 
 ### Iteraciones de aceptación de costo para el futuro tablero
 
 | ID | Preparación | Acción | Evidencia obligatoria |
 |---|---|---|---|
-| COST-SALE-01 | Artículo con 10 unidades recibidas a costo real ARS 100; costo planificado ARS 120; producto con política FIFO | Vender 2 unidades en POS minorista con precio ARS 200 | Factura Done, despacho inmediato Done, vínculo InvoiceLine–ShipmentLine, OutCostLedger, CostLedger y SalesLedger costAmount conciliados; sin doble costo planificado/real |
+| COST-SALE-01 | Artículo con 10 unidades recibidas a costo real ARS 100; costo planificado ARS 120; producto con política FIFO | Vender 2 unidades en POS minorista con precio ARS 200 | Factura Done, despacho inmediato Done, vínculo InvoiceLine–ShipmentLine, origen/destino y sus CostLocation, OutCostLedger, CostLedger y SalesLedger costAmount conciliados; sin doble costo planificado/real |
 | COST-SALE-02 | Repetir con política AVCO y luego standardPrice | Venta POS de 2 unidades | El costo usado coincide con cada política y con la fuente de valoración |
 | COST-SALE-03 | Venta sin despacho/costo vinculado o producto sin costo previo | Intentar calcular margen | El reporte marca costo no disponible/estimado; no lo sustituye silenciosamente por cero |
 | COST-SALE-04 | Venta previa y devolución parcial vinculada a la recepción original | Devolver 1 unidad | Ventas, cantidad y costo retornado se compensan una sola vez en los ledgers |

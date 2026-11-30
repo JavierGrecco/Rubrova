@@ -4303,6 +4303,7 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
 ### 2026-11-30 — REP-093 — Contrato de arqueo interno y procedencia de margen retail
+- Precisión de costo agregada a la ficha `PosDashboardCash`: `ShipmentCost.outCostLedger` requiere ShipmentLine Done, Shipment activo y distinto `costLocation(origen/destino)`. `InvoiceShipment.newShipment` asigna el origen y la prueba debe observar `toLocation`, ambos grupos de costo y el OutCostLedger; no basta con ver `InvoiceLine–ShipmentLine`.
 
 - La lectura de `CashRegister.lsf` confirma que el módulo sólo guarda driver, host, puerto y credenciales. `CashRegisterFiscal.lsf` declara hooks para abrir/cerrar un turno de hardware, cash-in/out, ventas/devoluciones y report X; `CashRegisterAtol.lsf` implementa un driver regional específico. Ninguno registra denominaciones contadas, diferencia de arqueo ni snapshot económico. No incorporar esos módulos al Retail MVP no fiscal.
 - Arqueo: mantener un registro independiente e inmutable ligado a `Session`, cuenta de efectivo, corte, actor, hora, total contado y líneas por denominación. No crear `IncomingPayment`/`OutgoingPayment` al contar. Capturar en apertura y cierre el saldo del ledger como snapshot, además del total físico.
