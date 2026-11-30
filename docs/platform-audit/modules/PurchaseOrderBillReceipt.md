@@ -366,7 +366,17 @@ La documentación oficial v6 establece tres momentos distintos:
 
 Fuentes: [Form events — lsFusion 6.x](https://docs.lsfusion.org/v6/Form_events/) y [Apply changes (APPLY) — lsFusion 6.x](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
-El APPLY usa el nivel de aislamiento predeterminado de la base, salvo que esa operación solicite explícitamente `SERIALIZABLE`. La documentación también aclara que una operación APPLY puede volver a ejecutarse automáticamente ante conflictos de actualización, deadlocks o timeouts: la acción aplicada y los handlers globales síncronos pueden ejecutarse más de una vez. No deben contener efectos externos irreversibles. Fuente: [Apply changes (APPLY) — lsFusion 6.x](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
+El nivel de aislamiento se decide al iniciar la transacción. En el snapshot lsFusion 6.2 fijado, `ApplyAction` conserva el parámetro `serializable` y lo entrega a `context.apply(...)`; `DataSession.startTransaction` lo transmite a `SQLSession.startTransaction`, que selecciona el aislamiento solicitado. El `APPLY` inicial del `createBill` upstream no pide ese modo.
+
+**Reintentos verificados en el código 6.2, no extrapolados de v7:** `DataSession.transactApply` primero revierte la transacción fallida y después vuelve a invocarse recursivamente cuando la excepción es `SQLHandledException` y `repeatApply(...)` devuelve `true`. La acción aplicada vuelve a ejecutarse; por eso las escrituras del documento, la reasignación y el match deben pertenecer a la transacción y tolerar repetición.
+
+- `SQLConflictException` representa `UPDATE_CONFLICT` o `DEAD_LOCK` y hereda `repeatApply=true` de `SQLHandledException`.
+- `SQLTimeoutException` permite repetir los tipos `TIMEOUT` y `TRANSACTTIMEOUT`; `CANCEL` no se repite. Para un timeout transaccional, el flujo puede aplicar un límite de intentos en background o pedir confirmación al usuario, según exista interacción.
+- `SQLRetryException` también permite repetir, con un límite controlado por `TooMuchRetryAttempts`.
+
+Esto no significa que cualquier error se reintente ni que todos los timeouts sean silenciosos. El diseño debe mantener idempotentes los cambios de Bill2, puntero e historia; no introducir HTTP, correo, impresión u otros efectos externos irreversibles dentro del APPLY.
+
+Fuentes de implementación del snapshot vendorizado: [ApplyAction.java](../../../vendor/platform/server/src/main/java/lsfusion/server/logics/action/session/action/ApplyAction.java#L28-L88), [DataSession.java](../../../vendor/platform/server/src/main/java/lsfusion/server/logics/action/session/DataSession.java#L1753-L1804), [SQLHandledException.java](../../../vendor/platform/server/src/main/java/lsfusion/server/data/sql/exception/SQLHandledException.java#L8-L26), [SQLConflictException.java](../../../vendor/platform/server/src/main/java/lsfusion/server/data/sql/exception/SQLConflictException.java#L1-L22), [SQLTimeoutException.java](../../../vendor/platform/server/src/main/java/lsfusion/server/data/sql/exception/SQLTimeoutException.java#L8-L55) y [SQLRetryException.java](../../../vendor/platform/server/src/main/java/lsfusion/server/data/sql/exception/SQLRetryException.java#L8-L40).
 
 ### 18.2 Decisión de diseño revisada
 
