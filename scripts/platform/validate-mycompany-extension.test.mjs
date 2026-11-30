@@ -808,7 +808,7 @@ test("la extensión superior requiere MyCompany sin copiar sus módulos", () => 
   assert.match(entrypointSource, /^MODULE RubrovaCustom;/m);
   assert.match(entrypointSource, /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits;/m);
   assert.match(moduleSource, /^MODULE RubrovaPOSLocalization;/m);
-  assert.match(moduleSource, /^REQUIRE MyCompany, RubrovaRetailRefundLimits;/m);
+  assert.match(moduleSource, /^REQUIRE MyCompany, RubrovaRetailRefundLimits, RubrovaRetailCashExpenses;/m);
   assert.match(resilienceSource, /^MODULE RubrovaIntegrationResilience;/m);
   assert.match(resilienceSource, /^REQUIRE MyCompany;/m);
   assert.match(resilienceSource, /timeoutHttp\(\) <- timeoutMilliseconds/);
