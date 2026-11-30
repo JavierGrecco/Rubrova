@@ -156,7 +156,15 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 | ProjectManufacturingOrder | [Ficha ProjectManufacturingOrder](modules/ProjectManufacturingOrder.md) · `docs/platform-audit/modules/ProjectManufacturingOrder.md` | Asociación proyecto–orden y propagación desde ventas |
 | ProjectManufacturingOrderTimeEntry | [Ficha ProjectManufacturingOrderTimeEntry](modules/ProjectManufacturingOrderTimeEntry.md) · `docs/platform-audit/modules/ProjectManufacturingOrderTimeEntry.md` | Partes de horas por orden y costo laboral |
 
-**Estado de fichas individuales:** hay veinticuatro fichas individuales disponibles, con análisis específico. Para cualquier otro módulo, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria.
+**Estado de fichas individuales upstream:** hay veinticuatro fichas de módulos MyCompany disponibles, con análisis específico. El conteo no incluye extensiones propias de Rubrova.
+
+### Extensiones propias de Rubrova con pasaporte
+
+| Módulo exacto | Ficha | Alcance |
+|---|---|---|
+| `RubrovaRetailCashExpenses` | [Ficha RubrovaRetailCashExpenses](modules/RubrovaRetailCashExpenses.md) | Gastos operativos en efectivo, `OutgoingPayment`, categorías analíticas, vínculo a turno y aceptación RCE-01 |
+
+Para cualquier otro módulo MyCompany, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria. Las extensiones propias deben tener pasaporte separado para no mezclarse con el inventario de upstream.
 
 ### 4.0 Integración por módulo exacto — ruta obligatoria
 

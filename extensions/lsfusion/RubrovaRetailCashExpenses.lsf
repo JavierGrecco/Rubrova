@@ -114,6 +114,18 @@ rubrovaNewCashExpense '{rubrova.pos.new_cash_expense}' (Pos p) {
                 session(op) <- openedSession(p);
                 // Categoría inicial segura: el cajero puede cambiarla en el formulario.
                 Invoicing.analyticAccount(op) <- rubrovaRetailExpenseOther();
+
+                // El contrato nativo define el número al cambiar el tipo. En este alta
+                // desde NEWSESSION/DIALOG reforzamos el mismo generador sólo si el evento
+                // nativo todavía no lo asignó; nunca se inventa una secuencia paralela.
+                IF NOT Invoicing.number(op)
+                    AND Invoicing.numerator(Invoicing.type(op)) THEN {
+                    Invoicing.number(op) <- CONCAT '/',
+                        series(Invoicing.numerator(Invoicing.type(op))),
+                        curStringValue(Invoicing.numerator(Invoicing.type(op)));
+                    incrementValueSession(Invoicing.numerator(Invoicing.type(op)));
+                }
+
                 DIALOG Invoicing.outgoingPayment OBJECTS p = op DO {
                     APPLY;
                 }

@@ -813,15 +813,16 @@ def verify_cash_expense_workflow(
 
     amount_editor = lsfusion_property_editor(page, "amount(p)")
     note_editor = lsfusion_property_editor(page, "note(p)")
-    page.screenshot(
-        path=str(screenshot_path.with_name(
-            screenshot_path.stem + "-cash-expense-form" + screenshot_path.suffix
-        )),
-        full_page=True,
-    )
     amount_editor.fill("300")
     note_value = "Gasto de prueba Rubrova CI - limpieza"
     note_editor.fill(note_value)
+    page.wait_for_timeout(750)
+    page.screenshot(
+        path=str(screenshot_path.with_name(
+            screenshot_path.stem + "-cash-expense-form-filled" + screenshot_path.suffix
+        )),
+        full_page=True,
+    )
     if abs(_cash_expense_number(
         {"value": amount_editor.input_value().replace(",", ".")},
         "value",
@@ -833,10 +834,45 @@ def verify_cash_expense_workflow(
     print("UI_CASH_EXPENSE_FORM_RENDERED=true")
     print("UI_CASH_EXPENSE_FORM_FIELDS_FILLED=true")
 
-    if not click_lsfusion_property_action(page, "overFormOk", "Guardar gasto"):
-        if not click_exact_action(page, "Guardar") and not click_exact_action(page, "Ok (ctrl ENTER)"):
-            visible_snapshot(page, "UI_CASH_EXPENSE_FORM_SAVE_ACTION_NOT_AVAILABLE")
-            raise RuntimeError("No se encontró la confirmación nativa del formulario de gasto.")
+    # OutgoingPayment utiliza el ciclo estándar de edición; su acción real es
+    # formApply(), no overFormOk (que pertenece a diálogos de confirmación del POS).
+    apply_container = page.locator('[lsfusion-container="PROPERTY(formApply())"]')
+    apply_deadline = time.monotonic() + 15
+    apply_button: Any | None = None
+    while time.monotonic() < apply_deadline:
+        visible_apply = [
+            apply_container.nth(index)
+            for index in range(apply_container.count())
+            if apply_container.nth(index).is_visible()
+        ]
+        if len(visible_apply) == 1:
+            apply_button = visible_apply[0]
+            apply_button.scroll_into_view_if_needed()
+            if apply_button.is_enabled():
+                break
+        page.wait_for_timeout(250)
+
+    if apply_button is None or not apply_button.is_enabled():
+        diagnostics = apply_container.evaluate_all(
+            """elements => elements.map(element => ({
+                tag: element.tagName.toLowerCase(),
+                text: (element.innerText || element.value || element.textContent || "").trim(),
+                disabled: !!element.disabled,
+                visible: !!(element.offsetWidth || element.offsetHeight),
+                title: element.getAttribute("title") || "",
+                outerHTML: element.outerHTML.slice(0, 900)
+            }))"""
+        )
+        print("UI_CASH_EXPENSE_FORM_APPLY_DIAGNOSTIC="
+              + json.dumps(diagnostics, ensure_ascii=False))
+        print("UI_CASH_EXPENSE_FORM_BODY="
+              + page.locator("body").inner_text(timeout=5_000).strip()[-1600:])
+        raise RuntimeError(
+            "El formulario nativo de gasto no habilitó PROPERTY(formApply()) "
+            "después de completar importe y descripción."
+        )
+
+    apply_button.click(no_wait_after=True)
     print("UI_CASH_EXPENSE_DOCUMENT_SAVE_ACTION_CLICKED=true")
 
     draft: dict[str, Any] = {}
@@ -871,6 +907,13 @@ def verify_cash_expense_workflow(
         raise RuntimeError("El gasto en borrador perdió el vínculo con el turno abierto.")
     if draft.get("expenseNote") != note_value:
         raise RuntimeError("La descripción del gasto no persistió en el documento nativo.")
+    expense_number = str(draft.get("expenseNumber") or "")
+    if not expense_number.startswith("/RCE") or len(expense_number) < 8:
+        raise RuntimeError(
+            "El documento de gasto no recibió el numerador nativo RCE: "
+            + json.dumps(draft, ensure_ascii=False)
+        )
+    print("UI_CASH_EXPENSE_NUMBER_ASSIGNED=true")
     if draft.get("expenseCategoryId") != "RCE-OTR":
         raise RuntimeError(
             "El gasto no conservó la categoría analítica predeterminada RCE-OTR: "
@@ -985,7 +1028,7 @@ def verify_cash_expense_workflow(
         if not click_lsfusion_property_action(
             page, "rubrovaMarkCashExpensePaid(p)", "Marcar como pagado"
         ):
-            visible_snapshot(page, "UI_CASH_EXPENSE_PAID_ACTION_NOT_AVAILABLE")
+            print("UI_CASH_EXPENSE_PAID_ACTION_NOT_AVAILABLE=true")
             raise RuntimeError(
                 "No se encontró la acción nativa Marcar como pagado en la grilla ni en el formulario."
             )

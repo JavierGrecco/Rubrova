@@ -788,6 +788,8 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(retailCashExpensesSource.includes("Invoicing.analyticAccount(op)"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.done(op) <- TRUE;"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.dataReadonly(op) <- TRUE;"));
+  assert.ok(retailCashExpensesSource.includes("IF NOT Invoicing.number(op)"));
+  assert.ok(retailCashExpensesSource.includes("incrementValueSession(Invoicing.numerator(Invoicing.type(op)))"));
   assert.match(retailCashExpensesSource, /IF NOT openedSession\(p\) THEN \{\s*MESSAGE [^;]+;\s*\} ELSE \{/);
   assert.match(retailCashExpensesSource, /IF NOT opened\(session\(op\)\) THEN \{\s*MESSAGE [^;]+;\s*\} ELSE \{/);
   assert.doesNotMatch(retailCashExpensesSource, /DESIGN Invoicing[.]outgoingPayment/);
@@ -808,6 +810,7 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
     "UI_CASH_EXPENSE_OPENING_BALANCE_RECONCILED=true",
     "UI_CASH_EXPENSE_FORM_RENDERED=true",
     "UI_CASH_EXPENSE_FORM_FIELDS_FILLED=true",
+    "UI_CASH_EXPENSE_NUMBER_ASSIGNED=true",
     "UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true",
     "UI_CASH_EXPENSE_GRID_ROW_RENDERED=true",
     "UI_CASH_EXPENSE_CLOSE_BLOCKED=true",

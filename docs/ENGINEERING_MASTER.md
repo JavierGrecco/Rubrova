@@ -4302,6 +4302,15 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-091 — Primera ejecución end-to-end de gastos de caja y corrección del alta numerada
+
+- Se agregó RCE-01 al CI nativo macOS ARM64: fondo sintético ARS 500, alta de gasto ARS 300 por UI, borrador sin efecto en saldo, bloqueo de cierre, pago, ausencia de ingreso espejo y persistencia tras reinicio.
+- El workflow [#708](https://github.com/JavierGrecco/Rubrova/actions/runs/46360159507), commit `a10d30f61bd426442fe994e60747ab47aba8cd46`, pasó prevalidación, validación Windows, compilación completa del fork lsFusion/MyCompany, empaquetado y preparación ARM64/PostgreSQL/Chromium. El servidor nativo cargó la extensión y ejecutó los escenarios previos de ventas, devoluciones y límite acumulado de reintegros.
+- **Resultado funcional:** fallo antes de crear el gasto. La UI abrió el formulario nativo y llenó importe/nota, pero el número del `OutgoingPayment` seguía vacío y la acción estándar `formApply()` permanecía deshabilitada. El inspector buscaba `overFormOk`, que no es el guardado de este formulario. El artefacto de evidencia es `rubrova-native-runtime-smoke-macos-arm64.zip` (artifact ID `15351330182`).
+- Corrección de la siguiente iteración: respetar el generador `defineNumberType` de MyCompany y usar sus mismas propiedades `series`, `curStringValue` e `incrementValueSession` sólo como respaldo cuando `number(op)` sigue vacío; el test exige un número `/RCE...` y pulsa `PROPERTY(formApply())`. Se reduce además la salida diagnóstica para evitar que un volcado de DOM provoque un segundo error de escritura.
+- **Estado:** RCE-01 aún no está aceptado. La compilación de la iteración siguiente y el smoke macOS deben pasar antes de habilitar el flujo como operativo. Linux/Docker fueron `skipped`; no se cuentan como aprobados.
+- **Aprendizaje de integridad:** no es suficiente que el modal se abra o que Playwright pueda rellenar inputs. La prueba debe demostrar documento persistido, número, estado, relación con Session, saldo del ledger y control posterior al reinicio.
+
 ### 2026-11-30 — REP-090 — Retail operativo como prioridad; Supplier Bill fuera del camino crítico
 
 - **Decisión de producto:** la primera salida comercial de Rubrova se enfoca en operar y administrar internamente un kiosco/almacén/minimercado. El objetivo es vender, cobrar, controlar caja, contar efectivo, registrar movimientos/gastos, recibir compras, controlar inventario y analizar resultados. No es requisito emitir boletas/facturas fiscales ni llevar libros legales/tributarios.
