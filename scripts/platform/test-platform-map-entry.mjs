@@ -108,8 +108,8 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
-  assert.equal(docsFiles.length, 99, "Cambió el inventario de docs/: actualizar el catálogo.");
-  assert.equal(files.length, 103, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
+  assert.equal(docsFiles.length, 100, "Cambió el inventario de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 104, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
   for (const file of files) {
     assert.ok(index.includes(file), `Documento fuera de vendor sin clasificar en el índice integral: ${file}`);
   }
@@ -135,7 +135,7 @@ test("los siete documentos Markdown auxiliares de vendor quedan identificados", 
 test("todos los archivos de docs, incluidos fixtures y recursos gráficos, están catalogados", () => {
   const index = read(indexPath);
   const files = filesUnder("docs");
-  assert.equal(files.length, 107, "Cambió el inventario completo de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 108, "Cambió el inventario completo de docs/: actualizar el catálogo.");
   for (const file of files) {
     assert.ok(index.includes(file), `Recurso de docs sin clasificar en el índice: ${file}`);
   }
@@ -184,13 +184,13 @@ test("el índice mantiene las rutas de lectura, relaciones cruzadas y anexos his
     "Inventario, stock, depósitos, conteos y costos",
     "Facturación, impuestos, deuda, pagos y contabilidad argentina",
     "800 módulos LSF",
-    "99 documentos Markdown en",
+    "100 documentos Markdown en",
     "1.141 archivos Markdown",
-    "103 documentos mantenidos por Rubrova",
+    "104 documentos mantenidos por Rubrova",
     "1.038 archivos Markdown",
     "1.031 páginas de documentación upstream",
     "retención de 30 días",
-    "107 archivos",
+    "108 archivos",
     "demand-monthly-history.json",
     "mycompany-native-replenishment-export.json",
     "platform-evaluation.json",

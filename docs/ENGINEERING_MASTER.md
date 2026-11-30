@@ -4302,6 +4302,13 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-092 — Reconciliación del inventario documental tras agregar el pasaporte de gastos
+
+- El workflow [#709](https://github.com/JavierGrecco/Rubrova/actions/runs/46362512109), sobre commit `9df8b9b452e498b060ee309a7ba81da6c3cdf43f`, pasó la validación Windows pero falló en la prevalidación compartida antes de compilar.
+- Las tres aserciones fallidas pertenecían a `scripts/platform/test-platform-map-entry.mjs`: el índice y el test mantenían el inventario anterior a la nueva ficha propia. El árbol ahora contiene 100 Markdown y 108 archivos totales en `docs/`; los módulos upstream siguen siendo 24 fichas individuales, sin contar la extensión propia como ficha upstream.
+- Se actualizan `docs/platform-audit/README.md` y los contadores/contratos del test para reflejar esos valores. No hubo compilación ni smoke en #709: esos jobs quedaron `skipped`, por lo que no hay conclusión funcional de esa revisión.
+- **Siguiente gate:** repetir prevalidación y sólo si queda verde continuar a compilación y smoke macOS ARM64.
+
 ### 2026-11-30 — REP-091 — Primera ejecución end-to-end de gastos de caja y corrección del alta numerada
 
 - Se agregó RCE-01 al CI nativo macOS ARM64: fondo sintético ARS 500, alta de gasto ARS 300 por UI, borrador sin efecto en saldo, bloqueo de cierre, pago, ausencia de ingreso espejo y persistencia tras reinicio.
