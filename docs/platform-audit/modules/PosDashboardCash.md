@@ -183,6 +183,44 @@ La revisión de los módulos no incorporados a la composición confirma que no s
 
 `Payment.balanceA(Account, DATETIME)` permite reconstruir un saldo a una fecha restando del saldo actual los movimientos posteriores. Es útil como punto de partida para el valor esperado al corte, pero no es un snapshot inmutable: cambios posteriores en estado/cancelación de pagos históricos pueden cambiar el resultado. El arqueo debe guardar el importe esperado observado, el importe contado, la cuenta, la hora de corte y el responsable al confirmar el conteo. Los reportes históricos deben leer ese snapshot, no recalcular silenciosamente el esperado con estados actuales.
 
+### Fórmula de conciliación por sesión
+
+Definir, para la cuenta de efectivo del POS y cortes explícitos:
+
+- `L0`: saldo del ledger observado y guardado al abrir (`Payment.balanceA(cashAccount, openingCutoff)`).
+- `C0`: efectivo físico contado al abrir, suma de denominación × cantidad.
+- `D0 = C0 - L0`: diferencia heredada al inicio. No atribuirla al cajero del nuevo turno.
+- `L1`: saldo del ledger observado y guardado al cerrar.
+- `E1 = C0 + (L1 - L0)`: efectivo esperado al cierre, partiendo del efectivo físico de apertura y sumando los movimientos que el ledger registró durante el turno.
+- `C1`: efectivo físico contado al cierre.
+- `D1 = C1 - E1`: diferencia generada durante este turno.
+- `Dtotal = C1 - L1 = D0 + D1`: diferencia física total contra el ledger al cierre.
+
+Los valores `L0`, `C0`, `L1` y `C1` se guardan como snapshots confirmados; los valores derivados no se recalculan a partir del estado actual de pagos históricos. El método por variación del saldo captura ventas, vuelto neto, devoluciones, depósitos, retiros y gastos pagados sin sumar cada tipo de movimiento manualmente ni duplicar contrapartidas. El cajón debe ser una cuenta específica del POS; pagos ajenos al turno deben quedar fuera de esa cuenta o identificados como movimiento externo.
+
+### Momento del conteo y concurrencia
+
+MyCompany ejecuta `close(Session)` dentro de `NEWSESSION`, fija `closingDateTime`, llama a `beforeClose` y recién después aplica la sesión si `breakSession()` no quedó activo. No se debe abrir un conteo largo y asumir que el saldo permanece quieto mientras el turno sigue abierto.
+
+Diseño a validar antes de programar:
+
+1. El inicio del cierre establece un estado de cierre en progreso, persistido de forma transaccional.
+2. Las acciones que crean o confirman ventas, devoluciones y movimientos de efectivo asociados a esa sesión se rechazan en el servidor mientras el cierre está en progreso.
+3. Se registra el conteo por denominación y el snapshot de saldo correspondiente.
+4. El cierre sólo puede aplicar si el snapshot sigue vigente, todos los gastos Draft están resueltos y la diferencia está dentro de política o tiene motivo y aprobación.
+5. Si se cancela el procedimiento, se libera el bloqueo y queda un evento auditado; si se reintenta, no se duplica el conteo ni el cierre.
+
+Una lectura de saldo seguida de un cierre en otra transacción deja una ventana de carrera. El camino de aceptación debe probar dos operadores intentando cobrar y cerrar simultáneamente; si el mecanismo no serializa el cierre, no se acepta para operación diaria.
+
+### Modelo de registro propuesto
+
+- Cabecera de conteo: sesión, POS, cuenta, tipo (apertura/cierre/recuento), fecha/hora de corte, operador, saldo de ledger observado, total contado, diferencia, motivo, estado, aprobador y fecha de aprobación.
+- Líneas: denominación configurable por moneda y cantidad entera no negativa; el total se calcula desde las líneas, no se introduce por separado.
+- Historial: no editar ni borrar conteos confirmados; cada reconteo es otro registro enlazado al anterior.
+- Moneda: ARS como primera configuración del piloto. Las denominaciones deben ser datos configurables y versionados; no codificar billetes/monedas en expresiones ni asumir que la lista no cambia.
+- Ajustes: el conteo no escribe en Payment. Una diferencia sólo se corrige mediante movimiento compensatorio separado, autorizado y relacionado con el conteo y la causa.
+
+
 El conteo físico no debe generar por sí mismo un `IncomingPayment` ni `OutgoingPayment`. Una diferencia negativa/positiva se registra con causa y autorización; cualquier ajuste aprobado será una operación compensatoria separada y trazable. El fondo inicial también es una medición del dinero contado al abrir, no un ingreso externo ficticio. Si se agrega efectivo desde la cuenta central, se registra por separado mediante la transferencia nativa de depósito.
 
 ## 7. Formularios, permisos y comunicación
