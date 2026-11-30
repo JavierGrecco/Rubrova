@@ -123,9 +123,9 @@ No convertir un nivel en otro por inferencia.
 
 Para estos módulos no hay que quedarse sólo con el resumen del dominio: abrir directamente el pasaporte individual y después el mapa transversal correspondiente.
 
-El [pasaporte integrado ReceiptLifecycle](modules/ReceiptLifecycle.md) cubre un grupo pequeño de módulos que forman una sola secuencia. No cambia el conteo de 22 fichas individuales ni convierte el grupo en una ficha individual por archivo LSF.
+El [pasaporte integrado ReceiptLifecycle](modules/ReceiptLifecycle.md) cubre un grupo pequeño de módulos que forman una sola secuencia. No cambia el conteo de 24 fichas individuales ni convierte el grupo en una ficha individual por archivo LSF.
 
-El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md) agrupa 37 módulos de factura/proveedor/deuda/pago. Al igual que ReceiptLifecycle, no aumenta el conteo de 22 fichas individuales.
+El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md) agrupa 37 módulos de factura/proveedor/deuda/pago. Al igual que ReceiptLifecycle, no aumenta el conteo de 24 fichas individuales.
 
 | Módulo exacto | Ficha de integración | Alcance de lectura |
 |---|---|---|
@@ -136,6 +136,7 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 | ReceiptLifecycle (grupo) | [Pasaporte ReceiptLifecycle](modules/ReceiptLifecycle.md) · `docs/platform-audit/modules/ReceiptLifecycle.md` | Secuencia pedido→recepción prevista→Done→put-away/costo→cancelación; responsabilidades de módulos/ledgers y evidencia #609/#613 |
 | SalesOrder | [Ficha SalesOrder](modules/SalesOrder.md) · `docs/platform-audit/modules/SalesOrder.md` | Pedido, entidades, estados y documentos derivados |
 | Session | [Ficha Session](modules/Session.md) · `docs/platform-audit/modules/Session.md` | Apertura/cierre de POS, hooks y conciliación del turno |
+| PosDashboardCash | [Ficha PosDashboardCash](modules/PosDashboardCash.md) · `docs/platform-audit/modules/PosDashboardCash.md` | Depósitos/retiros internos, pagos espejo y límites frente a gastos/arqueo |
 | PurchaseOrder | [Ficha PurchaseOrder](modules/PurchaseOrder.md) · `docs/platform-audit/modules/PurchaseOrder.md` | Pedido de compra, proveedor, parciales y documentos derivados |
 | PurchaseOrderBillReceipt | [Ficha PurchaseOrderBillReceipt](modules/PurchaseOrderBillReceipt.md) · `docs/platform-audit/modules/PurchaseOrderBillReceipt.md` | Facturación delivered, ReceiptLine elegible, hooks `toBill/fill` y reemisión tras cancelar Bill |
 | Invoice | [Ficha Invoice](modules/Invoice.md) · `docs/platform-audit/modules/Invoice.md` | Factura de venta, deuda, cobros y notas de crédito |
@@ -155,7 +156,7 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 | ProjectManufacturingOrder | [Ficha ProjectManufacturingOrder](modules/ProjectManufacturingOrder.md) · `docs/platform-audit/modules/ProjectManufacturingOrder.md` | Asociación proyecto–orden y propagación desde ventas |
 | ProjectManufacturingOrderTimeEntry | [Ficha ProjectManufacturingOrderTimeEntry](modules/ProjectManufacturingOrderTimeEntry.md) · `docs/platform-audit/modules/ProjectManufacturingOrderTimeEntry.md` | Partes de horas por orden y costo laboral |
 
-**Estado de fichas individuales:** hay veintitrés fichas individuales disponibles, con análisis específico. Para cualquier otro módulo, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria.
+**Estado de fichas individuales:** hay veinticuatro fichas individuales disponibles, con análisis específico. Para cualquier otro módulo, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria.
 
 ### 4.0 Integración por módulo exacto — ruta obligatoria
 
