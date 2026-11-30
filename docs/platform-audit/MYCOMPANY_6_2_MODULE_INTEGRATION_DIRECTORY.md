@@ -30,7 +30,7 @@ El [registro estructural completo de módulos](../../.github/workflows/documenta
 
 Las **86 entradas manuales** de este directorio son rutas rápidas por módulo con fuente exacta, primera lectura y relaciones. No deben interpretarse como 86 pasaportes individuales completos.
 
-Ya hay **veintidós fichas individuales** con análisis específico:
+Ya hay **veinticuatro fichas individuales** con análisis específico:
 
 | Módulo | Pasaporte individual | Qué concentra |
 |---|---|---|
@@ -41,9 +41,11 @@ Ya hay **veintidós fichas individuales** con análisis específico:
 | SalesOrder | [Ficha SalesOrder](modules/SalesOrder.md) | Pedido, entidades, estados y documentos derivados |
 | Session | [Ficha Session](modules/Session.md) | Apertura/cierre, hooks, POS y asociación de documentos |
 | PurchaseOrder | [Ficha PurchaseOrder](modules/PurchaseOrder.md) | Pedido de compra, proveedor, parciales y documentos derivados |
+| PurchaseOrderBillReceipt | [Ficha PurchaseOrderBillReceipt](modules/PurchaseOrderBillReceipt.md) | Facturación delivered por recepción y costo; preservar vínculos históricos |
 | Invoice | [Ficha Invoice](modules/Invoice.md) | Factura de venta, deuda, cobros y notas de crédito |
 | Bill | [Ficha Bill](modules/Bill.md) | Factura proveedor, costos, deuda y pagos |
 | Pos | [Ficha Pos](modules/Pos.md) | Caja lógica, empresa, computadora y controladores |
+| PosDashboardCash | [Ficha PosDashboardCash](modules/PosDashboardCash.md) | Depósitos/retiros como transferencias nativas; no confundir con gastos ni arqueo |
 | Product | [Ficha Product](modules/Product.md) | Maestro físico, Item, unidades, variantes, barcode y lotes |
 | Partner | [Ficha Partner](modules/Partner.md) | Identidad común y especializaciones legales/comerciales |
 | Bom | [Ficha Bom](modules/Bom.md) | Estructura, componentes, subproductos, BOM anidada y operaciones |
@@ -196,6 +198,7 @@ Los enlaces de fuente apuntan al archivo LSF fijado en el snapshot de MyCompany.
 | `SessionShipment` | [SessionShipment.lsf](../../vendor/mycompany/src/main/lsfusion/retail/sessions/SessionShipment.lsf) | Dossier §3 | Relación de despacho con sesión; seguir inventario, factura y logística. |
 | `PosDashboard` | [PosDashboard.lsf](../../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/PosDashboard.lsf) | Dossier §6 | Pantalla de venta y contexto POS/sesión; seguir búsqueda, líneas, precio, reserva, factura y permisos. |
 | `PosDashboardPayment` | [PosDashboardPayment.lsf](../../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/PosDashboardPayment.lsf) | Dossier §4 | Cobro mixto y vuelto; seguir métodos, terminal, IncomingPayment, cuenta, sesión y conciliación. |
+| `PosDashboardCash` | [PosDashboardCash.lsf](../../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/cash/PosDashboardCash.lsf) | [Ficha PosDashboardCash](modules/PosDashboardCash.md) → dossier §5 | Depósitos/retiros como pagos nativos enlazados al turno y transferencias espejo; no equivalen a gastos ni arqueo físico. |
 | `PosDashboardReturn` | [PosDashboardReturn.lsf](../../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturn.lsf) | Dossier §8 | Devolución/crédito y reintegro; seguir CreditNote, stock disposition, OutgoingPayment, límites Rubrova y sesión. |
 
 ### 3.6 Datos maestros y entidades transversales
