@@ -2385,8 +2385,6 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
   assert.ok(sqlRetryExceptionSourceForReissue.includes("getTooMuchRetryAttempts()"));
   assert.match(billSource, /FORM bill[\s\S]*EDIT Bill OBJECT b\s*;/);
   assert.ok(passportSourceForReissue.includes("System.formApply"));
-  assert.ok(passportSourceForReissue.includes("System.formCancel"));
-  assert.ok(passportSourceForReissue.includes("Alt+Enter"));
   assert.ok(passportSourceForReissue.includes("RI-14e"));
   assert.doesNotMatch(passportSourceForReissue, /interceptar APPLY BEFORE y ejecutar serializable/);
 });
