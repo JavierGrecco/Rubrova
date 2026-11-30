@@ -796,6 +796,26 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(moduleSource.includes("RubrovaRetailCashExpenses"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailCashExpenses.lsf"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaPrepareCITestCashExpenseApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashExpenseStateApi"));
+  assert.ok(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(op)"));
+  assert.match(uiSmokeSource, /def verify_cash_expense_workflow\(/);
+  assert.match(uiSmokeSource, /UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true/);
+  assert.match(uiSmokeSource, /UI_CASH_EXPENSE_CLOSE_BLOCKED=true/);
+  assert.match(uiSmokeSource, /UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true/);
+  assert.match(uiSmokeSource, /UI_RESTART_PERSISTENCE_CASH_EXPENSE=true/);
+  for (const marker of [
+    "UI_CASH_EXPENSE_OPENING_BALANCE_RECONCILED=true",
+    "UI_CASH_EXPENSE_FORM_RENDERED=true",
+    "UI_CASH_EXPENSE_FORM_FIELDS_FILLED=true",
+    "UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true",
+    "UI_CASH_EXPENSE_GRID_ROW_RENDERED=true",
+    "UI_CASH_EXPENSE_CLOSE_BLOCKED=true",
+    "UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true",
+    "UI_CASH_EXPENSE_NO_INCOMING_MIRROR=true",
+    "UI_CASH_EXPENSE_RECONCILED=true",
+    "UI_RESTART_PERSISTENCE_CASH_EXPENSE=true",
+  ]) assert.ok(nativeSmokeSource.includes(marker), "Falta exigir la aceptación de gasto: " + marker);
 });
 
 test("el guard acumulado es visible para el POS sin crear un ciclo con MyCompany", () => {

@@ -195,6 +195,99 @@ rubrovaTestSessionCloseApi () {
 
 
 
+
+//
+// Acceptance fixture: seed a controlled opening balance, then expose read-only
+// reconciliation for the real UI-created Rubrova cash expense document.
+// These APIs live only in the temporary CI fixture, never in production modules.
+rubrovaCITestCashOpeningPayment = DATA Invoicing.IncomingPayment ();
+rubrovaCITestCashExpense() = GROUP MAX Invoicing.OutgoingPayment op
+    IF Retail.session(op) = rubrovaCITestSession()
+        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType();
+
+rubrovaCICashExpenseCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+        AND Retail.session(op) = rubrovaCITestSession()
+        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType()), 0;
+
+rubrovaCICashExpenseDraftCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+        AND Retail.session(op) = rubrovaCITestSession()
+        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType()
+        AND NOT Invoicing.ready(op)
+        AND NOT Invoicing.done(op)
+        AND NOT Invoicing.canceled(op)), 0;
+
+rubrovaCICashExpenseReadyCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+        AND Retail.session(op) = rubrovaCITestSession()
+        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType()
+        AND Invoicing.ready(op)
+        AND NOT Invoicing.canceled(op)), 0;
+
+rubrovaCICashExpensePaidCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+        AND Retail.session(op) = rubrovaCITestSession()
+        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType()
+        AND Invoicing.done(op)
+        AND NOT Invoicing.canceled(op)), 0;
+
+rubrovaCICashExpensePaidAmount() = OVERRIDE (GROUP SUM Invoicing.amount(Invoicing.OutgoingPayment op)
+    IF Retail.session(op) = rubrovaCITestSession()
+        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType()
+        AND Invoicing.done(op)
+        AND NOT Invoicing.canceled(op)), 0.0;
+
+rubrovaCICashExpenseIncomingMirrorCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+        AND Retail.session(op) = rubrovaCITestSession()
+        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType()
+        AND Invoicing.incomingPayment(op)), 0;
+
+rubrovaPrepareCITestCashExpenseApi () {
+    IF NOT rubrovaCITestCashOpeningPayment() THEN
+        NEWSESSION {
+            NEW openingCashCI = Invoicing.IncomingPayment {
+                Invoicing.type(openingCashCI) <- Invoicing.incomingPaymentType('initial');
+                Invoicing.company(openingCashCI) <- Retail.company(Retail.pos('rubrova-ci'));
+                Invoicing.companyAccount(openingCashCI) <- Retail.account(Retail.pos('rubrova-ci'), Retail.cashPaymentMethod());
+                Invoicing.amount(openingCashCI) <- 500;
+                Invoicing.note(openingCashCI) <- 'Fondo inicial sintético para aceptación de gastos';
+                Invoicing.reference(openingCashCI) <- 'rubrova-ci-expense-opening';
+                Retail.session(openingCashCI) <- rubrovaCITestSession();
+                Invoicing.done(openingCashCI) <- TRUE;
+                rubrovaCITestCashOpeningPayment() <- openingCashCI;
+                APPLY SERIALIZABLE;
+                IF canceled() THEN RETURN;
+            }
+        }
+
+    EXPORT JSON FROM
+        openingCashAmount = Invoicing.amount(rubrovaCITestCashOpeningPayment()),
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED';
+} @@api;
+
+rubrovaTestCashExpenseStateApi () {
+    EXPORT JSON FROM
+        sessionNumber = Retail.number(rubrovaCITestSession()),
+        sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED',
+        openingCashAmount = Invoicing.amount(rubrovaCITestCashOpeningPayment()),
+        expenseCount = rubrovaCICashExpenseCount(),
+        draftCount = rubrovaCICashExpenseDraftCount(),
+        readyCount = rubrovaCICashExpenseReadyCount(),
+        paidCount = rubrovaCICashExpensePaidCount(),
+        paidAmount = rubrovaCICashExpensePaidAmount(),
+        incomingMirrorCount = rubrovaCICashExpenseIncomingMirrorCount(),
+        expenseNumber = Invoicing.number(rubrovaCITestCashExpense()),
+        expenseAmount = Invoicing.amount(rubrovaCITestCashExpense()),
+        expenseNote = Invoicing.note(rubrovaCITestCashExpense()),
+        expenseCategoryId = Invoicing.id(Invoicing.analyticAccount(rubrovaCITestCashExpense())),
+        expenseCashAccountMatches = Invoicing.companyAccount(rubrovaCITestCashExpense())
+            = Retail.account(Retail.pos('rubrova-ci'), Retail.cashPaymentMethod()),
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
+} @@api;
+
 rubrovaCITestInvoice() = GROUP MAX Invoicing.Invoice i
     IF Retail.session(i) = rubrovaCITestSession()
        AND Invoicing.countProductLines(i) > 0

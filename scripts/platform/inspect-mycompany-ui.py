@@ -584,6 +584,458 @@ def click_exact_action(page: Any, label: str, *, require_spanish: bool = False) 
     return True
 
 
+
+def lsfusion_property_editor(page: Any, property_expression: str) -> Any:
+    """Resolve one visible native editor by its exact lsFusion property container."""
+    container_id = f"PROPERTY({property_expression})"
+    deadline = time.monotonic() + 20
+    diagnostics: list[dict[str, Any]] = []
+    visible_count = 0
+
+    while time.monotonic() < deadline:
+        containers = page.locator(f'[lsfusion-container="{container_id}"]')
+        editors: list[Any] = []
+        diagnostics = []
+        for index in range(containers.count()):
+            container = containers.nth(index)
+            try:
+                if not container.is_visible():
+                    continue
+                tag_name = str(container.evaluate("element => element.tagName.toLowerCase()"))
+                if tag_name in {"input", "textarea", "select"}:
+                    controls = [container]
+                else:
+                    controls_locator = container.locator(
+                        'input:not([type="button"]):not([type="submit"]), textarea, select'
+                    )
+                    controls = [
+                        controls_locator.nth(control_index)
+                        for control_index in range(controls_locator.count())
+                        if controls_locator.nth(control_index).is_visible()
+                    ]
+                for control in controls:
+                    diagnostics.append(
+                        control.evaluate(
+                            """element => ({
+                                tag: element.tagName.toLowerCase(),
+                                type: element.type || "",
+                                value: element.value || "",
+                                visible: !!(element.offsetWidth || element.offsetHeight),
+                                container: element.getAttribute("lsfusion-container") || "",
+                                parentContainer: element.parentElement
+                                    ? element.parentElement.getAttribute("lsfusion-container") || ""
+                                    : "",
+                                outerHTML: element.outerHTML.slice(0, 700)
+                            })"""
+                        )
+                    )
+                    editors.append(control)
+            except PlaywrightError:
+                continue
+
+        visible_count = len(editors)
+        if visible_count == 1:
+            return editors[0]
+        page.wait_for_timeout(250)
+
+    print(f"UI_LSFUSION_EDITOR_{property_expression}_MATCH_COUNT={visible_count}")
+    print(
+        f"UI_LSFUSION_EDITOR_{property_expression}_DIAGNOSTIC="
+        + json.dumps(diagnostics, ensure_ascii=False)
+    )
+    visible_snapshot(page, f"UI_LSFUSION_EDITOR_{property_expression}_NOT_UNIQUE")
+    raise RuntimeError(
+        f"Se esperaba un único editor visible para PROPERTY({property_expression}); "
+        f"se encontraron {visible_count} tras esperar el renderizado nativo."
+    )
+
+
+def click_lsfusion_property_action(
+    page: Any, property_expression: str, label: str
+) -> bool:
+    """Click one visible native lsFusion action by its exact property container."""
+    container_id = f"PROPERTY({property_expression})"
+    deadline = time.monotonic() + 15
+    actions: list[Any] = []
+    diagnostics: list[dict[str, Any]] = []
+
+    while time.monotonic() < deadline:
+        containers = page.locator(f'[lsfusion-container="{container_id}"]')
+        actions = []
+        diagnostics = []
+        for index in range(containers.count()):
+            container = containers.nth(index)
+            try:
+                if not container.is_visible():
+                    continue
+                tag_name = str(container.evaluate("element => element.tagName.toLowerCase()"))
+                if tag_name == "button" or (
+                    tag_name == "input"
+                    and str(container.get_attribute("type") or "").lower() == "submit"
+                ):
+                    actions.append(container)
+                else:
+                    descendants = container.locator('button, input[type="submit"]')
+                    for child_index in range(descendants.count()):
+                        candidate = descendants.nth(child_index)
+                        if candidate.is_visible():
+                            actions.append(candidate)
+                diagnostics.append(
+                    container.evaluate(
+                        """element => ({
+                            tag: element.tagName.toLowerCase(),
+                            visible: !!(element.offsetWidth || element.offsetHeight),
+                            text: (element.innerText || element.value || element.textContent || "").trim(),
+                            outerHTML: element.outerHTML.slice(0, 900)
+                        })"""
+                    )
+                )
+            except PlaywrightError:
+                continue
+
+        if len(actions) == 1 and actions[0].is_enabled():
+            action = actions[0]
+            action.scroll_into_view_if_needed()
+            action.click(no_wait_after=True)
+            print(f"UI_ACTION_{label.upper().replace(' ', '_')}_PROPERTY_CLICKED=true")
+            return True
+        page.wait_for_timeout(250)
+
+    print(f"UI_ACTION_{label.upper().replace(' ', '_')}_PROPERTY_MATCH_COUNT={len(actions)}")
+    print(
+        f"UI_ACTION_{label.upper().replace(' ', '_')}_PROPERTY_DIAGNOSTIC="
+        + json.dumps(diagnostics, ensure_ascii=False)
+    )
+    return False
+
+
+def fetch_sales_fixture_payload(
+    context: Any, url: str, api_name: str, label: str
+) -> dict[str, Any]:
+    endpoint = application_endpoint_url(url, "exec/Sales.") + api_name
+    response = context.request.get(endpoint, timeout=30_000)
+    if response.status != 200:
+        raise RuntimeError(
+            f"La fixture de gastos ({label}) respondió HTTP {response.status}: "
+            f"{response.text()[:1600]}"
+        )
+    try:
+        payload = response.json()
+    except ValueError as error:
+        raise RuntimeError(
+            f"La fixture de gastos ({label}) no devolvió JSON válido: "
+            f"{response.text()[:1600]!r}"
+        ) from error
+    if isinstance(payload, list):
+        payload = payload[0] if payload else {}
+    if not isinstance(payload, dict):
+        raise RuntimeError(
+            f"La fixture de gastos ({label}) devolvió {type(payload).__name__}, no un objeto JSON."
+        )
+    print(f"UI_CASH_EXPENSE_{label.upper().replace(' ', '_')}_PAYLOAD="
+          + json.dumps(payload, ensure_ascii=False))
+    return payload
+
+
+def _cash_expense_number(payload: dict[str, Any], field: str, label: str) -> float:
+    value = payload.get(field)
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError) as error:
+        raise RuntimeError(
+            f"Gastos de caja ({label}): {field} no es numérico: {value!r}"
+        ) from error
+    if not math.isfinite(number):
+        raise RuntimeError(
+            f"Gastos de caja ({label}): {field} no es finito: {value!r}"
+        )
+    return number
+
+
+def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
+    """Dismiss the native GWT MESSAGE emitted by the blocked close hook."""
+    deadline = time.monotonic() + 15
+    observed = ""
+    while time.monotonic() < deadline:
+        modal = page.locator(".modal.show")
+        if modal.count() == 1 and modal.is_visible():
+            observed = modal.locator(".modal-body").inner_text(timeout=5_000).strip()
+            if expected_text not in observed:
+                raise RuntimeError(
+                    "El mensaje nativo mostrado al bloquear el cierre no coincide: "
+                    + repr(observed)
+                )
+            primary = modal.locator(".modal-footer button.btn-primary")
+            if primary.count() != 1:
+                raise RuntimeError(
+                    "El mensaje de bloqueo no expuso un único botón afirmativo para cerrarlo."
+                )
+            primary.click(no_wait_after=True)
+            modal.wait_for(state="detached", timeout=10_000)
+            print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true")
+            return observed
+
+        body = page.locator("body").inner_text(timeout=5_000)
+        if expected_text in body:
+            observed = expected_text
+            print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_VISIBLE=true")
+            return observed
+        page.wait_for_timeout(250)
+
+    visible_snapshot(page, "UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_NOT_VISIBLE")
+    raise RuntimeError(
+        "No apareció el mensaje del hook beforeClose al intentar cerrar con un gasto pendiente. "
+        f"Último texto observado: {observed!r}"
+    )
+
+
+def verify_cash_expense_workflow(
+    context: Any, url: str, page: Any, screenshot_path: Path
+) -> None:
+    """Exercise draft, blocked close, paid ledger effect and no mirror through native UI."""
+    prepared = fetch_sales_fixture_payload(
+        context, url, "rubrovaPrepareCITestCashExpenseApi", "opening_balance"
+    )
+    if prepared.get("sessionStatus") != "OPEN":
+        raise RuntimeError("La preparación de caja no encontró el turno CI abierto.")
+    if abs(_cash_expense_number(prepared, "openingCashAmount", "opening") - 500) > 0.001:
+        raise RuntimeError("El fondo sintético de apertura no quedó en ARS 500.")
+    if abs(_cash_expense_number(prepared, "cashBalance", "opening") - 500) > 0.001:
+        raise RuntimeError(
+            "El fondo sintético de apertura no aumentó el saldo de caja a ARS 500: "
+            + json.dumps(prepared, ensure_ascii=False)
+        )
+    print("UI_CASH_EXPENSE_OPENING_BALANCE_RECONCILED=true")
+
+    if not click_exact_action(page, "Registrar gasto"):
+        visible_snapshot(page, "UI_CASH_EXPENSE_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("No se encontró la acción nativa 'Registrar gasto' en el POS.")
+
+    amount_editor = lsfusion_property_editor(page, "amount(p)")
+    note_editor = lsfusion_property_editor(page, "note(p)")
+    page.screenshot(
+        path=str(screenshot_path.with_name(
+            screenshot_path.stem + "-cash-expense-form" + screenshot_path.suffix
+        )),
+        full_page=True,
+    )
+    amount_editor.fill("300")
+    note_value = "Gasto de prueba Rubrova CI - limpieza"
+    note_editor.fill(note_value)
+    if abs(_cash_expense_number(
+        {"value": amount_editor.input_value().replace(",", ".")},
+        "value",
+        "form",
+    ) - 300) > 0.001:
+        raise RuntimeError("El formulario nativo no conservó el importe ARS 300.")
+    if note_editor.input_value().strip() != note_value:
+        raise RuntimeError("El formulario nativo no conservó la descripción del gasto.")
+    print("UI_CASH_EXPENSE_FORM_RENDERED=true")
+    print("UI_CASH_EXPENSE_FORM_FIELDS_FILLED=true")
+
+    if not click_lsfusion_property_action(page, "overFormOk", "Guardar gasto"):
+        if not click_exact_action(page, "Guardar") and not click_exact_action(page, "Ok (ctrl ENTER)"):
+            visible_snapshot(page, "UI_CASH_EXPENSE_FORM_SAVE_ACTION_NOT_AVAILABLE")
+            raise RuntimeError("No se encontró la confirmación nativa del formulario de gasto.")
+    print("UI_CASH_EXPENSE_DOCUMENT_SAVE_ACTION_CLICKED=true")
+
+    draft: dict[str, Any] = {}
+    draft_deadline = time.monotonic() + 30
+    while time.monotonic() < draft_deadline:
+        draft = fetch_sales_fixture_payload(
+            context, url, "rubrovaTestCashExpenseStateApi", "draft"
+        )
+        if int(draft.get("expenseCount") or 0) == 1 and int(draft.get("draftCount") or 0) == 1:
+            break
+        page.wait_for_timeout(500)
+
+    expected_draft = {
+        "expenseCount": 1,
+        "draftCount": 1,
+        "readyCount": 0,
+        "paidCount": 0,
+        "paidAmount": 0,
+        "incomingMirrorCount": 0,
+        "expenseAmount": 300,
+        "openingCashAmount": 500,
+        "cashBalance": 500,
+    }
+    for field, expected in expected_draft.items():
+        actual = _cash_expense_number(draft, field, "draft")
+        if abs(actual - expected) > 0.001:
+            raise RuntimeError(
+                f"El gasto en borrador no coincide en {field}: esperado {expected}, "
+                f"recibido {actual}. Respuesta: {json.dumps(draft, ensure_ascii=False)}"
+            )
+    if draft.get("sessionStatus") != "OPEN":
+        raise RuntimeError("El gasto en borrador perdió el vínculo con el turno abierto.")
+    if draft.get("expenseNote") != note_value:
+        raise RuntimeError("La descripción del gasto no persistió en el documento nativo.")
+    if draft.get("expenseCategoryId") != "RCE-OTR":
+        raise RuntimeError(
+            "El gasto no conservó la categoría analítica predeterminada RCE-OTR: "
+            + json.dumps(draft, ensure_ascii=False)
+        )
+    if draft.get("expenseCashAccountMatches") is not True:
+        raise RuntimeError("El gasto no quedó asociado a la cuenta de efectivo del POS.")
+    print("UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true")
+
+    session_tabs = page.get_by_text("Turno", exact=True)
+    visible_session_tabs = [
+        session_tabs.nth(index)
+        for index in range(session_tabs.count())
+        if session_tabs.nth(index).is_visible()
+    ]
+    if len(visible_session_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_EXPENSE_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            f"Se esperaba una pestaña Turno visible para probar el cierre; "
+            f"se encontraron {len(visible_session_tabs)}."
+        )
+    visible_session_tabs[0].click(no_wait_after=True)
+
+    expense_tabs = page.get_by_text("Gastos del turno", exact=True)
+    visible_expense_tabs = [
+        expense_tabs.nth(index)
+        for index in range(expense_tabs.count())
+        if expense_tabs.nth(index).is_visible()
+    ]
+    if len(visible_expense_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_EXPENSE_SESSION_GRID_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            f"Se esperaba una pestaña Gastos del turno visible; "
+            f"se encontraron {len(visible_expense_tabs)}."
+        )
+    visible_expense_tabs[0].click(no_wait_after=True)
+
+    grids = page.locator('[lsfusion-container="GRID(rce)"]')
+    visible_grids = [
+        grids.nth(index)
+        for index in range(grids.count())
+        if grids.nth(index).is_visible()
+    ]
+    if len(visible_grids) != 1:
+        visible_snapshot(page, "UI_CASH_EXPENSE_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            f"Se esperaba una única grilla GRID(rce) visible; se encontraron {len(visible_grids)}."
+        )
+    expense_grid = visible_grids[0]
+    expense_rows = expense_grid.locator("tr.data-grid-row:not(.data-grid-column-row)")
+    try:
+        expense_rows.first.wait_for(state="visible", timeout=20_000)
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_CASH_EXPENSE_GRID_EMPTY")
+        raise RuntimeError("El borrador guardado no apareció en Gastos del turno.") from error
+    if expense_rows.count() != 1 or note_value not in expense_rows.first.inner_text():
+        raise RuntimeError(
+            "La grilla de gastos no mostró únicamente el documento sintético esperado: "
+            + json.dumps(expense_rows.all_inner_texts(), ensure_ascii=False)
+        )
+    print("UI_CASH_EXPENSE_GRID_ROW_RENDERED=true")
+
+    if not click_exact_action(page, "Cerrar turno"):
+        raise RuntimeError("No se encontró Cerrar turno para probar el hook beforeClose.")
+    close_confirmation = accept_ls_fusion_confirmation(page, "Cerrar turno con gasto pendiente")
+    if not close_confirmation.startswith("¿Confirma que desea ejecutar la acción"):
+        raise RuntimeError(
+            "La confirmación previa al cierre no tiene el texto localizado esperado: "
+            + repr(close_confirmation)
+        )
+    blocked_message = dismiss_ls_fusion_message(
+        page, "Hay gastos de caja en borrador"
+    )
+
+    close_state = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSessionCloseApi", "blocked_close"
+    )
+    if close_state.get("sessionStatus") != "OPEN" or close_state.get("closingDateTime"):
+        raise RuntimeError(
+            "El cierre del turno no fue bloqueado por el gasto pendiente: "
+            + json.dumps(close_state, ensure_ascii=False)
+        )
+    draft_after_block = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashExpenseStateApi", "after_blocked_close"
+    )
+    if (
+        int(draft_after_block.get("draftCount") or 0) != 1
+        or abs(_cash_expense_number(draft_after_block, "cashBalance", "after blocked close") - 500) > 0.001
+    ):
+        raise RuntimeError(
+            "El intento de cierre alteró el gasto pendiente o el saldo de caja: "
+            + json.dumps(draft_after_block, ensure_ascii=False)
+        )
+    if "Hay gastos de caja en borrador" not in blocked_message:
+        raise RuntimeError("El hook beforeClose no explicó por qué bloqueó el cierre.")
+    print("UI_CASH_EXPENSE_CLOSE_BLOCKED=true")
+
+    row = expense_rows.first
+    row.click(no_wait_after=True)
+    selected_rows = expense_grid.locator("tr.data-grid-row.table-active")
+    if selected_rows.count() != 1:
+        visible_snapshot(page, "UI_CASH_EXPENSE_ROW_NOT_SELECTED")
+        raise RuntimeError(
+            "La grilla no dejó seleccionada la fila del gasto para ejecutar Marcar como pagado."
+        )
+
+    paid_action_clicked = click_lsfusion_property_action(
+        page, "rubrovaMarkCashExpensePaid(rce)", "Marcar como pagado"
+    )
+    if not paid_action_clicked:
+        row.dblclick(no_wait_after=True)
+        if not click_lsfusion_property_action(
+            page, "rubrovaMarkCashExpensePaid(p)", "Marcar como pagado"
+        ):
+            visible_snapshot(page, "UI_CASH_EXPENSE_PAID_ACTION_NOT_AVAILABLE")
+            raise RuntimeError(
+                "No se encontró la acción nativa Marcar como pagado en la grilla ni en el formulario."
+            )
+
+    paid: dict[str, Any] = {}
+    paid_deadline = time.monotonic() + 30
+    while time.monotonic() < paid_deadline:
+        paid = fetch_sales_fixture_payload(
+            context, url, "rubrovaTestCashExpenseStateApi", "paid"
+        )
+        if int(paid.get("paidCount") or 0) == 1:
+            break
+        page.wait_for_timeout(500)
+
+    expected_paid = {
+        "expenseCount": 1,
+        "draftCount": 0,
+        "readyCount": 0,
+        "paidCount": 1,
+        "paidAmount": 300,
+        "incomingMirrorCount": 0,
+        "expenseAmount": 300,
+        "openingCashAmount": 500,
+        "cashBalance": 200,
+    }
+    for field, expected in expected_paid.items():
+        actual = _cash_expense_number(paid, field, "paid")
+        if abs(actual - expected) > 0.001:
+            raise RuntimeError(
+                f"El pago del gasto no coincide en {field}: esperado {expected}, "
+                f"recibido {actual}. Respuesta: {json.dumps(paid, ensure_ascii=False)}"
+            )
+    if paid.get("sessionStatus") != "OPEN":
+        raise RuntimeError("El gasto pagado perdió la referencia a la sesión POS.")
+    if paid.get("expenseNote") != note_value or paid.get("expenseCategoryId") != "RCE-OTR":
+        raise RuntimeError("El pago alteró la descripción o categoría analítica del gasto.")
+    if paid.get("expenseCashAccountMatches") is not True:
+        raise RuntimeError("El egreso pagado dejó de usar la cuenta de efectivo del POS.")
+    print("UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true")
+    print("UI_CASH_EXPENSE_NO_INCOMING_MIRROR=true")
+    print("UI_CASH_EXPENSE_RECONCILED=true")
+
+    expense_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-cash-expense-paid" + screenshot_path.suffix
+    )
+    visible_snapshot(page, "UI_CASH_EXPENSE_PAID")
+    page.screenshot(path=str(expense_screenshot), full_page=True)
+    print(f"UI_CASH_EXPENSE_PAID_SCREENSHOT={expense_screenshot}")
+
+
 def wait_for_payment_dialog(page: Any, timeout_seconds: int = 20) -> str:
     """Wait for the asynchronous lsFusion payment dialog, not an arbitrary delay."""
     deadline = time.monotonic() + timeout_seconds
@@ -2033,7 +2485,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "paidAmount": 1250,
         "cashPaidAmount": 1250,
         "incomingPaymentCount": 1,
-        "cashBalance": 0,
+        "cashBalance": 200,
     }
     for field, expected in expected_sales.items():
         try:
@@ -2095,7 +2547,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "returnsAmount": 1250,
         "netAmount": 0,
         "cashPaid": 0,
-        "cashBalance": 0,
+        "cashBalance": 200,
     }.items():
         try:
             actual = float(session.get(field) or 0)
@@ -2109,6 +2561,39 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
                 f"esperado {expected}, recibido {actual}."
             )
     print("UI_RESTART_PERSISTENCE_SESSION_CLOSED=true")
+
+    cash_expense = fetch_restart_api_payload(
+        context,
+        base + "Sales.rubrovaTestCashExpenseStateApi",
+        "cash expense",
+    )
+    for field, expected in {
+        "expenseCount": 1,
+        "draftCount": 0,
+        "readyCount": 0,
+        "paidCount": 1,
+        "paidAmount": 300,
+        "incomingMirrorCount": 0,
+        "openingCashAmount": 500,
+        "cashBalance": 200,
+        "expenseAmount": 300,
+    }.items():
+        actual = _cash_expense_number(cash_expense, field, "restart")
+        if abs(actual - expected) > 0.001:
+            raise RuntimeError(
+                f"El gasto de caja no sobrevivió al reinicio en {field}: "
+                f"esperado {expected}, recibido {actual}. "
+                f"Respuesta: {json.dumps(cash_expense, ensure_ascii=False)}"
+            )
+    if cash_expense.get("sessionStatus") != "CLOSED":
+        raise RuntimeError("El gasto persistido no conserva su turno cerrado.")
+    if cash_expense.get("expenseNote") != "Gasto de prueba Rubrova CI - limpieza":
+        raise RuntimeError("La descripción del gasto no sobrevivió al reinicio.")
+    if cash_expense.get("expenseCategoryId") != "RCE-OTR":
+        raise RuntimeError("La categoría analítica del gasto no sobrevivió al reinicio.")
+    if cash_expense.get("expenseCashAccountMatches") is not True:
+        raise RuntimeError("La cuenta de caja del gasto dejó de coincidir tras el reinicio.")
+    print("UI_RESTART_PERSISTENCE_CASH_EXPENSE=true")
     print("UI_RESTART_PERSISTENCE_CASH_RECONCILED=true")
 
     partial_returns = fetch_restart_api_payload(
@@ -2123,7 +2608,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "cashRefundPaymentCount": 2,
         "cashRefundPaymentAmount": 1250,
         "sessionCashNet": 0,
-        "cashBalance": 0,
+        "cashBalance": 200,
         "onHand": 10,
     }.items():
         try:
@@ -3770,6 +4255,7 @@ def inspect_page(url: str) -> int:
                 # Ejecuta el circuito de crédito nativo y comprueba reintegro y reingreso de stock.
                 verify_partial_returns(context, url)
                 verify_cumulative_refunds(context, url, browser)
+                verify_cash_expense_workflow(context, url, page, screenshot_path)
 
                 sale_screenshot = screenshot_path.with_name(
                     screenshot_path.stem + "-sale" + screenshot_path.suffix
@@ -4000,7 +4486,7 @@ def inspect_page(url: str) -> int:
                     "returnsAmount": 1250,
                     "netAmount": 0,
                     "cashPaid": 0,
-                    "cashBalance": 0,
+                    "cashBalance": 200,
                 }
                 for field, expected in expected_close.items():
                     try:
