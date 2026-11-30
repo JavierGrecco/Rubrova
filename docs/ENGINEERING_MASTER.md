@@ -4302,6 +4302,14 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-093 — Contrato de arqueo interno y procedencia de margen retail
+
+- La lectura de `CashRegister.lsf` confirma que el módulo sólo guarda driver, host, puerto y credenciales. `CashRegisterFiscal.lsf` declara hooks para abrir/cerrar un turno de hardware, cash-in/out, ventas/devoluciones y report X; `CashRegisterAtol.lsf` implementa un driver regional específico. Ninguno registra denominaciones contadas, diferencia de arqueo ni snapshot económico. No incorporar esos módulos al Retail MVP no fiscal.
+- Arqueo: mantener un registro independiente e inmutable ligado a `Session`, cuenta de efectivo, corte, actor, hora, total contado y líneas por denominación. No crear `IncomingPayment`/`OutgoingPayment` al contar. Capturar en apertura y cierre el saldo del ledger como snapshot, además del total físico.
+- Separar diferencia previa y diferencia del turno: `openingVariance = openingCounted - ledgerAtOpen`; `expectedAtClose = openingCounted + (ledgerAtClose - ledgerAtOpen)`; `shiftVariance = closingCounted - expectedAtClose`. Así un descuadre heredado no se atribuye al cajero del nuevo turno. Se requiere resolver la ventana de concurrencia entre conteo y cierre mediante bloqueo/prueba de dos operadores antes de aceptación.
+- Margen: `SalesLedger.costAmount` tiene un cálculo base a partir de `ItemCost.cost(item,date)`; `SalesLedgerInvoiceShipment` conecta además `InvoiceLine` con `ShipmentLine`/`ShipmentCost`. `InvoiceShipmentInitial` configura `autoCreateShipment` para el tipo `retail`. La ruta de COGS real debe verificarse contra `CostLedger`, para evitar doble costo o margen estimado presentado como ganancia real.
+- La ficha [PosDashboardCash](platform-audit/modules/PosDashboardCash.md) contiene fuentes, decisiones y matrices COST-SALE-01…05. Los informes iniciales deben separar ventas/IVA, costo realizado, devoluciones, gastos pagados y saldo físico; no presentar markupAmount como utilidad neta hasta cerrar conciliación.
+
 ### 2026-11-30 — REP-092 — Reconciliación del inventario documental tras agregar el pasaporte de gastos
 - El workflow #710, commit `4cb78bd`, volvió a fallar antes de compilar por una ruta omitida en el índice integral: el pasaporte figuraba con enlace relativo, pero el test exige también `docs/platform-audit/modules/RubrovaRetailCashExpenses.md`. Se incorpora la ruta completa; el runtime sigue sin ejecutarse en esa revisión.
 

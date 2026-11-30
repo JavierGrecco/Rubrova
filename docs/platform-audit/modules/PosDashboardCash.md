@@ -169,6 +169,18 @@ En las fuentes revisadas no se encontró un campo ni un flujo que registre:
 
 No afirmar que el arqueo está implementado porque exista `cashBalance` o porque el smoke actual diga `UI_SESSION_CASH_RECONCILED=true`: ese marcador demuestra el escenario sintético que ejecutó el smoke, no un conteo físico informado por una persona.
 
+### Módulos de hardware/fiscal fuera del alcance del arqueo interno
+
+La revisión de los módulos no incorporados a la composición confirma que no sustituyen un conteo físico de efectivo:
+
+| Módulo | Responsabilidad encontrada | Decisión |
+|---|---|---|
+| `CashRegister` | Configura `CashDriver`, host, puerto, usuario y contraseña del dispositivo asociado al POS | No aporta denominaciones, cantidades contadas ni diferencia de caja |
+| `CashRegisterFiscal` | Declara hooks abstractos `openShift`, `closeShift`, `cashIn`, `cashOut`, `sell`, `return` y `reportX` para control fiscal/hardware | No incorporarlo para el control interno; no es un libro de arqueos |
+| `CashRegisterAtol` | Driver regional ATOL que envía solicitudes HTTP a un servicio local de dispositivo e informa estado fiscal | Es integración específica de hardware/región; fuera del MVP argentino no fiscal |
+
+**Conclusión:** el arqueo Rubrova debe vivir como registro interno asociado a `Session`; no depende de un controlador fiscal, impresora ni terminal de caja. Mantener estos módulos fuera del cierre actual evita introducir credenciales de dispositivo y protocolos que no resuelven el problema de negocio.
+
 `Payment.balanceA(Account, DATETIME)` permite reconstruir un saldo a una fecha restando del saldo actual los movimientos posteriores. Es útil como punto de partida para el valor esperado al corte, pero no es un snapshot inmutable: cambios posteriores en estado/cancelación de pagos históricos pueden cambiar el resultado. El arqueo debe guardar el importe esperado observado, el importe contado, la cuenta, la hora de corte y el responsable al confirmar el conteo. Los reportes históricos deben leer ese snapshot, no recalcular silenciosamente el esperado con estados actuales.
 
 El conteo físico no debe generar por sí mismo un `IncomingPayment` ni `OutgoingPayment`. Una diferencia negativa/positiva se registra con causa y autorización; cualquier ajuste aprobado será una operación compensatoria separada y trazable. El fondo inicial también es una medición del dinero contado al abrir, no un ingreso externo ficticio. Si se agrega efectivo desde la cuenta central, se registra por separado mediante la transferencia nativa de depósito.
@@ -205,7 +217,32 @@ Los importes siguientes son **datos de prueba propuestos**, no resultados ya obs
 
 **Criterio de aceptación:** conciliar por cuenta, pago origen, pago espejo, estado, turno y fecha de corte; reiniciar y volver a conciliar. Un HTTP 200, una grilla visible o la compilación no bastan.
 
-## 9. Decisiones de diseño para el próximo incremento
+## 9. Rentabilidad y procedencia del costo: condición antes de publicar margen
+
+La lectura de las fuentes fijadas detecta dos rutas de costo que deben conciliarse antes de presentar `markupAmount` como margen realizado:
+
+1. `SalesLedger.costAmount` tiene una implementación base que calcula `quantity(SalesLedger) * MasterData.cost(item, date)`; `ItemCost` obtiene el último costo planificado del artículo con fecha menor o igual al movimiento.
+2. `SalesLedgerInvoiceShipment` extiende `costAmount(InvoiceSalesLedger)) usando `amount(outCostLedger(ShipmentLine))` para las líneas de despacho asociadas a la línea de factura.
+3. El tipo de factura `retail` recibe `shipmentType` y `autoCreateShipment = TRUE` desde `InvoiceShipmentInitial`. `InvoiceShipment.newShipment` crea un despacho inmediato y marca sus líneas Done cuando `plannedShipment` no está activo. El costo efectivo depende de que `ShipmentCost` genere el `OutCostLedger` correspondiente.
+4. Las devoluciones llegan al `SalesLedger` como valores negativos mediante `SalesLedgerBill`; `SalesLedgerBillReceipt` agrega el costo ligado a la recepción de la devolución.
+
+La existencia de los módulos en `Sales.lsf` no basta para demostrar que cada venta POS produjo una salida de costo. Hay que leer el vínculo `InvoiceLine → ShipmentLine → OutCostLedger` y conciliarlo con `CostLedger`, incluyendo la política de costo del producto. `CostProduct` contempla `standardPrice`, `avco` y `fifo`; el valor por defecto de producto es FIFO salvo que la categoría establezca otra política.
+
+**Regla de presentación:** hasta aprobar la prueba de procedencia de costo, llamar a `SalesSummary.markupAmount` “margen calculado por SalesLedger”, no “ganancia neta”. La utilidad operativa debe descontar gastos propios sólo después de conciliar COGS, devoluciones y gastos; no restar dos veces el costo de mercadería ni mezclar impuestos con margen.
+
+### Iteraciones de aceptación de costo para el futuro tablero
+
+| ID | Preparación | Acción | Evidencia obligatoria |
+|---|---|---|---|
+| COST-SALE-01 | Artículo con 10 unidades recibidas a costo real ARS 100; costo planificado ARS 120; producto con política FIFO | Vender 2 unidades en POS minorista con precio ARS 200 | Factura Done, despacho inmediato Done, vínculo InvoiceLine–ShipmentLine, OutCostLedger, CostLedger y SalesLedger costAmount conciliados; sin doble costo planificado/real |
+| COST-SALE-02 | Repetir con política AVCO y luego standardPrice | Venta POS de 2 unidades | El costo usado coincide con cada política y con la fuente de valoración |
+| COST-SALE-03 | Venta sin despacho/costo vinculado o producto sin costo previo | Intentar calcular margen | El reporte marca costo no disponible/estimado; no lo sustituye silenciosamente por cero |
+| COST-SALE-04 | Venta previa y devolución parcial vinculada a la recepción original | Devolver 1 unidad | Ventas, cantidad y costo retornado se compensan una sola vez en los ledgers |
+| COST-SALE-05 | Varias ubicaciones físicas y CostLocation compartida/diferente | Vender y transferir stock | Se verifica cuándo ShipmentCost genera salida/entrada; no atribuir costo a una ubicación equivocada |
+
+Fuentes: `SalesLedger.lsf`, `SalesLedgerInvoice.lsf`, `SalesLedgerInvoiceShipment.lsf`, `SalesLedgerBill.lsf`, `SalesLedgerBillReceipt.lsf`, `SalesSummary.lsf`, `SalesLedgerReport.lsf`, `InvoiceShipment.lsf`, `InvoiceShipmentInitial.lsf`, `ShipmentCost.lsf`, `CostLedger.lsf`, `CostProduct.lsf`, `ItemCost.lsf`.
+
+## 10. Decisiones de diseño para el próximo incremento
 
 1. Mantener `PosDashboardCash` como propietario de las acciones nativas de transferencia de efectivo.
 2. Extender `OutgoingPayment` como único documento y ledger del gasto; tipo no interno, cuenta de empresa POS, categoría analítica validada, reutilizar `Retail.session(OutgoingPayment)`, pago Done sólo cuando el dinero sale y compensación auditada para correcciones posteriores.
@@ -214,7 +251,7 @@ Los importes siguientes son **datos de prueba propuestos**, no resultados ya obs
 5. Definir si el cierre se bloquea ante diferencias o requiere una aprobación excepcional; registrar la decisión y sus permisos.
 6. Sólo entonces implementar hooks/extensiones, fixtures y UI; hacer aceptación runtime de operaciones, concurrencia, cancelación, reinicio e informes.
 
-## 10. Relaciones y lecturas obligatorias
+## 11. Relaciones y lecturas obligatorias
 
 - [Session](Session.md): apertura/cierre y hooks.
 - [Pos](Pos.md): POS, empresa y configuración de cuentas.
@@ -223,7 +260,7 @@ Los importes siguientes son **datos de prueba propuestos**, no resultados ya obs
 - Fuentes: `PosDashboardCash.lsf`, `PosDashboardCashInitial.lsf`, `Session.lsf`, `SessionPayment.lsf`, `OutgoingPayment.lsf`, `OutgoingPaymentType.lsf`, `OutgoingPaymentAnalyticAccount.lsf`, `AnalyticAccount.lsf`, `Payment.lsf`, `IncomingPaymentLedger.lsf`, `OutgoingPaymentLedger.lsf`, `IncomingPaymentOutgoing.lsf`, `OutgoingPaymentIncoming.lsf`.
 - [Plantilla de pasaporte](../MODULE_INTEGRATION_PASSPORT_TEMPLATE.md), [seguridad](../../SECURITY_POSTURE.md) y [resiliencia](../../INTEGRATION_RESILIENCE_AND_ERROR_HANDLING.md).
 
-## 11. Estado
+## 12. Estado
 
 **Fuente revisada / composición estática confirmada.** Los depósitos y retiros existen como pagos nativos y se enlazan con la sesión. Los tipos iniciales generan pagos espejo, por lo que el flujo es una transferencia entre cuentas de la empresa.
 
