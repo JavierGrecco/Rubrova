@@ -60,7 +60,8 @@
         "role": "localized captions for POS flows",
         "requires": [
           "MyCompany",
-          "RubrovaRetailRefundLimits"
+          "RubrovaRetailRefundLimits",
+          "RubrovaRetailCashExpenses"
         ]
       },
       {
@@ -106,6 +107,14 @@
           "IncomingPaymentDebt",
           "RubrovaRetailReturns"
         ]
+      },
+      {
+        "name": "RubrovaRetailCashExpenses",
+        "path": "extensions/lsfusion/RubrovaRetailCashExpenses.lsf",
+        "role": "registers operating cash expenses as native OutgoingPayment documents and reuses the generic POS session link and analytic accounts",
+        "requires": [
+          "MyCompany"
+        ]
       }
     ],
     "translationCoverage": {
@@ -117,7 +126,7 @@
       "upstreamValuesChanged": 122,
       "upstreamValuesUnchanged": 1,
       "upstreamKeysMissing": 1436,
-      "rubrovaSpecificEntries": 59,
+      "rubrovaSpecificEntries": 62,
       "verification": "static key/value comparison only; user-visible runtime localization is validated separately"
     }
   },

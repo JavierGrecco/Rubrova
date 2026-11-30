@@ -1,0 +1,226 @@
+MODULE RubrovaRetailCashExpenses;
+
+REQUIRE MyCompany;
+
+NAMESPACE Retail;
+
+// Reutiliza la relación genérica Retail.session(OutgoingPayment) de PosDashboardCash.
+rubrovaRetailCashExpenseType() = Invoicing.outgoingPaymentType('rubrova-cash');
+
+rubrovaRetailExpenseRoot() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE';
+rubrovaRetailExpenseRent() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-ALQ';
+rubrovaRetailExpenseServices() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-SER';
+rubrovaRetailExpenseFreight() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-FLE';
+rubrovaRetailExpenseMaintenance() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-MAN';
+rubrovaRetailExpenseCleaning() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-LIM';
+rubrovaRetailExpenseConsumables() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-INS';
+rubrovaRetailExpenseOther() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-OTR';
+
+loadDefaultData () + {
+    IF NOT rubrovaRetailCashExpenseType() THEN
+        NEW expenseType = Invoicing.OutgoingPaymentType {
+            Invoicing.name(expenseType) <- 'Gastos operativos (caja)';
+            Invoicing.id(expenseType) <- 'rubrova-cash';
+            Invoicing.interpay(expenseType) <- FALSE;
+            Invoicing.cash(expenseType) <- TRUE;
+            Invoicing.bank(expenseType) <- FALSE;
+            Invoicing.autoCreateIncomingPayment(expenseType) <- FALSE;
+
+            NEW expenseNumerator = Invoicing.Numerator {
+                Invoicing.name(expenseNumerator) <- 'Gastos operativos de caja';
+                Invoicing.series(expenseNumerator) <- 'RCE';
+                Invoicing.minValue(expenseNumerator) <- 1;
+                Invoicing.maxValue(expenseNumerator) <- 999999;
+                Invoicing.stringLength(expenseNumerator) <- 6;
+                Invoicing.numerator(expenseType) <- expenseNumerator;
+            }
+        }
+
+    IF NOT rubrovaRetailExpenseRoot() THEN
+        NEW expenseRoot = Invoicing.AnalyticAccount {
+            Invoicing.id(expenseRoot) <- 'RCE';
+            Invoicing.name(expenseRoot) <- 'Gastos operativos del local';
+        }
+
+    IF NOT rubrovaRetailExpenseRent() THEN
+        NEW expenseRent = Invoicing.AnalyticAccount {
+            Invoicing.id(expenseRent) <- 'RCE-ALQ';
+            Invoicing.name(expenseRent) <- 'Alquiler';
+            Invoicing.parent(expenseRent) <- rubrovaRetailExpenseRoot();
+        }
+
+    IF NOT rubrovaRetailExpenseServices() THEN
+        NEW expenseServices = Invoicing.AnalyticAccount {
+            Invoicing.id(expenseServices) <- 'RCE-SER';
+            Invoicing.name(expenseServices) <- 'Servicios';
+            Invoicing.parent(expenseServices) <- rubrovaRetailExpenseRoot();
+        }
+
+    IF NOT rubrovaRetailExpenseFreight() THEN
+        NEW expenseFreight = Invoicing.AnalyticAccount {
+            Invoicing.id(expenseFreight) <- 'RCE-FLE';
+            Invoicing.name(expenseFreight) <- 'Fletes';
+            Invoicing.parent(expenseFreight) <- rubrovaRetailExpenseRoot();
+        }
+
+    IF NOT rubrovaRetailExpenseMaintenance() THEN
+        NEW expenseMaintenance = Invoicing.AnalyticAccount {
+            Invoicing.id(expenseMaintenance) <- 'RCE-MAN';
+            Invoicing.name(expenseMaintenance) <- 'Mantenimiento';
+            Invoicing.parent(expenseMaintenance) <- rubrovaRetailExpenseRoot();
+        }
+
+    IF NOT rubrovaRetailExpenseCleaning() THEN
+        NEW expenseCleaning = Invoicing.AnalyticAccount {
+            Invoicing.id(expenseCleaning) <- 'RCE-LIM';
+            Invoicing.name(expenseCleaning) <- 'Limpieza';
+            Invoicing.parent(expenseCleaning) <- rubrovaRetailExpenseRoot();
+        }
+
+    IF NOT rubrovaRetailExpenseConsumables() THEN
+        NEW expenseConsumables = Invoicing.AnalyticAccount {
+            Invoicing.id(expenseConsumables) <- 'RCE-INS';
+            Invoicing.name(expenseConsumables) <- 'Consumibles no vendibles';
+            Invoicing.parent(expenseConsumables) <- rubrovaRetailExpenseRoot();
+        }
+
+    IF NOT rubrovaRetailExpenseOther() THEN
+        NEW expenseOther = Invoicing.AnalyticAccount {
+            Invoicing.id(expenseOther) <- 'RCE-OTR';
+            Invoicing.name(expenseOther) <- 'Otros gastos operativos';
+            Invoicing.parent(expenseOther) <- rubrovaRetailExpenseRoot();
+        }
+
+    Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseRent()) <- TRUE;
+    Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseServices()) <- TRUE;
+    Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseFreight()) <- TRUE;
+    Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseMaintenance()) <- TRUE;
+    Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseCleaning()) <- TRUE;
+    Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseConsumables()) <- TRUE;
+    Invoicing.in(rubrovaRetailCashExpenseType(), rubrovaRetailExpenseOther()) <- TRUE;
+}
+
+rubrovaNewCashExpense 'New cash expense' (Pos p) {
+    IF NOT openedSession(p) THEN
+        MESSAGE 'Open a POS session before registering a cash expense'
+    ELSE
+        NEWSESSION {
+            NEW op = Invoicing.OutgoingPayment {
+                Invoicing.type(op) <- rubrovaRetailCashExpenseType();
+                Invoicing.company(op) <- company(p);
+                Invoicing.companyAccount(op) <- cashAccount(p);
+                session(op) <- openedSession(p);
+                DIALOG Invoicing.outgoingPayment OBJECTS p = op DO {
+                    APPLY;
+                }
+            }
+        }
+}
+
+rubrovaMarkCashExpensePaid 'Mark expense as paid' (Invoicing.OutgoingPayment op) {
+    APPLY;
+    IF canceled() THEN RETURN;
+    NEWSESSION {
+        IF NOT opened(session(op)) THEN
+            MESSAGE 'The POS session is not open. The expense cannot be marked as paid.'
+        ELSE {
+            Invoicing.done(op) <- TRUE;
+            APPLY;
+        }
+    }
+}
+
+rubrovaPendingCashExpenseCount(Session s) = GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+        AND session(op) = s
+        AND Invoicing.type(op) = rubrovaRetailCashExpenseType()
+        AND NOT Invoicing.done(op)
+        AND NOT Invoicing.canceled(op);
+
+CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
+    AND Invoicing.ready(op)
+    MESSAGE 'A cash expense cannot be marked as pending payment. Use Draft until the cash is paid';
+
+CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
+    AND (NOT session(op)
+        OR Invoicing.company(op) != company(pos(session(op)))
+        OR Invoicing.companyAccount(op) != cashAccount(pos(session(op))))
+    MESSAGE 'A cash expense must use the company and cash account of its POS session';
+
+CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
+    AND Invoicing.done(op)
+    AND (Invoicing.amount(op) <= 0 OR NOT Invoicing.note(op) OR NOT Invoicing.analyticAccount(op))
+    MESSAGE 'A paid cash expense needs a positive amount, description and analytic category';
+
+CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
+    AND Invoicing.done(op) AND Invoicing.canceled(op)
+    MESSAGE 'A paid cash expense cannot be canceled without a compensating cash movement';
+
+CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
+    AND Invoicing.done(op) AND Invoicing.autoCreateIncomingPayment(Invoicing.type(op))
+    MESSAGE 'A cash expense cannot create a mirrored incoming payment';
+
+CONSTRAINT DROPPED(Invoicing.OutgoingPayment op IS Invoicing.OutgoingPayment)
+    AND PREV(Invoicing.type(op)) = rubrovaRetailCashExpenseType()
+    AND PREV(Invoicing.done(op))
+    MESSAGE 'A paid cash expense cannot be deleted';
+
+WHEN SET(Invoicing.done(Invoicing.OutgoingPayment op))
+    AND Invoicing.type(op) = rubrovaRetailCashExpenseType() DO
+    Invoicing.dataReadonly(op) <- TRUE;
+
+beforeClose(Session s) + {
+    IF rubrovaPendingCashExpenseCount(s) > 0 THEN {
+        breakSession() <- TRUE;
+        MESSAGE 'There are draft cash expenses for this shift. Mark them as paid or delete them before closing the session.';
+    }
+}
+
+EXTEND FORM Invoicing.outgoingPayment
+    PROPERTIES(p) rubrovaMarkCashExpensePaid
+        SHOWIF Invoicing.type(p) = rubrovaRetailCashExpenseType()
+            AND NOT Invoicing.done(p)
+;
+
+EXTEND FORM posDashboard
+    PROPERTIES(p) rubrovaNewCashExpense SHOWIF openedSession(p)
+
+    OBJECTS rce = Invoicing.OutgoingPayment
+    PROPERTIES(rce) READONLY Invoicing.dateTime, Invoicing.number,
+                          Invoicing.amount, Invoicing.nameAnalyticAccount,
+                          Invoicing.nameStatus, Invoicing.note
+    PROPERTIES(rce) NEWSESSION EDIT, DELETE DISABLEIF Invoicing.readonly(rce)
+    PROPERTIES(rce) rubrovaMarkCashExpensePaid DRAW rce TOOLBAR
+        SHOWIF Invoicing.type(rce) = rubrovaRetailCashExpenseType()
+            AND NOT Invoicing.done(rce)
+    FILTERS session(rce) = s,
+            Invoicing.type(rce) = rubrovaRetailCashExpenseType()
+;
+
+DESIGN posDashboard {
+    actions {
+        MOVE PROPERTY(rubrovaNewCashExpense(p)) {
+            valueClass = 'btn-primary';
+            fill = 1;
+        }
+    }
+    sessionDetails {
+        MOVE BOX(rce) { caption = 'Cash expenses'; }
+    }
+}
+
+DESIGN Invoicing.outgoingPayment {
+    primaryActions {
+        PROPERTY(Invoicing.markAsDoneDraft(p)) {
+            showIf = Invoicing.type(p) != rubrovaRetailCashExpenseType();
+        }
+        PROPERTY(Invoicing.markAsToDo(p)) {
+            showIf = Invoicing.type(p) != rubrovaRetailCashExpenseType();
+        }
+    }
+    secondaryActions {
+        PROPERTY(Invoicing.cancel(p)) {
+            showIf = Invoicing.type(p) != rubrovaRetailCashExpenseType();
+        }
+    }
+}

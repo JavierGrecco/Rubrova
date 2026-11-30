@@ -1,5 +1,5 @@
 MODULE RubrovaPOSLocalization;
-REQUIRE MyCompany, RubrovaRetailRefundLimits;
+REQUIRE MyCompany, RubrovaRetailRefundLimits, RubrovaRetailCashExpenses;
 
 NAMESPACE Retail;
 
@@ -135,5 +135,15 @@ loadDefaultData () + {
     // La expresión del FOR filtra por el ID estable: sólo se modifica el cliente genérico.
     FOR MasterData.id(MasterData.Individual i) = 'unknown' DO {
         MasterData.lastName(i) <- 'Consumidor final';
+    }
+}
+
+ 
+DESIGN posDashboard {
+    actions {
+        PROPERTY(rubrovaNewCashExpense(p)) { caption = '{rubrova.pos.new_cash_expense}'; }
+    }
+    sessionDetails {
+        BOX(rce) { caption = '{rubrova.pos.cash_expenses}'; }
     }
 }

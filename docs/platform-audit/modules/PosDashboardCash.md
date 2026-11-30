@@ -136,7 +136,7 @@ La macro de cuentas analíticas asigna automáticamente la única categoría hab
 - Cancelar un egreso Done lo excluye del saldo. Si el efectivo realmente salió, cancelar el documento por sí solo falsearía la caja; una corrección posterior al pago necesita un movimiento compensatorio de entrada o devolución de dinero, enlazado al egreso original y auditado.
 - La relación opcional con `IncomingPayment` se activa por configuración del tipo. El tipo de gasto debe quedar fuera del circuito de auto-espejo usado por depósitos/retiros internos.
 
-Esto constituye una **capacidad nativa reutilizable**, pero todavía no un flujo de gasto listo para Retail. La integración requiere una pantalla/acción que cree `OutgoingPayment` con tipo y caja validados, permita elegir categoría y registrar detalle, y marque Done sólo cuando el dinero salió.
+La primera extensión `RubrovaRetailCashExpenses` agrega borradores `OutgoingPayment` desde el POS, asigna cuenta y sesión y ofrece una acción propia para confirmar Done sólo mientras el turno sigue abierto. Exige detalle y categoría, rechaza Ready y bloquea el cierre con gastos Draft. Se agregó a composición y despliegue; **su compilación/carga/UI/runtime todavía debe verificarse**.
 
 ### Vínculo al turno: capacidad nativa existente, integración pendiente
 

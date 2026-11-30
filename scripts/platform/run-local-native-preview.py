@@ -328,6 +328,7 @@ def ensure_extension_files(logics_dir: Path) -> None:
         "RubrovaReplenishmentExport.lsf",
         "RubrovaRetailReturns.lsf",
         "RubrovaRetailRefundLimits.lsf",
+        "RubrovaRetailCashExpenses.lsf",
         "MyCompanyResourceBundle_es_AR.properties",
     ]
     for name in module_names:

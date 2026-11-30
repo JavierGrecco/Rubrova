@@ -102,6 +102,9 @@ class NativePreviewTests(unittest.TestCase):
             staged_refund_limits = logics_dir / "RubrovaRetailRefundLimits.lsf"
             self.assertTrue(staged_refund_limits.is_file())
             self.assertIn("CONSTRAINT SET(rubrovaRefundedByMethod", staged_refund_limits.read_text(encoding="utf-8"))
+            staged_cash_expenses = logics_dir / "RubrovaRetailCashExpenses.lsf"
+            self.assertTrue(staged_cash_expenses.is_file())
+            self.assertIn("rubrovaPendingCashExpenseCount", staged_cash_expenses.read_text(encoding="utf-8"))
 
     def test_ci_sales_fixture_is_added_to_a_temporary_runtime_only(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

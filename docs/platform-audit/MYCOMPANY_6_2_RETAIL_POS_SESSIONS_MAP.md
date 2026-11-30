@@ -117,7 +117,7 @@ Estas operaciones crean movimientos nativos:
 
 Se marcan como terminados, usan tipos específicos configurados y se relacionan con la caja, la empresa, las cuentas y la sesión. `PosDashboardCash` declara `session = DATA Session (OutgoingPayment) INDEXED`; es una relación genérica reutilizable para gastos y no una propiedad exclusiva de `withdraw`. El módulo inicial registra tipos/numeradores para transferencias y depósitos/retiros.
 
-**Pendiente:** validar si cada movimiento requiere contrapartida en caja central, cuenta bancaria u otra caja, si hay límites por operador, y cómo se concilia saldo esperado contra arqueo físico y diferencias. Los gastos no deben usar los tipos internos `depositpos/withdrawpos` ni la auto-creación de pagos espejo.
+**Pendiente:** validar si cada movimiento requiere contrapartida en caja central, cuenta bancaria u otra caja, si hay límites por operador, y cómo se concilia saldo esperado contra arqueo físico y diferencias. Los gastos no deben usar los tipos internos `depositpos/withdrawpos` ni la auto-creación de pagos espejo. La nueva extensión agrega tipo y categorías separados; la aceptación UI/runtime sigue pendiente.
 
 ## 6. Dashboard, búsqueda, touch, atajos y stock
 

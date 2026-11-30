@@ -29,6 +29,7 @@ MODULE_FILES=(
   "RubrovaReplenishmentExport.lsf"
   "RubrovaRetailReturns.lsf"
   "RubrovaRetailRefundLimits.lsf"
+  "RubrovaRetailCashExpenses.lsf"
   "MyCompanyResourceBundle_es_AR.properties"
 )
 for file in "${MODULE_FILES[@]}"; do
