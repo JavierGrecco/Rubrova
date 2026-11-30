@@ -118,6 +118,10 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/Session.md",
     title: "Ficha de integración — Session",
   },
+  PosDashboardCash: {
+    path: "docs/platform-audit/modules/PosDashboardCash.md",
+    title: "Ficha de integración — PosDashboardCash",
+  },
   PurchaseOrder: {
     path: "docs/platform-audit/modules/PurchaseOrder.md",
     title: "Ficha de integración — PurchaseOrder",
@@ -232,6 +236,7 @@ const PASSPORT_OVERRIDES = {
   PosPaymentMethod: "§2 — medios habilitados y cuentas por caja.",
   PaymentMethod: "§4 — tipo de cobro entrante y tipo de pago saliente para reintegros.",
   Session: "§3 — turno, apertura/cierre y hooks.",
+  PosDashboardCash: "§5 — depósitos/retiros como transferencias nativas; no confundir con gastos ni arqueo.",
   SessionInvoice: "§3 — relación sesión↔factura/nota y totales.",
   SessionPayment: "§4 — conciliación de importes por medio.",
   SessionShipment: "§3 — asociación de despachos con sesión.",
