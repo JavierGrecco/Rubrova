@@ -767,7 +767,9 @@ test("la vista previa macOS prepara Chromium y conserva una base sintética para
 
 test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre protegido", () => {
   assert.match(retailCashExpensesSource, /^MODULE RubrovaRetailCashExpenses;/m);
-  assert.match(retailCashExpensesSource, /^REQUIRE MyCompany;$/m);
+  assert.match(retailCashExpensesSource, /^REQUIRE MyCompany, Numerator;$/m);
+  assert.ok(retailCashExpensesSource.includes("NEW expenseNumerator = Numerator {"));
+  assert.doesNotMatch(retailCashExpensesSource, /Invoicing[.]Numerator/);
   assert.equal((retailCashExpensesSource.match(/^NAMESPACE /gm) || []).length, 1);
   assert.ok(retailCashExpensesSource.includes("Invoicing.OutgoingPayment"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.cash(expenseType) <- TRUE;"));
@@ -1770,7 +1772,7 @@ test("el modelo de terminales se carga desde el punto de entrada y el lock", () 
   assert.ok(customModule.requires.includes("RubrovaRetailRefundLimits"));
   const cashExpenseModule = lock.extension.modules.find((item) => item.name === "RubrovaRetailCashExpenses");
   assert.ok(cashExpenseModule);
-  assert.deepEqual(cashExpenseModule.requires, ["MyCompany"]);
+  assert.deepEqual(cashExpenseModule.requires, ["MyCompany", "Numerator"]);
   const replenishmentModule = lock.extension.modules.find((item) => item.name === "RubrovaReplenishmentExport");
   assert.ok(replenishmentModule, "La exportación nativa debe estar incluida en el lock reproducible.");
   assert.ok(customModule.requires.includes("RubrovaReplenishmentExport"));

@@ -113,7 +113,8 @@
         "path": "extensions/lsfusion/RubrovaRetailCashExpenses.lsf",
         "role": "registers operating cash expenses as native OutgoingPayment documents and reuses the generic POS session link and analytic accounts",
         "requires": [
-          "MyCompany"
+          "MyCompany",
+          "Numerator"
         ]
       }
     ],

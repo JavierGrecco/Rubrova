@@ -1,6 +1,6 @@
 MODULE RubrovaRetailCashExpenses;
 
-REQUIRE MyCompany;
+REQUIRE MyCompany, Numerator;
 
 NAMESPACE Retail;
 
@@ -28,12 +28,12 @@ loadDefaultData () + {
             Invoicing.bank(expenseType) <- NULL;
             Invoicing.autoCreateIncomingPayment(expenseType) <- NULL;
 
-            NEW expenseNumerator = Invoicing.Numerator {
-                Invoicing.name(expenseNumerator) <- 'Gastos operativos de caja';
-                Invoicing.series(expenseNumerator) <- 'RCE';
-                Invoicing.minValue(expenseNumerator) <- 1;
-                Invoicing.maxValue(expenseNumerator) <- 999999;
-                Invoicing.stringLength(expenseNumerator) <- 6;
+            NEW expenseNumerator = Numerator {
+                name(expenseNumerator) <- 'Gastos operativos de caja';
+                series(expenseNumerator) <- 'RCE';
+                minValue(expenseNumerator) <- 1;
+                maxValue(expenseNumerator) <- 999999;
+                stringLength(expenseNumerator) <- 6;
                 Invoicing.numerator(expenseType) <- expenseNumerator;
             }
         }
