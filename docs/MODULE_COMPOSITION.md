@@ -7,6 +7,17 @@
 
 Podemos incorporar proyectos completos, módulos, servicios o bibliotecas. La prioridad es reutilizar módulos maduros antes de escribir su equivalente. La modularidad lógica no demuestra independencia de despliegue: si varios módulos comparten base, runtime y migraciones son una aplicación integrada. Eso no impide adoptarla como núcleo POS+ERP si completa el circuito, mantiene una autoridad transaccional única, exporta y restaura todos los datos y permite conectar componentes externos por interfaces soportadas. Un servicio propio conserva su almacenamiento y ciclo de despliegue; una biblioteca se integra dentro del componente que la posee. Ningún segundo componente puede mantener el mismo ledger ni escribir directamente en tablas privadas ajenas.
 
+## Dirección vigente de producto — Retail operativo primero
+
+La primera entrega resuelve el día a día del comercio: venta interna, cobros, caja, arqueo físico, movimientos y gastos, compras, recepción, inventario y reportes de gestión. El piloto inicial contempla una sucursal, una caja y un depósito, manteniendo las dimensiones listas para crecer.
+
+No se condiciona el MVP a emisión fiscal, boletas, ARCA/AFIP, controlador fiscal ni libros legales. Los documentos de venta de MyCompany se usan como registros internos de gestión, no como comprobantes autorizados. Las integraciones fiscales futuras serán adaptadores opcionales; no serán dueñas del POS ni de los ledgers de caja o stock.
+
+Los gastos y pagos reutilizan los movimientos/cuentas nativos cuando cubren el caso. Un mismo egreso no se registra a la vez como gasto operativo y costo de mercadería. El cierre físico de caja conserva el conteo declarado y la diferencia; un saldo calculado de ledger no demuestra cuánto contó el cajero.
+
+Los informes se agregan sobre datos operativos conciliados. Se reutilizan SalesSummary, SalesLedgerReport, InventoryReport, InventoryValuation, CostLedgerReport y los informes nativos de pagos/deuda. La capa analítica es de solo lectura y no mantiene stock, venta, caja ni gastos editables paralelos. Margen bruto y resultado operativo se muestran por separado, con advertencias de cobertura.
+
+
 ## Formas de incorporación
 
 | Forma | Cuándo conviene | Cómo se conecta |
@@ -30,12 +41,12 @@ Los módulos de la interfaz y las bibliotecas pueden agruparse por función, per
 | Carrito y checkout | Checkout/POS |
 | Venta confirmada | Ventas |
 | Intento y resultado de cobro | Pagos/adaptador del adquirente |
-| Turno y libro de caja | Caja |
+| Turno, libro de caja y arqueo declarado | Retail operativo/Caja |
 | Stock físico y libro de movimientos | Inventario/WMS, con ámbito de autoridad explícito |
 | Pedido externo y fulfillment | Pedidos/Canales |
 | Cupón, gift card y puntos | Promociones/Fidelización |
-| Documento fiscal y autorización | Fiscal |
-| Indicadores y pronósticos | Inteligencia (solo lectura) |
+| Documento fiscal y autorización | Adaptador fiscal opcional, fuera del MVP |
+| Indicadores y pronósticos | Inteligencia (solo lectura, después de conciliar fuentes) |
 | Auditoría y autorizaciones | Seguridad/Auditoría |
 
 Si se incorpora un WMS externo, decidir si ese WMS será dueño del stock físico de depósito y Rubrova mantendrá la vista comercial, o si el WMS solo aporta tareas. No permitir que ambos ajusten libremente la misma existencia.
