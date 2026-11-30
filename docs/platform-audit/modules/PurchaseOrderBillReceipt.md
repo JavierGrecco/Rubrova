@@ -350,27 +350,46 @@ Fuentes:
 - [APPLY — lsFusion 6.x](https://docs.lsfusion.org/v6/Apply_changes/).
 
 
-## 18. Concurrencia: no presumir SERIALIZABLE en el Guardar nativo
+## 18. Concurrencia: el aislamiento debe pertenecer al Guardar que confirma Bill2
 
-La documentación v6 indica que APPLY usa por defecto el nivel de aislamiento configurado en la base; APPLY SERIALIZABLE lo solicita explícitamente para una operación que necesita protección más estricta. La fuente nativa PurchaseOrderBill.createBill contiene un APPLY inicial que guarda la orden antes de abrir NEWSESSION, pero no declara APPLY SERIALIZABLE para el posterior Guardar del formulario Bill. No es válido inferir aislamiento serializable por el solo hecho de usar NEWSESSION, ni asumir que el puntero singleton evita que dos formularios abiertos al mismo tiempo consuman la misma ReceiptLine.
+La fuente MyCompany 6.2 y la documentación de lsFusion distinguen la creación de la Bill, la sesión del formulario y la transacción que finalmente la guarda. `NEWSESSION` separa cambios; **no selecciona `SERIALIZABLE`**. El `APPLY` inicial de `Purchase.createBill` guarda la orden antes de abrir la sesión de Bill y no controla el aislamiento del Guardar posterior.
 
-### 18.1 Precedente Rubrova existente
+### 18.1 Semántica de los eventos del formulario
 
-La protección de reintegros acumulados POS ya usa un APPLY SERIALIZABLE explícito en el flujo de confirmación y un test runtime de dos peticiones concurrentes que compiten por el mismo saldo. Ese precedente demuestra que Rubrova ya adopta serialización explícita cuando el resultado depende de una lectura y una escritura concurrentes; no demuestra todavía cómo interceptar el Guardar de un formulario DOCKED de Bill.
+La documentación oficial v6 establece tres momentos distintos:
 
-### 18.2 Alternativas a demostrar, no seleccionadas
+| Evento | Momento | Consecuencia para esta integración |
+|---|---|---|
+| `APPLY BEFORE` | Inmediatamente antes de guardar la sesión, todavía antes de iniciar la transacción | Puede servir como prevalidación; por sí solo no modifica el aislamiento del APPLY que viene después |
+| `APPLY` | Dentro de la transacción, al comienzo del ciclo de guardado del formulario | Los controles y escrituras que se ejecuten aquí participan del APPLY ya iniciado; no se debe suponer que pueden elevar retroactivamente su aislamiento |
+| `APPLY AFTER` | Después de que la transacción termina correctamente | Sólo sirve para efectos posteriores al commit; no puede proteger la lectura/escritura concurrente que ya se confirmó |
 
-1. Interceptar el ciclo del formulario Bill en APPLY BEFORE, ejecutar el guardado con APPLY SERIALIZABLE, y cancelar el APPLY estándar para evitar que el mismo formulario se confirme dos veces. Antes de adoptarlo se debe demostrar que no hay recursión del evento, que el formulario se cierra o queda en un estado claro, que un fallo conserva los cambios sin caer a un APPLY normal, y que el handler no se ejecuta dos veces.
-2. Si la intervención del ciclo de formulario no es segura en 6.2, evaluar una acción de confirmación propia que ejecute APPLY SERIALIZABLE y reemplace el Guardar visible, conservando la posibilidad de Cancelar. No dejar dos caminos de guardado con distintos niveles de aislamiento.
-3. Una restricción funcional CONSTRAINT debe volver a comprobar la relación anterior en el APPLY, pero por sí sola no se acepta como protección de concurrencia hasta que una prueba real demuestre que el aislamiento y la base evitan dos Bill activas. No usar un NEWSESSION separado para reservar un puntero y luego abrir la factura: eso introduce una reserva huérfana si el operador cancela o el proceso cae.
+Fuentes: [Form events — lsFusion 6.x](https://docs.lsfusion.org/v6/Form_events/) y [Apply changes (APPLY) — lsFusion 6.x](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
-### 18.3 RI-14 — Guardado serializable y dos operadores
+El APPLY usa el nivel de aislamiento predeterminado de la base, salvo que esa operación solicite explícitamente `SERIALIZABLE`. La documentación también aclara que una operación APPLY puede volver a ejecutarse automáticamente ante conflictos de actualización, deadlocks o timeouts: la acción aplicada y los handlers globales síncronos pueden ejecutarse más de una vez. No deben contener efectos externos irreversibles. Fuente: [Apply changes (APPLY) — lsFusion 6.x](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
+
+### 18.2 Decisión de diseño revisada
+
+1. **No considerar `APPLY BEFORE` un interruptor de aislamiento.** Añadir un handler `APPLY BEFORE` no hace que el Guardar estándar posterior sea serializable. Si desde ese handler se dispara otro `APPLY SERIALIZABLE` y se intenta cancelar el ciclo original, se introducen dos ciclos de aplicación y posibles problemas de reentrada/propiedad de sesión. Esa variante no se selecciona ni se implementa sin una prueba específica que demuestre qué sesión se confirma, cómo termina el APPLY exterior y qué ocurre ante error/cancelación.
+2. **Candidato preferido para probar:** una única acción explícita de confirmación, mostrada en el formulario Bill DOCKED y ejecutada sobre la misma sesión propietaria de Bill2, que aplique los cambios pendientes con `APPLY SERIALIZABLE`. Debe confirmar en esa transacción Bill2, sus BillLines, la reasignación de `billLine(ReceiptLine)` y el match histórico tipado.
+3. **No dejar una ruta alternativa de guardado.** Para adoptar la acción propia, hay que retirar u ocultar el `Guardar` estándar y cualquier atajo/acción equivalente que aplique la sesión sin SERIALIZABLE. El usuario conserva `Cancelar`; después de un commit correcto el formulario debe cerrarse o quedar en un estado inequívoco sin ejecutar un segundo APPLY.
+4. **Condición de salida:** si no se puede demostrar que la acción propia opera sobre la sesión propietaria correcta, confirma exactamente una vez y mantiene Save/Cancel/Close coherentes, no se implementa la reemisión. No copiar `createBill`, no abrir una sesión de reserva separada, no usar HTTP interno ni escribir documentos/ledgers por SQL o API de prueba.
+
+### 18.3 Reintentos e idempotencia
+
+- La acción aplicada y los handlers síncronos deben ser seguros para repetición. La historia tipada se crea dentro de la misma transacción que la reasignación; un rollback no debe dejar filas huérfanas y un reintento exitoso no debe duplicarlas.
+- No ejecutar HTTP, correo, impresión, escritura de archivos ni otros efectos externos dentro del APPLY o de sus handlers síncronos. Los efectos externos, si luego fueran necesarios, se disparan sólo después de confirmar el commit y con un mecanismo idempotente.
+- Dos operadores pueden abrir el formulario antes de que cualquiera guarde. El primer commit válido consume la ReceiptLine; el segundo debe obtener un conflicto/rechazo verificable y, tras cualquier reintento automático, volver a comprobar elegibilidad. Nunca debe crear una segunda Bill activa ni una segunda historia.
+- Una constraint funcional sigue siendo defensa adicional, no sustituto de probar el aislamiento real. La evidencia debe identificar transacción, resultado de cada operador, estado final de Bill1/Bill2, match y ledgers.
+
+### 18.4 RI-14 — Guardado serializable y dos operadores
 
 | Caso | Acción | Resultado exigido | Estado |
 |---|---|---|---|
-| RI-14a | Guardar Bill2 con el mecanismo serializable elegido | Una sola transacción confirma Bill2, reasignación e historia tipada; no queda un segundo APPLY ordinario | Pendiente |
-| RI-14b | Dos operadores abren createBill cuando la misma ReceiptLine está ligada a Bill1 cancelada; ambos intentan Guardar | Exactamente una Bill2 activa; la otra operación recibe rechazo/reintento explícito; una única reasignación y un único match; sin deuda/cantidad duplicada | Pendiente crítico |
-| RI-14c | Forzar conflicto/timeout de APPLY SERIALIZABLE | La operación puede reintentarse sin duplicar el match tipado ni realizar efectos externos irreversibles | Pendiente |
-| RI-14d | Primer operador cancela mientras el segundo guarda | Una sola Bill2 y una única historia si el segundo commit gana; si ninguno guarda, no hay cambios persistidos | Pendiente |
+| RI-14a | Guardar Bill2 con la acción de confirmación elegida | La misma transacción confirma Bill2, la reasignación y exactamente un match tipado bajo `SERIALIZABLE` | Pendiente |
+| RI-14b | Dos operadores abren `createBill` para la misma ReceiptLine ligada a Bill1 cancelada y ambos confirman | Exactamente una Bill2 activa; el otro operador recibe conflicto/rechazo claro; una sola reasignación e historia | Pendiente crítico |
+| RI-14c | Forzar conflicto/timeout y observar reintento de APPLY | Sin duplicación de Bill2, match, deuda, pagos ni efectos externos | Pendiente |
+| RI-14d | Un operador cancela mientras el otro confirma | Si el segundo commit gana, una Bill2 y una historia; si no hay commit, no cambia el estado persistido | Pendiente |
+| RI-14e | Intentar Guardar con botón, teclado y acciones estándar del formulario | Ninguna ruta puede aplicar la sesión por el aislamiento predeterminado; Cancelar sigue descartando los cambios | Pendiente |
 
-El nivel real de aislamiento de PostgreSQL y el resultado de conflicto deben quedar en la evidencia del test. No codificar SERIALIZABLE como una etiqueta documental: el runtime debe demostrar que el Guardar usa esa ruta.
+El nivel real de aislamiento de PostgreSQL y el resultado de conflicto deben quedar en la evidencia del test. No codificar `SERIALIZABLE` como una etiqueta documental: el runtime debe demostrar que **el Guardar que confirma Bill2** usa esa ruta.
