@@ -1382,7 +1382,7 @@ test("los gastos de caja reutilizan OutgoingPayment sin duplicar transferencias 
   assert.ok(outgoingPaymentCanceledSource.includes("(ready(s) OR done(s)) AND NOT canceled(s)"));
   assert.ok(outgoingPaymentLedgerSource.includes("signedAmount (OutgoingPayment p) += -amount(p);"));
   assert.ok(paymentLedgerSource.includes("IF companyAccount(p) = a AND active(p) MATERIALIZED"));
-  assert.ok(outgoingPaymentIncomingSource.includes("autoCreateIncomingPayment = DATA BOOLEAN (OutgoingPaymentType);"));
+  assert.match(outgoingPaymentIncomingSource, /autoCreateIncomingPayment 'Automatically create incoming payment' = DATA BOOLEAN \(OutgoingPaymentType\);/);
   assert.ok(outgoingPaymentIncomingSource.includes("AND autoCreateIncomingPayment(type(op)) DO newIncomingPayment(op);"));
   assert.ok(outgoingPaymentAnalyticSource.includes("@definePaymentTypeAnalytic(outgoing);"));
   assert.ok(outgoingPaymentAnalyticSource.includes("@definePaymentAnalytic(outgoing);"));
