@@ -353,6 +353,7 @@ def ensure_ci_sales_fixture(logics_dir: Path) -> None:
         "RubrovaCISalesFixture.lsf",
         "RubrovaCIRetailFixture.lsf",
         "RubrovaCIIntegrationFixture.lsf",
+        "RubrovaCIBillSerializableSaveFixture.lsf",
         "RubrovaCIReplenishmentFixture.lsf",
     )
     try:
@@ -384,7 +385,7 @@ def ensure_ci_sales_fixture(logics_dir: Path) -> None:
         "REQUIRE MyCompany, RubrovaPOSLocalization, "
         "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, "
         "RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIIntegrationFixture, "
-        "RubrovaCIReplenishmentFixture;"
+        "RubrovaCIBillSerializableSaveFixture, RubrovaCIReplenishmentFixture;"
     )
     if source.count(original_require) == 1:
         entrypoint.write_text(source.replace(original_require, fixture_require, 1), encoding="utf-8")
@@ -393,7 +394,7 @@ def ensure_ci_sales_fixture(logics_dir: Path) -> None:
             "No se encontró una única declaración REQUIRE compatible para agregar los fixtures CI."
         )
 
-    print("Fixtures efímeros de POS, caja e integraciones activados sólo para CI.")
+    print("Fixtures efímeros de POS, caja, integraciones y guardado serializable de facturas activados sólo para CI.")
     print(f"Proveedor HTTP de pruebas: 127.0.0.1:{mock_port}")
 
 

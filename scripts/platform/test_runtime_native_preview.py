@@ -129,6 +129,12 @@ class NativePreviewTests(unittest.TestCase):
             self.assertEqual(updated_entrypoint.count("RubrovaRetailReturns"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaRetailRefundLimits"), 1)
             self.assertIn("RubrovaCIIntegrationFixture", updated_entrypoint)
+            self.assertEqual(updated_entrypoint.count("RubrovaCIBillSerializableSaveFixture"), 1)
+            self.assertNotIn("RubrovaCIBillSerializableSaveFixture", native.read("extensions/lsfusion/RubrovaCustom.lsf"))
+            bill_save_fixture = (logics_dir / "RubrovaCIBillSerializableSaveFixture.lsf").read_text(encoding="utf-8")
+            self.assertIn("APPLY SERIALIZABLE;", bill_save_fixture)
+            self.assertIn("REMOVE PROPERTY(System.formApply());", bill_save_fixture)
+            self.assertIn("PROPERTIES(b) rubrovaCISerializableBillSave", bill_save_fixture)
             sales_fixture = (logics_dir / "RubrovaCISalesFixture.lsf").read_text(encoding="utf-8")
             retail_fixture = (logics_dir / "RubrovaCIRetailFixture.lsf").read_text(encoding="utf-8")
             integration_fixture = (logics_dir / "RubrovaCIIntegrationFixture.lsf").read_text(encoding="utf-8")
@@ -140,6 +146,20 @@ class NativePreviewTests(unittest.TestCase):
             self.assertIn("archived(item('rubrova-ci-product')) <- NULL;", retail_fixture)
             self.assertIn("rubrovaTestPosCatalogProductApi", sales_fixture)
             self.assertIn("http://127.0.0.1:18766/slow?delay=5", integration_fixture)
+
+    def test_ci_supplier_bill_save_probe_uses_native_form_and_preserves_cancel(self) -> None:
+        inspector = Path(__file__).with_name("inspect-mycompany-ui.py").read_text(encoding="utf-8")
+        fixture = (Path(__file__).with_name("fixtures") / "RubrovaCIBillSerializableSaveFixture.lsf").read_text(encoding="utf-8")
+        runner = SCRIPT.read_text(encoding="utf-8")
+
+        self.assertIn("RubrovaCIBillSerializableSaveFixture.lsf", runner)
+        self.assertIn("REMOVE PROPERTY(System.formApply());", fixture)
+        self.assertIn("APPLY SERIALIZABLE;", fixture)
+        self.assertIn('form_cancel = page.locator(\'[lsfusion-container*="formCancel"]\')', inspector)
+        self.assertIn("Alt+Enter", inspector)
+        self.assertIn("rubrovaCISerializableBillSave", inspector)
+        self.assertIn("rubrovaPrepareSupplierBillDeliveredCancellationApi", inspector)
+        self.assertIn("UI_SUPPLIER_BILL_ALT_ENTER_DID_NOT_APPLY=true", inspector)
 
     def test_ci_sales_fixture_rejects_invalid_mock_provider_port(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

@@ -1,0 +1,18 @@
+MODULE RubrovaCIBillSerializableSaveFixture;
+REQUIRE MyCompany;
+
+NAMESPACE Invoicing;
+
+// Fixture descartable: sólo se carga en el runtime temporal de CI.
+// Sustituye el Guardar estándar del formulario Bill por APPLY SERIALIZABLE.
+rubrovaCISerializableBillSave 'Confirmar factura (CI)' (Bill b) {
+    APPLY SERIALIZABLE;
+}
+
+EXTEND FORM bill
+PROPERTIES(b) rubrovaCISerializableBillSave
+;
+
+DESIGN bill {
+    REMOVE PROPERTY(System.formApply());
+}
