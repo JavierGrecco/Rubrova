@@ -3,7 +3,7 @@
 
 **Fuente única de verdad técnica.** Este manual centraliza el conocimiento para mantener y evolucionar Rubrova POS+ERP: qué incorporamos, qué reutilizamos, cómo se conectan los módulos, quién es dueño de cada dato, qué contratos protegen los procesos, qué se ha probado y qué falta demostrar.
 
-**Corte de estado:** 29 de noviembre de 2026  
+**Corte de estado:** 30 de noviembre de 2026  
 **Base de main antes de consolidar este manual:** [84121794b9570a4418970272349331bed4cc1711](https://github.com/JavierGrecco/Rubrova/commit/84121794b9570a4418970272349331bed4cc1711)  
 **Commit que consolidó los anexos:** [1c3bf7a8235f4128eea2b5f0b0c4b34f8822b67b](https://github.com/JavierGrecco/Rubrova/commit/1c3bf7a8235f4128eea2b5f0b0c4b34f8822b67b)  
 **Corrección posterior de enlaces internos:** [57118291eaedffe3aa85a90bcc167cd5fee4d69f](https://github.com/JavierGrecco/Rubrova/commit/57118291eaedffe3aa85a90bcc167cd5fee4d69f)  
@@ -577,10 +577,10 @@ Las claves de intercambio del export de reposición no son necesariamente PK: in
 - Adquirente/terminal con sandbox, bridge local, firma de webhook, consulta de estado y conciliación.
 - Backup portátil integral con adjuntos/documentos/configuración y recuperación en otra PC.
 
-### P3 — fiscalidad/canales
+### P3 — fiscalidad/canales (no bloquea el MVP)
 
-- Adapter ARCA argentino; numeración, puntos de venta, CAE/CAEA, contingencia, reintento y conciliación.
-- Marketplace/ecommerce/WhatsApp, evitar doble facturación cuando marketplace ya emitió.
+- Adaptador fiscal argentino (ARCA/AFIP), numeración, puntos de venta, CAE/CAEA, contingencia, reintento y conciliación, sólo cuando el producto aborde cumplimiento legal con asesoramiento adecuado.
+- Marketplace/ecommerce/WhatsApp; evitar doble registración o facturación cuando un tercero ya sea dueño de la operación legal.
 - Servicios B2B, mayorista/distribución y logística avanzada sin cambiar la autoridad del POS/ERP local.
 
 ---
@@ -594,15 +594,16 @@ La estrategia de producto es entrar por **Rubrova Retail para kioscos, almacenes
 ### Hito A — conocimiento, mapeo y contratos
 **Consolidado como procedimiento obligatorio.** El manual y los dossiers de `docs/platform-audit/` son la fuente de verdad técnica. Antes de cada cambio se verifica si MyCompany/lsFusion ya ofrece la capacidad; la decisión debe ser reutilizar, extender, adaptar, crear módulo propio o parchear upstream con motivo y evidencia.
 
-### Hito B — cerrar el núcleo transaccional seguro (prioridad activa)
-Completar y aceptar los recorridos reales de POS y compras que permiten operar sin contradicciones:
-- venta → líneas → pagos por medio → comprobante → caja → ledger de inventario;
-- devolución parcial/total → reintegro por los medios originales → disposición/reingreso físico → conciliación;
-- apertura, movimientos, arqueo y cierre de caja;
-- pedido de compra → recepción parcial/total → factura de proveedor → costo → cancelación y reemisión;
-- persistencia después de reinicio y recuperación de errores sin duplicar documentos ni efectos.
+### Hito B — dejar operativo el retail interno (prioridad activa)
+Completar y aceptar los recorridos reales que necesita un comercio para trabajar todos los días, sin convertir la emisión fiscal en una dependencia:
+- venta interna → líneas → cobros por medio → caja/turno → movimientos de inventario;
+- devolución parcial/total → reintegro vinculado al cobro original → decisión de reingreso físico → conciliación;
+- apertura de caja con fondo inicial, depósitos, retiros y gastos identificados;
+- arqueo físico de efectivo y otros medios, diferencia explicada y cierre de turno auditable;
+- compra interna → recepción parcial/total → costo de mercadería → saldo/pendiente al proveedor;
+- persistencia después de reinicio y recuperación de errores sin duplicar movimientos.
 
-La factura de proveedor debe aceptarse con número nativo, relación documental con el pedido, línea relacionada con OrderLine/ReceiptLine, costo medido antes y después de cancelar y comportamiento de reemisión demostrado. No basta un HTTP 200 ni la confirmación visual de Guardar.
+Los documentos de venta de MyCompany se usan como registros internos de gestión y no se anuncian como comprobantes fiscales. La reemisión de Supplier Bill, el reemplazo del Guardar de ese formulario y el historial Bill1/Bill2 quedan fuera del camino bloqueante del Retail MVP; sólo se retoman si un caso posterior de compras/costos demuestra que son necesarios.
 
 ### Hito C — inventario, abastecimiento y costos confiables
 Aceptar stock físico/disponible/reservado, conteos y ajustes, ubicaciones, recepciones y despachos, costo de mercadería y trazabilidad histórica. El ledger nativo mantiene la autoridad. La valuación debe ser reproducible desde sus documentos y capas; precios y costos actuales del catálogo no sustituyen la fotografía histórica de una operación.
@@ -616,14 +617,14 @@ La aceptación de este hito requiere prueba en hardware físico además del runn
 Primer producto comercial con alcance deliberadamente acotado: una composición **Retail básico** de los dominios compartidos, una sucursal, una caja y un depósito para el piloto inicial. El perfil configura la experiencia y las políticas; no crea catálogo, venta, caja, pago, stock, compra ni costo propios. Debe permitir:
 - importar y mantener productos, categorías, presentaciones, unidades, SKU y códigos de barras;
 - vender rápido por lector, teclado o búsqueda, con precios, descuentos y permisos;
-- registrar los medios de pago admitidos y conciliar caja/turnos;
-- emitir el comprobante que corresponda al régimen fiscal habilitado;
-- gestionar compras, proveedores, recepciones parciales, facturas y costos;
+- registrar cobros en efectivo, transferencias y otros medios manualmente verificados, y conciliar caja/turnos;
+- realizar arqueo físico, explicar diferencias y registrar gastos, depósitos y retiros;
+- gestionar compras internas, proveedores, recepciones parciales, costos y saldos pendientes;
 - controlar entradas, salidas, ajustes, conteos y existencias;
 - cancelar y devolver con vínculo a la operación original;
-- consultar ventas diarias, medios de pago, movimientos de stock, productos principales y alertas de reposición básicas.
+- consultar ventas diarias, medios de pago, caja, gastos, compras, movimientos de stock y alertas de reposición básicas.
 
-Las dimensiones de organización, sucursal, depósito, caja, usuario, dispositivo y canal se capturan desde el principio, aunque el primer despliegue utilice una sola sucursal. No se habilita uso productivo sin validar fiscalidad argentina, instalación y restauración, permisos y conciliación.
+Los registros de venta son internos y no requieren ARCA/AFIP, boleta, CAE, controlador fiscal ni libros legales para aceptar el MVP. La organización, sucursal, depósito, caja, usuario y dispositivo se capturan desde el principio, aunque el primer despliegue utilice una sola sucursal. No se habilita uso real sin validar instalación, restauración, permisos, arqueo y conciliación de ledgers.
 
 ### Hito F — piloto comercial y mejora operativa
 Instalar Rubrova en un comercio piloto bajo alcance y soporte controlados. Importar un catálogo representativo; capacitar a cajero y administrador; ejecutar apertura, ventas, cobros, compras, recepción, devoluciones y cierre durante jornadas reales. Medir tiempo de venta, diferencias de caja, diferencias de inventario, fallos de comprobantes, operaciones duplicadas, errores de catálogo y recuperación ante corte/reinicio.
@@ -4300,3 +4301,14 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - El snapshot vendorizado lsFusion 6.2 confirma reintentos en `DataSession.transactApply` cuando una `SQLHandledException` autoriza `repeatApply`: conflictos/deadlocks y ciertos tipos de timeout son repetibles; `CANCEL` no lo es; `SQLRetryException` tiene límite. El timeout transaccional puede pedir intervención del usuario o usar un límite en background. Bill2, la reasignación y el match deben ser transaccionales e idempotentes; no ejecutar efectos externos irreversibles dentro del APPLY. Ver §18 del pasaporte `PurchaseOrderBillReceipt`.
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
+
+### 2026-11-30 — REP-090 — Retail operativo como prioridad; Supplier Bill fuera del camino crítico
+
+- **Decisión de producto:** la primera salida comercial de Rubrova se enfoca en operar y administrar internamente un kiosco/almacén/minimercado. El objetivo es vender, cobrar, controlar caja, contar efectivo, registrar movimientos/gastos, recibir compras, controlar inventario y analizar resultados. No es requisito emitir boletas/facturas fiscales ni llevar libros legales/tributarios.
+- **Registros internos:** los documentos/ventas de MyCompany pueden usarse para dejar trazabilidad operativa, pero no se presentan como comprobantes autorizados por ARCA/AFIP. La numeración, ticket y reportes de esta etapa son internos.
+- **Prioridad técnica inmediata:** (1) restablecer el smoke nativo que prueba POS/cobros/devoluciones/inventario; (2) implementar y validar arqueo físico por sesión, distinto de SessionPayment y del saldo calculado de la cuenta; (3) ampliar movimientos de caja para guardar concepto/observación y actor; (4) registrar gastos y compras internas sin duplicar el costo de mercadería; (5) entregar informes operativos conciliados.
+- **Arquitectura reuse-first:** usar POS, Session, IncomingPayment/OutgoingPayment, Payment, Account, Invoice/InvoiceLine, InvLedger, CostLedger y módulos nativos de reportes. No crear un segundo ledger de caja, stock, venta o costo. Estudiar AnalyticAccount y sus enlaces para clasificar gastos antes de crear un modelo propio.
+- **Informes:** reutilizar SalesSummary, SalesLedgerReport, InventoryReport, InventoryValuation y CostLedgerReport. markupAmount/SalesLedger es margen bruto de mercadería, no utilidad neta. El resultado operativo interno requiere restar gastos operativos registrados y advertir cuando falten costos o datos.
+- **Supplier Bill #20:** queda aparcado y no bloquea Retail MVP. Se retira del arranque CI la fixture experimental de Guardar APPLY SERIALIZABLE porque su sintaxis REMOVE PROPERTY(System.formApply()) no pasó el parser del runtime 6.2. El run #681 falló al iniciar por ese error de fixture; compilación del fork, prevalidación y Windows sí pasaron. La reemisión/costo diferencial se retomará sólo si un caso operativo prioritario lo requiere.
+- **Límites de evidencia:** los tests actuales prueban varios recorridos POS, devoluciones y ledgers, pero la sonda de cierre existente concilia cashPaid/cashBalance del ledger; no demuestra conteo físico real del cajero. Tampoco existe aún aceptación completa del módulo de gastos. Esos dos puntos pasan a ser tareas explícitas, no se marcarán como existentes.
+- **Criterio de terminado del primer ciclo:** un día comercial de prueba completo con apertura, ventas, pagos, movimientos, gastos, devoluciones, conteo físico, cierre y lectura independiente de saldos; reinicio sin duplicación; informes reconciliados al ledger fuente.
