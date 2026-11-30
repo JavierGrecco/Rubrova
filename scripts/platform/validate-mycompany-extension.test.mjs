@@ -83,7 +83,6 @@ const outgoingPaymentIncomingSource = read("vendor/mycompany/src/main/lsfusion/i
 const outgoingPaymentLedgerSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentLedger.lsf");
 const outgoingPaymentAnalyticSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentAnalyticAccount.lsf");
 const analyticAccountSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/analyticaccounts/AnalyticAccount.lsf");
-const paymentLedgerSource = read("vendor/mycompany/src/main/lsfusion/invoicing/ledgers/Payment.lsf");
 const sessionPaymentSource = read("vendor/mycompany/src/main/lsfusion/retail/sessions/SessionPayment.lsf");
 const cashManagementPassportSource = read("docs/platform-audit/modules/PosDashboardCash.md");
 const itemAttributeSource = read("vendor/mycompany/src/main/lsfusion/masterdata/items/attributes/ItemAttribute.lsf");
