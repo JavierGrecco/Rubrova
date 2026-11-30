@@ -2364,7 +2364,10 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
   assert.ok(passportSourceForReissue.includes("acción explícita de confirmación"));
   assert.ok(passportSourceForReissue.includes("`APPLY SERIALIZABLE`"));
   assert.ok(passportSourceForReissue.includes("retirar u ocultar el `Guardar` estándar"));
-  assert.ok(passportSourceForReissue.includes("puede volver a ejecutarse automáticamente"));
+  assert.ok(passportSourceForReissue.includes("vuelve a invocarse recursivamente"));
+  assert.ok(passportSourceForReissue.includes("UPDATE_CONFLICT"));
+  assert.ok(passportSourceForReissue.includes("TRANSACTTIMEOUT"));
+  assert.ok(passportSourceForReissue.includes("TooMuchRetryAttempts"));
   assert.ok(passportSourceForReissue.includes("efectos externos irreversibles"));
   assert.ok(passportSourceForReissue.includes("SQLConflictException"));
   assert.ok(passportSourceForReissue.includes("SQLTimeoutException"));
