@@ -1,13 +1,13 @@
 # Brief ejecutivo de producto — Rubrova
 
-**Revisión:** 28 de noviembre de 2026  
+**Revisión:** 29 de noviembre de 2026  
 **Etapa:** cierre de validación transaccional y preparación del primer producto Retail; todavía no es una versión productiva.
 
 ## 1. Qué es Rubrova
 
 Rubrova es una plataforma de operación y gestión comercial orientada a negocios que necesitan unificar su punto de venta, inventario, compras, proveedores, clientes, caja y análisis de gestión.
 
-La ambición de producto no es sumar pantallas administrativas. Es ofrecer una única secuencia operativa verificable: una venta impacta en el cobro, la caja, el inventario y el comprobante correspondiente; una compra y su recepción actualizan el abastecimiento; y los reportes se construyen sobre los movimientos reales que originaron cada indicador.
+La ambición de producto no es sumar pantallas administrativas. Es ofrecer una única secuencia operativa verificable: una venta queda registrada como operación comercial interna y se refleja en los cobros, la caja y el inventario; una compra y su recepción actualizan el abastecimiento; y los reportes se construyen sobre los movimientos reales que originaron cada indicador. La emisión fiscal y la conexión con ARCA no son requisitos para aceptar el primer circuito interno de Retail.
 
 **Idea central:** simplificar la operación diaria y mejorar la calidad de las decisiones sin perder control sobre el dato.
 
@@ -16,7 +16,7 @@ La ambición de producto no es sumar pantallas administrativas. Es ofrecer una �
 En comercios y empresas de distribución, la información suele quedar separada entre caja, planillas, sistemas administrativos, marketplaces, mensajería, terminales de pago y transportistas. Esa separación dificulta:
 
 - conocer el disponible real después de reservas y compromisos;
-- conciliar ventas, pagos, efectivo, comprobantes e inventario;
+- conciliar ventas, cobros, movimientos de caja, registros comerciales internos e inventario;
 - medir margen real por artículo, marca, canal, área y sucursal;
 - distinguir una caída de demanda de un período sin stock;
 - reponer con anticipación sin duplicar compromisos ni generar compras a ciegas;
@@ -41,7 +41,7 @@ Estos son segmentos previstos por el diseño; todavía no representan instalacio
 
 ## 3.1 Prioridad de entrada al mercado
 
-La primera entrada comercial se enfoca en **kioscos, almacenes y minimercados** con una sucursal, una caja y un depósito. Son el primer contexto para validar que una venta cotidiana quede conciliada con el cobro, la caja, el comprobante y el inventario, y que el administrador pueda abastecerse y controlar resultados sin operar un ERP complejo.
+La primera entrada comercial se enfoca en **kioscos, almacenes y minimercados** con una sucursal, una caja y un depósito. Son el primer contexto para validar que una venta cotidiana quede conciliada con su registro comercial interno, los cobros, la caja y el inventario, y que el administrador pueda abastecerse y controlar gastos y resultados sin operar un ERP complejo.
 
 El orden de expansión previsto es:
 1. Retail básico para kiosco/almacén/minimercado.
@@ -112,7 +112,7 @@ El backup probado es **sólo PostgreSQL**; todavía no contiene adjuntos, imáge
 ## 8. Qué no está terminado
 
 - Devoluciones, reintegros y conciliación completa con la operación original.
-- Arqueo contado, diferencias, ingresos y retiros de caja.
+- Fondo inicial, depósitos y retiros diferenciados de gastos; arqueo físico, diferencias explicadas y cierre auditable.
 - Vuelto, pagos mixtos y aceptación de pagos con terminal real.
 - Homologación fiscal ARCA y flujos definitivos de facturación.
 - Exportación nativa conciliada contra una base MyCompany real.
@@ -125,12 +125,12 @@ Hasta cerrar estas brechas, Rubrova se considera un proyecto de ingeniería en e
 
 ## 9. Próximos hitos
 
-1. Cerrar la aceptación runtime de venta, pago, caja, devolución/reintegro e inventario, más el ciclo factura de proveedor → costo → cancelación → reemisión → reinicio.
+1. Completar la aceptación runtime de Retail interno: venta y registro comercial, cobros por medio, sesión/caja, fondo inicial, depósitos y retiros como transferencias, gastos operativos separados, arqueo físico y diferencias explicadas, devoluciones/reintegros vinculados al cobro original, inventario y persistencia tras reinicio. Este hito no depende de emitir comprobantes fiscales ni de reemitir facturas de proveedor.
 2. Cerrar inventario/abastecimiento y los costos con documentos y ledgers nativos.
 3. Probar instalación local, continuidad ante cortes de Internet, backup/restauración en otro equipo, actualización y rollback; validar fiscalidad y medios externos antes de producción.
 4. Definir y aceptar el MVP de una sucursal/caja/depósito para kiosco, almacén y minimercado.
 5. Ejecutar un piloto comercial controlado y mejorar usabilidad, catálogo, caja, compras y soporte a partir de incidencias reales.
-6. Construir informes iniciales y sugerencias de reposición sobre los hechos históricos capturados desde la primera venta.
+6. Construir informes iniciales y sugerencias de reposición sólo después de verificar la captura, integridad y conciliación de los hechos históricos: ventas, pagos, caja, gastos, compras, stock y costos.
 7. Extender el núcleo aceptado a rotisería y luego panadería; después ampliar sucursales y canales.
 
 ## 10. Mensaje de posicionamiento
