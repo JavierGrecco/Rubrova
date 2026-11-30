@@ -76,6 +76,16 @@ const sqlRetryExceptionSourceForReissue = read("vendor/platform/server/src/main/
 const invoiceSource = read("vendor/mycompany/src/main/lsfusion/invoicing/invoices/Invoice.lsf");
 const incomingPaymentSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/incoming/IncomingPayment.lsf");
 const outgoingPaymentSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPayment.lsf");
+const outgoingPaymentTypeSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentType.lsf");
+const outgoingPaymentDoneSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentDone.lsf");
+const outgoingPaymentCanceledSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentCanceled.lsf");
+const outgoingPaymentIncomingSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/incoming/IncomingPaymentOutgoing.lsf");
+const outgoingPaymentLedgerSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentLedger.lsf");
+const outgoingPaymentAnalyticSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentAnalyticAccount.lsf");
+const analyticAccountSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/analyticaccounts/AnalyticAccount.lsf");
+const paymentLedgerSource = read("vendor/mycompany/src/main/lsfusion/invoicing/ledgers/Payment.lsf");
+const sessionPaymentSource = read("vendor/mycompany/src/main/lsfusion/retail/sessions/SessionPayment.lsf");
+const cashManagementPassportSource = read("docs/platform-audit/modules/PosDashboardCash.md");
 const itemAttributeSource = read("vendor/mycompany/src/main/lsfusion/masterdata/items/attributes/ItemAttribute.lsf");
 const adjustmentListSource = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf");
 const markdownViewerSource = read("vendor/mycompany/src/main/lsfusion/utils/MarkdownViewer.lsf");
@@ -1359,6 +1369,34 @@ test("el navegador de atributos usa el caption español y Numerators se traduce 
   const serverEntries = parseProperties(spanishServerMessagesSource);
   assert.equal(serverEntries.get("numerator.numerators"), "Numeradores");
   assert.equal(serverEntries.get("numerator.numerator"), "Numerador");
+});
+
+test("los gastos de caja reutilizan OutgoingPayment sin duplicar transferencias ni ledger", () => {
+  assert.ok(outgoingPaymentTypeSource.includes("interpay 'Internal payment' = DATA BOOLEAN (OutgoingPaymentType);"));
+  assert.ok(outgoingPaymentTypeSource.includes("cash 'Cash account' = DATA BOOLEAN (OutgoingPaymentType);"));
+  assert.ok(outgoingPaymentTypeSource.includes("bank 'Bank account' = DATA BOOLEAN (OutgoingPaymentType);"));
+  assert.ok(outgoingPaymentSource.includes("companyAccount = DATA Account (OutgoingPayment);"));
+  assert.match(outgoingPaymentSource, /companyAccount\(OutgoingPayment p\) IS CashAccount AND NOT cash\(type\(p\)\)/);
+  assert.match(outgoingPaymentSource, /companyAccount\(OutgoingPayment p\) IS BankAccount AND NOT bank\(type\(p\)\)/);
+  assert.ok(outgoingPaymentDoneSource.includes("markAsDoneDraft = markAsDone"));
+  assert.ok(outgoingPaymentDoneSource.includes("markAsDoneReady = markAsDone"));
+  assert.ok(outgoingPaymentCanceledSource.includes("(ready(s) OR done(s)) AND NOT canceled(s)"));
+  assert.ok(outgoingPaymentLedgerSource.includes("signedAmount (OutgoingPayment p) += -amount(p);"));
+  assert.ok(paymentLedgerSource.includes("IF companyAccount(p) = a AND active(p) MATERIALIZED"));
+  assert.ok(outgoingPaymentIncomingSource.includes("autoCreateIncomingPayment = DATA BOOLEAN (OutgoingPaymentType);"));
+  assert.ok(outgoingPaymentIncomingSource.includes("AND autoCreateIncomingPayment(type(op)) DO newIncomingPayment(op);"));
+  assert.ok(outgoingPaymentAnalyticSource.includes("@definePaymentTypeAnalytic(outgoing);"));
+  assert.ok(outgoingPaymentAnalyticSource.includes("@definePaymentAnalytic(outgoing);"));
+  assert.ok(analyticAccountSource.includes("WHEN LOCAL CHANGED(type(###pay###Payment p)) AND countAnalyticAccount(type(p)) = 1 DO"));
+  assert.ok(analyticAccountSource.includes("The analytic account must correspond to the type of payment"));
+  assert.ok(sessionPaymentSource.includes("paymentMethod = DATA PaymentMethod (Bill, OutgoingPayment);"));
+  assert.ok(sessionPaymentSource.includes("IF session(b) = s"));
+  assert.doesNotMatch(outgoingPaymentSource, /session\s*=\s*DATA Session\s*\(\s*OutgoingPayment\s*\)/);
+  assert.ok(cashManagementPassportSource.includes("Un gasto operativo que no pertenece a una Bill no recibe ese vínculo."));
+  assert.ok(cashManagementPassportSource.includes("un pago en estado **Ready ya reduce el saldo**"));
+  assert.ok(cashManagementPassportSource.includes("una corrección posterior al pago necesita un movimiento compensatorio"));
+  assert.ok(cashManagementPassportSource.includes("snapshot inmutable"));
+  assert.ok(cashManagementPassportSource.includes("no debe generar por sí mismo un \`IncomingPayment\` ni \`OutgoingPayment\`"));
 });
 
 test("los movimientos de caja usan la clave española de fecha en lugar de un caption literal", () => {
