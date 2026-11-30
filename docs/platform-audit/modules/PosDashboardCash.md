@@ -112,14 +112,43 @@ El saldo esperado del sistema no es una medición del dinero que realmente está
 
 La fuente incluye `OutgoingPayment`, `OutgoingPaymentType` y `OutgoingPaymentAnalyticAccount`. Este último permite habilitar cuentas analíticas para tipos de pago y asignar una cuenta analítica al pago saliente; la cuenta puede pertenecer a una jerarquía `AnalyticAccount`.
 
-Esto constituye un **candidato reuse-first** para clasificar egresos como servicios, alquiler, flete, mantenimiento o insumos. Sin embargo, la lectura estática no demuestra un flujo POS de gastos porque:
+Esto constituye un **candidato reuse-first** para clasificar egresos como servicios, alquiler, flete, mantenimiento o insumos. La lectura de las fuentes fijadas precisa el contrato:
 
-1. `PosDashboardCash` no crea pagos salientes de gasto: crea transferencias preconfiguradas.
-2. La acción nativa `withdraw` asigna explícitamente los tipos internos de transferencia.
-3. La asociación `Session` que añade este módulo está declarada para los pagos de depósito/retiro; no se observó aquí un vínculo general entre cualquier `OutgoingPayment` y la sesión.
-4. Una cuenta analítica clasifica el pago, pero no demuestra por sí misma proveedor, comprobante interno, autorización, adjunto, centro de costo, ni un reporte de gasto conciliado.
+| Propiedad/capacidad nativa | Semántica verificada | Regla para Rubrova |
+|---|---|---|
+| `OutgoingPaymentType.interpay` | Identifica transferencias internas; condiciona que el socio sea una Company | Un gasto a proveedor/persona debe usar un tipo no interno |
+| `OutgoingPaymentType.cash / bank` | Habilita clases de cuenta; la constraint de `OutgoingPayment` valida la clase de `companyAccount` | Para gasto pagado desde el cajón: `cash=true`, `bank=false`, cuenta POS como `companyAccount` |
+| `OutgoingPayment.company / companyAccount` | Empresa y cuenta titular; la constraint exige que la cuenta pertenezca a la empresa | Usar empresa y caja de la sesión; no inventar una cuenta espejo |
+| `OutgoingPayment.partner / partnerAccount` | Socio y cuenta de la contraparte; el socio no es NONULL en la fuente | Proveedor/beneficiario cuando corresponda; no obligar a crear un proveedor ficticio para cada gasto menor |
+| `OutgoingPayment.amount / note / reference` | Importe, detalle y referencia del pago | El detalle del gasto y una referencia legible deben quedar en el documento nativo |
+| `OutgoingPaymentAnalyticAccount` | `AnalyticAccount` jerárquico; `in(type, account)` limita las categorías permitidas | Una sola categoría obligatoria para el tipo de gasto o selección validada entre categorías habilitadas |
+| `OutgoingPaymentIncoming` | Puede crear un `IncomingPayment` espejo si hay tipo contraparte y `autoCreateIncomingPayment` | El tipo de gasto no debe configurar contraparte espejo ni auto-creación |
+| `OutgoingPaymentLedger` + `Payment` | El egreso activo aporta `-amount` al saldo de cuenta | Un solo egreso nativo; no mantener un segundo ledger de gastos |
 
-**Decisión provisional:** investigar y probar el pago saliente y su clasificación analítica antes de crear una entidad de gasto nueva. Si puede extenderse el formulario/acción nativa y asociarse con la sesión mediante un hook seguro, preferir esa extensión. Sólo crear un módulo propio si la fuente y el runtime demuestran que faltan datos/estados esenciales. No reutilizar `withdraw` ni los tipos `depositpos/withdrawpos` para gastos.
+La macro de cuentas analíticas asigna automáticamente la única categoría habilitada cuando hay exactamente una; si hay varias, la categoría se puede seleccionar en el formulario. La constraint nativa impide seleccionar una categoría ajena al tipo. Esto permite clasificar por jerarquía sin crear otra entidad financiera.
+
+### Estados, efectos en el saldo y correcciones
+
+- `OutgoingPaymentCanceled.active` define activo como `ready OR done`, siempre que no esté cancelado. `Payment.balance` suma los pagos activos y `OutgoingPaymentLedger.signedAmount` es `-amount`. Por lo tanto, un pago en estado **Ready ya reduce el saldo**; no debe usarse como “gasto todavía no pagado” en el circuito de caja física.
+- `OutgoingPaymentDone` permite marcar como Done pagos Draft o Ready. El gasto pagado en efectivo debe entrar al saldo en el momento de su pago efectivo, no al cargar una obligación futura.
+- Cancelar un egreso Done lo excluye del saldo. Si el efectivo realmente salió, cancelar el documento por sí solo falsearía la caja; una corrección posterior al pago necesita un movimiento compensatorio de entrada o devolución de dinero, enlazado al egreso original y auditado.
+- La relación opcional con `IncomingPayment` se activa por configuración del tipo. El tipo de gasto debe quedar fuera del circuito de auto-espejo usado por depósitos/retiros internos.
+
+Esto constituye una **capacidad nativa reutilizable**, pero todavía no un flujo de gasto listo para Retail. La integración requiere una pantalla/acción que cree `OutgoingPayment` con tipo y caja validados, permita elegir categoría y registrar detalle, y marque Done sólo cuando el dinero salió.
+
+### Vínculo al turno: brecha confirmada
+
+`SessionPayment` no relaciona genéricamente todo `OutgoingPayment` con `Session`. Sus pagos salientes están tipados como pagos de una `Bill` (nota de crédito/reintegro); el turno se obtiene desde `SessionInvoice.session(Bill)`. Un gasto operativo que no pertenece a una Bill no recibe ese vínculo.
+
+La extensión propia deberá añadir una única referencia explícita, por ejemplo `rubrovaCashExpenseSession(OutgoingPayment)`, con reglas que:
+
+1. la sesión pertenezca al POS cuya `cashAccount` se usa como cuenta de empresa;
+2. la fecha de registro/pago esté dentro del intervalo permitido de la sesión;
+3. la sesión esté abierta al momento de confirmar el pago;
+4. el egreso quede asociado a una sola sesión;
+5. los cierres con egresos borrador/pendientes sigan una política definida y no los oculten del arqueo.
+
+**Decisión de integración:** no crear una clase de gasto paralela ni escribir otro saldo. Extender el formulario/flujo nativo de `OutgoingPayment`, conservar categoría y ledger MyCompany, y añadir solamente el vínculo al turno y las validaciones específicas de caja. Mantener `withdraw` y los tipos `depositpos/withdrawpos` exclusivamente como transferencias.
 
 ## 6. Arqueo físico: brecha demostrada
 
@@ -135,6 +164,10 @@ En las fuentes revisadas no se encontró un campo ni un flujo que registre:
 - aprobación/recuento y cierre condicionado por diferencia.
 
 No afirmar que el arqueo está implementado porque exista `cashBalance` o porque el smoke actual diga `UI_SESSION_CASH_RECONCILED=true`: ese marcador demuestra el escenario sintético que ejecutó el smoke, no un conteo físico informado por una persona.
+
+`Payment.balanceA(Account, DATETIME)` permite reconstruir un saldo a una fecha restando del saldo actual los movimientos posteriores. Es útil como punto de partida para el valor esperado al corte, pero no es un snapshot inmutable: cambios posteriores en estado/cancelación de pagos históricos pueden cambiar el resultado. El arqueo debe guardar el importe esperado observado, el importe contado, la cuenta, la hora de corte y el responsable al confirmar el conteo. Los reportes históricos deben leer ese snapshot, no recalcular silenciosamente el esperado con estados actuales.
+
+El conteo físico no debe generar por sí mismo un `IncomingPayment` ni `OutgoingPayment`. Una diferencia negativa/positiva se registra con causa y autorización; cualquier ajuste aprobado será una operación compensatoria separada y trazable. El fondo inicial también es una medición del dinero contado al abrir, no un ingreso externo ficticio. Si se agrega efectivo desde la cuenta central, se registra por separado mediante la transferencia nativa de depósito.
 
 ## 7. Formularios, permisos y comunicación
 
@@ -170,8 +203,8 @@ Los importes siguientes son **datos de prueba propuestos**, no resultados ya obs
 ## 9. Decisiones de diseño para el próximo incremento
 
 1. Mantener `PosDashboardCash` como propietario de las acciones nativas de transferencia de efectivo.
-2. Diseñar gastos como pagos salientes reales, separados de transferencias internas, y estudiar primero `OutgoingPaymentAnalyticAccount`; no duplicar pagos ni saldos.
-3. Definir un modelo explícito de conteo/arqueo ligado a `Session`, con detalle por medio y denominación, operador, fechas, diferencia, motivo, recuentos y aprobación.
+2. Extender `OutgoingPayment` como único documento y ledger del gasto; tipo no interno, cuenta de empresa POS, categoría analítica validada, vínculo propio a `Session`, pago Done sólo cuando el dinero sale y compensación auditada para correcciones posteriores.
+3. Definir un registro separado e inmutable de arqueo ligado a `Session`, con conteo por denominación, snapshot del saldo esperado, operador, corte, diferencia, motivo, recuentos y aprobación; no generar movimientos de caja automáticamente.
 4. Definir política de fondo inicial y de efectivo esperado: saldo inicial validado + cobros en efectivo + depósitos − retiros − gastos pagados en efectivo − reintegros en efectivo, sin sumar movimientos no efectivo.
 5. Definir si el cierre se bloquea ante diferencias o requiere una aprobación excepcional; registrar la decisión y sus permisos.
 6. Sólo entonces implementar hooks/extensiones, fixtures y UI; hacer aceptación runtime de operaciones, concurrencia, cancelación, reinicio e informes.
