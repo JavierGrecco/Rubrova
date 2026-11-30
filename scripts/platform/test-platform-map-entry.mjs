@@ -105,6 +105,11 @@ const mandatoryToolPaths = [
 test("el índice existe y contiene todos los documentos mantenidos por Rubrova fuera de vendor", () => {
   assert.ok(existsSync(path.join(root, indexPath)), "Falta el índice obligatorio de conocimiento.");
   const index = read(indexPath);
+  // Las extensiones propias llevan pasaporte separado de las 24 fichas upstream.
+  assert.ok(
+    index.includes("docs/platform-audit/modules/RubrovaRetailCashExpenses.md"),
+    "Falta la ruta completa del pasaporte propio de gastos de caja."
+  );
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
