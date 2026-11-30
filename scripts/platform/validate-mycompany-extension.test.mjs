@@ -2406,6 +2406,7 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
   assert.doesNotMatch(entrypointSource, /RubrovaCIBillSerializableSaveFixture/);
   assert.ok(nativePreviewSource.includes("RubrovaCIBillSerializableSaveFixture.lsf"));
   assert.ok(uiSmokeSource.includes("UI_SUPPLIER_BILL_ALT_ENTER_DID_NOT_APPLY=true"));
+  assert.ok(nativeSmokeSource.includes("RUBROVA_UI_BILL_SERIALIZABLE_PROBE=true"));
   assert.ok(passportSourceForReissue.includes("RI-14e"));
   assert.doesNotMatch(passportSourceForReissue, /interceptar APPLY BEFORE y ejecutar serializable/);
 });

@@ -1304,7 +1304,7 @@ def open_supplier_bill_order_and_create_delivered_bill(page: Any, context: Any, 
 
     # createBill usa NEWSESSION y SHOW DOCKED. Aplicar esa sesión desde el formulario
     # nativo antes de leer el documento desde otra petición HTTP; no editar número ni precio.
-    ci_bill_save_probe = os.environ.get("RUBROVA_CI_SALES_FIXTURE", "false").lower() == "true"
+    ci_bill_save_probe = os.environ.get("RUBROVA_UI_BILL_SERIALIZABLE_PROBE", "false").lower() == "true"
     serializable_save = page.locator('button[lsfusion-container="PROPERTY(rubrovaCISerializableBillSave(b))"]')
     if ci_bill_save_probe:
         if serializable_save.count() != 1 or not serializable_save.is_visible() or not serializable_save.is_enabled():
