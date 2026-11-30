@@ -2383,7 +2383,7 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
   assert.ok(sqlTimeoutExceptionSourceForReissue.includes("return type == Type.TRANSACTTIMEOUT || type == Type.TIMEOUT;"));
   assert.ok(sqlTimeoutExceptionSourceForReissue.includes("type == Type.CANCEL"));
   assert.ok(sqlRetryExceptionSourceForReissue.includes("getTooMuchRetryAttempts()"));
-  assert.match(billSource, /FORM bill[\\s\\S]*EDIT Bill OBJECT b\\s*;/);
+  assert.match(billSource, /FORM bill[\s\S]*EDIT Bill OBJECT b\s*;/);
   assert.ok(passportSourceForReissue.includes("System.formApply"));
   assert.ok(passportSourceForReissue.includes("System.formCancel"));
   assert.ok(passportSourceForReissue.includes("el atajo de teclado"));
