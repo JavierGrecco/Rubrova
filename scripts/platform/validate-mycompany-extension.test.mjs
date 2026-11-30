@@ -2361,7 +2361,7 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
   assert.ok(passportSourceForReissue.includes("el aislamiento predeterminado de la base"));
   assert.ok(passportSourceForReissue.includes("`APPLY BEFORE`"));
   assert.ok(passportSourceForReissue.includes("antes de iniciar la transacción"));
-  assert.ok(passportSourceForReissue.includes("`APPLY SERIALIZABLE`"));
+  assert.ok(passportSourceForReissue.includes("el Guardar estándar del formulario DOCKED no declara explícitamente SERIALIZABLE"));
   assert.ok(passportSourceForReissue.includes("No se desarrollará ahora un Guardar alternativo"));
   assert.ok(passportSourceForReissue.includes("ni una interceptación de APPLY BEFORE"));
   assert.ok(passportSourceForReissue.includes("vuelve a invocarse recursivamente"));
