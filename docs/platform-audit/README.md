@@ -162,7 +162,7 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 
 | Módulo exacto | Ficha | Alcance |
 |---|---|---|
-| `RubrovaRetailCashExpenses` | [Ficha RubrovaRetailCashExpenses](modules/RubrovaRetailCashExpenses.md) | Gastos operativos en efectivo, `OutgoingPayment`, categorías analíticas, vínculo a turno y aceptación RCE-01 |
+| `RubrovaRetailCashExpenses` | [Ficha RubrovaRetailCashExpenses](modules/RubrovaRetailCashExpenses.md) · `docs/platform-audit/modules/RubrovaRetailCashExpenses.md` | Gastos operativos en efectivo, `OutgoingPayment`, categorías analíticas, vínculo a turno y aceptación RCE-01 |
 
 Para cualquier otro módulo MyCompany, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria. Las extensiones propias deben tener pasaporte separado para no mezclarse con el inventario de upstream.
 

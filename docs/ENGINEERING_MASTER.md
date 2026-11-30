@@ -4303,6 +4303,7 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
 ### 2026-11-30 — REP-092 — Reconciliación del inventario documental tras agregar el pasaporte de gastos
+- El workflow #710, commit `4cb78bd`, volvió a fallar antes de compilar por una ruta omitida en el índice integral: el pasaporte figuraba con enlace relativo, pero el test exige también `docs/platform-audit/modules/RubrovaRetailCashExpenses.md`. Se incorpora la ruta completa; el runtime sigue sin ejecutarse en esa revisión.
 
 - El workflow [#709](https://github.com/JavierGrecco/Rubrova/actions/runs/46362512109), sobre commit `9df8b9b452e498b060ee309a7ba81da6c3cdf43f`, pasó la validación Windows pero falló en la prevalidación compartida antes de compilar.
 - Las tres aserciones fallidas pertenecían a `scripts/platform/test-platform-map-entry.mjs`: el índice y el test mantenían el inventario anterior a la nueva ficha propia. El árbol ahora contiene 100 Markdown y 108 archivos totales en `docs/`; los módulos upstream siguen siendo 24 fichas individuales, sin contar la extensión propia como ficha upstream.
