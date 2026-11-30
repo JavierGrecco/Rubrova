@@ -2369,7 +2369,7 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
   assert.ok(passportSourceForReissue.includes("antes de iniciar la transacción"));
   assert.ok(passportSourceForReissue.includes("acción explícita de confirmación"));
   assert.ok(passportSourceForReissue.includes("`APPLY SERIALIZABLE`"));
-  assert.ok(passportSourceForReissue.includes("retirar u ocultar el `Guardar` estándar"));
+  assert.ok(passportSourceForReissue.includes("La confirmación propia debe retirar `System.formApply`"));
   assert.ok(passportSourceForReissue.includes("vuelve a invocarse recursivamente"));
   assert.ok(passportSourceForReissue.includes("UPDATE_CONFLICT"));
   assert.ok(passportSourceForReissue.includes("TRANSACTTIMEOUT"));
@@ -2392,7 +2392,7 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
   assert.match(billSource, /FORM bill[\s\S]*EDIT Bill OBJECT b\s*;/);
   assert.ok(passportSourceForReissue.includes("System.formApply"));
   assert.ok(passportSourceForReissue.includes("System.formCancel"));
-  assert.ok(passportSourceForReissue.includes("el atajo de teclado"));
+  assert.ok(passportSourceForReissue.includes("Alt+Enter"));
   assert.ok(systemActionsSourceForBillSave.includes("CHANGEKEY 'alt ENTER'"));
   assert.ok(systemActionsSourceForBillSave.includes("CHANGEKEY 'shift ESCAPE'"));
   assert.ok(formApplyActionSourceForBillSave.includes("context.apply();"));
