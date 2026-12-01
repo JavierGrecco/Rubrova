@@ -831,6 +831,164 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
     )
 
 
+def activate_open_form_tab(page: Any, label: str) -> None:
+    """Activate the exact open lsFusion form tab before inspecting its contents."""
+    matches = page.get_by_text(label, exact=True)
+    diagnostics: list[dict[str, Any]] = []
+    candidates: list[int] = []
+
+    for index in range(matches.count()):
+        locator = matches.nth(index)
+        info = locator.evaluate(
+            """element => {
+                const chain = [];
+                for (let current = element, depth = 0;
+                     current && depth < 9;
+                     current = current.parentElement, depth++) {
+                    const style = getComputedStyle(current);
+                    const rect = current.getBoundingClientRect();
+                    const className = typeof current.className === "string"
+                        ? current.className : "";
+                    chain.push({
+                        tag: current.tagName.toLowerCase(),
+                        className,
+                        role: current.getAttribute("role") || "",
+                        ariaSelected: current.getAttribute("aria-selected"),
+                        ariaControls: current.getAttribute("aria-controls"),
+                        title: current.getAttribute("title") || "",
+                        visible: style.display !== "none" &&
+                            style.visibility !== "hidden" &&
+                            !!(rect.width && rect.height),
+                        text: (current.innerText || current.textContent || "").trim().slice(0, 160)
+                    });
+                }
+                const style = getComputedStyle(element);
+                const rect = element.getBoundingClientRect();
+                const visible = style.display !== "none" &&
+                    style.visibility !== "hidden" && !!(rect.width && rect.height);
+                const isNavigator = chain.some(item =>
+                    item.className.split(/\\s+/).includes("nav-item") &&
+                    item.className.split(/\\s+/).includes("nav-link")
+                );
+                const isTab = chain.some(item =>
+                    item.role === "tab" ||
+                    item.ariaSelected !== null ||
+                    /tab|tabbed|form-container/i.test(item.className)
+                );
+                return {
+                    tag: element.tagName.toLowerCase(),
+                    className: typeof element.className === "string" ? element.className : "",
+                    visible,
+                    outerHTML: element.outerHTML.slice(0, 900),
+                    chain,
+                    isNavigator,
+                    isTab
+                };
+            }"""
+        )
+        diagnostics.append(info)
+        if info.get("visible") and info.get("isTab") and not info.get("isNavigator"):
+            candidates.append(index)
+
+    print(
+        f"UI_CASH_EXPENSE_REPORT_FORM_TAB_CANDIDATES="
+        + json.dumps(diagnostics, ensure_ascii=False)
+    )
+    if len(candidates) != 1:
+        visible_count = sum(1 for item in diagnostics if item.get("visible"))
+        raise RuntimeError(
+            f"Se esperaba identificar una sola pestaña de formulario activa para {label!r}; "
+            f"coincidencias={matches.count()}, visibles={visible_count}, "
+            f"candidatas_de_form_tab={len(candidates)}. "
+            f"Diagnóstico: {json.dumps(diagnostics, ensure_ascii=False)}"
+        )
+
+    target = matches.nth(candidates[0])
+    before = diagnostics[candidates[0]]
+    print(
+        "UI_CASH_EXPENSE_REPORT_FORM_TAB_TARGET="
+        + json.dumps(before, ensure_ascii=False)
+    )
+    target.click(no_wait_after=True, timeout=10_000)
+    print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVATION_CLICKED=true")
+
+
+def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -> str:
+    """Wait for the report form to become active and finish its GWT loading cycle."""
+    deadline = time.monotonic() + timeout_seconds
+    stable_reads = 0
+    last_text = ""
+    last_state: dict[str, Any] = {}
+
+    while time.monotonic() < deadline:
+        try:
+            last_state = page.evaluate(
+                """() => {
+                    const visible = element => {
+                        const style = getComputedStyle(element);
+                        const rect = element.getBoundingClientRect();
+                        return style.display !== "none" &&
+                            style.visibility !== "hidden" &&
+                            !!(rect.width && rect.height);
+                    };
+                    const body = document.body;
+                    const text = body ? body.innerText : "";
+                    const labels = ["Evolución", "Categorías", "Detalle"];
+                    const tabs = labels.map(label => {
+                        const matches = [...document.querySelectorAll("*")].filter(element =>
+                            element.children.length === 0 &&
+                            (element.textContent || "").trim() === label
+                        );
+                        return {
+                            label,
+                            visibleCount: matches.filter(visible).length,
+                            totalCount: matches.length
+                        };
+                    });
+                    const loading = [...document.querySelectorAll("body *")]
+                        .filter(element => element.children.length === 0 &&
+                            /^(Cargando|Loading)$/i.test((element.textContent || "").trim()) &&
+                            visible(element))
+                        .map(element => ({
+                            text: (element.textContent || "").trim(),
+                            className: typeof element.className === "string" ? element.className : "",
+                            outerHTML: element.outerHTML.slice(0, 500)
+                        }));
+                    return { text, tabs, loading };
+                }"""
+            )
+        except PlaywrightError:
+            stable_reads = 0
+            page.wait_for_timeout(500)
+            continue
+
+        last_text = str(last_state.get("text", ""))
+        tabs_ready = all(item.get("visibleCount", 0) >= 1 for item in last_state.get("tabs", []))
+        ready = tabs_ready and not last_state.get("loading")
+        if ready:
+            stable_reads += 1
+            if stable_reads >= 2:
+                print("UI_CASH_EXPENSE_REPORT_RENDER_STATUS=ready")
+                print("UI_CASH_EXPENSE_REPORT_LOADING_INDICATOR_ABSENT=true")
+                print(
+                    "UI_CASH_EXPENSE_REPORT_INNER_TABS_VISIBLE="
+                    + json.dumps(last_state.get("tabs", []), ensure_ascii=False)
+                )
+                return last_text
+        else:
+            stable_reads = 0
+
+        page.wait_for_timeout(500)
+
+    print("UI_CASH_EXPENSE_REPORT_RENDER_STATUS=timeout")
+    print("UI_CASH_EXPENSE_REPORT_LAST_STATE=" + json.dumps(last_state, ensure_ascii=False))
+    visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_NOT_READY")
+    raise RuntimeError(
+        "El informe no terminó de cargar o no mostró las tres pestañas internas "
+        f"en {timeout_seconds}s. Último texto: {last_text.strip()[:2500]!r}"
+    )
+
+
 def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
     """Open the native expense report and reconcile the paid UI-created expense."""
     if not click_exact_link(page, "Comercio", submenu_label="Informes"):
@@ -843,10 +1001,9 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
         visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_OPEN_FAILED")
         raise RuntimeError("No se pudo abrir el informe Gastos operativos de caja.")
 
-    page.get_by_text("Gastos operativos de caja", exact=True).first.wait_for(
-        state="visible", timeout=15_000
-    )
     print("UI_CASH_EXPENSE_REPORT_FORM_OPENED=true")
+    activate_open_form_tab(page, "Gastos operativos de caja")
+    wait_until_cash_expense_report_ready(page, timeout_seconds=60)
 
     def click_report_tab(label: str) -> None:
         # lsFusion/GWT tabs render as visual text within custom widgets rather than
