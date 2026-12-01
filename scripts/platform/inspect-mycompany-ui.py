@@ -753,19 +753,35 @@ def _cash_expense_number(payload: dict[str, Any], field: str, label: str) -> flo
 
 
 def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
-    """Dismiss the neutral GWT MESSAGE emitted by the blocked close hook."""
+    """Dismiss only the visible GWT MESSAGE whose body matches the blocked-close notice."""
     deadline = time.monotonic() + 15
     observed = ""
     while time.monotonic() < deadline:
-        modal = page.locator(".modal.show")
-        if modal.count() == 1 and modal.is_visible():
-            observed = modal.locator(".modal-body").inner_text(timeout=5_000).strip()
-            if expected_text not in observed:
-                raise RuntimeError(
-                    "El mensaje nativo mostrado al bloquear el cierre no coincide: "
-                    + repr(observed)
-                )
+        # Other GWT dialogs can remain mounted during a transition. Do not assume
+        # there is only one .modal.show and never close the first modal by index.
+        modal_candidates = page.locator(".modal.show")
+        matching_modals: list[tuple[Any, str]] = []
+        for index in range(modal_candidates.count()):
+            candidate = modal_candidates.nth(index)
+            if not candidate.is_visible():
+                continue
+            candidate_body = candidate.locator(".modal-body")
+            if candidate_body.count() != 1 or not candidate_body.is_visible():
+                continue
+            candidate_text = candidate_body.inner_text(timeout=5_000).strip()
+            if expected_text in candidate_text:
+                matching_modals.append((candidate, candidate_text))
 
+        if len(matching_modals) > 1:
+            matching_texts = [message for _, message in matching_modals]
+            raise RuntimeError(
+                "Hay más de un modal GWT visible con el mensaje de bloqueo esperado; "
+                "no se descarta ninguno por ambigüedad: "
+                + json.dumps(matching_texts, ensure_ascii=False)
+            )
+
+        if len(matching_modals) == 1:
+            modal, observed = matching_modals[0]
             # MESSAGE is informational: unlike CONFIRM, it has no affirmative
             # btn-primary / "Sí" action. The native GWT dialog exposes one neutral
             # footer button labelled "Cerrar". Require that exact shape before
@@ -803,8 +819,8 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
         if expected_text in body:
             observed = expected_text
             raise RuntimeError(
-                "El mensaje del hook beforeClose apareció fuera del modal GWT esperado; "
-                "no se descarta sin verificar su control de cierre."
+                "El mensaje del hook beforeClose apareció fuera de un modal GWT "
+                "identificable por su contenido; no se descarta sin verificar su control de cierre."
             )
         page.wait_for_timeout(250)
 
