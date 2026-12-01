@@ -1158,8 +1158,23 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
     "El tab-bar GWT debe recibir un click físico en el rectángulo del texto visible.");
   assert.ok(uiSmokeSource.includes("=== label"),
     "El hit-test del tab debe comparar contra la etiqueta exacta que se intenta activar.");
-  assert.ok(uiSmokeSource.includes("const activeWithinTab = item =>"),
-    "El estado active se comprueba en el item real de FlexTabBar y sus ancestros, no sólo en el nodo de texto.");
+  assert.ok(uiSmokeSource.includes("const contentPanes = tabPanel"),
+    "La selección de una pestaña interna debe correlacionarse con el panel hermano del mismo FlexTabbedPanel.");
+  assert.ok(uiSmokeSource.includes("def selected_state() -> dict[str, Any]:"));
+  assert.ok(uiSmokeSource.includes("activeLabelCount === 1 && paneVisible"),
+    "La aceptación exige que la pestaña exacta esté activa y que su panel hermano sea visible.");
+  assert.ok(uiSmokeSource.includes('target_tab = tab_items.nth(int(target["index"]))'),
+    "La espera debe observar el candidato visible identificado, no sumar pestañas homónimas de formularios ocultos.");
+  assert.doesNotMatch(uiSmokeSource, /def selected_count\(\)/,
+    "No se permite volver a contar globalmente pestañas homónimas de formularios ocultos.");
+  assert.ok(flexTabBarSource.includes("case Event.ONMOUSEDOWN:"),
+    "FlexTabBar selecciona por mouse down, no mediante el click DOM posterior.");
+  assert.ok(flexTabBarSource.includes("case Event.ONKEYDOWN:"));
+  assert.ok(flexTabBarSource.includes("GKeyStroke.isSpaceKeyEvent(event)"),
+    "El fallback de teclado debe corresponder al handler Space de FlexTabBar.");
+  assert.ok(flexTabbedPanelSource.includes("visibleWidget.setVisible(false)"));
+  assert.ok(flexTabbedPanelSource.includes("visibleWidget.setVisible(true)"),
+    "El test debe observar el panel que FlexTabbedPanel muestra/oculta, no sólo el foco del label.");
   assert.ok(uiSmokeSource.includes('page.keyboard.press("Space")'),
     "El test debe usar el fallback de teclado soportado por FlexTabBar cuando el clic no selecciona.");
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_TAB_SELECTED_{label.upper()}=true"),

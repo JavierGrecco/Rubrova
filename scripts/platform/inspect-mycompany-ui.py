@@ -1108,6 +1108,13 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
                     const text = (item.innerText || item.textContent || "").trim();
                     const pane = item.closest(".tab-pane");
                     const tabBar = item.closest(".tab-bar");
+                    const tabPanel = tabBar && tabBar.parentElement &&
+                        tabBar.parentElement.classList.contains("tab-panel") ? tabBar.parentElement : null;
+                    const barItems = tabBar ? [...tabBar.querySelectorAll(".nav-item.nav-link")] : [];
+                    const tabIndex = barItems.indexOf(item);
+                    const contentPanes = tabPanel
+                        ? [...tabPanel.children].filter(child => child.classList.contains("tab-pane"))
+                        : [];
                     const textWalker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
                     let textRect = null;
                     while (textWalker.nextNode()) {
@@ -1141,6 +1148,10 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
                         ancestorChain,
                         paneClass: pane && typeof pane.className === "string" ? pane.className : "",
                         tabBarClass: tabBar && typeof tabBar.className === "string" ? tabBar.className : "",
+                        tabPanelClass: tabPanel && typeof tabPanel.className === "string" ? tabPanel.className : "",
+                        tabIndex,
+                        tabItemCount: barItems.length,
+                        contentPaneCount: contentPanes.length,
                         textRect,
                         outerHTML: item.outerHTML.slice(0, 800)
                     };
@@ -1160,8 +1171,57 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
             )
 
         target = candidates[0]
-        if target.get("active"):
-            print(f"UI_CASH_EXPENSE_REPORT_TAB_ALREADY_ACTIVE_{label.upper()}=true")
+        target_tab = tab_items.nth(int(target["index"]))
+
+        def selected_state() -> dict[str, Any]:
+            return target_tab.evaluate(
+                """(item, expectedLabel) => {
+                    const text = (item.innerText || item.textContent || "").trim();
+                    const tabBar = item.closest(".tab-bar");
+                    const tabPanel = tabBar && tabBar.parentElement &&
+                        tabBar.parentElement.classList.contains("tab-panel") ? tabBar.parentElement : null;
+                    const barItems = tabBar ? [...tabBar.querySelectorAll(".nav-item.nav-link")] : [];
+                    const tabIndex = barItems.indexOf(item);
+                    const contentPanes = tabPanel
+                        ? [...tabPanel.children].filter(child => child.classList.contains("tab-pane"))
+                        : [];
+                    const selectedPane = tabIndex >= 0 ? contentPanes[tabIndex] : null;
+                    const paneVisible = !!selectedPane && (() => {
+                        for (let current = selectedPane; current && current !== tabPanel; current = current.parentElement) {
+                            const style = getComputedStyle(current);
+                            const rect = current.getBoundingClientRect();
+                            if (style.display === "none" || style.visibility === "hidden" ||
+                                rect.width <= 0 || rect.height <= 0) return false;
+                        }
+                        return true;
+                    })();
+                    const itemActive = item.classList.contains("active");
+                    const activeLabelCount = barItems.filter(tab =>
+                        tab.classList.contains("active")
+                    ).length;
+                    return {
+                        selected: text === expectedLabel && itemActive &&
+                            activeLabelCount === 1 && paneVisible,
+                        text,
+                        itemActive,
+                        activeLabelCount,
+                        paneVisible,
+                        tabIndex,
+                        tabItemCount: barItems.length,
+                        contentPaneCount: contentPanes.length,
+                        tabBarClass: tabBar && typeof tabBar.className === "string" ? tabBar.className : "",
+                        tabPanelClass: tabPanel && typeof tabPanel.className === "string" ? tabPanel.className : ""
+                    };
+                }""",
+                label,
+            )
+
+        initial_state = selected_state()
+        if initial_state.get("selected"):
+            print(
+                f"UI_CASH_EXPENSE_REPORT_TAB_ALREADY_SELECTED_{label.upper()}="
+                + json.dumps(initial_state, ensure_ascii=False)
+            )
             return
 
         rect = target["textRect"]
@@ -1186,63 +1246,21 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
         page.mouse.click(x, y)
         print(f"UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true")
 
-        def selected_count() -> int:
-            return tab_items.evaluate_all(
-                """(elements, expectedLabel) => {
-                    const isSelected = item => {
-                        const tabBar = item.closest(".tab-bar");
-                        for (let current = item; current && current !== tabBar; current = current.parentElement) {
-                            const text = (current.innerText || current.textContent || "").trim();
-                            if (text === expectedLabel &&
-                                current.classList.contains("nav-item") &&
-                                current.classList.contains("nav-link") &&
-                                current.classList.contains("active")) return true;
-                        }
-                        return false;
-                    };
-                    return elements.filter(item =>
-                        (item.innerText || item.textContent || "").trim() === expectedLabel &&
-                        !!item.closest(".tab-pane") && isSelected(item)
-                    ).length;
-                }""",
-                label,
-            )
-
         click_deadline = time.monotonic() + 2
-        active_count = 0
-        while time.monotonic() < click_deadline:
-            active_count = selected_count()
-            if active_count == 1:
-                break
+        state = selected_state()
+        while time.monotonic() < click_deadline and not state.get("selected"):
             page.wait_for_timeout(100)
+            state = selected_state()
 
-        if active_count != 1:
-            focus_state = page.evaluate(
-                """({expectedLabel}) => {
-                    const panes = [...document.querySelectorAll(".forms-container > .tab-pane")];
-                    const pane = panes.find(element => {
-                        const style = getComputedStyle(element);
-                        const rect = element.getBoundingClientRect();
-                        return style.display !== "none" && style.visibility !== "hidden" &&
-                            rect.width > 0 && rect.height > 0;
-                    });
-                    if (!pane) return {focused: false, reason: "active report pane not found"};
-                    const candidates = [...pane.querySelectorAll(".tab-bar .nav-item.nav-link")]
-                        .filter(element =>
-                            (element.innerText || element.textContent || "").trim() === expectedLabel
-                        );
-                    const target = candidates.find(element => element.tabIndex >= 0) || candidates[0];
-                    if (!target) return {focused: false, reason: "exact tab item not found"};
-                    target.focus({preventScroll: true});
-                    return {
-                        focused: document.activeElement === target,
-                        tag: target.tagName.toLowerCase(),
-                        className: typeof target.className === "string" ? target.className : "",
-                        tabIndex: target.tabIndex,
-                        active: target.classList.contains("active")
-                    };
-                }""",
-                {"expectedLabel": label},
+        if not state.get("selected"):
+            target_tab.focus()
+            focus_state = target_tab.evaluate(
+                """item => ({
+                    focused: document.activeElement === item,
+                    tag: item.tagName.toLowerCase(),
+                    className: typeof item.className === "string" ? item.className : "",
+                    tabIndex: item.tabIndex
+                })"""
             )
             print(
                 f"UI_CASH_EXPENSE_REPORT_TAB_KEYBOARD_FOCUS_{label.upper()}="
@@ -1253,38 +1271,22 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
                 print(f"UI_CASH_EXPENSE_REPORT_TAB_KEYBOARD_SPACE_SENT_{label.upper()}=true")
                 keyboard_deadline = time.monotonic() + 5
                 while time.monotonic() < keyboard_deadline:
-                    active_count = selected_count()
-                    if active_count == 1:
+                    state = selected_state()
+                    if state.get("selected"):
                         break
                     page.wait_for_timeout(100)
 
-        if active_count != 1:
-            final_state = tab_items.evaluate_all(
-                """(elements, expectedLabel) => elements
-                    .filter(item => (item.innerText || item.textContent || "").trim() === expectedLabel)
-                    .map(item => {
-                        const tabBar = item.closest(".tab-bar");
-                        const chain = [];
-                        for (let current = item; current && current !== tabBar; current = current.parentElement) {
-                            chain.push({
-                                tag: current.tagName.toLowerCase(),
-                                className: typeof current.className === "string" ? current.className : "",
-                                text: (current.innerText || current.textContent || "").trim().slice(0, 100),
-                                tabIndex: current.tabIndex
-                            });
-                        }
-                        return {chain, tabBarClass: tabBar && tabBar.className};
-                    })""",
-                label,
-            )
+        if not state.get("selected"):
+            final_state = selected_state()
             print(
                 f"UI_CASH_EXPENSE_REPORT_TAB_FINAL_STATE_{label.upper()}="
                 + json.dumps(final_state, ensure_ascii=False)
             )
             visible_snapshot(page, f"UI_CASH_EXPENSE_REPORT_TAB_NOT_SELECTED_{label.upper()}")
             raise RuntimeError(
-                f"La pestaña interna {label!r} no quedó seleccionada después del clic "
-                "ni del fallback de teclado Espacio."
+                f"La pestaña interna {label!r} no quedó seleccionada ni mostró su panel "
+                "asociado dentro del mismo FlexTabbedPanel. "
+                f"Diagnóstico: {json.dumps(final_state, ensure_ascii=False)}"
             )
 
         print(f"UI_CASH_EXPENSE_REPORT_TAB_SELECTED_{label.upper()}=true")

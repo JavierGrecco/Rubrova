@@ -162,7 +162,7 @@ La extensión no define roles propios. Está pendiente verificar permisos negati
 | Permisos por sucursal/empresa | Hereda seguridad MyCompany | Pruebas negativas |
 | Gasto de proveedor no pagado | Fuera del módulo | Evaluar Bill/Debt, no usar gasto de caja |
 | Arqueo físico | No existe aquí | Módulo separado ligado a Session |
-| Reporte de gastos | Informe inicial de sólo lectura integrado en `RubrovaRetailCashExpenses` | Falta aceptación visual en runtime; después ampliar conciliación y cobertura de datos |
+| Reporte de gastos | Informe inicial de sólo lectura integrado en `RubrovaRetailCashExpenses` | La aceptación visual RCE-REPORT-01 sigue pendiente: el workflow #730 se detuvo por un falso negativo del inspector al contar pestañas homónimas de formularios ocultos; ampliar conciliación después de superar el smoke. |
 
 No confundir gasto pagado con recepción/compra de mercadería: el costo del stock se reconoce mediante recepción y valoración; duplicarlo como gasto de caja distorsionaría el resultado.
 
@@ -222,3 +222,12 @@ Próximos pasos: completar RCE-01; diseñar compensación auditada; probar permi
 - [Mapa de facturación, pagos y cuentas](../MYCOMPANY_6_2_INVOICING_LEDGER_MAP.md).
 - [Seguridad](../../SECURITY_POSTURE.md) y [resiliencia](../../INTEGRATION_RESILIENCE_AND_ERROR_HANDLING.md).
 - [Plantilla de integración](../MODULE_INTEGRATION_PASSPORT_TEMPLATE.md).
+
+
+**Seguimiento RCE-REPORT-01 — workflow #730 (1 de diciembre de 2026):**
+
+- Commit probado: `d88dbbfe3c8c5c85a378b03c7a32b470a2f77126`. Prevalidación compartida, validación sintáctica PowerShell y compilación completa lsFusion/GWT/MyCompany 6.2 pasaron. El job de smoke nativo macOS ARM64 falló al verificar la pestaña «Categorías».
+- La UI abrió el informe, encontró una única pestaña visible con rectángulo de texto y emitió el clic físico. El inspector posterior contaba todos los nodos con el mismo texto dentro de `.forms-container`, incluidos formularios ocultos que seguían abiertos; el log mostró tres coincidencias homónimas y el control falló por exigir un total global de uno.
+- El snapshot GWT fijado confirma que `FlexTabBar` procesa `ONMOUSEDOWN` y `Space`, y que `FlexTabbedPanel` muestra/oculta los paneles asociados. La verificación debe quedar acotada al label visible elegido y al `.tab-pane` hermano con el mismo índice dentro de su `.tab-panel`. No usar un conteo global de textos repetidos ni tratar el foco como prueba suficiente.
+- **Alcance observado:** el smoke ya había creado y pagado el gasto sintético `RCE/000001` por ARS 300; la lectura mostró `paidCount=1` y saldo ARS 200. La comprobación visual del resumen por categoría y del detalle no llegó a ejecutarse; por eso no se acepta todavía RCE-REPORT-01. Tampoco se atribuye el fallo al reporte LSF ni a los datos, porque el error se produjo en la aserción del inspector.
+- **Corrección de harness incorporada:** la espera observa el candidato visible y comprueba la selección y la visibilidad del panel asociado dentro del mismo `FlexTabbedPanel`. La aceptación depende de una nueva ejecución nativa completa, no de que la corrección estática compile.
