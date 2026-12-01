@@ -208,6 +208,7 @@ test("el índice mantiene las rutas de lectura, relaciones cruzadas y anexos his
     "720 módulos",
     "8 módulos Rubrova",
     "86 entradas manuales",
+    "24 fichas individuales upstream",
     "Ficha InvLedger",
     "Ficha ResLedger",
     "Ficha CostLedger",

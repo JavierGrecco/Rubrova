@@ -102,7 +102,13 @@ Nunca saltar desde el requisito directamente a una implementación propia. No al
 
 Los conteos por dominio se solapan. Un mismo módulo puede extender otros dominios o vivir en carpetas transversales; no sumar cantidades por dossier para obtener un total. Los registros automáticos detectan archivos, dependencias y declaraciones; no sustituyen la lectura semántica, ni certifican pantallas, permisos, carga, ejecución o conciliación.
 
-### 3.4 Niveles de evidencia
+### 3.4 Cobertura del directorio de integración
+
+- El [directorio de integración por módulo](MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) contiene **86 entradas manuales** (rutas rápidas con fuente exacta, primera lectura y relaciones). No son 86 fichas completas ni equivalen al total de módulos del snapshot.
+- Hay **24 fichas individuales upstream** con análisis específico de módulos MyCompany. Las fichas propias de Rubrova y los pasaportes de proceso se contabilizan por separado.
+- El CLI de integración resuelve los **857 módulos del snapshot** y permite consultar módulos sin ruta manual. La cobertura de navegación no demuestra comprensión funcional ni aceptación de runtime.
+
+### 3.5 Niveles de evidencia
 
 | Nivel | Significado |
 |---|---|
