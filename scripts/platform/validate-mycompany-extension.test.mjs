@@ -1131,6 +1131,10 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.ok(uiSmokeSource.includes('link.evaluate("(element) => element.click()")'),
     "Si un overlay de formulario intercepta el punto visible, sólo se permite accionar el anchor exacto ya identificado.");
   assert.ok(uiSmokeSource.includes("UI_NAV_LINK_{label.upper().replace(' ', '_')}_CLICK_METHOD={method}"));
+  assert.ok(uiSmokeSource.includes("document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)"),
+    "Las pestañas GWT deben ubicarse por su texto realmente renderizado, no por duplicados ocultos que devuelve get_by_text().");
+  assert.ok(uiSmokeSource.includes("page.mouse.click(float(target[\"x\"]), float(target[\"y\"]))"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true"));
   assert.ok(uiSmokeSource.includes('click_exact_link(page, "Comercio", submenu_label="Punto de venta")'));
   assert.match(uiSmokeSource, /UI_PAYMENT_FORM_RENDERED=true/);
   assert.match(uiSmokeSource, /wait_for_payment_dialog\(page, timeout_seconds=20\)/);
