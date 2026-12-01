@@ -1042,6 +1042,23 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
                     "no se elige por índice: "
                     + json.dumps(confirmed_state, ensure_ascii=False)
                 )
+            confirmed_details = confirmed_state["diagnostics"][modal_index]
+            confirmed_buttons = [
+                button for button in confirmed_details["buttons"]
+                if button["visible"]
+            ]
+            if (
+                len(confirmed_buttons) != 1
+                or confirmed_buttons[0]["text"] != "Cerrar"
+                or confirmed_buttons[0]["disabled"]
+                or confirmed_buttons[0]["ariaDisabled"].casefold() == "true"
+                or int(confirmed_buttons[0]["buttonIndex"]) != int(button_details["buttonIndex"])
+            ):
+                raise RuntimeError(
+                    "El botón neutral dejó de ser único o cambió antes del clic: "
+                    + json.dumps(confirmed_state, ensure_ascii=False)
+                )
+            button_details = confirmed_buttons[0]
 
             modal_candidates = page.locator(".modal.show")
             if modal_index >= modal_candidates.count():
