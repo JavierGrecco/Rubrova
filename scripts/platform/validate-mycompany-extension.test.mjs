@@ -1172,7 +1172,7 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.ok(flexTabBarSource.includes("case Event.ONKEYDOWN:"));
   assert.ok(flexTabBarSource.includes("GKeyStroke.isSpaceKeyEvent(event)"),
     "El fallback de teclado debe corresponder al handler Space de FlexTabBar.");
-  assert.ok(flexTabbedPanelSource.includes("visibleWidget.setVisible(false)"));
+  assert.ok(flexTabbedPanelSource.includes("oldWidget.setVisible(false)"));
   assert.ok(flexTabbedPanelSource.includes("visibleWidget.setVisible(true)"),
     "El test debe observar el panel que FlexTabbedPanel muestra/oculta, no sólo el foco del label.");
   assert.ok(uiSmokeSource.includes('page.keyboard.press("Space")'),
