@@ -5,7 +5,7 @@
 **Dependencias:** `MyCompany`, `Numerator`  
 **Composición:** `RubrovaCustom` incorpora `RubrovaPOSLocalization`, que requiere esta extensión.  
 **Autoridad de movimientos:** MyCompany `OutgoingPayment` + `Payment`; no crea una entidad ni un ledger paralelo.  
-**Evidencia de runtime:** aceptación funcional RCE-01 agregada en commit `a10d30f`; workflow #708 todavía en ejecución al redactar esta ficha. No elevar a aceptado hasta que el smoke nativo termine en verde.
+**Evidencia de runtime:** workflow [#716](https://github.com/JavierGrecco/Rubrova/actions/runs/46558274495) probó el alta, el bloqueo por borrador y el pago del gasto en macOS ARM64; detectó una restricción que impedía cerrar un turno después de pagar. La corrección de esa regla queda pendiente de nueva ejecución nativa; RCE-01 todavía no está aceptado.
 
 ## 0. Resumen de integración — lectura de 2 minutos
 
@@ -122,7 +122,7 @@ Referencias de contrato: [Interactive view v6 — lifecycle actions](https://doc
 | Canceled | Un gasto Done no admite cancelación simple |
 
 - La constraint rechaza `ready(OutgoingPayment)` para el tipo de gasto.
-- Done requiere importe positivo, nota, categoría y sesión todavía abierta.
+- La transición a Done requiere importe positivo, nota, categoría y turno abierto. Una vez confirmado el pago, el documento mantiene su validez histórica aunque el turno se cierre. La regla de turno abierto se aplica sólo al cambio NULL → valor mediante `SET(Invoicing.done(op))`; no se reevalúa como precondición permanente.
 - El tipo tiene efectivo habilitado y banco, interpay y auto-creación de ingreso espejo deshabilitados.
 - Un gasto Done no se puede borrar ni cancelar. Cancelarlo después de que el dinero salió falsearía la caja.
 - `Payment.balance` suma movimientos activos; `OutgoingPaymentLedger.signedAmount` aporta `-amount`.
@@ -174,14 +174,17 @@ No confundir gasto pagado con recepción/compra de mercadería: el costo del sto
 
 Datos, moneda y unidades: importes sintéticos expresados en ARS; tolerancia de conciliación 0,001. La fixture prepara/lee datos; la edición y pago del gasto se hacen desde la UI nativa. La prueba no demuestra arqueo físico, permisos por rol ni corrección compensatoria.
 
-**Estado observado en #714:** compilación, empaquetado y arranque del runtime nativo macOS ARM64 correctos. La UI creó y persistió el Draft `RCE/000001` por ARS 300, con nota, categoría `RCE-OTR`, cuenta de efectivo correcta, un gasto, cero pagos espejo y saldo ARS 500. Se confirmó también que `formOk()` cerró el diálogo de alta y que el documento apareció en la grilla.
+**Evidencia de runtime — workflow #716:** la prevalidación compartida, la validación Windows, la compilación completa lsFusion/MyCompany 6.2, el empaquetado y el arranque nativo macOS ARM64 finalizaron correctamente. La prueba UI confirmó:
 
-Al intentar cerrar el turno, MyCompany aceptó la confirmación nativa «Cerrar turno» y ejecutó el hook `beforeClose`: el modal mostró «Hay gastos de caja en borrador. Pagalos o eliminá los borradores antes de cerrar el turno», mientras la pantalla conservó el estado «Abierto». El run falló después porque el helper del test trató ese modal informativo `MESSAGE` como si fuera una confirmación `CONFIRM` y buscó un botón `btn-primary`. La captura real muestra que el modal informativo ofrece un único botón neutral «Cerrar». Por eso el fallo #714 es del harness de UI, no evidencia de que el hook de cierre esté mal; sin embargo, la fixture de lectura del estado posterior al intento no se ejecutó y RCE-01d aún debe validarse en el siguiente run.
+- RCE-01b/c: alta del borrador `RCE/000001` por ARS 300 mediante el formulario nativo y `formOk()`. Se conservaron nota, categoría `RCE-OTR`, cuenta y relación con el turno; el borrador no modificó el saldo inicial de ARS 500.
+- RCE-01d: el hook `beforeClose` bloqueó el cierre con el borrador pendiente. El helper descartó el modal `MESSAGE` mediante su único botón «Cerrar» y la API independiente confirmó que la sesión seguía OPEN, el borrador seguía presente y el saldo permanecía en ARS 500.
+- RCE-01e: la acción de UI marcó el gasto como Done. La lectura independiente confirmó `paidCount=1`, `paidAmount=300`, `incomingMirrorCount=0` y saldo ARS 200. Los marcadores `UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true`, `UI_CASH_EXPENSE_NO_INCOMING_MIRROR=true` y `UI_CASH_EXPENSE_RECONCILED=true` se emitieron.
 
-**Corrección incorporada:** el helper ahora exige exactamente un botón visible, habilitado y rotulado «Cerrar», lo pulsa y exige que el modal desaparezca. Sólo después consulta la fixture independiente para demostrar que la sesión continúa OPEN, conserva el Draft y no altera el saldo. Se agregaron guardas estáticas que impiden volver a confundir `MESSAGE` con `CONFIRM`.
+**Fallo funcional real de #716:** al cerrar después el turno normalmente, MyCompany asignó `closingDateTime`, pero la constraint permanente de Rubrova seguía exigiendo `opened(session(op))` para todo gasto Done. Como el cierre cambia `opened(session)` a falso, la propia constraint impidió confirmar el cierre y el API devolvió la sesión todavía OPEN. La UI recibió el mensaje «Un gasto pagado requiere importe positivo, descripción y categoría, y un turno que siga abierto». No hubo errores HTTP ni requests fallidas. El test no omitió esta falla: detuvo el smoke al no encontrar `closingDateTime`.
 
-RCE-01b/c tienen evidencia positiva; RCE-01d tiene evidencia visual del hook, pendiente de reconciliación de estado tras descartar el mensaje; RCE-01e/f siguen pendientes de ejecución. No se cambió la lógica comercial ni se relajaron restricciones. Los diagnósticos Linux/Docker con estado `skipped` no se cuentan como aprobados.
+**Corrección incorporada en el código:** se separa la validez documental permanente (importe positivo, descripción y categoría) de la precondición temporal del pago (sesión abierta). Esta última se valida sólo cuando `SET(Invoicing.done(op))` detecta el cambio NULL → valor, además del guard explícito de `rubrovaMarkCashExpensePaid`. Así se protege el pago desde turnos cerrados sin invalidar un gasto ya pagado cuando su turno se cierra. El test estático exige ambos contratos por separado.
 
+**Estado RCE-01:** RCE-01b/c, RCE-01d y RCE-01e tienen evidencia positiva en #716; RCE-01f sigue pendiente porque el cierre posterior al pago fue rechazado por la constraint descrita. La corrección debe pasar una nueva compilación y smoke nativo completo, incluido cierre, reinicio y lectura persistida, antes de declarar operativo el flujo. Los diagnósticos Linux/Docker con estado `skipped` no se cuentan como aprobados.
 
 ## 12. Decisión reuse-first y plan
 

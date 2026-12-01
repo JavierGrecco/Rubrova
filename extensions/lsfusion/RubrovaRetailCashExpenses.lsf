@@ -164,13 +164,20 @@ CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpen
         OR Invoicing.companyAccount(op) != cashAccount(pos(session(op))))
     MESSAGE 'El gasto debe usar la empresa y la cuenta de efectivo del turno POS asociado';
 
+// La validez del gasto pagado es histórica: cerrar su turno no invalida el documento.
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND Invoicing.done(op)
     AND (Invoicing.amount(op) <= 0
         OR NOT Invoicing.note(op)
-        OR NOT Invoicing.analyticAccount(op)
-        OR NOT opened(session(op)))
-    MESSAGE 'Un gasto pagado requiere importe positivo, descripción y categoría, y un turno que siga abierto';
+        OR NOT Invoicing.analyticAccount(op))
+    MESSAGE 'Un gasto pagado requiere importe positivo, descripción y categoría';
+
+// El turno debe estar abierto sólo al pasar el gasto de Draft a Done.
+// SET(done) detecta el cambio NULL -> valor y no vuelve a validarse al cerrar Session.
+CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
+    AND SET(Invoicing.done(op))
+    AND NOT opened(session(op))
+    MESSAGE 'No se puede pagar un gasto desde un turno cerrado';
 
 CONSTRAINT Invoicing.type(Invoicing.OutgoingPayment op) = rubrovaRetailCashExpenseType()
     AND Invoicing.done(op) AND Invoicing.canceled(op)

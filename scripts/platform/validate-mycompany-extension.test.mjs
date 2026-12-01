@@ -777,7 +777,15 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(retailCashExpensesSource.includes("Invoicing.interpay(expenseType) <- NULL;"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.autoCreateIncomingPayment(expenseType) <- NULL;"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.analyticAccount(op) <- rubrovaRetailExpenseOther();"));
-  assert.match(retailCashExpensesSource, /OR NOT opened\(session\(op\)\)/);
+  const paidExpenseInvariant = retailCashExpensesSource.match(
+    /CONSTRAINT Invoicing[.]type\(Invoicing[.]OutgoingPayment op\) = rubrovaRetailCashExpenseType\(\)\s+AND Invoicing[.]done\(op\)\s+AND \(Invoicing[.]amount\(op\) <= 0\s+OR NOT Invoicing[.]note\(op\)\s+OR NOT Invoicing[.]analyticAccount\(op\)\)\s+MESSAGE 'Un gasto pagado requiere importe positivo, descripción y categoría';/
+  );
+  assert.ok(paidExpenseInvariant, "El gasto pagado conserva sus invariantes documentales.");
+  assert.doesNotMatch(paidExpenseInvariant[0], /opened\(session\(op\)\)/,
+    "Cerrar el turno no debe invalidar un gasto que ya fue pagado.");
+  assert.ok(retailCashExpensesSource.includes(
+    "AND SET(Invoicing.done(op))\n    AND NOT opened(session(op))\n    MESSAGE 'No se puede pagar un gasto desde un turno cerrado';"
+  ), "La sesión abierta se valida sólo al pasar de Draft a Done.");
   assert.ok(retailCashExpensesSource.includes("rubrova.pos.new_cash_expense"));
   assert.ok(retailCashExpensesSource.includes("rubrova.expense.mark_paid"));
   assert.ok(retailCashExpensesSource.includes("rubrova.pos.cash_expenses"));

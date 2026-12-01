@@ -4302,6 +4302,14 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-097 — RCE: validar la sesión al pagar, no durante toda la vida del gasto
+
+- El workflow [#716](https://github.com/JavierGrecco/Rubrova/actions/runs/46558274495), commit `c2b6d0e`, pasó validación Windows, prevalidación compartida (incluida la regresión del selector MESSAGE), compilación/empaquetado de lsFusion/MyCompany 6.2 y preparación/arranque del runtime nativo macOS ARM64.
+- El smoke verificó alta UI del Draft `RCE/000001` por ARS 300, bloqueo de cierre mientras el borrador estaba pendiente (incluida lectura posterior independiente), y pago Done por ARS 300 con saldo que pasó de ARS 500 a ARS 200 y cero ingresos espejo.
+- **Fallo funcional real:** el cierre normal posterior al pago fue rechazado por la constraint global de `RubrovaRetailCashExpenses`, que exigía `opened(session(op))` para todo gasto Done. MyCompany `Session.close` asigna `closingDateTime` antes de `APPLY`, por lo que el cambio esperado a CLOSED hacía falsa esa invariante incluso para un egreso pagado correctamente. El API confirmó que el turno quedó OPEN; no fue un timeout ni un fallo del test harness.
+- **Corrección:** la constraint permanente conserva importe positivo, nota y categoría; una segunda constraint usa `SET(Invoicing.done(op))` para exigir sesión abierta sólo en el cambio NULL → pagado. La acción de UI mantiene su guard de turno abierto. Así el gasto pagado conserva su validez histórica al cerrar el turno, sin permitir pagar desde una sesión cerrada.
+- **Estado:** #716 no valida el cierre ni la persistencia final, y RCE-01 no está aceptado. La nueva ejecución debe demostrar cierre con `closingDateTime`, sesión CLOSED, conciliación de saldo ARS 200 y lectura del mismo gasto tras reinicio. Los jobs Linux/Docker `skipped` no son aprobaciones.
+
 ### 2026-11-30 — REP-096 — RCE: el MESSAGE de bloqueo usa Cerrar, no btn-primary
 
 - El workflow [#714](https://github.com/JavierGrecco/Rubrova/actions/runs/46555745788), SHA `3c69c94d`, pasó prevalidación, Windows, compilación, empaquetado y arranque de Rubrova en Java 21 ARM64 + PostgreSQL 18 + Tomcat. La UI confirmó el Draft `RCE/000001` por ARS 300, con `RCE-OTR`, cuenta correcta, saldo ARS 500 y una fila visible en Gastos del turno.
