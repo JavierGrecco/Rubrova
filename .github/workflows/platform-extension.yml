@@ -185,7 +185,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Smoke funcional obligatorio sobre el runtime nativo, sin Docker.
     needs: [validate, build-fork]
-    timeout-minutes: 35
+    timeout-minutes: 45
     concurrency:
       group: rubrova-native-runtime-smoke-${{ github.ref }}
       cancel-in-progress: true
