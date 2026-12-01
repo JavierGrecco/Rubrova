@@ -5,7 +5,7 @@
 **Dependencias:** `MyCompany`, `Numerator`  
 **Composición:** `RubrovaCustom` incorpora `RubrovaPOSLocalization`, que requiere esta extensión.  
 **Autoridad de movimientos:** MyCompany `OutgoingPayment` + `Payment`; no crea una entidad ni un ledger paralelo.  
-**Evidencia de runtime:** workflow [#716](https://github.com/JavierGrecco/Rubrova/actions/runs/46558274495) probó el alta, el bloqueo por borrador y el pago del gasto en macOS ARM64; detectó una restricción que impedía cerrar un turno después de pagar. La corrección de esa regla queda pendiente de nueva ejecución nativa; RCE-01 todavía no está aceptado.
+**Evidencia de runtime:** aceptación funcional RCE-01 completada en [workflow #717](https://github.com/JavierGrecco/Rubrova/actions/runs/46561796058), commit `363ac9a`, con compilación completa lsFusion/MyCompany 6.2 y smoke en macOS ARM64. Se verificaron alta UI, borrador sin efecto de caja, bloqueo de cierre, pago, cierre normal del turno y persistencia del gasto después de reiniciar el servidor.
 
 ## 0. Resumen de integración — lectura de 2 minutos
 
@@ -174,17 +174,22 @@ No confundir gasto pagado con recepción/compra de mercadería: el costo del sto
 
 Datos, moneda y unidades: importes sintéticos expresados en ARS; tolerancia de conciliación 0,001. La fixture prepara/lee datos; la edición y pago del gasto se hacen desde la UI nativa. La prueba no demuestra arqueo físico, permisos por rol ni corrección compensatoria.
 
-**Evidencia de runtime — workflow #716:** la prevalidación compartida, la validación Windows, la compilación completa lsFusion/MyCompany 6.2, el empaquetado y el arranque nativo macOS ARM64 finalizaron correctamente. La prueba UI confirmó:
+**Evidencia funcional aceptada — workflow #717:** [ejecución CI](https://github.com/JavierGrecco/Rubrova/actions/runs/46561796058), commit `363ac9acd51d5e747bb8d9482dc095db3d27a4fe`. Pasaron prevalidación compartida, validación Windows, compilación y empaquetado completo de lsFusion/MyCompany 6.2, y smoke nativo macOS ARM64. El job nativo inició el servidor con Java 21 ARM64, PostgreSQL 18 ARM64, Tomcat y Chromium; HTTP de la aplicación respondió 200.
 
-- RCE-01b/c: alta del borrador `RCE/000001` por ARS 300 mediante el formulario nativo y `formOk()`. Se conservaron nota, categoría `RCE-OTR`, cuenta y relación con el turno; el borrador no modificó el saldo inicial de ARS 500.
-- RCE-01d: el hook `beforeClose` bloqueó el cierre con el borrador pendiente. El helper descartó el modal `MESSAGE` mediante su único botón «Cerrar» y la API independiente confirmó que la sesión seguía OPEN, el borrador seguía presente y el saldo permanecía en ARS 500.
-- RCE-01e: la acción de UI marcó el gasto como Done. La lectura independiente confirmó `paidCount=1`, `paidAmount=300`, `incomingMirrorCount=0` y saldo ARS 200. Los marcadores `UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true`, `UI_CASH_EXPENSE_NO_INCOMING_MIRROR=true` y `UI_CASH_EXPENSE_RECONCILED=true` se emitieron.
+Los seis puntos de RCE-01 quedaron demostrados:
 
-**Fallo funcional real de #716:** al cerrar después el turno normalmente, MyCompany asignó `closingDateTime`, pero la constraint permanente de Rubrova seguía exigiendo `opened(session(op))` para todo gasto Done. Como el cierre cambia `opened(session)` a falso, la propia constraint impidió confirmar el cierre y el API devolvió la sesión todavía OPEN. La UI recibió el mensaje «Un gasto pagado requiere importe positivo, descripción y categoría, y un turno que siga abierto». No hubo errores HTTP ni requests fallidas. El test no omitió esta falla: detuvo el smoke al no encontrar `closingDateTime`.
+- **RCE-01a — apertura:** fixture preparada con fondo ARS 500; sesión `SM/000001` OPEN y saldo ARS 500.
+- **RCE-01b — alta UI:** se creó `RCE/000001` por ARS 300 desde el formulario nativo, confirmado con `formOk()`. La descripción, categoría `RCE-OTR`, cuenta de efectivo y asociación con el turno quedaron persistidas.
+- **RCE-01c — borrador:** `expenseCount=1`, `draftCount=1`, `paidCount=0`, `incomingMirrorCount=0`; el saldo siguió en ARS 500.
+- **RCE-01d — protección de cierre:** `beforeClose` mostró el mensaje de borradores y el helper lo descartó mediante el único botón neutral «Cerrar». La API independiente confirmó sesión OPEN, borrador intacto y saldo ARS 500.
+- **RCE-01e — pago:** la acción nativa llevó el gasto a Done/Finalizado. La lectura devolvió `paidCount=1`, `paidAmount=300`, `incomingMirrorCount=0` y saldo ARS 200.
+- **RCE-01f — cierre y reinicio:** el cierre nativo persistió `closingDateTime=2026-12-01T02:44:38`, con sesión CLOSED, una venta por ARS 1.250, dos devoluciones por ARS 1.250 y saldo de caja ARS 200. Después de detener limpiamente el servidor, reiniciarlo y consultar la fixture independiente, el gasto seguía como `RCE/000001`, ARS 300, Done, sesión CLOSED, nota y categoría `RCE-OTR`, cuenta correcta, `draftCount=0`, `paidCount=1`, `incomingMirrorCount=0` y saldo ARS 200. Se emitieron `UI_RESTART_PERSISTENCE_CASH_EXPENSE=true` y `UI_RESTART_PERSISTENCE_CASH_RECONCILED=true`.
 
-**Corrección incorporada en el código:** se separa la validez documental permanente (importe positivo, descripción y categoría) de la precondición temporal del pago (sesión abierta). Esta última se valida sólo cuando `SET(Invoicing.done(op))` detecta el cambio NULL → valor, además del guard explícito de `rubrovaMarkCashExpensePaid`. Así se protege el pago desde turnos cerrados sin invalidar un gasto ya pagado cuando su turno se cierra. El test estático exige ambos contratos por separado.
+La evidencia visual del artefacto `rubrova-native-runtime-smoke-macos-arm64.zip` (artifact ID `15446492585`) también muestra la fila `RCE/000001`, importe 300, estado «Finalizado» en Gastos del turno y, tras cerrar la sesión, la acción «Abrir turno».
 
-**Estado RCE-01:** RCE-01b/c, RCE-01d y RCE-01e tienen evidencia positiva en #716; RCE-01f sigue pendiente porque el cierre posterior al pago fue rechazado por la constraint descrita. La corrección debe pasar una nueva compilación y smoke nativo completo, incluido cierre, reinicio y lectura persistida, antes de declarar operativo el flujo. Los diagnósticos Linux/Docker con estado `skipped` no se cuentan como aprobados.
+**Corrección confirmada por runtime:** la constraint documental permanente conserva importe positivo, descripción y categoría. La sesión abierta se exige sólo cuando `SET(Invoicing.done(op))` detecta la transición desde Draft a Done; el guard explícito de `rubrovaMarkCashExpensePaid` también impide pagar desde un turno cerrado. Con esta separación, el egreso ya pagado no impide el cierre posterior de su turno.
+
+**Resultado:** RCE-01a…RCE-01f aceptados por el smoke nativo #717. El job principal macOS ARM64 concluyó `success`, al igual que prevalidación, Windows y compilación. Los jobs opcionales Linux x86_64 y Docker/Linux concluyeron `skipped`: no se cuentan como pruebas aprobadas ni bloquean la aceptación del contrato de runtime nativo macOS probado. Esta aceptación no demuestra arqueo físico, permisos negativos por rol ni circuito compensatorio de un gasto ya pagado; siguen siendo pruebas y capacidades separadas.
 
 ## 12. Decisión reuse-first y plan
 

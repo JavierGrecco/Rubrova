@@ -4302,6 +4302,16 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-098 — RCE-01 aceptado: cierre de turno y persistencia tras reinicio
+
+- El workflow [#717](https://github.com/JavierGrecco/Rubrova/actions/runs/46561796058), commit `363ac9acd51d5e747bb8d9482dc095db3d27a4fe`, concluyó `success`: prevalidación compartida, Windows, compilación/empaquetado de lsFusion/MyCompany 6.2 y smoke nativo macOS ARM64 terminaron correctamente.
+- RCE-01a/b/c: fondo ARS 500, alta UI de `RCE/000001` ARS 300 en Draft, relación con `SM/000001`, categoría `RCE-OTR`, cuenta correcta y saldo sin cambios.
+- RCE-01d: `beforeClose` bloqueó cerrar con el Draft. Tras descartar `MESSAGE` mediante «Cerrar», la fixture confirmó OPEN, un borrador y saldo ARS 500.
+- RCE-01e: la acción UI marcó Done; una lectura independiente confirmó `paidCount=1`, `paidAmount=300`, saldo ARS 200 y ningún pago espejo.
+- RCE-01f: después del pago, el cierre nativo guardó `closingDateTime=2026-12-01T02:44:38`; la API informó CLOSED y saldo ARS 200. El supervisor/servidor se detuvo limpiamente y, después del reinicio, la fixture volvió a leer el mismo RCE/000001 Done por ARS 300, su nota, categoría, cuenta, turno cerrado, cero borradores, cero espejos y saldo ARS 200. Marcadores finales: `UI_RESTART_PERSISTENCE_CASH_EXPENSE=true` y `UI_RESTART_PERSISTENCE_CASH_RECONCILED=true`.
+- La captura `rubrova-native-login-cash-expense-paid.png` muestra el RCE en la grilla POS como «Finalizado» y el monto ARS 300; `rubrova-native-login-session-closed.png` muestra la sesión cerrada y la acción «Abrir turno». Artefacto CI: `rubrova-native-runtime-smoke-macos-arm64.zip`, ID `15446492585`.
+- **Decisión:** RCE-01a…RCE-01f queda aceptado en la arquitectura runtime nativa macOS ARM64. Los jobs opcionales Linux x86_64 y Docker/Linux quedaron `skipped`, no aprobados; no se amplía la afirmación a esas plataformas. Arqueo físico, permisos negativos por rol y movimiento compensatorio siguen fuera de este criterio.
+
 ### 2026-11-30 — REP-097 — RCE: validar la sesión al pagar, no durante toda la vida del gasto
 
 - El workflow [#716](https://github.com/JavierGrecco/Rubrova/actions/runs/46558274495), commit `c2b6d0e`, pasó validación Windows, prevalidación compartida (incluida la regresión del selector MESSAGE), compilación/empaquetado de lsFusion/MyCompany 6.2 y preparación/arranque del runtime nativo macOS ARM64.
