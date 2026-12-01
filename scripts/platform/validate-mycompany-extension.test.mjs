@@ -1265,23 +1265,25 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(closeMessageHelper.includes('document.querySelectorAll(".modal.show")'));
   assert.ok(closeMessageHelper.includes('modal.querySelectorAll(".modal-body")'));
   assert.ok(closeMessageHelper.includes('modal.querySelectorAll(".modal-footer button")'));
-  assert.ok(closeMessageHelper.includes("const isVisible = element =>"));
-  assert.ok(closeMessageHelper.includes("current.getBoundingClientRect()"));
+  assert.ok(closeMessageHelper.includes("const cssVisible = element =>"));
+  assert.ok(closeMessageHelper.includes('style.display === "none"'));
+  assert.ok(closeMessageHelper.includes("const box = element =>"));
+  assert.ok(closeMessageHelper.includes("const hasOwnBox = rect => rect.width > 0 && rect.height > 0"));
+  assert.ok(closeMessageHelper.includes("document.elementFromPoint(rect.centerX, rect.centerY)"));
   assert.ok(closeMessageHelper.includes("text.includes(expectedText)"));
   assert.ok(closeMessageHelper.includes("matches.push({"));
+  assert.ok(!closeMessageHelper.includes("current.getBoundingClientRect()"),
+    "Un ancestro sin caja propia no debe ocultar por sí solo un descendiente que se dibuja por overflow.");
   assert.ok(closeMessageHelper.includes("if len(matching_modals) > 1:"));
   assert.ok(closeMessageHelper.includes("if len(matching_modals) == 1:"));
   assert.ok(closeMessageHelper.includes("confirmed_state = inspect_matching_modals()"));
-  assert.ok(closeMessageHelper.includes("int(confirmed_match[\"modalIndex\"]) != modal_index"));
   assert.ok(closeMessageHelper.includes("confirmed_buttons = ["));
   assert.ok(closeMessageHelper.includes('confirmed_buttons[0]["text"] != "Cerrar"'));
-  assert.ok(closeMessageHelper.includes('len(confirmed_buttons) != 1'));
+  assert.ok(closeMessageHelper.includes('"receivesPointer"'));
+  assert.ok(closeMessageHelper.includes("page.mouse.click(x, y)"));
+  assert.ok(closeMessageHelper.includes("after_click = inspect_matching_modals()"));
   assert.ok(closeMessageHelper.includes('modal_candidates = page.locator(".modal.show")'));
-  assert.ok(closeMessageHelper.includes('modal.locator(".modal-footer button")'));
-  assert.ok(closeMessageHelper.includes('close_label != "Cerrar"'));
-  assert.ok(closeMessageHelper.includes('modal.wait_for(state="hidden", timeout=10_000)'));
-  assert.ok(!closeMessageHelper.includes("candidate_body.is_visible()"),
-    "La visibilidad del modal y su cuerpo debe provenir del mismo snapshot DOM, no de locators discordantes.");
+  assert.ok(!closeMessageHelper.includes("candidate_body.is_visible()"));
   assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_BUTTON=Cerrar"));
   assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true"));
   assert.ok(!closeMessageHelper.includes('modal.locator(".modal-footer button.btn-primary")'),
