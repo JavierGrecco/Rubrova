@@ -56,7 +56,7 @@ No incorporar `CashRegisterFiscal` para resolver el efectivo cotidiano: además 
 - No captura el efectivo contado por denominación ni el total contado.
 - No almacena diferencia entre saldo esperado y contado, causa, responsable, aprobación ni reconteo.
 - No impone una política de cierre cuando hay diferencia.
-- No demuestra un informe de gastos por categoría/turno ni un reporte de arqueos.
+- El módulo upstream no agrega un informe de gastos ni un reporte de arqueos. Rubrova añade un informe propio de gastos pagados en `RubrovaRetailCashExpenses`; el arqueo físico sigue pendiente.
 - No demuestra concurrencia de depósitos/retiros con cierre de turno ni recuperación ante doble confirmación.
 
 ## 3. Secuencia operativa nativa
@@ -136,7 +136,7 @@ La macro de cuentas analíticas asigna automáticamente la única categoría hab
 - Cancelar un egreso Done lo excluye del saldo. Si el efectivo realmente salió, cancelar el documento por sí solo falsearía la caja; una corrección posterior al pago necesita un movimiento compensatorio de entrada o devolución de dinero, enlazado al egreso original y auditado.
 - La relación opcional con `IncomingPayment` se activa por configuración del tipo. El tipo de gasto debe quedar fuera del circuito de auto-espejo usado por depósitos/retiros internos.
 
-La primera extensión `RubrovaRetailCashExpenses` agrega borradores `OutgoingPayment` desde el POS, asigna cuenta y sesión y ofrece una acción propia para confirmar Done sólo mientras el turno sigue abierto. Exige detalle y categoría, rechaza Ready y bloquea el cierre con gastos Draft. Se agregó a composición y despliegue. La ficha específica [RubrovaRetailCashExpenses](RubrovaRetailCashExpenses.md) define su contrato y la aceptación RCE-01. El workflow [#708](https://github.com/JavierGrecco/Rubrova/actions/runs/46360159507) compiló lsFusion/MyCompany y arrancó el runtime nativo, pero falló antes de guardar el primer gasto: `formApply()` quedó deshabilitado y el documento no tenía número. La siguiente iteración prepara el numerador nativo y prueba explícitamente `formApply()`; RCE-01 sigue sin aceptación.
+La extensión `RubrovaRetailCashExpenses` agrega borradores `OutgoingPayment` desde el POS, asigna cuenta y sesión, y confirma Done sólo mientras el turno está abierto. Exige detalle y categoría, rechaza Ready y bloquea el cierre con borradores. La aceptación RCE-01 quedó completa en [workflow #717](https://github.com/JavierGrecco/Rubrova/actions/runs/46561796058): alta UI `RCE/000001`, bloqueo con Draft, pago ARS 300, saldo ARS 200, cierre normal de `SM/000001` y persistencia tras reinicio. La ficha específica [RubrovaRetailCashExpenses](RubrovaRetailCashExpenses.md) contiene la matriz y evidencia.
 
 ### Vínculo al turno: capacidad nativa existente, integración pendiente
 
@@ -244,7 +244,7 @@ Los importes siguientes son **datos de prueba propuestos**, no resultados ya obs
 |---|---|---|---|
 | CASH-01 | Cuenta central ARS 100.000; cajón POS ARS 10.000; turno abierto | Depósito ARS 5.000 por acción UI nativa | Caja POS 15.000; cuenta central 95.000; total conjunto 110.000; un par vinculado; depósito asociado al turno |
 | CASH-02 | Resultado CASH-01; misma sesión abierta | Retiro ARS 2.000 por acción UI nativa | Caja POS 13.000; central 97.000; total conjunto 110.000; contrapartida espejo única |
-| CASH-03 | Cuenta POS ARS 13.000; pago saliente no interno configurado para categoría Servicios | Crear pago saliente ARS 3.500 y asignar la sesión abierta del POS mediante `Retail.session(op)` | Caja POS 9.500; central sin contrapartida automática; gasto clasificable y trazable; no se agrega un segundo vínculo a Session ni otro ledger |
+| CASH-03 | Cuenta POS con efectivo disponible y tipo no interno de gasto | Aceptado por RCE-01 en #717: crear Draft ARS 300 en UI, mantener saldo ARS 500, marcar Done, saldo ARS 200 y sin espejo | Documento `RCE/000001`, categoría RCE-OTR, turno asociado; cierre y reinicio conservan el egreso |
 | CASH-04 | Cuenta con `allowNegative = FALSE`, saldo ARS 1.000 | Intentar egreso ARS 1.001 | Rechazo del ledger; saldo sin cambios; sin contrapartida huérfana |
 | CASH-05 | Depósito/retiro terminados y ambos lados enlazados | Cancelar por el mecanismo permitido | Ambos lados dejan de impactar saldo una sola vez; no quedan pagos espejo activos |
 | CASH-06 | Sesión abierta y pagos CASH-01/CASH-02/CASH-03 persistidos | Reiniciar el runtime y volver a consultar sesión, pagos y cuentas | Identidades, estados, asociación y saldos conservados sin duplicados |
@@ -289,7 +289,7 @@ Fuentes: `SalesLedger.lsf`, `SalesLedgerInvoice.lsf`, `SalesLedgerInvoiceShipmen
 3. Definir un registro separado e inmutable de arqueo ligado a `Session`, con conteo por denominación, snapshot del saldo esperado, operador, corte, diferencia, motivo, recuentos y aprobación; no generar movimientos de caja automáticamente.
 4. Definir política de fondo inicial y de efectivo esperado: saldo inicial validado + cobros en efectivo + depósitos − retiros − gastos pagados en efectivo − reintegros en efectivo, sin sumar movimientos no efectivo.
 5. Definir si el cierre se bloquea ante diferencias o requiere una aprobación excepcional; registrar la decisión y sus permisos.
-6. Sólo entonces implementar hooks/extensiones, fixtures y UI; hacer aceptación runtime de operaciones, concurrencia, cancelación, reinicio e informes.
+6. RCE-01 ya está aceptado en runtime nativo macOS ARM64. El informe propio de gastos está implementado y pendiente de aceptación visual (#718 detectó un error de sintaxis en las propiedades calculadas); luego ampliar informes cruzados, concurrencia/permisos, arqueo físico y movimientos compensatorios.
 
 ## 11. Relaciones y lecturas obligatorias
 

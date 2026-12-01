@@ -4302,6 +4302,15 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-099 — El informe de gastos exige columnas calculadas en PROPERTIES READONLY independientes
+
+- El workflow [#718](https://github.com/JavierGrecco/Rubrova/actions/runs/46564747820), commit `73c0b931b3a0d85827f772636d4fc67f31230ad9`, pasó prevalidación compartida, validación Windows, compilación completa lsFusion 6.2 / cliente GWT / MyCompany 6.2, empaquetado y publicación de artefactos.
+- El smoke macOS ARM64 preparó correctamente Java 21 ARM64, Python 3.13, PostgreSQL 18 ARM64 y Chromium. La inicialización de lógica falló antes de abrir HTTP, con `RUBROVA_NATIVE_FAILURE_KIND=lsfusion_logic_initialization` y ubicación `RubrovaRetailCashExpenses:261:63`.
+- Diagnóstico íntegro del parser: `RubrovaRetailCashExpenses:257:40 mismatched input '(' expecting ';'` y `RubrovaRetailCashExpenses:261:63 no viable alternative at input ','`. La causa fue incluir alias calculados `'Turno' = number(session(e))` y `'Caja' = namePos(session(e))` dentro de `PROPERTIES(e)`, donde el parser espera propiedades del objeto.
+- **Corrección:** separar las columnas calculadas en una declaración `PROPERTIES READONLY` independiente, conforme al patrón upstream de `SalesLedgerReport.lsf`; mantener el resto de columnas como `PROPERTIES(e)`. El menú se hace explícito en español con la carpeta `Comercio > Informes`.
+- **Nueva aceptación UI:** después de marcar el gasto sintético como pagado, Chromium abrirá el informe y verificará `RCE/000001`, categoría Otros gastos operativos, ARS 300, turno `SM/000001`, POS Caja de prueba Rubrova, y regresará a Punto de venta para continuar el cierre. Se agregan marcadores separados de resumen por categoría y detalle.
+- **Estado:** #718 no llegó a iniciar la aplicación ni a la UI. La compilación aprobada no se interpreta como aceptación del informe; sólo la próxima ejecución nativa completa puede aceptar RCE-REPORT-01. Los jobs Linux/Docker `skipped` no son aprobaciones.
+
 ### 2026-11-30 — REP-098 — RCE-01 aceptado: cierre de turno y persistencia tras reinicio
 
 - El workflow [#717](https://github.com/JavierGrecco/Rubrova/actions/runs/46561796058), commit `363ac9acd51d5e747bb8d9482dc095db3d27a4fe`, concluyó `success`: prevalidación compartida, Windows, compilación/empaquetado de lsFusion/MyCompany 6.2 y smoke nativo macOS ARM64 terminaron correctamente.

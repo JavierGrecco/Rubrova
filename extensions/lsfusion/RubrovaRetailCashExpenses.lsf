@@ -253,10 +253,9 @@ FORM rubrovaRetailCashExpenseReport 'Gastos operativos de caja'
             Invoicing.done(ec), NOT Invoicing.canceled(ec)
 
     OBJECTS e = Invoicing.OutgoingPayment PIVOT
-    PROPERTIES(e) READONLY Invoicing.dateTime, Invoicing.number,
-                       'Turno' = number(session(e)),
-                       'Caja' = namePos(session(e)),
-                       Invoicing.nameAnalyticAccount, Invoicing.note, Invoicing.nameStatus
+    PROPERTIES(e) READONLY Invoicing.dateTime, Invoicing.number
+    PROPERTIES READONLY 'Turno' = number(session(e)), 'Caja' = namePos(session(e))
+    PROPERTIES(e) READONLY Invoicing.nameAnalyticAccount, Invoicing.note, Invoicing.nameStatus
     PROPERTIES(e) READONLY MEASURE Invoicing.amount
     FILTERS Invoicing.type(e) = rubrovaRetailCashExpenseType(),
             Invoicing.done(e), NOT Invoicing.canceled(e)
@@ -296,7 +295,7 @@ EXTEND FORM rubrovaRetailCashExpenseReport
 
 NAVIGATOR {
     retail {
-        reporting {
+        NEW FOLDER rubrovaRetailReports 'Informes' {
             NEW rubrovaRetailCashExpenseReport;
         }
     }

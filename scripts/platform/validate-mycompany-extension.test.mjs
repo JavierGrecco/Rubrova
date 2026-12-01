@@ -802,7 +802,14 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(retailCashExpensesSource.includes("Invoicing.done(ew), NOT Invoicing.canceled(ew)"));
   assert.ok(retailCashExpensesSource.includes("'Turno' = number(session(e))"));
   assert.ok(retailCashExpensesSource.includes("'Caja' = namePos(session(e))"));
-  assert.ok(retailCashExpensesSource.includes("NAVIGATOR {\n    retail {\n        reporting {\n            NEW rubrovaRetailCashExpenseReport;"))
+  assert.ok(retailCashExpensesSource.includes("PROPERTIES READONLY 'Turno' = number(session(e)), 'Caja' = namePos(session(e))"));
+  assert.doesNotMatch(retailCashExpensesSource, /PROPERTIES\(e\) READONLY[^\n]*'Turno'/,
+    "Las columnas calculadas deben declararse fuera de PROPERTIES(e), como en SalesLedgerReport.");
+  assert.ok(retailCashExpensesSource.includes("NEW FOLDER rubrovaRetailReports 'Informes' {"));
+  assert.ok(retailCashExpensesSource.includes("NEW rubrovaRetailCashExpenseReport;"));
+  assert.match(uiSmokeSource, /def verify_cash_expense_report_ui\(/);
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_CATEGORY_RECONCILED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_DETAIL_RECONCILED=true"));
   assert.ok(retailCashExpensesSource.includes("IF NOT Invoicing.number(op)"));
   assert.ok(retailCashExpensesSource.includes("incrementValueSession(Invoicing.numerator(Invoicing.type(op)))"));
   assert.match(retailCashExpensesSource, /IF NOT openedSession\(p\) THEN \{\s*MESSAGE [^;]+;\s*\} ELSE \{/);

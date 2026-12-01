@@ -815,6 +815,80 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
     )
 
 
+def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
+    """Open the native expense report and reconcile the paid UI-created expense."""
+    if not click_exact_link(page, "Comercio", submenu_label="Informes"):
+        visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_NAVIGATION_FAILED")
+        raise RuntimeError("No se pudo expandir Comercio para mostrar Informes.")
+    if not click_exact_link(page, "Informes", submenu_label="Gastos operativos de caja"):
+        visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_FOLDER_FAILED")
+        raise RuntimeError("No se encontró Gastos operativos de caja dentro de Informes.")
+    if not click_exact_link(page, "Gastos operativos de caja"):
+        visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_OPEN_FAILED")
+        raise RuntimeError("No se pudo abrir el informe Gastos operativos de caja.")
+
+    page.get_by_text("Gastos operativos de caja", exact=True).first.wait_for(
+        state="visible", timeout=15_000
+    )
+    print("UI_CASH_EXPENSE_REPORT_FORM_OPENED=true")
+
+    def click_report_tab(label: str) -> None:
+        matches = page.get_by_text(label, exact=True)
+        visible = [matches.nth(i) for i in range(matches.count()) if matches.nth(i).is_visible()]
+        if len(visible) != 1:
+            raise RuntimeError(
+                f"El informe debe mostrar una única pestaña visible {label!r}; "
+                f"se encontraron {len(visible)}. Texto: {page.locator('body').inner_text()[:3000]!r}"
+            )
+        visible[0].click(no_wait_after=True)
+        page.wait_for_timeout(500)
+
+    click_report_tab("Categorías")
+    category_text = page.locator("body").inner_text(timeout=5_000)
+    if "Otros gastos operativos" not in category_text:
+        visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_CATEGORY_MISSING")
+        raise RuntimeError(
+            "El resumen por categoría no mostró RCE-OTR: " + category_text[:3500]
+        )
+    if not any(amount in category_text for amount in ("300,00", "300.00", "300")):
+        raise RuntimeError(
+            "El resumen por categoría no mostró el importe pagado ARS 300: " + category_text[:3500]
+        )
+    print("UI_CASH_EXPENSE_REPORT_CATEGORY_RECONCILED=true")
+
+    click_report_tab("Detalle")
+    detail_text = page.locator("body").inner_text(timeout=5_000)
+    for expected in (
+        "RCE/000001",
+        "Gasto de prueba Rubrova CI - limpieza",
+        "Otros gastos operativos",
+        "SM/000001",
+        "Caja de prueba Rubrova",
+    ):
+        if expected not in detail_text:
+            visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_DETAIL_MISSING")
+            raise RuntimeError(
+                f"El detalle de gastos no mostró {expected!r}: " + detail_text[:4000]
+            )
+    if not any(amount in detail_text for amount in ("300,00", "300.00", "300")):
+        raise RuntimeError(
+            "El detalle del gasto no mostró el importe ARS 300: " + detail_text[:4000]
+        )
+    print("UI_CASH_EXPENSE_REPORT_DETAIL_RECONCILED=true")
+
+    report_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-cash-expense-report" + screenshot_path.suffix
+    )
+    visible_snapshot(page, "UI_CASH_EXPENSE_REPORT")
+    page.screenshot(path=str(report_screenshot), full_page=True)
+    print(f"UI_CASH_EXPENSE_REPORT_SCREENSHOT={report_screenshot}")
+
+    if not click_exact_link(page, "Comercio", submenu_label="Punto de venta"):
+        raise RuntimeError("No se pudo volver al POS después de revisar el informe.")
+    if not click_exact_link(page, "Punto de venta"):
+        raise RuntimeError("No se pudo reabrir Punto de venta después del informe.")
+    print("UI_CASH_EXPENSE_REPORT_RETURNED_TO_POS=true")
+
 def verify_cash_expense_workflow(
     context: Any, url: str, page: Any, screenshot_path: Path
 ) -> None:
@@ -1165,6 +1239,8 @@ def verify_cash_expense_workflow(
     visible_snapshot(page, "UI_CASH_EXPENSE_PAID")
     page.screenshot(path=str(expense_screenshot), full_page=True)
     print(f"UI_CASH_EXPENSE_PAID_SCREENSHOT={expense_screenshot}")
+
+    verify_cash_expense_report_ui(page, screenshot_path)
 
 
 def wait_for_payment_dialog(page: Any, timeout_seconds: int = 20) -> str:

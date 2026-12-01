@@ -16,7 +16,7 @@ La extensión registra egresos operativos pagados desde el efectivo del POS. El 
 | Caso de uso | Registrar un gasto operativo en efectivo y asociarlo al turno POS |
 | Punto de escritura | `rubrovaNewCashExpense(Pos)` y formulario nativo `Invoicing.outgoingPayment` |
 | Confirmación del pago | `rubrovaMarkCashExpensePaid(OutgoingPayment)` |
-| Lectura | Grilla `Gastos del turno`, documento y ledger `Payment` |
+| Lectura | Grilla `Gastos del turno`, documento/ledger `Payment` e informe de solo lectura `Gastos operativos de caja` |
 | Documento dueño | MyCompany `OutgoingPayment` |
 | Clasificación | `AnalyticAccount` habilitada para el tipo `rubrova-cash` |
 | Efecto económico | Un egreso de signo negativo al pasar a Done |
@@ -95,8 +95,13 @@ La selección se valida mediante `OutgoingPaymentAnalyticAccount`; no se duplica
 | Acción sobre documento | `Marcar como pagado` | Confirma Done |
 | Formulario | `Invoicing.outgoingPayment` | Importe, nota y categoría |
 | Pantalla | `posDashboard` | Integra acciones y grilla |
+| Informe | `Comercio > Informes > Gastos operativos de caja` | Evolución semanal, agregación por categoría y detalle por turno/caja |
 
 Los textos es_AR se definen en `RubrovaPOSLocalization`. La extensión utiliza formularios, diálogos, sesiones y acciones nativas; no se comunica por HTTP con otros módulos de la misma instancia.
+
+### Informe de gastos operativos
+
+El informe es una vista de sólo lectura del mismo `OutgoingPayment`; no introduce otra clase ni otro ledger. Presenta tres cortes sincronizados por fecha: evolución semanal, total por `AnalyticAccount` y detalle con fecha/número, turno, caja, categoría, nota, estado e importe. Las tres vistas filtran por el tipo `rubrova-cash`, `Done` y no cancelado. Por diseño excluye borradores, Ready, depósitos/retiros internos y pagos de otros tipos. No representa por sí solo el resultado operativo completo ni sustituye los informes de ventas y costo de inventario.
 
 ## 6. Contratos de integración y comunicación
 
@@ -157,7 +162,7 @@ La extensión no define roles propios. Está pendiente verificar permisos negati
 | Permisos por sucursal/empresa | Hereda seguridad MyCompany | Pruebas negativas |
 | Gasto de proveedor no pagado | Fuera del módulo | Evaluar Bill/Debt, no usar gasto de caja |
 | Arqueo físico | No existe aquí | Módulo separado ligado a Session |
-| Reporte de gastos | No se implementa aquí | Agregación por cuenta, categoría, turno y fecha |
+| Reporte de gastos | Informe inicial de sólo lectura integrado en `RubrovaRetailCashExpenses` | Falta aceptación visual en runtime; después ampliar conciliación y cobertura de datos |
 
 No confundir gasto pagado con recepción/compra de mercadería: el costo del stock se reconoce mediante recepción y valoración; duplicarlo como gasto de caja distorsionaría el resultado.
 
@@ -171,6 +176,7 @@ No confundir gasto pagado con recepción/compra de mercadería: el costo del sto
 | RCE-01d | Gasto Draft | Intentar cierre desde UI nativa | Hook bloquea cierre; sesión sigue abierta y Draft no cambia |
 | RCE-01e | Gasto Draft; sesión abierta | Acción UI “Marcar como pagado” | Un Done por ARS 300; saldo ARS 200; sin IncomingPayment espejo |
 | RCE-01f | Turno cerrado y runtime reiniciado | Lectura independiente de fixture | Estado, nota, categoría, cuenta, turno y saldo ARS 200 persisten sin duplicados |
+| RCE-REPORT-01 | Gasto RCE-01e pagado y ligado a `SM/000001` | Abrir `Comercio > Informes > Gastos operativos de caja` desde la UI nativa | Categoría RCE-OTR, RCE/000001, ARS 300, turno y caja visibles; borradores/transferencias no se incluyen |
 
 Datos, moneda y unidades: importes sintéticos expresados en ARS; tolerancia de conciliación 0,001. La fixture prepara/lee datos; la edición y pago del gasto se hacen desde la UI nativa. La prueba no demuestra arqueo físico, permisos por rol ni corrección compensatoria.
 
@@ -190,6 +196,8 @@ La evidencia visual del artefacto `rubrova-native-runtime-smoke-macos-arm64.zip`
 **Corrección confirmada por runtime:** la constraint documental permanente conserva importe positivo, descripción y categoría. La sesión abierta se exige sólo cuando `SET(Invoicing.done(op))` detecta la transición desde Draft a Done; el guard explícito de `rubrovaMarkCashExpensePaid` también impide pagar desde un turno cerrado. Con esta separación, el egreso ya pagado no impide el cierre posterior de su turno.
 
 **Resultado:** RCE-01a…RCE-01f aceptados por el smoke nativo #717. El job principal macOS ARM64 concluyó `success`, al igual que prevalidación, Windows y compilación. Los jobs opcionales Linux x86_64 y Docker/Linux concluyeron `skipped`: no se cuentan como pruebas aprobadas ni bloquean la aceptación del contrato de runtime nativo macOS probado. Esta aceptación no demuestra arqueo físico, permisos negativos por rol ni circuito compensatorio de un gasto ya pagado; siguen siendo pruebas y capacidades separadas.
+
+**Informe RCE:** el primer formulario de reportes quedó incorporado en commit `73c0b93` (evolución semanal, por categoría y detalle), pero el workflow [#718](https://github.com/JavierGrecco/Rubrova/actions/runs/46564747820) falló durante la inicialización de lógica antes de iniciar el servidor. La causa registrada fue una declaración de propiedades calculadas con alias dentro de `PROPERTIES(e)`. La corrección separa esas columnas usando el patrón nativo `PROPERTIES READONLY` y agrega una prueba UI que abre el informe y concilia categoría, documento, monto, turno y caja. No considerar RCE-REPORT-01 aceptado hasta que compile, arranque y pase esa inspección visual.
 
 ## 12. Decisión reuse-first y plan
 
