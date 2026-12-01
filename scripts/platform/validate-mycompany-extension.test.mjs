@@ -1344,7 +1344,10 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
     "El smoke no debe declarar el retorno al POS antes de que el panel nativo esté listo."
   );
   assert.ok(uiSmokeSource.includes("UI_SESSION_TAB_ACTIVATED=true"));
-  assert.ok(uiSmokeSource.includes('get_by_text("Ventas del turno", exact=True)'));
+  assert.ok(uiSmokeSource.includes('activate_open_form_tab(page, "Ventas del turno")'));
+  assert.ok(!uiSmokeSource.includes('sales_list_tab = page.get_by_text("Ventas del turno", exact=True)'));
+  assert.ok(uiSmokeSource.includes('page.locator(".forms-container .tab-bar .nav-item.nav-link")'));
+  assert.ok(uiSmokeSource.includes("item.exactText && item.visible && item.tabBarFound"));
   assert.ok(uiSmokeSource.includes('GRID(si)'));
   assert.ok(uiSmokeSource.includes('PROPERTY(return(s,si))'));
   assert.ok(!uiSmokeSource.includes('PROPERTY(return(s, si))'));

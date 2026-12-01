@@ -5403,16 +5403,10 @@ def inspect_page(url: str) -> int:
                 # The native return action belongs to the selected Invoice row in
                 # the "Ventas del turno" grid. Capture the actual lsFusion DOM
                 # before attempting to automate that action in a separate change.
-                sales_list_tab = page.get_by_text("Ventas del turno", exact=True)
-                sales_tab_count = sales_list_tab.count()
-                print(f"UI_SESSION_SALES_TAB_MATCH_COUNT={sales_tab_count}")
-                if sales_tab_count != 1 or not sales_list_tab.is_visible():
-                    visible_snapshot(page, "UI_SESSION_SALES_TAB_NOT_UNIQUE")
-                    raise RuntimeError(
-                        "No se pudo identificar la pestaña nativa única 'Ventas del turno'. "
-                        f"coincidencias={sales_tab_count}"
-                    )
-                sales_list_tab.click(no_wait_after=True)
+                # get_by_text also matches retained GWT nodes with the same caption.
+                # Select the unique rendered tab item in the FormsController instead
+                # of counting every matching text node in hidden/retained panes.
+                activate_open_form_tab(page, "Ventas del turno")
                 print("UI_SESSION_SALES_TAB_ACTIVATED=true")
                 visible_snapshot(page, "UI_SESSION_SALES_LIST")
                 sales_grid = page.locator('[lsfusion-container="GRID(si)"]')
