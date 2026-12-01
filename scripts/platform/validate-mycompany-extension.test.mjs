@@ -1261,21 +1261,24 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   const closeMessageHelperEnd = uiSmokeSource.indexOf("def verify_cash_expense_workflow", closeMessageHelperStart);
   assert.ok(closeMessageHelperStart >= 0 && closeMessageHelperEnd > closeMessageHelperStart);
   const closeMessageHelper = uiSmokeSource.slice(closeMessageHelperStart, closeMessageHelperEnd);
-  assert.ok(closeMessageHelper.includes('modal_candidates = page.locator(".modal.show")'));
-  assert.ok(closeMessageHelper.includes("matching_modals: list[tuple[Any, str]] = []"));
-  assert.ok(closeMessageHelper.includes('body_candidates = candidate.locator(".modal-body")'));
-  assert.ok(closeMessageHelper.includes("matching_bodies: list[str] = []"));
-  assert.ok(closeMessageHelper.includes("matching_bodies.append(candidate_text)"));
-  assert.ok(closeMessageHelper.includes("matching_modals.append((candidate, matching_bodies[0]))"));
-  assert.ok(!closeMessageHelper.includes("candidate_body.count() != 1"),
-    "El MESSAGE debe elegir el cuerpo por el texto esperado, aunque haya otros cuerpos en el modal.");
-  assert.ok(closeMessageHelper.includes("modal_diagnostics = page.evaluate("));
+  assert.ok(closeMessageHelper.includes("def inspect_matching_modals() -> dict[str, Any]:"));
+  assert.ok(closeMessageHelper.includes('document.querySelectorAll(".modal.show")'));
+  assert.ok(closeMessageHelper.includes('modal.querySelectorAll(".modal-body")'));
+  assert.ok(closeMessageHelper.includes('modal.querySelectorAll(".modal-footer button")'));
+  assert.ok(closeMessageHelper.includes("const isVisible = element =>"));
+  assert.ok(closeMessageHelper.includes("current.getBoundingClientRect()"));
+  assert.ok(closeMessageHelper.includes("text.includes(expectedText)"));
+  assert.ok(closeMessageHelper.includes("matches.push({"));
   assert.ok(closeMessageHelper.includes("if len(matching_modals) > 1:"));
   assert.ok(closeMessageHelper.includes("if len(matching_modals) == 1:"));
-  assert.ok(!closeMessageHelper.includes("if modal.count() == 1 and modal.is_visible():"),
-    "El MESSAGE debe localizarse por el contenido del modal, aunque haya otros .modal.show montados.");
+  assert.ok(closeMessageHelper.includes("confirmed_state = inspect_matching_modals()"));
+  assert.ok(closeMessageHelper.includes("int(confirmed_match[\"modalIndex\"]) != modal_index"));
+  assert.ok(closeMessageHelper.includes('modal_candidates = page.locator(".modal.show")'));
   assert.ok(closeMessageHelper.includes('modal.locator(".modal-footer button")'));
   assert.ok(closeMessageHelper.includes('close_label != "Cerrar"'));
+  assert.ok(closeMessageHelper.includes('modal.wait_for(state="hidden", timeout=10_000)'));
+  assert.ok(!closeMessageHelper.includes("candidate_body.is_visible()"),
+    "La visibilidad del modal y su cuerpo debe provenir del mismo snapshot DOM, no de locators discordantes.");
   assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_BUTTON=Cerrar"));
   assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true"));
   assert.ok(!closeMessageHelper.includes('modal.locator(".modal-footer button.btn-primary")'),
