@@ -2261,8 +2261,23 @@ test("el preflight rápido se comparte entre el equipo y los workflows CI", () =
   const nextJobLine = workflowLines.findIndex((line, index) => index > macosJobLine && /^  [a-z][a-z0-9-]*:$/.test(line));
   const macosJobSource = workflowLines.slice(macosJobLine, nextJobLine < 0 ? undefined : nextJobLine).join(String.fromCharCode(10));
   assert.match(macosJobSource, /runs-on: macos-26/);
-  assert.doesNotMatch(macosJobSource, /if: github[.]event_name == 'workflow_dispatch'/,
-    "El smoke nativo macOS ARM64 debe correr automáticamente en cada PR.");
+  assert.match(macosJobSource, /if: github[.]event_name == 'workflow_dispatch'/,
+    "El smoke macOS ARM64 queda disponible para dispatch explícito y no bloquea cada push/PR.");
+  assert.match(macosJobSource, /test "\$\(uname -m\)" = "arm64"/,
+    "La prueba macOS debe verificar que el runner es Apple Silicon.");
+
+  const linuxJobLine = workflowLines.indexOf("  native-runtime-smoke:");
+  assert.ok(linuxJobLine >= 0, "Debe existir el smoke nativo obligatorio de Linux.");
+  const nextLinuxJobLine = workflowLines.findIndex((line, index) => index > linuxJobLine && /^  [a-z][a-z0-9-]*:$/.test(line));
+  const linuxJobSource = workflowLines.slice(linuxJobLine, nextLinuxJobLine < 0 ? undefined : nextLinuxJobLine).join(String.fromCharCode(10));
+  assert.match(linuxJobSource, /runs-on: ubuntu-24[.]04/);
+  assert.match(linuxJobSource, /timeout-minutes: 45/);
+  assert.doesNotMatch(linuxJobSource, /^\s+if:/m,
+    "El smoke nativo Linux debe ejecutarse automáticamente.");
+  assert.doesNotMatch(linuxJobSource, /continue-on-error: true/,
+    "El smoke nativo Linux debe bloquear si encuentra un fallo funcional.");
+  assert.match(linuxJobSource, /RUBROVA_BLOCK_EGRESS: "true"/);
+  assert.match(linuxJobSource, /run: bash scripts\/platform\/test-runtime-native-smoke[.]sh/);
 });
 
 
