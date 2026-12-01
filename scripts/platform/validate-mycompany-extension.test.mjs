@@ -1124,6 +1124,13 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.doesNotMatch(uiSmokeSource, /page[.]get_by_role\("link", name=candidate_label, exact=True\)/);
   assert.match(uiSmokeSource, /submenu_label: str \| None = None/);
   assert.match(uiSmokeSource, /UI_NAV_LINK_.*_CLICKED=true/);
+  assert.match(uiSmokeSource, /def click_navigator_anchor\(/);
+  assert.ok(uiSmokeSource.includes("document.createTreeWalker(element, NodeFilter.SHOW_TEXT)"),
+    "La navegación debe calcular el área real del texto visible, no el centro de un anchor que puede cubrir todo el formulario.");
+  assert.ok(uiSmokeSource.includes("page.mouse.click(x, y)"));
+  assert.ok(uiSmokeSource.includes('link.evaluate("(element) => element.click()")'),
+    "Si un overlay de formulario intercepta el punto visible, sólo se permite accionar el anchor exacto ya identificado.");
+  assert.ok(uiSmokeSource.includes("UI_NAV_LINK_{label.upper().replace(' ', '_')}_CLICK_METHOD={method}"));
   assert.ok(uiSmokeSource.includes('click_exact_link(page, "Comercio", submenu_label="Punto de venta")'));
   assert.match(uiSmokeSource, /UI_PAYMENT_FORM_RENDERED=true/);
   assert.match(uiSmokeSource, /wait_for_payment_dialog\(page, timeout_seconds=20\)/);
