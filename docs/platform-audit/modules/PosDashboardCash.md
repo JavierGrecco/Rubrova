@@ -289,7 +289,7 @@ Fuentes: `SalesLedger.lsf`, `SalesLedgerInvoice.lsf`, `SalesLedgerInvoiceShipmen
 3. Definir un registro separado e inmutable de arqueo ligado a `Session`, con conteo por denominación, snapshot del saldo esperado, operador, corte, diferencia, motivo, recuentos y aprobación; no generar movimientos de caja automáticamente.
 4. Definir política de fondo inicial y de efectivo esperado: saldo inicial validado + cobros en efectivo + depósitos − retiros − gastos pagados en efectivo − reintegros en efectivo, sin sumar movimientos no efectivo.
 5. Definir si el cierre se bloquea ante diferencias o requiere una aprobación excepcional; registrar la decisión y sus permisos.
-6. RCE-01 ya está aceptado en runtime nativo macOS ARM64. El informe propio de gastos está implementado y pendiente de aceptación visual (#718 detectó un error de sintaxis en las propiedades calculadas); luego ampliar informes cruzados, concurrencia/permisos, arqueo físico y movimientos compensatorios.
+6. RCE-01a…RCE-01f conserva su aceptación histórica en runtime nativo macOS ARM64 (#717). El informe propio de gastos ya compila, arranca y mostró resumen por categoría y detalle conciliado en #735; la aceptación integrada sigue pendiente porque ese run falló después del informe al volver al POS con la pestaña interna Turno sin activar. La corrección de selección de pestaña está en el SHA 52bd7732, aún sin nueva evidencia runtime. Luego ampliar informes cruzados, concurrencia/permisos, arqueo físico y movimientos compensatorios.
 
 ## 11. Relaciones y lecturas obligatorias
 
@@ -306,6 +306,8 @@ Fuentes: `SalesLedger.lsf`, `SalesLedgerInvoice.lsf`, `SalesLedgerInvoiceShipmen
 
 **No aceptado en runtime:** depósitos/retiros completos con conciliación de ambas cuentas, cancelación de ambos lados, pagos con autorización negativa, reinicio, permisos y concurrencia.
 
-**No implementado ni aceptado en esta ficha:** gastos operativos POS asociados al turno, fondo inicial como dato de apertura, arqueo físico, diferencia/motivo/aprobación y reporte conciliado de gastos/caja.
+**Con evidencia runtime parcial:** gastos operativos POS asociados al turno reutilizan `OutgoingPayment`/`Retail.session`; el informe de gastos muestra y concilia categoría y detalle (#735), pero falta aceptar el recorrido integrado tras retorno al POS, cierre y reinicio.
+
+**No implementado ni aceptado en esta ficha:** fondo inicial como dato de apertura, arqueo físico por denominación, diferencia/motivo/aprobación, compensación autorizada y conciliación del cierre contra el conteo físico.
 
 No se propone parchear MyCompany upstream en esta etapa. La ruta preferida es extensión nativa después de cerrar el contrato y las pruebas de aceptación.

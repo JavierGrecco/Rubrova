@@ -162,7 +162,7 @@ La extensión no define roles propios. Está pendiente verificar permisos negati
 | Permisos por sucursal/empresa | Hereda seguridad MyCompany | Pruebas negativas |
 | Gasto de proveedor no pagado | Fuera del módulo | Evaluar Bill/Debt, no usar gasto de caja |
 | Arqueo físico | No existe aquí | Módulo separado ligado a Session |
-| Reporte de gastos | Informe inicial de sólo lectura integrado en `RubrovaRetailCashExpenses` | La aceptación visual RCE-REPORT-01 sigue pendiente: el workflow #732 seleccionó correctamente Categorías y Detalle y concilió el resumen por categoría, pero la grilla de detalle estaba implementada como PIVOT configurable sin dimensiones iniciales y apareció vacía. Se cambia a grilla estándar; aceptar sólo tras nueva prueba nativa con fila y valores conciliados. |
+| Reporte de gastos | Informe de sólo lectura integrado en `RubrovaRetailCashExpenses` | El resumen por categoría y la fila de detalle estándar quedaron conciliados visualmente en runtime nativo #735: RCE/000001, ARS 300, categoría RCE-OTR, turno SM/000001 y caja de prueba. Falta aceptar el recorrido integrado completo tras la navegación: regreso estable al panel Turno, cierre y persistencia tras reinicio. |
 
 No confundir gasto pagado con recepción/compra de mercadería: el costo del stock se reconoce mediante recepción y valoración; duplicarlo como gasto de caja distorsionaría el resultado.
 
@@ -211,7 +211,7 @@ La evidencia visual del artefacto `rubrova-native-runtime-smoke-macos-arm64.zip`
 
 **Cambios explícitamente prohibidos:** escribir directamente en tablas del ledger, crear otra cuenta de saldo, sumar gastos a `SessionPayment` de ventas/devoluciones o convertir depósitos/retiros espejo en gastos.
 
-Próximos pasos: completar RCE-01; diseñar compensación auditada; probar permisos/concurrencia; abordar el arqueo físico por separado; incluir gastos en reportes conciliados sin duplicar costos de inventario.
+Próximos pasos: completar la aceptación integrada del informe después de volver al panel Turno y verificar cierre/reinicio; diseñar compensación auditada; probar permisos/concurrencia; implementar el arqueo físico por separado; ampliar reportes sin duplicar costos de inventario.
 
 ## 13. Relaciones y rutas de lectura
 
