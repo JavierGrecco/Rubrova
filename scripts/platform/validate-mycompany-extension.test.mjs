@@ -1154,7 +1154,12 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.ok(flexTabbedPanelSource.includes('GwtClientUtils.addClassName(w, "tab-pane")'));
   assert.ok(formsControllerSource.includes('GwtClientUtils.addClassName(tabsPanel, "forms-container")'));
   assert.ok(formsControllerSource.includes("tabsPanel.addTab(contentWidget, index, header);"));
-  assert.ok(uiSmokeSource.includes("page.mouse.click(float(target[\"x\"]), float(target[\"y\"]))"));
+  assert.ok(uiSmokeSource.includes("page.mouse.click(x, y)"),
+    "El tab-bar GWT debe recibir un click físico en el rectángulo del texto visible.");
+  assert.ok(uiSmokeSource.includes("=== label"),
+    "El hit-test del tab debe comparar contra la etiqueta exacta que se intenta activar.");
+  assert.doesNotMatch(uiSmokeSource, /arguments\[0\]/,
+    "Los callbacks de page.evaluate usan argumentos explícitos, no arguments lexicales en arrow functions.");
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true"));
   assert.ok(uiSmokeSource.includes('click_exact_link(page, "Comercio", submenu_label="Punto de venta")'));
   assert.match(uiSmokeSource, /UI_PAYMENT_FORM_RENDERED=true/);

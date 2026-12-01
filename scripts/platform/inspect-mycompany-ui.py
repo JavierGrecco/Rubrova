@@ -916,11 +916,11 @@ def activate_open_form_tab(page: Any, label: str) -> None:
     x = float(rect["left"]) + float(rect["width"]) / 2
     y = float(rect["top"]) + float(rect["height"]) / 2
     hit = page.evaluate(
-        """({x, y}) => {
+        """({x, y, label}) => {
             const hit = document.elementFromPoint(x, y);
             const tab = hit && hit.closest(".forms-container .tab-bar .nav-item.nav-link");
             return {
-                belongsToTarget: !!tab && (tab.innerText || tab.textContent || "").trim() === arguments[0],
+                belongsToTarget: !!tab && (tab.innerText || tab.textContent || "").trim() === label,
                 hitTag: hit ? hit.tagName.toLowerCase() : "",
                 hitClass: hit && typeof hit.className === "string" ? hit.className : ""
             };
@@ -1147,16 +1147,16 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
         x = float(rect["left"]) + float(rect["width"]) / 2
         y = float(rect["top"]) + float(rect["height"]) / 2
         hit = page.evaluate(
-            """({x, y}) => {
+            """({x, y, label}) => {
                 const element = document.elementFromPoint(x, y);
                 const tab = element && element.closest(".tab-bar .nav-item.nav-link");
                 return {
                     tag: element ? element.tagName.toLowerCase() : "",
                     className: element && typeof element.className === "string" ? element.className : "",
-                    belongsToTab: !!tab && (tab.innerText || tab.textContent || "").trim() !== ""
+                    belongsToTab: !!tab && (tab.innerText || tab.textContent || "").trim() === label
                 };
             }""",
-            {"x": x, "y": y},
+            {"x": x, "y": y, "label": label},
         )
         print(
             f"UI_CASH_EXPENSE_REPORT_TAB_HIT_TARGET_{label.upper()}="
