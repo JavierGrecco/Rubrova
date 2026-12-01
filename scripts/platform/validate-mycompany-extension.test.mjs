@@ -809,6 +809,8 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
     "El DIALOG síncrono debe cerrarse con formOk(), no sólo guardarse con formApply().");
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_DIALOG_OK_CLICKED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_DIALOG_CLOSED=true"));
+  assert.ok(uiSmokeSource.includes('expense_number.startswith("RCE/")'),
+    "El numerador RCE debe conservar el formato nativo RCE/000001.");
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_CLOSE_BLOCKED=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true/);

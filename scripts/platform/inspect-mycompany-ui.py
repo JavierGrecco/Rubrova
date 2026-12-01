@@ -970,7 +970,7 @@ def verify_cash_expense_workflow(
     if draft.get("expenseNote") != note_value:
         raise RuntimeError("La descripción del gasto no persistió en el documento nativo.")
     expense_number = str(draft.get("expenseNumber") or "")
-    if not expense_number.startswith("/RCE") or len(expense_number) < 8:
+    if not expense_number.startswith("RCE/") or len(expense_number) < 8:
         raise RuntimeError(
             "El documento de gasto no recibió el numerador nativo RCE: "
             + json.dumps(draft, ensure_ascii=False)

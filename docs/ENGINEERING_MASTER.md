@@ -4302,13 +4302,14 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
-### 2026-11-30 — REP-095 — RCE: confirmar el DIALOG con formOk, no sólo formApply
+### 2026-11-30 — REP-095 — RCE: confirmar el DIALOG con formOk y validar el numerador real
 
 - La extensión abre `Invoicing.outgoingPayment` mediante `DIALOG` síncrono y ejecuta `APPLY` dentro de su bloque `DO`.
 - La documentación oficial lsFusion 6.x distingue Save (`System.formApply`), que aplica cambios pero deja abierto el formulario, de OK (`System.formOk`), que lo cierra y, si es propietario de sesión, aplica los cambios. El `DIALOG` síncrono espera el cierre del formulario y sólo entonces continúa. Fuentes: [Interactive view](https://docs.lsfusion.org/v6/Interactive_view/) · [SHOW/DIALOG](https://docs.lsfusion.org/v6/In_an_interactive_view_SHOW_DIALOG/).
-- El inspector de #711 pulsaba `PROPERTY(formApply())`; por eso no demostraba que el diálogo se hubiera cerrado ni que el bloque `DO` terminara. La captura conservada muestra el formulario todavía abierto y la lectura independiente no encontró el Draft. La hipótesis anterior de que la causa fuera exclusivamente el editor numérico queda incompleta; todavía hay que verificar la escritura del importe con la acción correcta.
-- **Corrección del harness:** mantener la entrada de teclado y Tab; confirmar mediante `PROPERTY(formOk())`; exigir que el diálogo desaparezca; después consultar la fixture de lectura y conciliar documento, estado y caja. Se protege la interacción con aserciones estáticas. No se modifica la extensión de negocio ni se debilita `NONULL`.
-- **Estado:** el workflow #712 (`285adaa0`) ejecuta el inspector anterior con `formApply`, por lo que no prueba esta corrección. RCE-01 sigue no aceptado hasta verificar Draft ARS 300, caja ARS 500 sin efecto en borrador y ARS 200 al pagar, bloqueo del cierre, ausencia de pago espejo y persistencia tras reinicio.
+- El smoke #712 (`285adaa0`) sí persistió un Draft: la lectura independiente devolvió `RCE/000001`, ARS 300, nota, categoría `RCE-OTR`, cuenta correcta, `expenseCount=1`, `draftCount=1`, `paidCount=0`, `incomingMirrorCount=0` y saldo ARS 500. La prueba se detuvo porque el inspector exigía `expenseNumber.startswith("/RCE")`, aunque el formato real es `RCE/000001`. Se corrigió la expectativa para que coincida con el numerador nativo.
+- El test de #712 usó `formApply()` y dejó abierto el formulario; la persistencia del Draft quedó demostrada, pero no el cierre del `DIALOG` ni la finalización de su bloque `DO`. El harness posterior usa `PROPERTY(formOk())`, comprueba que el diálogo desaparezca y luego vuelve a conciliar el documento. No se modifica el flujo de negocio ni se debilita `NONULL`.
+- **Estado:** RCE-01b/c tienen evidencia positiva de persistencia y no impacto de caja en borrador. RCE-01 sigue no aceptado hasta demostrar cierre bloqueado, pago Done que reduzca caja de ARS 500 a ARS 200, ausencia de espejo y persistencia tras reinicio. El workflow #713 ejecuta el commit anterior (`bd4d0a0`) y todavía no incluye la corrección del prefijo del numerador.
+
 
 ### 2026-11-30 — REP-094 — El número RCE ya se genera; el editor numérico no confirma importe
 
