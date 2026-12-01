@@ -1405,6 +1405,83 @@ def navigator_diagnostics(page: Any) -> list[dict[str, Any]]:
     )
 
 
+def click_navigator_anchor(page: Any, link: Any, label: str) -> None:
+    """Click the visible text of an lsFusion navigator item, not its full-width anchor box.
+
+    The horizontal/overlay navigator can render an anchor whose bounding box spans
+    underneath the active form. Playwright's default center click then hits the form
+    instead of the visible label. Use the actual text-node rectangle and verify the
+    hit target before dispatching a physical mouse click.
+    """
+    target = link.evaluate(
+        """element => {
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            let textNode = null;
+            while (walker.nextNode()) {
+                if ((walker.currentNode.nodeValue || "").trim()) {
+                    textNode = walker.currentNode;
+                    break;
+                }
+            }
+            if (!textNode) return { error: "navigator item has no visible text node" };
+
+            const range = document.createRange();
+            range.selectNodeContents(textNode);
+            const rect = [...range.getClientRects()].find(
+                candidate => candidate.width > 0 && candidate.height > 0
+            );
+            if (!rect) return { error: "navigator text has no rendered rectangle" };
+
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + rect.height / 2;
+            const hit = document.elementFromPoint(x, y);
+            return {
+                x, y,
+                viewportWidth: window.innerWidth,
+                viewportHeight: window.innerHeight,
+                textRect: {
+                    left: rect.left, top: rect.top,
+                    width: rect.width, height: rect.height
+                },
+                hitBelongsToAnchor: !!hit && (hit === element || element.contains(hit)),
+                hitTag: hit ? hit.tagName.toLowerCase() : "",
+                hitContainer: hit ? hit.getAttribute("lsfusion-container") || "" : "",
+                anchorContainer: element.getAttribute("lsfusion-container") || "",
+                anchorText: (element.innerText || element.textContent || "").trim()
+            };
+        }"""
+    )
+    print(
+        f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_TEXT_HIT_TARGET="
+        + json.dumps(target, ensure_ascii=False)
+    )
+    if target.get("error"):
+        raise RuntimeError(
+            f"No se pudo determinar el área visible del enlace del navegador {label!r}: "
+            + str(target["error"])
+        )
+
+    x, y = float(target["x"]), float(target["y"])
+    if not (0 <= x < float(target["viewportWidth"]) and 0 <= y < float(target["viewportHeight"])):
+        raise RuntimeError(
+            f"El texto del enlace del navegador {label!r} quedó fuera del viewport: "
+            + json.dumps(target, ensure_ascii=False)
+        )
+
+    if target.get("hitBelongsToAnchor"):
+        page.mouse.click(x, y)
+        method = "text_pointer"
+    else:
+        # The menu label is visibly rendered but a full-form overlay owns the hit
+        # test. Invoke click on the exact, verified anchor node; never click an
+        # arbitrary modal or a neighboring navigator item.
+        link.evaluate("(element) => element.click()")
+        method = "exact_anchor_dom"
+    print(
+        f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_CLICK_METHOD={method}"
+    )
+
+
 def click_exact_link(
     page: Any, label: str, submenu_label: str | None = None
 ) -> bool:
@@ -1441,8 +1518,7 @@ def click_exact_link(
         print(f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_EXPANDED=true")
         return True
 
-    link.scroll_into_view_if_needed()
-    link.click(no_wait_after=True)
+    click_navigator_anchor(page, link, label)
     print(f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_CLICKED=true")
 
     if submenu is None:
