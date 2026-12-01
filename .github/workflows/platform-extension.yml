@@ -181,11 +181,9 @@ jobs:
           retention-days: 1
 
   native-runtime-smoke:
-    if: github.event_name == 'workflow_dispatch'
-    name: Diagnóstico de servidor nativo sin Docker (Linux x86_64, no bloqueante)
+    name: Smoke de servidor nativo sin Docker (Linux x86_64)
     runs-on: ubuntu-24.04
-    # Linux nativo queda como diagnóstico; la validación obligatoria de Linux es Docker.
-    continue-on-error: true
+    # Smoke funcional obligatorio sobre el runtime nativo, sin Docker.
     needs: [validate, build-fork]
     timeout-minutes: 35
     concurrency:
@@ -393,6 +391,7 @@ jobs:
   # validar cuerpo/esquema/conteos de las APIs de dominio y recorrer el flujo POS.
   # HTTP 200 por sí solo nunca se interpreta como aceptación de contrato.
   native-runtime-smoke-macos-arm64:
+    if: github.event_name == 'workflow_dispatch'
     name: Smoke de servidor nativo sin Docker (macOS ARM64)
     runs-on: macos-26
     needs: [validate, build-fork]

@@ -81,6 +81,8 @@ Cada avance registra una decisión explícita —reutilizar, extender, adaptar, 
 
 ## 2. Estado actual de main
 
+La matriz vigente de gates, plataformas y límites de aceptación está documentada en [Política de validación del runtime](platform-audit/RUNTIME_VALIDATION_POLICY.md).
+
 ### 2.1 Identidad de la revisión
 
 - La auditoría de fuentes y contratos conserva como referencia `d9791ff1c7894346d31ea5e0d240077940ba788c`; describe el código de MyCompany/lsFusion examinado y no implica que cada capacidad esté aceptada en runtime.
@@ -4436,3 +4438,12 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - El smoke falló después del retorno al formulario POS. La captura muestra «Pantalla táctil» como pestaña interna seleccionada; «Turno» está disponible pero no activo. El helper sólo esperaba el encabezado de panel `h6.caption-panel-header` y nunca activaba la pestaña. No es una falla del servidor ni del flujo de pago.
 - Próxima revisión: al no existir encabezado Turno visible, seleccionar la única etiqueta exacta «Turno» visible; registrar diagnóstico de ancestros, rechazar más de una coincidencia, y después exigir encabezado visible, ausencia de «Cargando» y dos lecturas estables. Los marcadores de retorno al POS seguirán posteriores a esa comprobación.
 - #735 permanece `failure`; el cierre normal y la persistencia después de reiniciar aún no quedaron probados en esta corrida. Linux/Docker fueron `skipped`.
+
+
+### 2026-12-01 — REP-105 — separar el gate funcional del runtime de la disponibilidad de macOS ARM64
+
+- El workflow #736, SHA `52bd7732bdc9062cb3ad444268a782eecd4ef667`, pasó prevalidación, PowerShell y compilación/empaquetado completos. El job `Smoke de servidor nativo sin Docker (macOS ARM64)` quedó esperando un runner hospedado `macos-26`; no ejecutó checkout ni un solo paso. El usuario canceló la espera. La ejecución terminó `cancelled`, no `success` ni fallo funcional de Rubrova.
+- La fuente del bloqueo fue la adquisición/provisión del runner: no hay evidencia de inicio de Java, PostgreSQL, lsFusion, Tomcat ni Playwright en #736. Por tanto, el fix de selección de pestaña interna «Turno» del SHA probado todavía no cuenta con una nueva aceptación runtime.
+- **Cambio de CI:** el smoke nativo Linux x86_64 sin Docker pasa a ser el gate funcional automático y bloqueante en push/PR. Consume los artefactos compilados desde el mismo SHA y ejecuta `test-runtime-native-smoke.sh`, no una prueba HTTP superficial. El smoke macOS ARM64 se conserva, con validación explícita de arquitectura, pero se limita a `workflow_dispatch` para que una cola externa de Apple Silicon no detenga cada iteración.
+- **Límites:** un run push con el job macOS omitido no se considera aceptación Apple Silicon. La validación Linux y la validación macOS se registran por separado. No se agrega un reintento ciego: una cancelación en cola sin pasos no permite distinguir de forma fiable una cancelación manual de un fallo de provisión, y no se debe revivir una ejecución cancelada deliberadamente.
+- Se agrega un test estático de política CI y se incorpora al preflight compartido. La aceptación de esta modificación exige preflight, compilación y un nuevo smoke nativo Linux; la siguiente ejecución macOS manual deberá validar el último arreglo del POS si se requiere certificar ARM64.
