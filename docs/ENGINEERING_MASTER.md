@@ -40,3 +40,10 @@
 - El workflow documental [#192](https://github.com/JavierGrecco/Rubrova/actions/runs/46680021960) identificó además el documento nuevo `RUNTIME_VALIDATION_POLICY.md` sin clasificar: los conteos de `docs/` y el índice no se habían actualizado. Se agrega al índice de runtime, se corrigen los enlaces y se alinean los conteos exactos: 101 Markdown y 109 archivos totales bajo `docs/`; 105 Markdown mantenidos fuera de `vendor/`.
 - Se actualiza la regresión de política: Linux nativo es obligatorio en push/PR, macOS ARM64 sólo manual y con verificación de arquitectura. Las validaciones del script Docker permanecen separadas.
 - **Estado:** los fallos #740/#192 son de regresiones/documentación, no de compilación ni runtime; build y smokes fueron omitidos. Aún se requiere una ejecución limpia que supere preflight, build y smoke Linux sobre un único SHA.
+
+
+### 2026-12-01 — REP-108 — alinear los marcadores del índice documental
+
+- La ejecución [#742](https://github.com/JavierGrecco/Rubrova/actions/runs/46681408023), SHA `eeb9678989cfd06ff3803967fbeb299f6c789e77`, superó las regresiones de runtime gate, pero el test histórico del índice todavía exigía `100` Markdown, `1.141` totales y `108` recursos. El inventario real luego de agregar `RUNTIME_VALIDATION_POLICY.md` es 101 Markdown y 109 archivos bajo `docs/`; el catálogo de Markdown del repositorio totaliza 1.142 y los documentos mantenidos fuera de vendor son 105.
+- Se actualizan los marcadores de test sin omitir el recorrido que verifica que cada archivo esté indexado y se agrega una expectativa expresa para `RUNTIME VALIDATION POLICY`.
+- El fallo #742 fue de coherencia del test documental; preflight impidió llegar a build/runtime. La siguiente corrida debe confirmar todo el preflight, build y smoke nativo Linux.
