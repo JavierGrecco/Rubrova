@@ -399,10 +399,15 @@ def wait_until_pos_session_ready(
     label: str,
     timeout_seconds: int = 45,
 ) -> str:
-    """Wait for the active POS Session panel, not merely its navigator tab."""
+    """Select the POS Session subtab and wait for its native panel to stabilize."""
     deadline = time.monotonic() + timeout_seconds
     stable_reads = 0
-    last_state: dict[str, Any] = {"text": "", "visibleSessionHeaders": 0}
+    session_tab_activated = False
+    last_state: dict[str, Any] = {
+        "text": "",
+        "visibleSessionHeaders": 0,
+        "visibleSessionTabs": 0,
+    }
 
     while time.monotonic() < deadline:
         try:
@@ -435,6 +440,84 @@ def wait_until_pos_session_ready(
             line.strip().casefold() in {"cargando", "loading"}
             for line in body_text.splitlines()
         )
+
+        # Reopening the POS navigator item restores the form but preserves its
+        # last selected inner tab. After returning from the expense report that
+        # tab is "Pantalla táctil", so the Session panel header cannot exist yet.
+        # Activate only one visible, exact "Turno" tab; never use DOM indexes or
+        # a hidden duplicate retained by GWT.
+        if last_state.get("visibleSessionHeaders") == 0 and not session_tab_activated:
+            session_tabs = page.get_by_text("Turno", exact=True)
+            visible_session_tabs = [
+                session_tabs.nth(index)
+                for index in range(session_tabs.count())
+                if session_tabs.nth(index).is_visible()
+            ]
+            last_state["visibleSessionTabs"] = len(visible_session_tabs)
+
+            if len(visible_session_tabs) > 1:
+                diagnostics = [
+                    candidate.evaluate(
+                        """element => {
+                            const ancestors = [];
+                            for (let node = element, depth = 0; node && depth < 4;
+                                 node = node.parentElement, depth++) {
+                                ancestors.push({
+                                    tag: node.tagName.toLowerCase(),
+                                    className: typeof node.className === "string"
+                                        ? node.className : "",
+                                    role: node.getAttribute("role") || "",
+                                    text: (node.innerText || node.textContent || "")
+                                        .trim().slice(0, 120)
+                                });
+                            }
+                            return ancestors;
+                        }"""
+                    )
+                    for candidate in visible_session_tabs
+                ]
+                raise RuntimeError(
+                    f"{label} encontró más de una pestaña visible exacta 'Turno'; "
+                    "no se selecciona una pestaña ambigua: "
+                    + json.dumps(diagnostics, ensure_ascii=False)
+                )
+
+            if len(visible_session_tabs) == 1:
+                session_tab = visible_session_tabs[0]
+                tab_target = session_tab.evaluate(
+                    """element => {
+                        const ancestors = [];
+                        for (let node = element, depth = 0; node && depth < 4;
+                             node = node.parentElement, depth++) {
+                            ancestors.push({
+                                tag: node.tagName.toLowerCase(),
+                                className: typeof node.className === "string"
+                                    ? node.className : "",
+                                role: node.getAttribute("role") || "",
+                                text: (node.innerText || node.textContent || "")
+                                    .trim().slice(0, 120)
+                            });
+                        }
+                        return {
+                            tag: element.tagName.toLowerCase(),
+                            className: typeof element.className === "string"
+                                ? element.className : "",
+                            role: element.getAttribute("role") || "",
+                            ancestors
+                        };
+                    }"""
+                )
+                print(
+                    f"{label}_SESSION_TAB_TARGET="
+                    + json.dumps(tab_target, ensure_ascii=False)
+                )
+                session_tab.click(no_wait_after=True)
+                session_tab_activated = True
+                stable_reads = 0
+                print(f"{label}_SESSION_TAB_ACTIVATED=true")
+                page.wait_for_timeout(250)
+                continue
+
         ready = last_state.get("visibleSessionHeaders") == 1 and not is_loading
         if ready:
             stable_reads += 1
@@ -451,7 +534,8 @@ def wait_until_pos_session_ready(
     print(f"{label}_LAST_STATE=" + json.dumps(last_state, ensure_ascii=False))
     raise RuntimeError(
         f"{label} no terminó de renderizar el panel nativo 'Turno' "
-        f"en {timeout_seconds}s. Último texto visible: {str(last_state.get('text', '')).strip()[:1800]}"
+        f"en {timeout_seconds}s. Último texto visible: "
+        f"{str(last_state.get('text', '')).strip()[:1800]}"
     )
 
 

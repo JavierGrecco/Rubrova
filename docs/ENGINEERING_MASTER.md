@@ -4428,3 +4428,11 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Fallo:** el helper encontró el texto esperado en body, pero no pudo asociarlo a un cuerpo modal-body dentro de modal.show. La implementación anterior exigía que cada modal tuviera exactamente un cuerpo modal-body, una suposición estructural frágil para DOM GWT con formularios/overlays anidados. No hay evidencia de que el cierre se haya ejecutado ni de que el borrador se haya descartado.
 - **Cambio de harness:** ahora se inspeccionan todos los modal-body visibles y se filtra por el contenido del mensaje; se mantiene el requisito de un único modal coincidente y un único botón visible Cerrar habilitado. El diagnóstico incluye clases, cuerpos y botones visibles si no se puede establecer esa asociación.
 - **Estado:** #734 es failure; no se alcanzaron el pago del gasto ni el informe en esta corrida. La corrección debe probarse en el siguiente runtime nativo. Los jobs Linux y Docker del #734 quedaron omitidos.
+
+
+### 2026-12-01 — REP-104 — seleccionar la pestaña interna Turno al regresar del informe
+
+- #735, SHA `823090687c1d5a26413a3d1ea893dfaebda18bfd`, completó el arranque nativo y las pruebas de gasto: el MESSAGE de bloqueo se cerró con el botón correcto, el borrador siguió sin afectar saldo, el gasto RCE/000001 pasó a Done, el saldo cambió de ARS 500 a ARS 200 sin pago espejo, y el informe concilió categoría y detalle.
+- El smoke falló después del retorno al formulario POS. La captura muestra «Pantalla táctil» como pestaña interna seleccionada; «Turno» está disponible pero no activo. El helper sólo esperaba el encabezado de panel `h6.caption-panel-header` y nunca activaba la pestaña. No es una falla del servidor ni del flujo de pago.
+- Próxima revisión: al no existir encabezado Turno visible, seleccionar la única etiqueta exacta «Turno» visible; registrar diagnóstico de ancestros, rechazar más de una coincidencia, y después exigir encabezado visible, ausencia de «Cargando» y dos lecturas estables. Los marcadores de retorno al POS seguirán posteriores a esa comprobación.
+- #735 permanece `failure`; el cierre normal y la persistencia después de reiniciar aún no quedaron probados en esta corrida. Linux/Docker fueron `skipped`.
