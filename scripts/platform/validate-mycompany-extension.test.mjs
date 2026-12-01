@@ -1258,7 +1258,7 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes('affirmative_label != "Sí"'));
   assert.ok(uiSmokeSource.includes("UI_GWT_CONFIRMATION_ACCEPTED=true"));
   const closeMessageHelperStart = uiSmokeSource.indexOf("def dismiss_ls_fusion_message");
-  const closeMessageHelperEnd = uiSmokeSource.indexOf("def verify_cash_expense_workflow", closeMessageHelperStart);
+  const closeMessageHelperEnd = uiSmokeSource.indexOf("def activate_open_form_tab", closeMessageHelperStart);
   assert.ok(closeMessageHelperStart >= 0 && closeMessageHelperEnd > closeMessageHelperStart);
   const closeMessageHelper = uiSmokeSource.slice(closeMessageHelperStart, closeMessageHelperEnd);
   assert.ok(closeMessageHelper.includes("def inspect_matching_modals() -> dict[str, Any]:"));
