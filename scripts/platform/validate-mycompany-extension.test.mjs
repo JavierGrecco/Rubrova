@@ -1260,7 +1260,13 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   const closeMessageHelper = uiSmokeSource.slice(closeMessageHelperStart, closeMessageHelperEnd);
   assert.ok(closeMessageHelper.includes('modal_candidates = page.locator(".modal.show")'));
   assert.ok(closeMessageHelper.includes("matching_modals: list[tuple[Any, str]] = []"));
-  assert.ok(closeMessageHelper.includes("matching_modals.append((candidate, candidate_text))"));
+  assert.ok(closeMessageHelper.includes('body_candidates = candidate.locator(".modal-body")'));
+  assert.ok(closeMessageHelper.includes("matching_bodies: list[str] = []"));
+  assert.ok(closeMessageHelper.includes("matching_bodies.append(candidate_text)"));
+  assert.ok(closeMessageHelper.includes("matching_modals.append((candidate, matching_bodies[0]))"));
+  assert.ok(!closeMessageHelper.includes("candidate_body.count() != 1"),
+    "El MESSAGE debe elegir el cuerpo por el texto esperado, aunque haya otros cuerpos en el modal.");
+  assert.ok(closeMessageHelper.includes("modal_diagnostics = page.evaluate("));
   assert.ok(closeMessageHelper.includes("if len(matching_modals) > 1:"));
   assert.ok(closeMessageHelper.includes("if len(matching_modals) == 1:"));
   assert.ok(!closeMessageHelper.includes("if modal.count() == 1 and modal.is_visible():"),

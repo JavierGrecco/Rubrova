@@ -827,12 +827,28 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
             candidate = modal_candidates.nth(index)
             if not candidate.is_visible():
                 continue
-            candidate_body = candidate.locator(".modal-body")
-            if candidate_body.count() != 1 or not candidate_body.is_visible():
-                continue
-            candidate_text = candidate_body.inner_text(timeout=5_000).strip()
-            if expected_text in candidate_text:
-                matching_modals.append((candidate, candidate_text))
+
+            # ModalWindow can contain nested modal bodies while other forms are
+            # transitioning. Identify the body by its message, not by assuming
+            # the modal contains exactly one .modal-body node.
+            body_candidates = candidate.locator(".modal-body")
+            matching_bodies: list[str] = []
+            for body_index in range(body_candidates.count()):
+                candidate_body = body_candidates.nth(body_index)
+                if not candidate_body.is_visible():
+                    continue
+                candidate_text = candidate_body.inner_text(timeout=5_000).strip()
+                if expected_text in candidate_text:
+                    matching_bodies.append(candidate_text)
+
+            if len(matching_bodies) > 1:
+                raise RuntimeError(
+                    "El modal GWT contiene más de un cuerpo visible con el mensaje de bloqueo; "
+                    "no se descarta por ambigüedad: "
+                    + json.dumps(matching_bodies, ensure_ascii=False)
+                )
+            if len(matching_bodies) == 1:
+                matching_modals.append((candidate, matching_bodies[0]))
 
         if len(matching_modals) > 1:
             matching_texts = [message for _, message in matching_modals]
@@ -880,9 +896,35 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
         body = page.locator("body").inner_text(timeout=5_000)
         if expected_text in body:
             observed = expected_text
+            modal_diagnostics = page.evaluate(
+                """() => [...document.querySelectorAll(".modal.show")].map(modal => {
+                    const visible = element => {
+                        const style = getComputedStyle(element);
+                        return style.display !== "none" && style.visibility !== "hidden" &&
+                            !!(element.offsetWidth || element.offsetHeight);
+                    };
+                    const bodies = [...modal.querySelectorAll(".modal-body")].map(body => ({
+                        visible: visible(body),
+                        text: (body.innerText || body.textContent || "").trim().slice(0, 500),
+                        className: typeof body.className === "string" ? body.className : ""
+                    }));
+                    const buttons = [...modal.querySelectorAll(".modal-footer button")].map(button => ({
+                        visible: visible(button),
+                        text: (button.innerText || button.textContent || "").trim(),
+                        className: typeof button.className === "string" ? button.className : ""
+                    }));
+                    return {
+                        visible: visible(modal),
+                        className: typeof modal.className === "string" ? modal.className : "",
+                        bodies,
+                        buttons
+                    };
+                })"""
+            )
             raise RuntimeError(
-                "El mensaje del hook beforeClose apareció fuera de un modal GWT "
-                "identificable por su contenido; no se descarta sin verificar su control de cierre."
+                "El mensaje del hook beforeClose apareció en la página, pero el helper no pudo "
+                "asociarlo de forma única a un cuerpo visible de un modal GWT; no se descarta. "
+                "Diagnóstico: " + json.dumps(modal_diagnostics, ensure_ascii=False)
             )
         page.wait_for_timeout(250)
 
