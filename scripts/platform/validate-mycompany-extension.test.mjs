@@ -1191,6 +1191,13 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   const closeMessageHelperEnd = uiSmokeSource.indexOf("def verify_cash_expense_workflow", closeMessageHelperStart);
   assert.ok(closeMessageHelperStart >= 0 && closeMessageHelperEnd > closeMessageHelperStart);
   const closeMessageHelper = uiSmokeSource.slice(closeMessageHelperStart, closeMessageHelperEnd);
+  assert.ok(closeMessageHelper.includes('modal_candidates = page.locator(".modal.show")'));
+  assert.ok(closeMessageHelper.includes("matching_modals: list[tuple[Any, str]] = []"));
+  assert.ok(closeMessageHelper.includes("matching_modals.append((candidate, candidate_text))"));
+  assert.ok(closeMessageHelper.includes("if len(matching_modals) > 1:"));
+  assert.ok(closeMessageHelper.includes("if len(matching_modals) == 1:"));
+  assert.ok(!closeMessageHelper.includes("if modal.count() == 1 and modal.is_visible():"),
+    "El MESSAGE debe localizarse por el contenido del modal, aunque haya otros .modal.show montados.");
   assert.ok(closeMessageHelper.includes('modal.locator(".modal-footer button")'));
   assert.ok(closeMessageHelper.includes('close_label != "Cerrar"'));
   assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_BUTTON=Cerrar"));
