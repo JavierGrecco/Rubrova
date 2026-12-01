@@ -62,3 +62,10 @@
 - El workflow [#744](https://github.com/JavierGrecco/Rubrova/actions/runs/46684796253), SHA `1e69731b3fb9e34fafaa6879bc35291a0cc19512`, llegó a prevalidación y falló en el test de cierre de turno porque éste exigía llamadas directas `page.get_by_text(...)`.
 - El helper nuevo usa intencionalmente `visible_exact_text_count(...)` para encapsular conteo y visibilidad en un único punto. La aserción anterior no refleja esa implementación y no indica un error de sintaxis/ejecución Python. Se ajusta para comprobar los tres textos exactos y el contador de elementos visibles.
 - #744 no llegó a compilar ni ejecutar runtime. El siguiente run debe superar este contrato estático antes de revalidar el POS con el panel real.
+
+
+### 2026-12-01 — REP-111 — la prueba estática no debe depender del salto de línea Python
+
+- El workflow [#745](https://github.com/JavierGrecco/Rubrova/actions/runs/46685034018), SHA `a9354d7b6d8ad6400b842cfb02a5b7fcbe636b07`, volvió a detenerse en preflight. El test esperaba la subllamada `visible_exact_text_count("Número de turno")` como una sola cadena, pero el helper Python distribuye el argumento en líneas separadas.
+- La implementación tiene la función `visible_exact_text_count` y los tres textos exactos requeridos. La regresión se ajusta para validar la función y cada literal por separado, sin imponer formato monolínea.
+- #745 no llegó a build/runtime. El siguiente run debe validar primero el test estático y luego ejecutar el smoke sobre el servidor nativo.
