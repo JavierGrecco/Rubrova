@@ -5409,16 +5409,74 @@ def inspect_page(url: str) -> int:
                 activate_open_form_tab(page, "Ventas del turno")
                 print("UI_SESSION_SALES_TAB_ACTIVATED=true")
                 visible_snapshot(page, "UI_SESSION_SALES_LIST")
-                sales_grid = page.locator('[lsfusion-container="GRID(si)"]')
-                sales_grid_count = sales_grid.count()
-                print(f"UI_SESSION_SALES_GRID_MATCH_COUNT={sales_grid_count}")
-                if sales_grid_count != 1 or not sales_grid.is_visible():
+                # Other open lsFusion forms may retain a GRID(si) node in the DOM.
+                # Count all matches for diagnostics, but select only the single rendered grid.
+                sales_grids = page.locator('[lsfusion-container="GRID(si)"]')
+                sales_grid_match_count = sales_grids.count()
+                sales_grid_diagnostics = sales_grids.evaluate_all(
+                    """elements => elements.map((grid, index) => {
+                        const rect = grid.getBoundingClientRect();
+                        let hiddenAncestor = null;
+                        for (let ancestor = grid; ancestor; ancestor = ancestor.parentElement) {
+                            const style = getComputedStyle(ancestor);
+                            if (style.display === "none" || style.visibility === "hidden" ||
+                                style.contentVisibility === "hidden") {
+                                hiddenAncestor = {
+                                    tag: ancestor.tagName.toLowerCase(),
+                                    className: typeof ancestor.className === "string" ? ancestor.className : "",
+                                    display: style.display,
+                                    visibility: style.visibility
+                                };
+                                break;
+                            }
+                        }
+                        const style = getComputedStyle(grid);
+                        const rows = [...grid.querySelectorAll(
+                            "tr.data-grid-row:not(.data-grid-column-row)"
+                        )];
+                        const activeTab = grid.closest(".forms-container")?.querySelector(
+                            ".tab-bar .nav-item.nav-link.active"
+                        );
+                        return {
+                            index,
+                            rendered: !hiddenAncestor && style.display !== "none" &&
+                                style.visibility !== "hidden" && grid.getClientRects().length > 0 &&
+                                rect.width > 0 && rect.height > 0,
+                            rect: {left: rect.left, top: rect.top, width: rect.width, height: rect.height},
+                            hiddenAncestor,
+                            rowCount: rows.length,
+                            rowTexts: rows.map(row => (row.innerText || "").trim()),
+                            activeTab: activeTab ? (activeTab.innerText || "").trim() : null,
+                            parentClass: grid.parentElement && typeof grid.parentElement.className === "string"
+                                ? grid.parentElement.className : ""
+                        };
+                    })"""
+                )
+                print(f"UI_SESSION_SALES_GRID_MATCH_COUNT={sales_grid_match_count}")
+                print(
+                    "UI_SESSION_SALES_GRID_CANDIDATES="
+                    + json.dumps(sales_grid_diagnostics, ensure_ascii=False)
+                )
+                visible_sales_grid_indexes = []
+                for grid_index in range(sales_grid_match_count):
+                    if sales_grids.nth(grid_index).is_visible():
+                        visible_sales_grid_indexes.append(grid_index)
+                print(
+                    "UI_SESSION_SALES_GRID_VISIBLE_INDEXES="
+                    + json.dumps(visible_sales_grid_indexes)
+                )
+                if len(visible_sales_grid_indexes) != 1:
                     visible_snapshot(page, "UI_SESSION_SALES_GRID_NOT_UNIQUE_OR_VISIBLE")
                     raise RuntimeError(
-                        "La pestaña 'Ventas del turno' no mostró una única grilla visible GRID(si). "
-                        f"coincidencias={sales_grid_count}"
+                        "La pestaña 'Ventas del turno' debe exponer exactamente una grilla GRID(si) visible; "
+                        f"coincidencias DOM={sales_grid_match_count}, "
+                        f"grillas visibles={len(visible_sales_grid_indexes)}. "
+                        + json.dumps(sales_grid_diagnostics, ensure_ascii=False)
                     )
 
+                sales_grid_index = visible_sales_grid_indexes[0]
+                sales_grid = sales_grids.nth(sales_grid_index)
+                sales_grid.wait_for(state="visible", timeout=5_000)
                 sales_rows = sales_grid.locator(
                     "tr.data-grid-row:not(.data-grid-column-row)"
                 )

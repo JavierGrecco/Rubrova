@@ -296,3 +296,11 @@ Próximos pasos: completar la aceptación integrada del informe después de volv
 - La ejecución terminó failure al buscar la pestaña de ventas: Playwright `get_by_text(..., exact=True)` coincidió con dos nodos GWT retenidos. El snapshot visible muestra la pestaña operativa; el selector anterior no distinguía el tab del resto de los nodos con texto idéntico. No se llegó al cierre normal ni al reinicio. No es un error de caja/ledger.
 - Se cambia el paso a `activate_open_form_tab(page, "Ventas del turno")`, que usa el tab real del FormsController y filtra por caption, visibilidad y contexto. La prueba estática valida el uso del helper y prohíbe el selector global anterior.
 - **Aceptación:** #756 valida por separado el guard de cierre, pago y panel de informe. RCE-01 integrado sigue pendiente de volver a Ventas del turno, cerrar el turno con el gasto ya pagado, reiniciar y confirmar persistencia sin duplicados.
+
+## Revalidación RCE-01 — #757 (1 de diciembre de 2026)
+
+- [#757](https://github.com/JavierGrecco/Rubrova/actions/runs/46724559121) pasó preflight, validación Windows, build, packaging y arranque del runtime Linux nativo. Falló al evaluar la grilla de ventas tras activar el tab nativo correcto.
+- El selector encontró dos nodos `GRID(si)`, pero la captura del POS muestra una sola grilla operativa visible con `HRD/000001`; el otro nodo está retenido por otra vista/formulario GWT. El fallo es una aserción del smoke (`coincidencias=2`), no prueba de doble venta ni de ledger duplicado.
+- Los errores de negocio del log («The returned quantity...», «El total reintegrado...») son respuestas negativas de validaciones ensayadas, no la excepción final. Tampoco se observaron respuestas HTTP fallidas.
+- **Corrección aplicada en `main`:** enumerar y diagnosticar todos los nodos, seleccionar con `is_visible()` la única grilla renderizada y mantener esa instancia durante la validación de filas. La prueba de regresión protege el conteo DOM separado del conteo visible.
+- **Aceptación:** todavía no se ejecutaron desde este punto la devolución final de venta, el cierre normal del turno ni el reinicio con conciliación de persistencia. No aceptar RCE-01 integrado hasta superar esas comprobaciones.

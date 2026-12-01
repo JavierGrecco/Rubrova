@@ -1349,6 +1349,11 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes('page.locator(".forms-container .tab-bar .nav-item.nav-link")'));
   assert.ok(uiSmokeSource.includes("item.exactText && item.visible && item.tabBarFound"));
   assert.ok(uiSmokeSource.includes('GRID(si)'));
+  assert.ok(uiSmokeSource.includes('sales_grids = page.locator(\'[lsfusion-container="GRID(si)"]\')'));
+  assert.ok(uiSmokeSource.includes('for grid_index in range(sales_grid_match_count):'));
+  assert.ok(uiSmokeSource.includes('sales_grids.nth(grid_index).is_visible()'));
+  assert.ok(uiSmokeSource.includes('sales_grid = sales_grids.nth(sales_grid_index)'));
+  assert.ok(uiSmokeSource.includes('UI_SESSION_SALES_GRID_VISIBLE_INDEXES='));
   assert.ok(uiSmokeSource.includes('PROPERTY(return(s,si))'));
   assert.ok(!uiSmokeSource.includes('PROPERTY(return(s, si))'));
   assert.ok(uiSmokeSource.includes('sales_grid.locator("tr.data-grid-row.table-active")'));
