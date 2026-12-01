@@ -1152,6 +1152,15 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.ok(uiSmokeSource.includes('item.classList.contains("active")'),
     "La selección debe verificarse mediante la clase active que aplica FlexTabBar.");
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVE=true"));
+  const formTabHelperStart = uiSmokeSource.indexOf("def activate_open_form_tab(");
+  const formTabHelperEnd = uiSmokeSource.indexOf("\ndef find_unique_visible_native_action(", formTabHelperStart);
+  assert.ok(formTabHelperStart >= 0 && formTabHelperEnd > formTabHelperStart);
+  const formTabHelperSource = uiSmokeSource.slice(formTabHelperStart, formTabHelperEnd);
+  assert.ok(formTabHelperSource.includes("page.mouse.click(x, y)"));
+  assert.ok(formTabHelperSource.includes('page.keyboard.press("Space")'));
+  assert.ok(formTabHelperSource.includes("activeLabelCount === 1 && paneVisible"));
+  assert.ok(formTabHelperSource.includes('target_tab = tabs.nth(int(target["index"]))'));
+  assert.ok(formTabHelperSource.includes("UI_FORM_TAB_SELECTED_{marker}=true"));
   assert.match(uiSmokeSource, /def wait_until_cash_expense_report_ready\(/);
   assert.ok(uiSmokeSource.includes('.forms-container > .tab-pane .tab-bar .nav-item.nav-link'),
     "Las pestañas Evolución/Categorías/Detalle deben resolverse dentro del panel de formulario actualmente visible.");
@@ -1370,6 +1379,8 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes("def verify_native_return_draft("));
   assert.ok(uiSmokeSource.includes('page, "PROPERTY(return(s,si))", "Devolver", snapshot_label'));
   assert.ok(uiSmokeSource.includes("def find_unique_visible_native_action("));
+  assert.ok(uiSmokeSource.includes("import re"), "El normalizador requiere el módulo estándar re.");
+  assert.ok(uiSmokeSource.includes('marker = re.sub(r"[^A-Z0-9]+", "_", expected_label.upper()).strip("_")'));
   assert.ok(uiSmokeSource.includes('"PROPERTY(close(s))"'));
   assert.ok(uiSmokeSource.includes('"Cerrar turno"'));
   assert.ok(uiSmokeSource.includes('find_unique_visible_native_action(\n                    page,\n                    "PROPERTY(close(s))",'));

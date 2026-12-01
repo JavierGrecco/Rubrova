@@ -136,3 +136,11 @@
 - No falló Python `py_compile` ni los 16 tests de parches upstream; la suite Node reportó exactamente una regresión obsoleta. Build y smoke fueron omitidos por la puerta de prevalidación, no ejecutados.
 - Se actualiza el test para verificar el contrato nuevo: el helper resuelve el container `PROPERTY(return(s,si))`, caption `Devolver`, exactamente una instancia visible y controles de enabled/readonly; deja de exigir la forma CSS interna que ya no es parte de la interfaz de prueba.
 - **Aceptación funcional:** #759 demostró grilla y botón Devolver visibles; #759 todavía no cerró el turno. El cambio de test no agrega evidencia de cierre ni de persistencia. RCE-01 sigue abierto.
+
+### 2026-12-01 — REP-120 — fallback de pestañas GWT e import del resolver nativo
+
+- En #761, intento 1, el smoke nativo Linux detectó una única pestaña visible "Ventas del turno", el hit-test dio sobre esa etiqueta y el clic no cambió la selección. La captura dejó "Ingresos de efectivo" activa; la ejecución se detuvo antes de probar la acción Devolver.
+- Se repitió únicamente el job Linux sobre el mismo SHA 4da982c0967bd93e0080d0c8a002ace789fff686. En el intento 2 la pestaña sí quedó activa y el smoke encontró exactamente una grilla GRID(si) visible. Luego apareció NameError: name 're' is not defined en find_unique_visible_native_action, al normalizar el nombre del marcador, antes de accionar Devolver.
+- **Correcciones en main:** importar el módulo estándar re; endurecer activate_open_form_tab con el fallback Space nativo que admite FlexTabBar (además del mousedown), y exigir que la única pestaña activa corresponda a un panel hermano realmente visible. El fallback sólo ocurre después del hit-test exacto y de verificar el foco del control.
+- La prevalidación estática ahora protege el import utilizado por el resolver y el contrato específico del helper: mousedown, Space, una sola pestaña activa y panel visible.
+- **Aceptación pendiente:** los dos intentos #761 se detuvieron antes de accionar Devolver en el flujo Draft; siguen pendientes la devolución UI integrada, el gasto RCE en el mismo turno, el cierre normal y la persistencia tras reinicio. No declarar RCE-01 aceptado.

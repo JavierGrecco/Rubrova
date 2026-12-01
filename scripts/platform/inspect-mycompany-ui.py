@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from concurrent.futures import ThreadPoolExecutor
 import os
 from decimal import Decimal, InvalidOperation
@@ -1164,16 +1165,17 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
 
 
 def activate_open_form_tab(page: Any, label: str) -> None:
-    """Select an open form through lsFusion's FormsController tab bar."""
+    """Select one visible FormsController tab using FlexTabBar's native input contract."""
+    marker = label.upper().replace(" ", "_")
     tabs = page.locator(".forms-container .tab-bar .nav-item.nav-link")
     candidates = tabs.evaluate_all(
         """(elements, expectedLabel) => {
-            const isVisible = element => {
+            const visible = element => {
                 for (let current = element; current; current = current.parentElement) {
                     const style = getComputedStyle(current);
                     const rect = current.getBoundingClientRect();
                     if (style.display === "none" || style.visibility === "hidden" ||
-                        !rect.width || !rect.height) return false;
+                        rect.width <= 0 || rect.height <= 0) return false;
                 }
                 return true;
             };
@@ -1200,94 +1202,142 @@ def activate_open_form_tab(page: Any, label: str) -> None:
                     }
                 }
                 return {
-                    index,
-                    text,
-                    exactText: text === expectedLabel,
-                    visible: isVisible(item),
-                    active: item.classList.contains("active"),
+                    index, text, exactText: text === expectedLabel,
+                    visible: visible(item),
                     tabBarFound: !!tabBar,
-                    tabBarClass: tabBar ? (typeof tabBar.className === "string" ? tabBar.className : "") : "",
                     formsContainerFound: !!formsContainer,
-                    formsContainerClass: formsContainer ? (typeof formsContainer.className === "string" ? formsContainer.className : "") : "",
                     navigatorContainerFound: !!navigatorContainer,
+                    active: item.classList.contains("active"),
                     className: typeof item.className === "string" ? item.className : "",
                     textRect,
                     outerHTML: item.outerHTML.slice(0, 900)
                 };
-            }).filter(item =>
-                item.exactText && item.visible && item.tabBarFound &&
-                item.formsContainerFound && !item.navigatorContainerFound
-            );
+            }).filter(item => item.exactText && item.visible && item.tabBarFound &&
+                item.formsContainerFound && !item.navigatorContainerFound && item.textRect);
         }""",
         label,
     )
-    print(
-        "UI_CASH_EXPENSE_REPORT_FORM_TAB_CANDIDATES="
-        + json.dumps(candidates, ensure_ascii=False)
-    )
+    print(f"UI_FORM_TAB_{marker}_CANDIDATES=" + json.dumps(candidates, ensure_ascii=False))
     if len(candidates) != 1:
+        visible_snapshot(page, f"UI_FORM_TAB_NOT_UNIQUE_{marker}")
         raise RuntimeError(
-            f"Se esperaba una única pestaña exacta {label!r} dentro de "
-            f"'.forms-container .tab-bar'; se encontraron {len(candidates)}. "
-            "No se utiliza el navegador lateral ni se elige por índice arbitrario."
+            f"Se esperaba una única pestaña exacta y visible {label!r} dentro del FormsController; "
+            f"se encontraron {len(candidates)}. Diagnóstico: {json.dumps(candidates, ensure_ascii=False)}"
         )
 
     target = candidates[0]
-    if target.get("active"):
-        print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ALREADY_ACTIVE=true")
-        print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVE=true")
-        return
+    target_tab = tabs.nth(int(target["index"]))
 
-    rect = target.get("textRect")
-    if not rect:
-        raise RuntimeError(
-            f"La pestaña de formulario {label!r} no tiene un nodo de texto visible. "
-            + json.dumps(target, ensure_ascii=False)
+    def selected_state() -> dict[str, Any]:
+        return target_tab.evaluate(
+            """(item, expectedLabel) => {
+                const text = (item.innerText || item.textContent || "").trim();
+                const tabBar = item.closest(".tab-bar");
+                const tabPanel = tabBar && tabBar.parentElement &&
+                    tabBar.parentElement.classList.contains("tab-panel") ? tabBar.parentElement : null;
+                const barItems = tabBar ? [...tabBar.querySelectorAll(".nav-item.nav-link")] : [];
+                const tabIndex = barItems.indexOf(item);
+                const panes = tabPanel
+                    ? [...tabPanel.children].filter(child => child.classList.contains("tab-pane"))
+                    : [];
+                const selectedPane = tabIndex >= 0 ? panes[tabIndex] : null;
+                const paneVisible = !!selectedPane && (() => {
+                    for (let current = selectedPane; current && current !== tabPanel; current = current.parentElement) {
+                        const style = getComputedStyle(current);
+                        const rect = current.getBoundingClientRect();
+                        if (style.display === "none" || style.visibility === "hidden" ||
+                            rect.width <= 0 || rect.height <= 0) return false;
+                    }
+                    return true;
+                })();
+                const itemActive = item.classList.contains("active");
+                const activeLabelCount = barItems.filter(tab => tab.classList.contains("active")).length;
+                return {
+                    selected: text === expectedLabel && itemActive &&
+                        activeLabelCount === 1 && paneVisible,
+                    text, itemActive, activeLabelCount, paneVisible,
+                    tabIndex, tabItemCount: barItems.length, contentPaneCount: panes.length
+                };
+            }""",
+            label,
         )
 
+    state = selected_state()
+    print(f"UI_FORM_TAB_{marker}_INITIAL_STATE=" + json.dumps(state, ensure_ascii=False))
+    if state.get("selected"):
+        print(f"UI_FORM_TAB_SELECTED_{marker}=true")
+        print(f"UI_FORM_TAB_{marker}_ACTIVE=true")
+        if label == "Gastos operativos de caja":
+            print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVE=true")
+        return
+
+    rect = target["textRect"]
     x = float(rect["left"]) + float(rect["width"]) / 2
     y = float(rect["top"]) + float(rect["height"]) / 2
     hit = page.evaluate(
         """({x, y, label}) => {
-            const hit = document.elementFromPoint(x, y);
-            const tab = hit && hit.closest(".forms-container .tab-bar .nav-item.nav-link");
+            const element = document.elementFromPoint(x, y);
+            const tab = element && element.closest(".forms-container .tab-bar .nav-item.nav-link");
             return {
                 belongsToTarget: !!tab && (tab.innerText || tab.textContent || "").trim() === label,
-                hitTag: hit ? hit.tagName.toLowerCase() : "",
-                hitClass: hit && typeof hit.className === "string" ? hit.className : ""
+                tag: element ? element.tagName.toLowerCase() : "",
+                className: element && typeof element.className === "string" ? element.className : ""
             };
         }""",
         {"x": x, "y": y, "label": label},
     )
-    # Verify the physical hit target again in Python against the actual target class.
-    # The DOM evaluation above only reports diagnostic information; the coordinate
-    # itself comes from the exact text node inside the unique FormsController tab.
-    print("UI_CASH_EXPENSE_REPORT_FORM_TAB_HIT_TARGET=" + json.dumps(hit, ensure_ascii=False))
-    page.mouse.click(x, y)
-    print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVATION_CLICKED=true")
-
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        active = tabs.evaluate_all(
-            """(elements, expectedLabel) => elements.filter(item =>
-                (item.innerText || item.textContent || "").trim() === expectedLabel &&
-                item.classList.contains("active") &&
-                !!item.closest(".tab-bar") &&
-                !!item.closest(".forms-container") &&
-                !item.closest(".navbar, .navbar-nav")
-            ).length""",
-            label,
+    print(f"UI_FORM_TAB_{marker}_HIT_TARGET=" + json.dumps(hit, ensure_ascii=False))
+    if not hit.get("belongsToTarget"):
+        visible_snapshot(page, f"UI_FORM_TAB_HIT_TARGET_MISMATCH_{marker}")
+        raise RuntimeError(
+            f"El hit-test no identificó exactamente la pestaña {label!r}; se cancela la interacción."
         )
-        if active == 1:
-            print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVE=true")
-            return
+
+    # FlexTabBar selects on ONMOUSEDOWN.
+    page.mouse.click(x, y)
+    print(f"UI_FORM_TAB_{marker}_MOUSE_CLICKED=true")
+    deadline = time.monotonic() + 2
+    state = selected_state()
+    while time.monotonic() < deadline and not state.get("selected"):
         page.wait_for_timeout(100)
+        state = selected_state()
 
-    visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_FORM_TAB_NOT_ACTIVE")
-    raise RuntimeError(
-        f"La pestaña de formulario {label!r} no quedó activa después del click."
-    )
+    if not state.get("selected"):
+        # FlexTabBar also handles Space on ONKEYDOWN.
+        target_tab.focus()
+        focus_state = target_tab.evaluate(
+            """item => ({
+                focused: document.activeElement === item,
+                tag: item.tagName.toLowerCase(),
+                className: typeof item.className === "string" ? item.className : "",
+                tabIndex: item.tabIndex
+            })"""
+        )
+        print(f"UI_FORM_TAB_{marker}_KEYBOARD_FOCUS=" + json.dumps(focus_state, ensure_ascii=False))
+        if focus_state.get("focused"):
+            page.keyboard.press("Space")
+            print(f"UI_FORM_TAB_{marker}_KEYBOARD_SPACE_SENT=true")
+            keyboard_deadline = time.monotonic() + 5
+            while time.monotonic() < keyboard_deadline:
+                state = selected_state()
+                if state.get("selected"):
+                    break
+                page.wait_for_timeout(100)
 
+    if not state.get("selected"):
+        final_state = selected_state()
+        print(f"UI_FORM_TAB_{marker}_FINAL_STATE=" + json.dumps(final_state, ensure_ascii=False))
+        visible_snapshot(page, f"UI_FORM_TAB_NOT_SELECTED_{marker}")
+        raise RuntimeError(
+            f"La pestaña {label!r} no quedó activa ni mostró su panel hermano visible. "
+            f"Diagnóstico: {json.dumps(final_state, ensure_ascii=False)}"
+        )
+
+    print(f"UI_FORM_TAB_SELECTED_{marker}=true")
+    print(f"UI_FORM_TAB_{marker}_ACTIVE=true")
+    if label == "Gastos operativos de caja":
+        print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVE=true")
+    page.wait_for_timeout(250)
 
 def find_unique_visible_native_action(
     page: Any, container: str, expected_label: str, snapshot_label: str
