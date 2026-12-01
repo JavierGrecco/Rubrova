@@ -31,3 +31,11 @@
 - Se actualiza la regresión: macOS debe estar limitado a `workflow_dispatch` y verificar `uname -m = arm64`; Linux `ubuntu-24.04` debe ejecutarse automáticamente, bloquear ante fallo, usar el mismo script de smoke nativo y conservar egress bloqueado. El timeout esperado es 45 minutos. La comprobación estática se limita a condiciones de nivel job y no confunde `if: always()` de pasos de publicación de evidencias con una condición de omisión del job.
 - La nueva prueba específica `test-runtime-workflow-policy.mjs` permanece adicional; no reemplaza las comprobaciones históricas del validador de extensiones.
 - **Estado:** la corrección requiere un nuevo preflight completo y luego build + smoke Linux sobre el SHA corregido. #738 queda `failure` y no se reclasifica.
+
+
+### 2026-12-01 — REP-107 — alinear contrato del workflow e inventario documental
+
+- El run [#740](https://github.com/JavierGrecco/Rubrova/actions/runs/46680021743), SHA `4a12ec4982224adf76d22536b5dbe2527d1da298`, detectó en la regresión histórica del validador una segunda expectativa obsoleta: exigía que el job Linux nativo se ejecutara sólo con `workflow_dispatch`. La prueba falló antes de build/runtime; los smokes quedaron omitidos.
+- El workflow documental [#192](https://github.com/JavierGrecco/Rubrova/actions/runs/46680021960) identificó además el documento nuevo `RUNTIME_VALIDATION_POLICY.md` sin clasificar: los conteos de `docs/` y el índice no se habían actualizado. Se agrega al índice de runtime, se corrigen los enlaces y se alinean los conteos exactos: 101 Markdown y 109 archivos totales bajo `docs/`; 105 Markdown mantenidos fuera de `vendor/`.
+- Se actualiza la regresión de política: Linux nativo es obligatorio en push/PR, macOS ARM64 sólo manual y con verificación de arquitectura. Las validaciones del script Docker permanecen separadas.
+- **Estado:** los fallos #740/#192 son de regresiones/documentación, no de compilación ni runtime; build y smokes fueron omitidos. Aún se requiere una ejecución limpia que supere preflight, build y smoke Linux sobre un único SHA.

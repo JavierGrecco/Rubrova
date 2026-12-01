@@ -474,10 +474,13 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "El build, los dos smoke nativos y la aceptación Docker deben conservar sus controles de concurrencia por job."
   );
   assert.doesNotMatch(runtimeWorkflowSource, /cancel-in-progress: false/);
-  assert.match(runtimeWorkflowSource, /native-runtime-smoke:\n    if: github[.]event_name == 'workflow_dispatch'/);
+  assert.match(runtimeWorkflowSource, /native-runtime-smoke:\n    name: Smoke de servidor nativo sin Docker \\(Linux x86_64\\)/);
+  assert.doesNotMatch(runtimeWorkflowSource, /native-runtime-smoke:\n    if:/);
+  assert.match(runtimeWorkflowSource, /native-runtime-smoke-macos-arm64:\n    if: github[.]event_name == 'workflow_dispatch'/);
   assert.match(runtimeWorkflowSource, /runtime-smoke:\n    if: github[.]event_name == 'workflow_dispatch'/);
   assert.match(runtimeWorkflowSource, /native-runtime-smoke-macos-arm64:/);
   assert.match(runtimeWorkflowSource, /runs-on: macos-26/);
+  assert.ok(runtimeWorkflowSource.includes('test "$(uname -m)" = "arm64"'));
   assert.match(runtimeWorkflowSource, /brew --prefix postgresql@18/);
   assert.match(runtimeWorkflowSource, /python-version: "3[.]13"/);
   assert.match(runtimeWorkflowSource, /RUBROVA_BLOCK_EGRESS: "false"/);
