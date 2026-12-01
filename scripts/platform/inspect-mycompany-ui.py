@@ -654,17 +654,35 @@ def click_exact_action(page: Any, label: str, *, require_spanish: bool = False) 
     if container:
         stable_button = page.locator(f'button[lsfusion-container="{container}"]')
         stable_count = stable_button.count()
-        if stable_count == 1 and stable_button.is_visible():
-            button = stable_button
-        elif stable_count == 1:
+        visible_stable_indexes = []
+        for stable_index in range(stable_count):
+            if stable_button.nth(stable_index).is_visible():
+                visible_stable_indexes.append(stable_index)
+        print(
+            f"UI_ACTION_{label.upper().replace(' ', '_')}_STABLE_MATCH_COUNT={stable_count}"
+        )
+        print(
+            f"UI_ACTION_{label.upper().replace(' ', '_')}_STABLE_VISIBLE_INDEXES="
+            + json.dumps(visible_stable_indexes)
+        )
+        if len(visible_stable_indexes) == 1:
+            button = stable_button.nth(visible_stable_indexes[0])
+        elif len(visible_stable_indexes) > 1:
+            print(
+                f"UI_ACTION_{label.upper().replace(' ', '_')}_AMBIGUOUS_VISIBLE_STABLE_ACTION=true"
+            )
+            visible_snapshot(page, f"UI_ACTION_{label.upper().replace(' ', '_')}_STABLE_NOT_UNIQUE")
+            return False
+        elif stable_count:
             print(f"UI_ACTION_{label.upper().replace(' ', '_')}_STABLE_SELECTOR_HIDDEN=true")
             print(
-                f"UI_ACTION_{label.upper().replace(' ', '_')}_HIDDEN_OUTERHTML="
-                + stable_button.evaluate("element => element.outerHTML.slice(0, 900)")
-            )
-        else:
-            print(
-                f"UI_ACTION_{label.upper().replace(' ', '_')}_STABLE_SELECTOR_MATCH_COUNT={stable_count}"
+                f"UI_ACTION_{label.upper().replace(' ', '_')}_HIDDEN_CANDIDATES="
+                + json.dumps(
+                    stable_button.evaluate_all(
+                        "elements => elements.map(element => element.outerHTML.slice(0, 900))"
+                    ),
+                    ensure_ascii=False,
+                )
             )
 
     if button is None:
@@ -1271,12 +1289,14 @@ def activate_open_form_tab(page: Any, label: str) -> None:
     )
 
 
-def find_unique_visible_return_action(page: Any, snapshot_label: str) -> Any:
-    """Resolve the one visible native return action when GWT retains hidden form projections."""
-    selector = 'button[lsfusion-container="PROPERTY(return(s,si))"]'
-    return_actions = page.locator(selector)
-    match_count = return_actions.count()
-    diagnostics = return_actions.evaluate_all(
+def find_unique_visible_native_action(
+    page: Any, container: str, expected_label: str, snapshot_label: str
+) -> Any:
+    """Resolve one visible, enabled native action despite retained hidden GWT projections."""
+    selector = f'button[lsfusion-container="{container}"]'
+    actions = page.locator(selector)
+    match_count = actions.count()
+    diagnostics = actions.evaluate_all(
         """elements => elements.map((element, index) => {
             const rect = element.getBoundingClientRect();
             let hiddenAncestor = null;
@@ -1308,32 +1328,54 @@ def find_unique_visible_return_action(page: Any, snapshot_label: str) -> Any:
     )
     visible_indexes = []
     for index in range(match_count):
-        if return_actions.nth(index).is_visible():
+        if actions.nth(index).is_visible():
             visible_indexes.append(index)
-    print(f"UI_RETURN_ACTION_DOM_MATCH_COUNT={match_count}")
-    print("UI_RETURN_ACTION_CANDIDATES=" + json.dumps(diagnostics, ensure_ascii=False))
-    print("UI_RETURN_ACTION_VISIBLE_INDEXES=" + json.dumps(visible_indexes))
+    marker = re.sub(r"[^A-Z0-9]+", "_", expected_label.upper()).strip("_")
+    print(f"UI_NATIVE_ACTION_{marker}_DOM_MATCH_COUNT={match_count}")
+    print(f"UI_NATIVE_ACTION_{marker}_CANDIDATES=" + json.dumps(diagnostics, ensure_ascii=False))
+    print(f"UI_NATIVE_ACTION_{marker}_VISIBLE_INDEXES=" + json.dumps(visible_indexes))
     if len(visible_indexes) != 1:
         visible_snapshot(page, snapshot_label)
         raise RuntimeError(
-            "La acción nativa PROPERTY(return(s,si)) debe tener exactamente una instancia visible; "
+            f"La acción nativa {container} debe tener exactamente una instancia visible; "
             f"coincidencias DOM={match_count}, visibles={len(visible_indexes)}."
         )
 
-    action = return_actions.nth(visible_indexes[0])
+    action = actions.nth(visible_indexes[0])
     action_visible = action.is_visible()
     action_enabled = action.is_enabled()
     action_class = action.get_attribute("class") or ""
-    print(f"UI_RETURN_ACTION_VISIBLE={action_visible}")
-    print(f"UI_RETURN_ACTION_ENABLED={action_enabled}")
-    print(f"UI_RETURN_ACTION_CLASS={action_class}")
-    print("UI_RETURN_ACTION_MARKUP=" + action.evaluate("element => element.outerHTML.slice(0, 1500)"))
-    if not action_visible or not action_enabled or "is-readonly" in action_class:
+    actual_label = action.evaluate(
+        'element => (element.innerText || element.value || element.textContent || "").trim()'
+    )
+    print(f"UI_NATIVE_ACTION_{marker}_VISIBLE={action_visible}")
+    print(f"UI_NATIVE_ACTION_{marker}_ENABLED={action_enabled}")
+    print(f"UI_NATIVE_ACTION_{marker}_LABEL={actual_label!r}")
+    print(f"UI_NATIVE_ACTION_{marker}_CLASS={action_class}")
+    print(
+        f"UI_NATIVE_ACTION_{marker}_MARKUP="
+        + action.evaluate("element => element.outerHTML.slice(0, 1500)")
+    )
+    if (
+        not action_visible
+        or not action_enabled
+        or "is-readonly" in action_class
+        or actual_label != expected_label
+    ):
         visible_snapshot(page, snapshot_label)
         raise RuntimeError(
-            "La única acción nativa visible 'Devolver' no está habilitada para la venta seleccionada."
+            f"La única acción nativa visible {container} no coincide con {expected_label!r} "
+            "o no está habilitada."
         )
     return action
+
+
+def find_unique_visible_return_action(page: Any, snapshot_label: str) -> Any:
+    """Resolve the one visible return action when GWT retains hidden projections."""
+    return find_unique_visible_native_action(
+        page, "PROPERTY(return(s,si))", "Devolver", snapshot_label
+    )
+
 
 
 def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -> str:
@@ -5600,15 +5642,12 @@ def inspect_page(url: str) -> int:
                 print("UI_SESSION_RETURN_ACTION_ENABLED=true")
                 print("UI_RETURN_ACTION_DOM_INSPECTED=true")
 
-                close_button = page.locator('button[lsfusion-container="PROPERTY(close(s))"]')
-                try:
-                    close_button.wait_for(state="visible", timeout=15_000)
-                except PlaywrightTimeoutError as error:
-                    visible_snapshot(page, "UI_SESSION_TAB_CLOSE_BUTTON_NOT_VISIBLE")
-                    raise RuntimeError(
-                        "La pestaña 'Turno' se activó, pero el botón nativo 'Cerrar turno' "
-                        "sigue oculto."
-                    ) from error
+                close_button = find_unique_visible_native_action(
+                    page,
+                    "PROPERTY(close(s))",
+                    "Cerrar turno",
+                    "UI_SESSION_TAB_CLOSE_BUTTON_NOT_VISIBLE",
+                )
                 print("UI_SESSION_CLOSE_BUTTON_VISIBLE=true")
 
                 # Cierre nativo de MyCompany: CONFIRM se muestra como MessageBox GWT,

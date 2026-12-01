@@ -1369,6 +1369,13 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes("UI_RETURN_ACTION_DOM_INSPECTED=true"));
   assert.ok(uiSmokeSource.includes("def verify_native_return_draft("));
   assert.ok(uiSmokeSource.includes('button[lsfusion-container="PROPERTY(return(s,si))"]'));
+  assert.ok(uiSmokeSource.includes("def find_unique_visible_native_action("));
+  assert.ok(uiSmokeSource.includes('"PROPERTY(close(s))"'));
+  assert.ok(uiSmokeSource.includes('"Cerrar turno"'));
+  assert.ok(uiSmokeSource.includes('find_unique_visible_native_action(\n                    page,\n                    "PROPERTY(close(s))",'));
+  assert.ok(uiSmokeSource.includes("visible_stable_indexes"));
+  assert.ok(uiSmokeSource.includes("len(visible_stable_indexes) == 1"));
+  assert.ok(uiSmokeSource.includes("AMBIGUOUS_VISIBLE_STABLE_ACTION=true"));
   assert.ok(uiSmokeSource.includes("def find_unique_visible_return_action(page: Any, snapshot_label: str)"));
   assert.ok(uiSmokeSource.includes("return_action.is_visible()"));
   assert.ok(uiSmokeSource.includes("return_action.is_enabled()"));

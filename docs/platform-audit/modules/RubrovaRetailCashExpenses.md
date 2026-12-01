@@ -312,3 +312,11 @@ Próximos pasos: completar la aceptación integrada del informe después de volv
 - El nuevo límite fue el botón nativo `PROPERTY(return(s,si))`: dos copias DOM, una oculta y otra visible/habilitada. El test falló por exigir un match DOM único, antes de accionar el botón. No fue error de ledger ni de la devolución misma.
 - Se incorpora `find_unique_visible_return_action`, con diagnóstico de cada copia, selección fail-closed de exactamente una visible y verificación de habilitación. Se reutiliza en los dos caminos de prueba de devolución.
 - **Aceptación:** queda pendiente superar el selector de acción, completar el flujo de devolución que corresponda, cerrar el turno ya sin Draft y reiniciar para comprobar persistencia. RCE-01 permanece abierto.
+
+## Revalidación RCE-01 — #759 (1 de diciembre de 2026)
+
+- [#759](https://github.com/JavierGrecco/Rubrova/actions/runs/46735452687) pasó preflight, Windows, build y packaging; runtime Linux arrancó.
+- La selección de grilla y de Devolver pasó: hubo dos nodos `GRID(si)` con uno visible; dos botones `PROPERTY(return(s,si))` con uno visible/habilitado. La operación visible de devolución del caso Draft también quedó accionada en UI.
+- El nuevo fallo ocurrió al inspeccionar el botón `PROPERTY(close(s))`: dos nodos DOM causaron strict-mode en `wait_for`, antes del click. La captura demuestra un solo botón «Cerrar turno» operativo visible. Por tanto no se ejecutó cierre ni reinicio y no hay aceptación de persistencia.
+- La resolución de acciones nativas se generaliza y se vuelve fail-closed por visibilidad, etiqueta, habilitación y estado readonly; `click_exact_action` acepta duplicados DOM solo si exactamente uno es visible.
+- **Aceptación:** quedan pendientes cierre normal, conciliación de importes y fechas, reinicio y relectura independiente sin duplicados.

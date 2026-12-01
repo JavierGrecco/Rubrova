@@ -121,3 +121,11 @@
 - **Fallo exacto:** el selector nativo `PROPERTY(return(s,si))` devolvió dos botones: uno oculto por otra proyección GWT y otro visible/habilitado en el POS. El test abortó por contar nodos totales antes de probar visibilidad. No se pulsó «Devolver» en el paso final ni se llegó a cerrar el turno.
 - **Corrección en `main`:** helper `find_unique_visible_return_action` que registra ancestros, geometría y estado de cada copia; selecciona solo cuando hay exactamente una instancia visible y comprueba que siga habilitada y no `is-readonly`. Se aplica tanto al flujo integrado como al verificador de devolución Draft; este último también deja de asumir que la primera grilla global es la visible.
 - **Aceptación pendiente:** la acción de devolución final, el cierre normal del turno y la persistencia después del reinicio todavía deben observarse en una corrida runtime completa. No declarar RCE-01 integrado como aceptado.
+
+### 2026-12-01 — REP-118 — selector nativo Cerrar turno con duplicados GWT
+
+- El workflow [#759](https://github.com/JavierGrecco/Rubrova/actions/runs/46735452687), SHA `88c8e947275510a6fc9577098ee7798ffdf6d6eb`, pasó prevalidación, Windows, build y packaging; MyCompany/lsFusion arrancó en runtime Linux nativo.
+- **Progreso demostrado:** el escenario llegó a la venta `HRD/000001`; se resolvió una única grilla visible y una única acción visible/habilitada `Devolver`. La verificación previa de devolución Draft también encontró una acción visible y la accionó por UI.
+- **Fallo exacto:** al preparar el cierre final, `button[lsfusion-container="PROPERTY(close(s))"]` tenía dos instancias DOM. Playwright falló en `wait_for(state="visible")` por strict-mode antes de intentar cerrar el turno. La captura muestra el botón «Cerrar turno» visible en la sección Turno; no es un rechazo de negocio ni un cierre ya efectuado.
+- **Corrección en `main`:** generalizar la resolución a `find_unique_visible_native_action` (caption esperado, visibilidad, enabled y readonly), aplicarla a `PROPERTY(close(s))` y al botón Devolver. Además `click_exact_action` filtra copias del selector estable por visibilidad y falla explícitamente si hay más de una visible.
+- **Aceptación pendiente:** todavía no se accionó Cerrar turno, no se concilió `closingDateTime` ni los totales esperados y no se reinició el servidor. RCE-01 integrado permanece abierto.
