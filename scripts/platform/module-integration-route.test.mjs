@@ -486,3 +486,26 @@ test("AGENTS y WORKFLOW exigen el procedimiento de siete pasos antes de integrar
     }
   }
 });
+
+
+test("el CLI resuelve la extensión propia de gastos Retail antes de tocar su integración", () => {
+  const catalog = buildSourceCatalog();
+  const route = resolveModuleIntegrationRoute(catalog, "RubrovaRetailCashExpenses");
+  assert.equal(route.found, true, "El nombre MODULE exacto debe estar en el catálogo de extensiones Rubrova.");
+  assert.equal(route.product, "Extensiones Rubrova");
+  assert.equal(route.moduleName, "RubrovaRetailCashExpenses");
+  assert.equal(route.path, "extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
+  assert.equal(route.namespace, "Retail");
+  assert.deepEqual(route.requires, ["MyCompany", "Numerator"]);
+  assert.equal(route.guide.path, "docs/ARCHITECTURE.md");
+  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailCashExpenses.md");
+  assert.equal(route.sourceCommit, null);
+});
+
+test("el preflight platform ejecuta la ruta CLI de la extensión de gastos Retail", () => {
+  const preflight = read("scripts/platform/local-preflight.sh");
+  assert.ok(
+    preflight.includes("--module RubrovaRetailCashExpenses"),
+    "La validación compartida debe ejecutar el CLI para el MODULE propio, no sólo para módulos upstream.",
+  );
+});

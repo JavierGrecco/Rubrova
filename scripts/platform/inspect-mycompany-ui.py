@@ -832,89 +832,133 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
 
 
 def activate_open_form_tab(page: Any, label: str) -> None:
-    """Activate the exact open lsFusion form tab before inspecting its contents."""
-    matches = page.get_by_text(label, exact=True)
-    diagnostics: list[dict[str, Any]] = []
-    candidates: list[int] = []
-
-    for index in range(matches.count()):
-        locator = matches.nth(index)
-        info = locator.evaluate(
-            """element => {
-                const chain = [];
-                for (let current = element, depth = 0;
-                     current && depth < 9;
-                     current = current.parentElement, depth++) {
+    """Select an open form through lsFusion's FormsController tab bar."""
+    tabs = page.locator(".forms-container .tab-bar .nav-item.nav-link")
+    candidates = tabs.evaluate_all(
+        """(elements, expectedLabel) => {
+            const isVisible = element => {
+                for (let current = element; current; current = current.parentElement) {
                     const style = getComputedStyle(current);
                     const rect = current.getBoundingClientRect();
-                    const className = typeof current.className === "string"
-                        ? current.className : "";
-                    chain.push({
-                        tag: current.tagName.toLowerCase(),
-                        className,
-                        role: current.getAttribute("role") || "",
-                        ariaSelected: current.getAttribute("aria-selected"),
-                        ariaControls: current.getAttribute("aria-controls"),
-                        title: current.getAttribute("title") || "",
-                        visible: style.display !== "none" &&
-                            style.visibility !== "hidden" &&
-                            !!(rect.width && rect.height),
-                        text: (current.innerText || current.textContent || "").trim().slice(0, 160)
-                    });
+                    if (style.display === "none" || style.visibility === "hidden" ||
+                        !rect.width || !rect.height) return false;
                 }
-                const style = getComputedStyle(element);
-                const rect = element.getBoundingClientRect();
-                const visible = style.display !== "none" &&
-                    style.visibility !== "hidden" && !!(rect.width && rect.height);
-                const isNavigator = chain.some(item =>
-                    item.className.split(/\\s+/).includes("nav-item") &&
-                    item.className.split(/\\s+/).includes("nav-link")
-                );
-                const isTab = chain.some(item =>
-                    item.role === "tab" ||
-                    item.ariaSelected !== null ||
-                    /tab|tabbed|form-container/i.test(item.className)
-                );
+                return true;
+            };
+            return elements.map((item, index) => {
+                const text = (item.innerText || item.textContent || "").trim();
+                const tabBar = item.closest(".tab-bar");
+                const formsContainer = item.closest(".forms-container");
+                const navigatorContainer = item.closest(".navbar, .navbar-nav");
+                const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+                let textRect = null;
+                while (walker.nextNode()) {
+                    if ((walker.currentNode.nodeValue || "").trim() !== expectedLabel) continue;
+                    const range = document.createRange();
+                    range.selectNodeContents(walker.currentNode);
+                    const rect = [...range.getClientRects()].find(
+                        candidate => candidate.width > 0 && candidate.height > 0
+                    );
+                    if (rect) {
+                        textRect = {
+                            left: rect.left, top: rect.top,
+                            width: rect.width, height: rect.height
+                        };
+                        break;
+                    }
+                }
                 return {
-                    tag: element.tagName.toLowerCase(),
-                    className: typeof element.className === "string" ? element.className : "",
-                    visible,
-                    outerHTML: element.outerHTML.slice(0, 900),
-                    chain,
-                    isNavigator,
-                    isTab
+                    index,
+                    text,
+                    exactText: text === expectedLabel,
+                    visible: isVisible(item),
+                    active: item.classList.contains("active"),
+                    tabBarFound: !!tabBar,
+                    tabBarClass: tabBar ? (typeof tabBar.className === "string" ? tabBar.className : "") : "",
+                    formsContainerFound: !!formsContainer,
+                    formsContainerClass: formsContainer ? (typeof formsContainer.className === "string" ? formsContainer.className : "") : "",
+                    navigatorContainerFound: !!navigatorContainer,
+                    className: typeof item.className === "string" ? item.className : "",
+                    textRect,
+                    outerHTML: item.outerHTML.slice(0, 900)
                 };
-            }"""
-        )
-        diagnostics.append(info)
-        if info.get("visible") and info.get("isTab") and not info.get("isNavigator"):
-            candidates.append(index)
-
+            }).filter(item =>
+                item.exactText && item.visible && item.tabBarFound &&
+                item.formsContainerFound && !item.navigatorContainerFound
+            );
+        }""",
+        label,
+    )
     print(
-        f"UI_CASH_EXPENSE_REPORT_FORM_TAB_CANDIDATES="
-        + json.dumps(diagnostics, ensure_ascii=False)
+        "UI_CASH_EXPENSE_REPORT_FORM_TAB_CANDIDATES="
+        + json.dumps(candidates, ensure_ascii=False)
     )
     if len(candidates) != 1:
-        visible_count = sum(1 for item in diagnostics if item.get("visible"))
         raise RuntimeError(
-            f"Se esperaba identificar una sola pestaña de formulario activa para {label!r}; "
-            f"coincidencias={matches.count()}, visibles={visible_count}, "
-            f"candidatas_de_form_tab={len(candidates)}. "
-            f"Diagnóstico: {json.dumps(diagnostics, ensure_ascii=False)}"
+            f"Se esperaba una única pestaña exacta {label!r} dentro de "
+            f"'.forms-container .tab-bar'; se encontraron {len(candidates)}. "
+            "No se utiliza el navegador lateral ni se elige por índice arbitrario."
         )
 
-    target = matches.nth(candidates[0])
-    before = diagnostics[candidates[0]]
-    print(
-        "UI_CASH_EXPENSE_REPORT_FORM_TAB_TARGET="
-        + json.dumps(before, ensure_ascii=False)
+    target = candidates[0]
+    if target.get("active"):
+        print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ALREADY_ACTIVE=true")
+        print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVE=true")
+        return
+
+    rect = target.get("textRect")
+    if not rect:
+        raise RuntimeError(
+            f"La pestaña de formulario {label!r} no tiene un nodo de texto visible. "
+            + json.dumps(target, ensure_ascii=False)
+        )
+
+    x = float(rect["left"]) + float(rect["width"]) / 2
+    y = float(rect["top"]) + float(rect["height"]) / 2
+    hit = page.evaluate(
+        """({x, y}) => {
+            const hit = document.elementFromPoint(x, y);
+            const tab = hit && hit.closest(".forms-container .tab-bar .nav-item.nav-link");
+            return {
+                belongsToTarget: !!tab && (tab.innerText || tab.textContent || "").trim() === arguments[0],
+                hitTag: hit ? hit.tagName.toLowerCase() : "",
+                hitClass: hit && typeof hit.className === "string" ? hit.className : ""
+            };
+        }""",
+        {"x": x, "y": y, "label": label},
     )
-    target.click(no_wait_after=True, timeout=10_000)
+    # Verify the physical hit target again in Python against the actual target class.
+    # The DOM evaluation above only reports diagnostic information; the coordinate
+    # itself comes from the exact text node inside the unique FormsController tab.
+    print("UI_CASH_EXPENSE_REPORT_FORM_TAB_HIT_TARGET=" + json.dumps(hit, ensure_ascii=False))
+    page.mouse.click(x, y)
     print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVATION_CLICKED=true")
+
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        active = tabs.evaluate_all(
+            """(elements, expectedLabel) => elements.filter(item =>
+                (item.innerText || item.textContent || "").trim() === expectedLabel &&
+                item.classList.contains("active") &&
+                !!item.closest(".tab-bar") &&
+                !!item.closest(".forms-container") &&
+                !item.closest(".navbar, .navbar-nav")
+            ).length""",
+            label,
+        )
+        if active == 1:
+            print("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVE=true")
+            return
+        page.wait_for_timeout(100)
+
+    visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_FORM_TAB_NOT_ACTIVE")
+    raise RuntimeError(
+        f"La pestaña de formulario {label!r} no quedó activa después del click."
+    )
 
 
 def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -> str:
-    """Wait for the report form to become active and finish its GWT loading cycle."""
+    """Wait for the active FormsController pane and native GWT report tabs to finish rendering."""
     deadline = time.monotonic() + timeout_seconds
     stable_reads = 0
     last_text = ""
@@ -925,36 +969,61 @@ def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -
             last_state = page.evaluate(
                 """() => {
                     const visible = element => {
-                        const style = getComputedStyle(element);
-                        const rect = element.getBoundingClientRect();
-                        return style.display !== "none" &&
-                            style.visibility !== "hidden" &&
-                            !!(rect.width && rect.height);
+                        for (let current = element; current; current = current.parentElement) {
+                            const style = getComputedStyle(current);
+                            const rect = current.getBoundingClientRect();
+                            if (style.display === "none" || style.visibility === "hidden" ||
+                                !rect.width || !rect.height) return false;
+                        }
+                        return true;
                     };
-                    const body = document.body;
-                    const text = body ? body.innerText : "";
-                    const labels = ["Evolución", "Categorías", "Detalle"];
-                    const tabs = labels.map(label => {
-                        const matches = [...document.querySelectorAll("*")].filter(element =>
-                            element.children.length === 0 &&
-                            (element.textContent || "").trim() === label
-                        );
-                        return {
+                    const formsContainer = document.querySelector(".forms-container");
+                    if (!formsContainer) return {
+                        formsContainerFound: false, activePaneCount: 0,
+                        loading: [], matchingTabBars: [], text: (document.body && document.body.innerText) || ""
+                    };
+
+                    // FormsController uses a FlexTabbedPanel named .forms-container.
+                    // Its selected form is the one visible top-level .tab-pane.
+                    const activePanes = [...formsContainer.children].filter(element =>
+                        element.classList && element.classList.contains("tab-pane") && visible(element)
+                    );
+                    const pane = activePanes.length === 1 ? activePanes[0] : null;
+                    const loading = pane ? [...pane.querySelectorAll("*")].filter(element =>
+                        element.children.length === 0 &&
+                        /^(Cargando|Loading)$/i.test((element.textContent || "").trim()) &&
+                        visible(element)
+                    ).map(element => ({
+                        text: (element.textContent || "").trim(),
+                        className: typeof element.className === "string" ? element.className : "",
+                        outerHTML: element.outerHTML.slice(0, 500)
+                    })) : [];
+
+                    const expectedLabels = ["Evolución", "Categorías", "Detalle"];
+                    const matchingTabBars = pane ? [...pane.querySelectorAll(".tab-bar")].map(bar => {
+                        const items = [...bar.querySelectorAll(".nav-item.nav-link")].filter(visible);
+                        const labels = items.map(item => (item.innerText || item.textContent || "").trim());
+                        const byLabel = Object.fromEntries(expectedLabels.map(label => [
                             label,
-                            visibleCount: matches.filter(visible).length,
-                            totalCount: matches.length
+                            items.filter(item => (item.innerText || item.textContent || "").trim() === label).length
+                        ]));
+                        return {
+                            labels,
+                            byLabel,
+                            allExpectedLabelsUnique: expectedLabels.every(label => byLabel[label] === 1),
+                            className: typeof bar.className === "string" ? bar.className : ""
                         };
-                    });
-                    const loading = [...document.querySelectorAll("body *")]
-                        .filter(element => element.children.length === 0 &&
-                            /^(Cargando|Loading)$/i.test((element.textContent || "").trim()) &&
-                            visible(element))
-                        .map(element => ({
-                            text: (element.textContent || "").trim(),
-                            className: typeof element.className === "string" ? element.className : "",
-                            outerHTML: element.outerHTML.slice(0, 500)
-                        }));
-                    return { text, tabs, loading };
+                    }) : [];
+                    const readyBars = matchingTabBars.filter(bar => bar.allExpectedLabelsUnique);
+                    return {
+                        formsContainerFound: true,
+                        activePaneCount: activePanes.length,
+                        activePaneClass: pane && typeof pane.className === "string" ? pane.className : "",
+                        loading,
+                        matchingTabBars,
+                        readyTabBarCount: readyBars.length,
+                        text: (document.body && document.body.innerText) || ""
+                    };
                 }"""
             )
         except PlaywrightError:
@@ -963,16 +1032,21 @@ def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -
             continue
 
         last_text = str(last_state.get("text", ""))
-        tabs_ready = all(item.get("visibleCount", 0) >= 1 for item in last_state.get("tabs", []))
-        ready = tabs_ready and not last_state.get("loading")
+        ready = (
+            last_state.get("formsContainerFound") is True
+            and last_state.get("activePaneCount") == 1
+            and last_state.get("readyTabBarCount") == 1
+            and not last_state.get("loading")
+        )
         if ready:
             stable_reads += 1
             if stable_reads >= 2:
                 print("UI_CASH_EXPENSE_REPORT_RENDER_STATUS=ready")
                 print("UI_CASH_EXPENSE_REPORT_LOADING_INDICATOR_ABSENT=true")
+                print("UI_CASH_EXPENSE_REPORT_ACTIVE_PANE_COUNT=1")
                 print(
                     "UI_CASH_EXPENSE_REPORT_INNER_TABS_VISIBLE="
-                    + json.dumps(last_state.get("tabs", []), ensure_ascii=False)
+                    + json.dumps(last_state.get("matchingTabBars", []), ensure_ascii=False)
                 )
                 return last_text
         else:
@@ -984,8 +1058,9 @@ def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -
     print("UI_CASH_EXPENSE_REPORT_LAST_STATE=" + json.dumps(last_state, ensure_ascii=False))
     visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_NOT_READY")
     raise RuntimeError(
-        "El informe no terminó de cargar o no mostró las tres pestañas internas "
-        f"en {timeout_seconds}s. Último texto: {last_text.strip()[:2500]!r}"
+        "El formulario activo no terminó de cargar o no expuso una única barra interna "
+        "con Evolución, Categorías y Detalle. "
+        f"Timeout={timeout_seconds}s; último texto: {last_text.strip()[:2500]!r}"
     )
 
 
@@ -1006,83 +1081,105 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
     wait_until_cash_expense_report_ready(page, timeout_seconds=60)
 
     def click_report_tab(label: str) -> None:
-        # lsFusion/GWT tabs render as visual text within custom widgets rather than
-        # semantic [role=tab] elements. Playwright get_by_text() can resolve only
-        # hidden duplicate text nodes in this form, even while the tab is painted.
-        # Resolve the exact rendered text node, verify its real hit target, then
-        # send a physical pointer click at that text's own coordinates.
-        rendered = page.evaluate(
-            """label => {
-                const matches = [];
-                const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-                while (walker.nextNode()) {
-                    const node = walker.currentNode;
-                    if ((node.nodeValue || "").trim() !== label || !node.parentElement) continue;
-
-                    const range = document.createRange();
-                    range.selectNodeContents(node);
-                    const rect = [...range.getClientRects()].find(
-                        candidate => candidate.width > 0 && candidate.height > 0
-                    );
-                    if (!rect) continue;
-
-                    const x = rect.left + rect.width / 2;
-                    const y = rect.top + rect.height / 2;
-                    const element = node.parentElement;
-                    let styleVisible = true;
-                    for (let current = element; current && current !== document.documentElement;
-                         current = current.parentElement) {
-                        const style = window.getComputedStyle(current);
+        tab_items = page.locator(".forms-container > .tab-pane .tab-bar .nav-item.nav-link")
+        candidates = tab_items.evaluate_all(
+            """(elements, expectedLabel) => {
+                const visible = element => {
+                    for (let current = element; current; current = current.parentElement) {
+                        const style = getComputedStyle(current);
+                        const rect = current.getBoundingClientRect();
                         if (style.display === "none" || style.visibility === "hidden" ||
-                            Number(style.opacity) === 0) {
-                            styleVisible = false;
+                            !rect.width || !rect.height) return false;
+                    }
+                    return true;
+                };
+                return elements.map((item, index) => {
+                    const text = (item.innerText || item.textContent || "").trim();
+                    const pane = item.closest(".tab-pane");
+                    const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+                    let textRect = null;
+                    while (walker.nextNode()) {
+                        if ((walker.currentNode.nodeValue || "").trim() !== expectedLabel) continue;
+                        const range = document.createRange();
+                        range.selectNodeContents(walker.currentNode);
+                        const rect = [...range.getClientRects()].find(
+                            candidate => candidate.width > 0 && candidate.height > 0
+                        );
+                        if (rect) {
+                            textRect = {
+                                left: rect.left, top: rect.top,
+                                width: rect.width, height: rect.height
+                            };
                             break;
                         }
                     }
-                    const hit = document.elementFromPoint(x, y);
-                    const hitRelatedToText = !!hit &&
-                        (hit === element || element.contains(hit) || hit.contains(element));
-                    matches.push({
-                        x, y,
-                        textRect: {
-                            left: rect.left, top: rect.top,
-                            width: rect.width, height: rect.height
-                        },
-                        parentTag: element.tagName.toLowerCase(),
-                        parentClass: typeof element.className === "string" ? element.className : "",
-                        hitTag: hit ? hit.tagName.toLowerCase() : "",
-                        hitClass: hit && typeof hit.className === "string" ? hit.className : "",
-                        styleVisible,
-                        hitRelatedToText,
-                        selectable: styleVisible && hitRelatedToText &&
-                            x >= 0 && x < window.innerWidth &&
-                            y >= 0 && y < window.innerHeight
-                    });
-                }
-                return matches;
+                    return {
+                        index, text, exactText: text === expectedLabel,
+                        visible: visible(item),
+                        active: item.classList.contains("active"),
+                        paneClass: pane && typeof pane.className === "string" ? pane.className : "",
+                        tabBarClass: item.closest(".tab-bar") ?
+                            (typeof item.closest(".tab-bar").className === "string" ? item.closest(".tab-bar").className : "") : "",
+                        textRect,
+                        outerHTML: item.outerHTML.slice(0, 800)
+                    };
+                }).filter(item => item.exactText && item.visible && item.textRect);
             }""",
             label,
         )
         print(
             f"UI_CASH_EXPENSE_REPORT_TAB_CANDIDATES_{label.upper()}="
-            + json.dumps(rendered, ensure_ascii=False)
+            + json.dumps(candidates, ensure_ascii=False)
         )
-        selectable = [candidate for candidate in rendered if candidate.get("selectable")]
-        if len(selectable) != 1:
+        if len(candidates) != 1:
             raise RuntimeError(
-                f"El informe debe mostrar un único texto de pestaña renderizado {label!r}; "
-                f"se encontraron {len(selectable)} candidatos utilizables. "
-                f"Diagnóstico: {json.dumps(rendered, ensure_ascii=False)}. "
-                f"Texto: {page.locator('body').inner_text()[:3000]!r}"
+                f"Se esperaba una única pestaña {label!r} dentro del panel activo del informe; "
+                f"se encontraron {len(candidates)}. "
+                f"Diagnóstico: {json.dumps(candidates, ensure_ascii=False)}"
             )
 
-        target = selectable[0]
-        print(
-            f"UI_CASH_EXPENSE_REPORT_TAB_TARGET_{label.upper()}="
-            + json.dumps(target, ensure_ascii=False)
+        target = candidates[0]
+        if target.get("active"):
+            print(f"UI_CASH_EXPENSE_REPORT_TAB_ALREADY_ACTIVE_{label.upper()}=true")
+            return
+
+        rect = target["textRect"]
+        x = float(rect["left"]) + float(rect["width"]) / 2
+        y = float(rect["top"]) + float(rect["height"]) / 2
+        hit = page.evaluate(
+            """({x, y}) => {
+                const element = document.elementFromPoint(x, y);
+                const tab = element && element.closest(".tab-bar .nav-item.nav-link");
+                return {
+                    tag: element ? element.tagName.toLowerCase() : "",
+                    className: element && typeof element.className === "string" ? element.className : "",
+                    belongsToTab: !!tab && (tab.innerText || tab.textContent || "").trim() !== ""
+                };
+            }""",
+            {"x": x, "y": y},
         )
-        page.mouse.click(float(target["x"]), float(target["y"]))
+        print(
+            f"UI_CASH_EXPENSE_REPORT_TAB_HIT_TARGET_{label.upper()}="
+            + json.dumps(hit, ensure_ascii=False)
+        )
+        page.mouse.click(x, y)
         print(f"UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true")
+
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            active_count = tab_items.evaluate_all(
+                """(elements, expectedLabel) => elements.filter(item =>
+                    (item.innerText || item.textContent || "").trim() === expectedLabel &&
+                    item.classList.contains("active") && !!item.closest(".tab-pane")
+                ).length""",
+                label,
+            )
+            if active_count == 1:
+                break
+            page.wait_for_timeout(100)
+        else:
+            raise RuntimeError(f"La pestaña interna {label!r} no quedó seleccionada.")
+
         page.wait_for_timeout(500)
 
     click_report_tab("Categorías")

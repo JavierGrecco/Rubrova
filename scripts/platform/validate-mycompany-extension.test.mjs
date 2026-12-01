@@ -43,6 +43,9 @@ const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/Rubrova
 const sourcePatcherSource = read("scripts/platform/apply-rubrova-source-patches.py");
 const sourcePatcherTestsSource = read("scripts/platform/test_apply_rubrova_source_patches.py");
 const uiSmokeSource = read("scripts/platform/inspect-mycompany-ui.py");
+const flexTabBarSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/design/view/flex/FlexTabBar.java");
+const flexTabbedPanelSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/design/view/flex/FlexTabbedPanel.java");
+const formsControllerSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/controller/FormsController.java");
 const nativeListenerCheckSource = read("scripts/platform/native-listener-check.sh");
 const nativeListenerCheckTestsSource = read("scripts/platform/test-native-listener-check.sh");
 const nativePreviewSource = read("scripts/platform/run-local-native-preview.py");
@@ -1132,11 +1135,25 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
     "Si un overlay de formulario intercepta el punto visible, sólo se permite accionar el anchor exacto ya identificado.");
   assert.ok(uiSmokeSource.includes("UI_NAV_LINK_{label.upper().replace(' ', '_')}_CLICK_METHOD={method}"));
   assert.match(uiSmokeSource, /def activate_open_form_tab\(/);
-  assert.ok(uiSmokeSource.includes('target.click(no_wait_after=True, timeout=10_000)'),
-    "El smoke debe activar la pestaña del formulario abierta en segundo plano antes de validar sus pestañas internas.");
+  assert.ok(uiSmokeSource.includes(".forms-container .tab-bar .nav-item.nav-link"),
+    "El formulario debe seleccionarse a través del tab-bar propio de FormsController, nunca desde el navegador lateral.");
+  assert.ok(uiSmokeSource.includes('item.classList.contains("active")'),
+    "La selección debe verificarse mediante la clase active que aplica FlexTabBar.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_FORM_TAB_ACTIVE=true"));
   assert.match(uiSmokeSource, /def wait_until_cash_expense_report_ready\(/);
+  assert.ok(uiSmokeSource.includes('.forms-container > .tab-pane .tab-bar .nav-item.nav-link'),
+    "Las pestañas Evolución/Categorías/Detalle deben resolverse dentro del panel de formulario actualmente visible.");
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_LOADING_INDICATOR_ABSENT=true"),
-    "La aceptación visual espera a que GWT termine de cargar, no sólo a que aparezca el título del formulario.");
+    "La aceptación visual espera que el panel activo deje de mostrar Cargando.");
+  assert.ok(flexTabBarSource.includes('GwtClientUtils.addClassName(this, "tab-bar")'));
+  assert.ok(flexTabBarSource.includes('"nav-item"'));
+  assert.ok(flexTabBarSource.includes('"nav-link"'));
+  assert.ok(flexTabBarSource.includes('GwtClientUtils.addClassName(widget, "active")'),
+    "El contrato de active debe corresponder al FlexTabBar vendorizado.");
+  assert.ok(flexTabbedPanelSource.includes('GwtClientUtils.addClassName(this, "tab-panel")'));
+  assert.ok(flexTabbedPanelSource.includes('GwtClientUtils.addClassName(w, "tab-pane")'));
+  assert.ok(formsControllerSource.includes('GwtClientUtils.addClassName(tabsPanel, "forms-container")'));
+  assert.ok(formsControllerSource.includes("tabsPanel.addTab(contentWidget, index, header);"));
   assert.ok(uiSmokeSource.includes("page.mouse.click(float(target[\"x\"]), float(target[\"y\"]))"));
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true"));
   assert.ok(uiSmokeSource.includes('click_exact_link(page, "Comercio", submenu_label="Punto de venta")'));
