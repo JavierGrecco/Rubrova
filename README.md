@@ -37,11 +37,13 @@ Rubrova es una plataforma de gestión comercial en desarrollo. Busca reunir la o
 Rubrova es un producto propio bajo dirección de producto y responsabilidad explícita sobre su evolución. Esto comprende la definición de visión y alcance funcional, priorización de módulos y roadmap, reglas de negocio, criterios de aceptación, evaluación de arquitectura y seguridad, y validación de cada entrega. Las capacidades planificadas se presentan como evolución progresiva; el estado técnico y la documentación distinguen qué está implementado, probado, en validación o pendiente.
 
 
-> **Estado del proyecto · 29 de noviembre de 2026**
+> **Estado del proyecto · 1 de diciembre de 2026**
 >
 > Rubrova sigue en etapa de ingeniería y validación; **no es una versión productiva**.
 >
-> La última base POS integrada que había completado un smoke end-to-end es el [run #600](https://github.com/JavierGrecco/Rubrova/actions/runs/46108699011), SHA `664aef83fd89a2dd404b3e35ac43e1f2400e825c`: venta sintética en efectivo, documento/pago, stock, turno, devoluciones, stocktake y backup/restauración PostgreSQL aislada. Este resultado es una línea base sintética, no una autorización de uso diario.
+> > **Último avance de POS/Retail (1 de diciembre de 2026):** el [workflow #747](https://github.com/JavierGrecco/Rubrova/actions/runs/46693843251) pasó prevalidación, Windows y compilación/empaquetado y ejecutó el runtime nativo Linux x86_64. Conciliaron venta sintética, devoluciones parciales, stock y límites acumulados de reintegro. También se creó desde la UI el gasto borrador \`RCE/000001\` por ARS 300 con saldo inicial ARS 500 y sin efecto en caja. El hook de cierre mostró correctamente el bloqueo por borrador, pero falló el inspector al localizar el modal: **no se acepta todavía el pago del gasto, el informe integrado, el cierre ni la persistencia posterior a reinicio**. La corrección del inspector se publicó en \`main\` y necesita una nueva ejecución nativa.
+>
+La última base POS integrada que había completado un smoke end-to-end es el [run #600](https://github.com/JavierGrecco/Rubrova/actions/runs/46108699011), SHA `664aef83fd89a2dd404b3e35ac43e1f2400e825c`: venta sintética en efectivo, documento/pago, stock, turno, devoluciones, stocktake y backup/restauración PostgreSQL aislada. Este resultado es una línea base sintética, no una autorización de uso diario.
 >
 > **Factura de proveedor — evidencia funcional disponible:** el [run #645](https://github.com/JavierGrecco/Rubrova/actions/runs/46197696231), SHA `839dde0adccbc7923f2ee47a250b8def114b1180`, compiló y arrancó el runtime nativo macOS ARM64. La UI creó la Bill `PDP/000001`; la lectura independiente confirmó una factura, qty=2, price=$1.000 y vínculos a la orden y a ReceiptLine. El costo observado fue $2.000, pero no demuestra qué productor prevalece porque el precio de pedido y factura eran iguales. La acción `Cancelar factura` se pulsó, pero el endpoint posterior no confirmó `canceled(Bill)`: **la cancelación no está aceptada**. Reemisión, costo diferencial y persistencia tras reinicio siguen pendientes.
 >
