@@ -4,7 +4,7 @@
 **Fuente fijada:** MyCompany 6.2 · commit `d21ca6978717b98b6300d90267f9767db7414008`  
 **Fuente principal:** [PosDashboardCash.lsf](../../../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/cash/PosDashboardCash.lsf)  
 **Configuración inicial:** [PosDashboardCashInitial.lsf](../../../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/cash/PosDashboardCashInitial.lsf)  
-**Composición:** incluido en el cierre estático de `RubrovaCustom` (catálogo CI del snapshot; 719 módulos resueltos).  
+**Composición:** incluido en el cierre estático de `RubrovaCustom` (catálogo CI del snapshot; 720 módulos resueltos).  
 **Evidencia:** lectura de fuente y catálogo estático. No equivale a aceptación de depósitos/retiros en runtime, gastos, arqueo ni conciliación.
 
 ## 0. Resumen de integración — 2 minutos

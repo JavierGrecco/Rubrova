@@ -87,7 +87,7 @@ Nunca saltar desde el requisito directamente a una implementación propia. No al
 
 - Snapshot: `lsfusion-solutions/mycompany`, commit `d21ca6978717b98b6300d90267f9767db7414008`.
 - **800 módulos LSF** identificados estructuralmente.
-- Cierre desde `RubrovaCustom`: **719 módulos** (688 MyCompany, 24 plataforma lsFusion y 7 extensiones Rubrova).
+- Cierre desde `RubrovaCustom`: **720 módulos** (688 MyCompany, 24 plataforma lsFusion y 8 módulos Rubrova: la raíz `RubrovaCustom` y siete extensiones propias).
 - Fuera del cierre: **112 módulos MyCompany** (96 regionales y 16 no regionales), más sus dependencias y recursos por revisar.
 - Documentación upstream: **347 páginas Markdown** (112 inglés, 121 polaco, 114 ruso). El índice automatizado registra rutas/idiomas/títulos/encabezados; no demuestra lectura y asociación funcional completa. No hay bundle de documentación upstream en español.
 
@@ -171,7 +171,7 @@ Para cualquier otro módulo MyCompany, el CLI indica que todavía no hay ficha i
 Cuando una tarea nombra un módulo o archivo LSF concreto, la lectura debe empezar por el **nombre declarado en `MODULE`**, no sólo por el dominio:
 
 1. Abrir el [directorio de integración por módulo](MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) (`docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md`). Contiene rutas rápidas para los módulos centrales de cada circuito, sección exacta del dossier y relaciones que deben leerse antes de modificar.
-El CLI consulta los **856 módulos del snapshot** inventariados: 800 MyCompany, 49 lsFusion y 7 extensiones Rubrova. La salida incluye dependencias y consumidores directos y transitivos con su profundidad, referencias no resueltas/ambiguas y rutas exactas; si existe un pasaporte individual, lo coloca como primera lectura.
+El CLI consulta los **857 módulos del snapshot** inventariados: 800 MyCompany, 49 lsFusion y 8 módulos Rubrova (la raíz `RubrovaCustom` y siete extensiones propias). La salida incluye dependencias y consumidores directos y transitivos con su profundidad, referencias no resueltas/ambiguas y rutas exactas; si existe un pasaporte individual, lo coloca como primera lectura.
 
 2. Para cualquier módulo que no figure en la tabla manual, ejecutar `node scripts/platform/module-integration-route.mjs --module NombreExacto`. También acepta la ruta o el nombre exacto del archivo `.lsf`. La salida muestra `MODULE`, ruta, namespace, estado en `RubrovaCustom`, `REQUIRE` y consumidores directos, las cadenas transitivas con su nivel de profundidad, referencias no resueltas/ambiguas, además del dossier y lecturas transversales. Para automatizar consultas, agregar `--json`.
 3. Abrir la [plantilla obligatoria de ficha de integración](MODULE_INTEGRATION_PASSPORT_TEMPLATE.md) (`docs/platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md`) cuando no exista una ficha adecuada o el cambio descubra relaciones/contratos nuevos. No completar huecos con suposiciones.
