@@ -1131,8 +1131,12 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.ok(uiSmokeSource.includes('link.evaluate("(element) => element.click()")'),
     "Si un overlay de formulario intercepta el punto visible, sólo se permite accionar el anchor exacto ya identificado.");
   assert.ok(uiSmokeSource.includes("UI_NAV_LINK_{label.upper().replace(' ', '_')}_CLICK_METHOD={method}"));
-  assert.ok(uiSmokeSource.includes("document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)"),
-    "Las pestañas GWT deben ubicarse por su texto realmente renderizado, no por duplicados ocultos que devuelve get_by_text().");
+  assert.match(uiSmokeSource, /def activate_open_form_tab\(/);
+  assert.ok(uiSmokeSource.includes('target.click(no_wait_after=True, timeout=10_000)'),
+    "El smoke debe activar la pestaña del formulario abierta en segundo plano antes de validar sus pestañas internas.");
+  assert.match(uiSmokeSource, /def wait_until_cash_expense_report_ready\(/);
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_LOADING_INDICATOR_ABSENT=true"),
+    "La aceptación visual espera a que GWT termine de cargar, no sólo a que aparezca el título del formulario.");
   assert.ok(uiSmokeSource.includes("page.mouse.click(float(target[\"x\"]), float(target[\"y\"]))"));
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true"));
   assert.ok(uiSmokeSource.includes('click_exact_link(page, "Comercio", submenu_label="Punto de venta")'));
