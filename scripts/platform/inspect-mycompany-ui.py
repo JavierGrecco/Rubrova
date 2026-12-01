@@ -1271,6 +1271,71 @@ def activate_open_form_tab(page: Any, label: str) -> None:
     )
 
 
+def find_unique_visible_return_action(page: Any, snapshot_label: str) -> Any:
+    """Resolve the one visible native return action when GWT retains hidden form projections."""
+    selector = 'button[lsfusion-container="PROPERTY(return(s,si))"]'
+    return_actions = page.locator(selector)
+    match_count = return_actions.count()
+    diagnostics = return_actions.evaluate_all(
+        """elements => elements.map((element, index) => {
+            const rect = element.getBoundingClientRect();
+            let hiddenAncestor = null;
+            const ancestors = [];
+            for (let current = element; current && ancestors.length < 7; current = current.parentElement) {
+                const style = getComputedStyle(current);
+                ancestors.push({
+                    tag: current.tagName.toLowerCase(),
+                    className: typeof current.className === "string" ? current.className : "",
+                    display: style.display,
+                    visibility: style.visibility
+                });
+                if (!hiddenAncestor && (style.display === "none" || style.visibility === "hidden" ||
+                    style.contentVisibility === "hidden")) hiddenAncestor = ancestors[ancestors.length - 1];
+            }
+            const style = getComputedStyle(element);
+            return {
+                index,
+                text: (element.innerText || element.value || element.textContent || "").trim(),
+                visibleByLayout: !hiddenAncestor && style.display !== "none" &&
+                    style.visibility !== "hidden" && element.getClientRects().length > 0 &&
+                    rect.width > 0 && rect.height > 0,
+                rect: {left: rect.left, top: rect.top, width: rect.width, height: rect.height},
+                disabled: !!element.disabled,
+                className: typeof element.className === "string" ? element.className : "",
+                ancestors
+            };
+        })"""
+    )
+    visible_indexes = []
+    for index in range(match_count):
+        if return_actions.nth(index).is_visible():
+            visible_indexes.append(index)
+    print(f"UI_RETURN_ACTION_DOM_MATCH_COUNT={match_count}")
+    print("UI_RETURN_ACTION_CANDIDATES=" + json.dumps(diagnostics, ensure_ascii=False))
+    print("UI_RETURN_ACTION_VISIBLE_INDEXES=" + json.dumps(visible_indexes))
+    if len(visible_indexes) != 1:
+        visible_snapshot(page, snapshot_label)
+        raise RuntimeError(
+            "La acción nativa PROPERTY(return(s,si)) debe tener exactamente una instancia visible; "
+            f"coincidencias DOM={match_count}, visibles={len(visible_indexes)}."
+        )
+
+    action = return_actions.nth(visible_indexes[0])
+    action_visible = action.is_visible()
+    action_enabled = action.is_enabled()
+    action_class = action.get_attribute("class") or ""
+    print(f"UI_RETURN_ACTION_VISIBLE={action_visible}")
+    print(f"UI_RETURN_ACTION_ENABLED={action_enabled}")
+    print(f"UI_RETURN_ACTION_CLASS={action_class}")
+    print("UI_RETURN_ACTION_MARKUP=" + action.evaluate("element => element.outerHTML.slice(0, 1500)"))
+    if not action_visible or not action_enabled or "is-readonly" in action_class:
+        visible_snapshot(page, snapshot_label)
+        raise RuntimeError(
+            "La única acción nativa visible 'Devolver' no está habilitada para la venta seleccionada."
+        )
+    return action
+
+
 def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -> str:
     """Wait for the active FormsController pane and native GWT report tabs to finish rendering."""
     deadline = time.monotonic() + timeout_seconds
@@ -4174,13 +4239,24 @@ def verify_native_return_draft(
         )
     visible_session_tabs[0].click(no_wait_after=True)
 
-    sales_tab = page.get_by_text("Ventas del turno", exact=True)
-    if sales_tab.count() != 1 or not sales_tab.is_visible():
-        visible_snapshot(page, "UI_RETURN_DRAFT_SALES_TAB_NOT_UNIQUE")
-        raise RuntimeError("No se encontró una única pestaña visible 'Ventas del turno'.")
-    sales_tab.click(no_wait_after=True)
+    activate_open_form_tab(page, "Ventas del turno")
 
-    sales_grid = page.locator('[lsfusion-container="GRID(si)"]')
+    sales_grids = page.locator('[lsfusion-container="GRID(si)"]')
+    sales_grid_match_count = sales_grids.count()
+    visible_sales_grid_indexes = [
+        index for index in range(sales_grid_match_count)
+        if sales_grids.nth(index).is_visible()
+    ]
+    print(f"UI_RETURN_DRAFT_SALES_GRID_MATCH_COUNT={sales_grid_match_count}")
+    print("UI_RETURN_DRAFT_SALES_GRID_VISIBLE_INDEXES=" + json.dumps(visible_sales_grid_indexes))
+    if len(visible_sales_grid_indexes) != 1:
+        visible_snapshot(page, "UI_RETURN_DRAFT_SALES_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            "La prueba de devolución debe encontrar exactamente una grilla GRID(si) visible; "
+            f"DOM={sales_grid_match_count}, visibles={len(visible_sales_grid_indexes)}."
+        )
+    sales_grid_index = visible_sales_grid_indexes[0]
+    sales_grid = sales_grids.nth(sales_grid_index)
     sales_grid.wait_for(state="visible", timeout=15_000)
     sales_rows = sales_grid.locator("tr.data-grid-row:not(.data-grid-column-row)")
     selected_rows = sales_grid.locator("tr.data-grid-row.table-active")
@@ -4190,9 +4266,16 @@ def verify_native_return_draft(
     # changing locator twice while composing an error message.
     try:
         page.wait_for_function(
-            """() => {
-                const grid = document.querySelector('[lsfusion-container="GRID(si)"]');
+            """(gridIndex) => {
+                const grid = document.querySelectorAll('[lsfusion-container="GRID(si)"]')[gridIndex];
                 if (!grid || !grid.getClientRects().length) return false;
+                for (let ancestor = grid; ancestor; ancestor = ancestor.parentElement) {
+                    const style = getComputedStyle(ancestor);
+                    if (style.display === "none" || style.visibility === "hidden" ||
+                        style.contentVisibility === "hidden") return false;
+                }
+                const rect = grid.getBoundingClientRect();
+                if (!rect.width || !rect.height) return false;
                 const rows = grid.querySelectorAll(
                     "tr.data-grid-row:not(.data-grid-column-row)"
                 );
@@ -4201,6 +4284,7 @@ def verify_native_return_draft(
                 );
                 return rows.length === 1 && selectedRows.length === 1;
             }""",
+            arg=sales_grid_index,
             timeout=15_000,
         )
     except PlaywrightTimeoutError as error:
@@ -4228,14 +4312,9 @@ def verify_native_return_draft(
             f"encontró {selected_row_count}."
         )
 
-    return_action = page.locator(
-        'button[lsfusion-container="PROPERTY(return(s,si))"]'
+    return_action = find_unique_visible_return_action(
+        page, "UI_RETURN_DRAFT_ACTION_NOT_AVAILABLE"
     )
-    if return_action.count() != 1 or not return_action.is_visible() or not return_action.is_enabled():
-        visible_snapshot(page, "UI_RETURN_DRAFT_ACTION_NOT_AVAILABLE")
-        raise RuntimeError(
-            "La acción nativa PROPERTY(return(s,si)) no está disponible para la venta."
-        )
     print("UI_RETURN_ACTION_CLICKED=true")
     return_action.click(no_wait_after=True)
 
@@ -5506,53 +5585,15 @@ def inspect_page(url: str) -> int:
                 # lsFusion serializes this action container without whitespace after
                 # the comma: PROPERTY(return(s,si)). Keep this selector tied to the
                 # exact native property, not its translated caption.
-                return_action = page.locator(
-                    'button[lsfusion-container="PROPERTY(return(s,si))"]'
+                return_action = find_unique_visible_return_action(
+                    page, "UI_SESSION_RETURN_ACTION_NOT_UNIQUE"
                 )
-                return_action_count = return_action.count()
-                print(f"UI_SESSION_RETURN_ACTION_MATCH_COUNT={return_action_count}")
-                if return_action_count != 1:
-                    action_candidates = page.locator("button[lsfusion-container]").evaluate_all(
-                        """elements => elements.map(element => ({
-                            text: (element.innerText || element.value || element.textContent || "").trim(),
-                            container: element.getAttribute("lsfusion-container") || "",
-                            visible: getComputedStyle(element).display !== "none" &&
-                                getComputedStyle(element).visibility !== "hidden" &&
-                                !!(element.offsetWidth || element.offsetHeight),
-                            disabled: !!element.disabled,
-                            className: typeof element.className === "string" ? element.className : ""
-                        })).filter(item => item.visible || item.container.includes("return"))"""
-                    )
-                    print(
-                        "UI_SESSION_ACTION_CANDIDATES="
-                        + json.dumps(action_candidates, ensure_ascii=False)
-                    )
-                    visible_snapshot(page, "UI_SESSION_RETURN_ACTION_NOT_UNIQUE")
-                    raise RuntimeError(
-                        "No se encontró exactamente una acción nativa PROPERTY(return(s,si)) "
-                        f"para la venta seleccionada; coincidencias={return_action_count}."
-                    )
-
                 return_action_visible = return_action.is_visible()
                 return_action_enabled = return_action.is_enabled()
                 return_action_class = return_action.get_attribute("class") or ""
                 print(f"UI_SESSION_RETURN_ACTION_VISIBLE={return_action_visible}")
                 print(f"UI_SESSION_RETURN_ACTION_ENABLED={return_action_enabled}")
                 print(f"UI_SESSION_RETURN_ACTION_CLASS={return_action_class}")
-                print(
-                    "UI_SESSION_RETURN_ACTION_MARKUP="
-                    + return_action.evaluate("element => element.outerHTML.slice(0, 1500)")
-                )
-                if (
-                    not return_action_visible
-                    or not return_action_enabled
-                    or "is-readonly" in return_action_class
-                ):
-                    visible_snapshot(page, "UI_SESSION_RETURN_ACTION_NOT_USABLE")
-                    raise RuntimeError(
-                        "La acción nativa 'Devolver' existe, pero no está visible y habilitada "
-                        "para la fila seleccionada."
-                    )
 
                 print("UI_SESSION_RETURN_ACTION_FOUND=true")
                 print("UI_SESSION_RETURN_ACTION_VISIBLE=true")

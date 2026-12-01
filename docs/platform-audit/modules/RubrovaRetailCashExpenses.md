@@ -304,3 +304,11 @@ Próximos pasos: completar la aceptación integrada del informe después de volv
 - Los errores de negocio del log («The returned quantity...», «El total reintegrado...») son respuestas negativas de validaciones ensayadas, no la excepción final. Tampoco se observaron respuestas HTTP fallidas.
 - **Corrección aplicada en `main`:** enumerar y diagnosticar todos los nodos, seleccionar con `is_visible()` la única grilla renderizada y mantener esa instancia durante la validación de filas. La prueba de regresión protege el conteo DOM separado del conteo visible.
 - **Aceptación:** todavía no se ejecutaron desde este punto la devolución final de venta, el cierre normal del turno ni el reinicio con conciliación de persistencia. No aceptar RCE-01 integrado hasta superar esas comprobaciones.
+
+## Revalidación RCE-01 — #758 (1 de diciembre de 2026)
+
+- [#758](https://github.com/JavierGrecco/Rubrova/actions/runs/46729181377) pasó preflight, Windows, build y packaging. El runtime Linux arrancó y se conectó a la interfaz.
+- La corrección de #757 quedó comprobada: de dos nodos `GRID(si)`, el smoke identificó una sola grilla visible y leyó exactamente la venta `HRD/000001`.
+- El nuevo límite fue el botón nativo `PROPERTY(return(s,si))`: dos copias DOM, una oculta y otra visible/habilitada. El test falló por exigir un match DOM único, antes de accionar el botón. No fue error de ledger ni de la devolución misma.
+- Se incorpora `find_unique_visible_return_action`, con diagnóstico de cada copia, selección fail-closed de exactamente una visible y verificación de habilitación. Se reutiliza en los dos caminos de prueba de devolución.
+- **Aceptación:** queda pendiente superar el selector de acción, completar el flujo de devolución que corresponda, cerrar el turno ya sin Draft y reiniciar para comprobar persistencia. RCE-01 permanece abierto.

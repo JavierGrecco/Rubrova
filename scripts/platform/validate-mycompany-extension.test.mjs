@@ -1369,6 +1369,13 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes("UI_RETURN_ACTION_DOM_INSPECTED=true"));
   assert.ok(uiSmokeSource.includes("def verify_native_return_draft("));
   assert.ok(uiSmokeSource.includes('button[lsfusion-container="PROPERTY(return(s,si))"]'));
+  assert.ok(uiSmokeSource.includes("def find_unique_visible_return_action(page: Any, snapshot_label: str)"));
+  assert.ok(uiSmokeSource.includes("return_action.is_visible()"));
+  assert.ok(uiSmokeSource.includes("return_action.is_enabled()"));
+  assert.ok(uiSmokeSource.includes("len(visible_indexes) != 1"));
+  assert.ok(uiSmokeSource.includes('find_unique_visible_return_action(\n                    page, "UI_SESSION_RETURN_ACTION_NOT_UNIQUE"'));
+  assert.ok(uiSmokeSource.includes('find_unique_visible_return_action(\n        page, "UI_RETURN_DRAFT_ACTION_NOT_AVAILABLE"'));
+  assert.ok(uiSmokeSource.includes("UI_RETURN_ACTION_VISIBLE_INDEXES="));
   assert.ok(uiSmokeSource.includes('button[lsfusion-container="PROPERTY(posPayment(s,b))"]'));
   assert.ok(uiSmokeSource.includes('click_exact_action(page, "Nueva venta", require_spanish=True)'));
   assert.ok(uiSmokeSource.includes('"Nueva venta": "PROPERTY(newReceipt(s))"'));
