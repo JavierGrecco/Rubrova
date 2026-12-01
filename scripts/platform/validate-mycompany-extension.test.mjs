@@ -1291,9 +1291,9 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(posSessionReadyHelper.includes("visibleSessionNumberLabels"));
   assert.ok(posSessionReadyHelper.includes("visibleSessionCloseActions"));
   assert.ok(posSessionReadyHelper.includes("visibleCashBalanceLabels"));
-  assert.ok(posSessionReadyHelper.includes('page.get_by_text("Número de turno", exact=True)'));
-  assert.ok(posSessionReadyHelper.includes('page.get_by_text("Cerrar turno", exact=True)'));
-  assert.ok(posSessionReadyHelper.includes('page.get_by_text("Efectivo disponible", exact=True)'));
+  assert.ok(posSessionReadyHelper.includes('visible_exact_text_count("Número de turno")'));
+  assert.ok(posSessionReadyHelper.includes('visible_exact_text_count("Cerrar turno")'));
+  assert.ok(posSessionReadyHelper.includes('visible_exact_text_count("Efectivo disponible")'));
   assert.ok(!posSessionReadyHelper.includes("h6.caption-panel-header"),
     "La aceptación debe comprobar los controles visibles reales, no un encabezado ausente en el panel POS.");
   assert.ok(posSessionReadyHelper.includes("is_loading"));

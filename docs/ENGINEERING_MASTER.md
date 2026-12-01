@@ -55,3 +55,10 @@
 - La evidencia del browser y la captura `rubrova-native-login-failure.png` muestran que la pestaña `Turno` sí fue seleccionada. El panel muestra `Número de turno`, `Efectivo disponible`, el estado `Abierto` y el botón `Cerrar turno`. El helper anterior esperaba un `h6.caption-panel-header` llamado `Turno`, elemento que ese panel POS no renderiza; por eso devolvió timeout aunque la pantalla estaba lista.
 - Se reemplaza esa condición por tres marcadores visibles, exactos y únicos del contrato real del panel: número de turno, efectivo disponible y acción nativa de cierre. Se mantiene la selección segura de una única pestaña y dos lecturas estables; no se amplía el timeout ni se acepta sólo texto de navegación.
 - **Estado:** el test #742 no aprobó el recorrido completo. La evidencia confirma que el arreglo de selección de pestaña de #736 sí activó el panel; lo que falló fue el criterio de readiness. El nuevo helper requiere otra corrida nativa para validar cierre, reinicio y persistencia. La aceptación macOS ARM64 continúa separada/manual.
+
+
+### 2026-12-01 — REP-110 — alinear la regresión estática con el contador visible del panel
+
+- El workflow [#744](https://github.com/JavierGrecco/Rubrova/actions/runs/46684796253), SHA `1e69731b3fb9e34fafaa6879bc35291a0cc19512`, llegó a prevalidación y falló en el test de cierre de turno porque éste exigía llamadas directas `page.get_by_text(...)`.
+- El helper nuevo usa intencionalmente `visible_exact_text_count(...)` para encapsular conteo y visibilidad en un único punto. La aserción anterior no refleja esa implementación y no indica un error de sintaxis/ejecución Python. Se ajusta para comprobar los tres textos exactos y el contador de elementos visibles.
+- #744 no llegó a compilar ni ejecutar runtime. El siguiente run debe superar este contrato estático antes de revalidar el POS con el panel real.
