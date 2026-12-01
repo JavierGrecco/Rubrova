@@ -1273,6 +1273,9 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(closeMessageHelper.includes("if len(matching_modals) == 1:"));
   assert.ok(closeMessageHelper.includes("confirmed_state = inspect_matching_modals()"));
   assert.ok(closeMessageHelper.includes("int(confirmed_match[\"modalIndex\"]) != modal_index"));
+  assert.ok(closeMessageHelper.includes("confirmed_buttons = ["));
+  assert.ok(closeMessageHelper.includes('confirmed_buttons[0]["text"] != "Cerrar"'));
+  assert.ok(closeMessageHelper.includes('len(confirmed_buttons) != 1'));
   assert.ok(closeMessageHelper.includes('modal_candidates = page.locator(".modal.show")'));
   assert.ok(closeMessageHelper.includes('modal.locator(".modal-footer button")'));
   assert.ok(closeMessageHelper.includes('close_label != "Cerrar"'));
