@@ -849,14 +849,83 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
     print("UI_CASH_EXPENSE_REPORT_FORM_OPENED=true")
 
     def click_report_tab(label: str) -> None:
-        matches = page.get_by_text(label, exact=True)
-        visible = [matches.nth(i) for i in range(matches.count()) if matches.nth(i).is_visible()]
-        if len(visible) != 1:
+        # lsFusion/GWT tabs render as visual text within custom widgets rather than
+        # semantic [role=tab] elements. Playwright get_by_text() can resolve only
+        # hidden duplicate text nodes in this form, even while the tab is painted.
+        # Resolve the exact rendered text node, verify its real hit target, then
+        # send a physical pointer click at that text's own coordinates.
+        rendered = page.evaluate(
+            """label => {
+                const matches = [];
+                const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                while (walker.nextNode()) {
+                    const node = walker.currentNode;
+                    if ((node.nodeValue || "").trim() !== label || !node.parentElement) continue;
+
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    const rect = [...range.getClientRects()].find(
+                        candidate => candidate.width > 0 && candidate.height > 0
+                    );
+                    if (!rect) continue;
+
+                    const x = rect.left + rect.width / 2;
+                    const y = rect.top + rect.height / 2;
+                    const element = node.parentElement;
+                    let styleVisible = true;
+                    for (let current = element; current && current !== document.documentElement;
+                         current = current.parentElement) {
+                        const style = window.getComputedStyle(current);
+                        if (style.display === "none" || style.visibility === "hidden" ||
+                            Number(style.opacity) === 0) {
+                            styleVisible = false;
+                            break;
+                        }
+                    }
+                    const hit = document.elementFromPoint(x, y);
+                    const hitRelatedToText = !!hit &&
+                        (hit === element || element.contains(hit) || hit.contains(element));
+                    matches.push({
+                        x, y,
+                        textRect: {
+                            left: rect.left, top: rect.top,
+                            width: rect.width, height: rect.height
+                        },
+                        parentTag: element.tagName.toLowerCase(),
+                        parentClass: typeof element.className === "string" ? element.className : "",
+                        hitTag: hit ? hit.tagName.toLowerCase() : "",
+                        hitClass: hit && typeof hit.className === "string" ? hit.className : "",
+                        styleVisible,
+                        hitRelatedToText,
+                        selectable: styleVisible && hitRelatedToText &&
+                            x >= 0 && x < window.innerWidth &&
+                            y >= 0 && y < window.innerHeight
+                    });
+                }
+                return matches;
+            }""",
+            label,
+        )
+        print(
+            f"UI_CASH_EXPENSE_REPORT_TAB_CANDIDATES_{label.upper()}="
+            + json.dumps(rendered, ensure_ascii=False)
+        )
+        selectable = [candidate for candidate in rendered if candidate.get("selectable")]
+        if len(selectable) != 1:
             raise RuntimeError(
-                f"El informe debe mostrar una única pestaña visible {label!r}; "
-                f"se encontraron {len(visible)}. Texto: {page.locator('body').inner_text()[:3000]!r}"
+                f"El informe debe mostrar un único texto de pestaña renderizado {label!r}; "
+                f"se encontraron {len(selectable)} candidatos utilizables. "
+                f"Diagnóstico: {json.dumps(rendered, ensure_ascii=False)}. "
+                f"Texto: {page.locator('body').inner_text()[:3000]!r}"
             )
-        visible[0].click(no_wait_after=True)
+
+        target = selectable[0]
+        print(
+            f"UI_CASH_EXPENSE_REPORT_TAB_TARGET_{label.upper()}="
+            + json.dumps(target, ensure_ascii=False)
+        )
+        page.mouse.click(float(target["x"]), float(target["y"]))
+        print(f"UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true")
         page.wait_for_timeout(500)
 
     click_report_tab("Categorías")
