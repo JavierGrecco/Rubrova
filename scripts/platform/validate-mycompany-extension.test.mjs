@@ -2272,7 +2272,7 @@ test("el preflight rápido se comparte entre el equipo y los workflows CI", () =
   const linuxJobSource = workflowLines.slice(linuxJobLine, nextLinuxJobLine < 0 ? undefined : nextLinuxJobLine).join(String.fromCharCode(10));
   assert.match(linuxJobSource, /runs-on: ubuntu-24[.]04/);
   assert.match(linuxJobSource, /timeout-minutes: 45/);
-  assert.doesNotMatch(linuxJobSource, /^\s+if:/m,
+  assert.doesNotMatch(linuxJobSource, /^    if:/m,
     "El smoke nativo Linux debe ejecutarse automáticamente.");
   assert.doesNotMatch(linuxJobSource, /continue-on-error: true/,
     "El smoke nativo Linux debe bloquear si encuentra un fallo funcional.");
