@@ -393,6 +393,68 @@ def wait_until_form_loaded(
     )
 
 
+
+def wait_until_pos_session_ready(
+    page: Any,
+    label: str,
+    timeout_seconds: int = 45,
+) -> str:
+    """Wait for the active POS Session panel, not merely its navigator tab."""
+    deadline = time.monotonic() + timeout_seconds
+    stable_reads = 0
+    last_state: dict[str, Any] = {"text": "", "visibleSessionHeaders": 0}
+
+    while time.monotonic() < deadline:
+        try:
+            last_state = page.evaluate(
+                """() => {
+                    const visible = element => {
+                        const style = window.getComputedStyle(element);
+                        return style.display !== "none" && style.visibility !== "hidden" &&
+                            !!(element.offsetWidth || element.offsetHeight);
+                    };
+                    const sessionHeaders = [...document.querySelectorAll(
+                        "h6.caption-panel-header"
+                    )].filter(element =>
+                        (element.innerText || element.textContent || "").trim() === "Turno" &&
+                        visible(element)
+                    );
+                    return {
+                        text: (document.body && document.body.innerText) || "",
+                        visibleSessionHeaders: sessionHeaders.length
+                    };
+                }"""
+            )
+        except PlaywrightError:
+            stable_reads = 0
+            page.wait_for_timeout(500)
+            continue
+
+        body_text = str(last_state.get("text", ""))
+        is_loading = any(
+            line.strip().casefold() in {"cargando", "loading"}
+            for line in body_text.splitlines()
+        )
+        ready = last_state.get("visibleSessionHeaders") == 1 and not is_loading
+        if ready:
+            stable_reads += 1
+            if stable_reads >= 2:
+                print(f"{label}_VISIBLE_SESSION_HEADERS=1")
+                print(f"{label}_RENDER_STATUS=ready")
+                return body_text
+        else:
+            stable_reads = 0
+
+        page.wait_for_timeout(500)
+
+    print(f"{label}_RENDER_STATUS=timeout")
+    print(f"{label}_LAST_STATE=" + json.dumps(last_state, ensure_ascii=False))
+    raise RuntimeError(
+        f"{label} no terminó de renderizar el panel nativo 'Turno' "
+        f"en {timeout_seconds}s. Último texto visible: {str(last_state.get('text', '')).strip()[:1800]}"
+    )
+
+
 def select_pos_register(page: Any, register_name: str) -> None:
     """Verify the native POS selector across single-value and multi-register renderings."""
     # MyCompany renders name SELECTOR as a text input when only one POS is available.
@@ -1373,6 +1435,9 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
         raise RuntimeError("No se pudo volver al POS después de revisar el informe.")
     if not click_exact_link(page, "Punto de venta"):
         raise RuntimeError("No se pudo reabrir Punto de venta después del informe.")
+    # La navegación GWT puede devolver antes de que el panel DOCKED termine de cargar.
+    wait_until_pos_session_ready(page, "UI_CASH_EXPENSE_REPORT_POS")
+    print("UI_CASH_EXPENSE_REPORT_POS_SESSION_READY=true")
     print("UI_CASH_EXPENSE_REPORT_RETURNED_TO_POS=true")
 
 def verify_cash_expense_workflow(

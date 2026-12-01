@@ -1276,6 +1276,19 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes("visible_session_tabs"));
   assert.ok(uiSmokeSource.includes("UI_SESSION_TAB_VISIBLE_MATCHES="));
   assert.ok(uiSmokeSource.includes("UI_SESSION_TAB_CANDIDATES="));
+  const posSessionReadyHelper = uiSmokeSource
+    .split("def wait_until_pos_session_ready(")[1]
+    ?.split("\ndef select_pos_register(", 1)[0] ?? "";
+  assert.ok(posSessionReadyHelper.includes("visibleSessionHeaders"));
+  assert.ok(posSessionReadyHelper.includes("is_loading"));
+  assert.ok(posSessionReadyHelper.includes("stable_reads >= 2"));
+  assert.ok(uiSmokeSource.includes('wait_until_pos_session_ready(page, "UI_CASH_EXPENSE_REPORT_POS")'));
+  assert.ok(uiSmokeSource.includes('print("UI_CASH_EXPENSE_REPORT_POS_SESSION_READY=true")'));
+  assert.ok(
+    uiSmokeSource.indexOf('wait_until_pos_session_ready(page, "UI_CASH_EXPENSE_REPORT_POS")') <
+      uiSmokeSource.indexOf('print("UI_CASH_EXPENSE_REPORT_RETURNED_TO_POS=true")'),
+    "El smoke no debe declarar el retorno al POS antes de que el panel nativo esté listo."
+  );
   assert.ok(uiSmokeSource.includes("UI_SESSION_TAB_ACTIVATED=true"));
   assert.ok(uiSmokeSource.includes('get_by_text("Ventas del turno", exact=True)'));
   assert.ok(uiSmokeSource.includes('GRID(si)'));
