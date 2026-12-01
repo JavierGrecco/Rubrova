@@ -796,6 +796,13 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(retailCashExpensesSource.includes("Invoicing.analyticAccount(op)"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.done(op) <- TRUE;"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.dataReadonly(op) <- TRUE;"));
+  assert.ok(retailCashExpensesSource.includes("FORM rubrovaRetailCashExpenseReport 'Gastos operativos de caja'"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.nameAnalyticAccount ROW, Invoicing.amount MEASURE"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.type(ew) = rubrovaRetailCashExpenseType()"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.done(ew), NOT Invoicing.canceled(ew)"));
+  assert.ok(retailCashExpensesSource.includes("'Turno' = number(session(e))"));
+  assert.ok(retailCashExpensesSource.includes("'Caja' = namePos(session(e))"));
+  assert.ok(retailCashExpensesSource.includes("NAVIGATOR {\n    retail {\n        reporting {\n            NEW rubrovaRetailCashExpenseReport;"))
   assert.ok(retailCashExpensesSource.includes("IF NOT Invoicing.number(op)"));
   assert.ok(retailCashExpensesSource.includes("incrementValueSession(Invoicing.numerator(Invoicing.type(op)))"));
   assert.match(retailCashExpensesSource, /IF NOT openedSession\(p\) THEN \{\s*MESSAGE [^;]+;\s*\} ELSE \{/);

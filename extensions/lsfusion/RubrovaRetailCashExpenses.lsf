@@ -235,3 +235,69 @@ DESIGN posDashboard {
         MOVE BOX(rce) { caption = '{rubrova.pos.cash_expenses}'; }
     }
 }
+
+ 
+// Informe de gastos pagados: usa el mismo OutgoingPayment y la misma categoría
+// que el POS. Los borradores y las transferencias internas no forman parte de
+// los totales; no se crea un ledger ni una clase financiera paralela.
+FORM rubrovaRetailCashExpenseReport 'Gastos operativos de caja'
+    OBJECTS ew 'Gastos por semana' = Invoicing.OutgoingPayment PIVOT 'Line Chart' NOSETTINGS
+    PROPERTIES(ew) READONLY year, week, Invoicing.amount MEASURE
+    PIVOT ROWS (year(ew), week(ew))
+    FILTERS Invoicing.type(ew) = rubrovaRetailCashExpenseType(),
+            Invoicing.done(ew), NOT Invoicing.canceled(ew)
+
+    OBJECTS ec 'Gastos por categoría' = Invoicing.OutgoingPayment PIVOT 'Bar Chart' NOSETTINGS
+    PROPERTIES(ec) READONLY Invoicing.nameAnalyticAccount ROW, Invoicing.amount MEASURE
+    FILTERS Invoicing.type(ec) = rubrovaRetailCashExpenseType(),
+            Invoicing.done(ec), NOT Invoicing.canceled(ec)
+
+    OBJECTS e = Invoicing.OutgoingPayment PIVOT
+    PROPERTIES(e) READONLY Invoicing.dateTime, Invoicing.number,
+                       'Turno' = number(session(e)),
+                       'Caja' = namePos(session(e)),
+                       Invoicing.nameAnalyticAccount, Invoicing.note, Invoicing.nameStatus
+    PROPERTIES(e) READONLY MEASURE Invoicing.amount
+    FILTERS Invoicing.type(e) = rubrovaRetailCashExpenseType(),
+            Invoicing.done(e), NOT Invoicing.canceled(e)
+;
+
+DESIGN rubrovaRetailCashExpenseReport {
+    OBJECTS {
+        NEW filters FIRST {
+            caption = 'Filtros';
+            horizontal = TRUE;
+        }
+        NEW tabbedPane {
+            fill = 1;
+            tabbed = TRUE;
+            NEW trend {
+                caption = 'Evolución';
+                MOVE BOX(ew);
+            }
+            NEW categories {
+                caption = 'Categorías';
+                MOVE BOX(ec);
+            }
+            NEW detail {
+                caption = 'Detalle';
+                MOVE BOX(e);
+            }
+        }
+    }
+}
+
+@defineDateFilterForm(rubrovaRetailCashExpenseReport, ew);
+
+EXTEND FORM rubrovaRetailCashExpenseReport
+    FILTERS NOT date(ec) < from(dates), NOT date(ec) > to(dates)
+    FILTERS NOT date(e) < from(dates), NOT date(e) > to(dates)
+;
+
+NAVIGATOR {
+    retail {
+        reporting {
+            NEW rubrovaRetailCashExpenseReport;
+        }
+    }
+}
