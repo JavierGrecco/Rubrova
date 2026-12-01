@@ -802,6 +802,9 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashExpenseStateApi"));
   assert.ok(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(op)"));
   assert.match(uiSmokeSource, /def verify_cash_expense_workflow\(/);
+  assert.match(uiSmokeSource, /amount_editor\.press_sequentially\("300", delay=75\)/);
+  assert.match(uiSmokeSource, /amount_editor\.press\("Tab"\)/);
+  assert.ok(uiSmokeSource.includes("Property Importe is not set"));
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_CLOSE_BLOCKED=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true/);

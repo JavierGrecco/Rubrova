@@ -813,10 +813,32 @@ def verify_cash_expense_workflow(
 
     amount_editor = lsfusion_property_editor(page, "amount(p)")
     note_editor = lsfusion_property_editor(page, "note(p)")
-    amount_editor.fill("300")
+
+    # El editor numérico GWT puede mostrar el texto en el input sin haberlo
+    # confirmado en el modelo lsFusion. Escribir con eventos de teclado y salir
+    # del control antes de guardar evita un DOM visualmente lleno pero NULL.
+    amount_editor.click()
+    amount_editor.fill("")
+    amount_editor.press_sequentially("300", delay=75)
+    amount_editor.press("Tab")
     note_value = "Gasto de prueba Rubrova CI - limpieza"
+    note_editor.click()
     note_editor.fill(note_value)
-    page.wait_for_timeout(750)
+    note_editor.press("Tab")
+    page.wait_for_timeout(1_000)
+
+    amount_editor_state = amount_editor.evaluate(
+        """element => ({
+            value: element.value,
+            type: element.type || "",
+            className: element.className || "",
+            ariaInvalid: element.getAttribute("aria-invalid"),
+            title: element.getAttribute("title") || "",
+            required: !!element.required
+        })"""
+    )
+    print("UI_CASH_EXPENSE_AMOUNT_EDITOR_STATE="
+          + json.dumps(amount_editor_state, ensure_ascii=False))
     page.screenshot(
         path=str(screenshot_path.with_name(
             screenshot_path.stem + "-cash-expense-form-filled" + screenshot_path.suffix
@@ -874,6 +896,21 @@ def verify_cash_expense_workflow(
 
     apply_button.click(no_wait_after=True)
     print("UI_CASH_EXPENSE_DOCUMENT_SAVE_ACTION_CLICKED=true")
+    page.wait_for_timeout(500)
+    save_feedback = page.locator("body").inner_text(timeout=5_000)
+    if (
+        "Property Importe is not set" in save_feedback
+        or "Property Amount is not set" in save_feedback
+    ):
+        failure_path = screenshot_path.with_name(
+            screenshot_path.stem + "-cash-expense-save-rejected" + screenshot_path.suffix
+        )
+        page.screenshot(path=str(failure_path), full_page=True)
+        raise RuntimeError(
+            "MyCompany rechazó formApply(): el editor numérico siguió NULL aunque "
+            "el input mostraba un valor. Diagnóstico del editor: "
+            + json.dumps(amount_editor_state, ensure_ascii=False)
+        )
 
     draft: dict[str, Any] = {}
     draft_deadline = time.monotonic() + 30

@@ -4302,6 +4302,14 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-094 — El número RCE ya se genera; el editor numérico no confirma importe
+
+- El workflow [#711](https://github.com/JavierGrecco/Rubrova/actions/runs/46362942797) compiló lsFusion/MyCompany, empaquetó artefactos e inició Rubrova correctamente en Java 21 ARM64 + PostgreSQL 18 + Tomcat. La UI anterior de ventas, devoluciones parciales y guard acumulado de reintegros terminó sus escenarios antes de RCE-01.
+- La captura nativa muestra el nuevo documento `RCE/000001`, tipo Gastos operativos, categoría Otros gastos operativos, cuenta Efectivo CI, nota y texto `300` en importe. Al pulsar la acción estándar `formApply()`, lsFusion devolvió **`Property Importe is not set`**; la lectura independiente confirmó 0 gastos y saldo sin cambios.
+- **Diagnóstico:** el respaldo del numerador funciona. La falla ocurre en el editor numérico: el DOM muestra 300, pero el modelo lsFusion conserva la propiedad obligatoria como NULL. No es correcto debilitar `NONULL` ni omitir la validación del importe.
+- **Corrección incorporada para la siguiente ejecución:** el inspector escribe ARS 300 con `Locator.press_sequentially` (eventos reales de teclado), fuerza salida del editor con Tab, confirma y captura el estado del control; luego revisa de inmediato si el servidor responde `Property Importe is not set`, evitando una espera inútil consultando borradores inexistentes. Se agregan aserciones estáticas para mantener esta interacción en CI.
+- **Estado:** RCE-01 sigue no aceptado hasta que la nueva ejecución persista un Draft, mantenga ARS 500 mientras está en borrador, bloquee el cierre, confirme el egreso de ARS 300, deje ARS 200, no cree un IncomingPayment espejo y conserve el estado tras reinicio. No contar jobs `skipped` como aprobados.
+
 ### 2026-11-30 — REP-093 — Contrato de arqueo interno y procedencia de margen retail
 - Precisión de costo agregada a la ficha `PosDashboardCash`: `ShipmentCost.outCostLedger` requiere ShipmentLine Done, Shipment activo y distinto `costLocation(origen/destino)`. `InvoiceShipment.newShipment` asigna el origen y la prueba debe observar `toLocation`, ambos grupos de costo y el OutCostLedger; no basta con ver `InvoiceLine–ShipmentLine`.
 
