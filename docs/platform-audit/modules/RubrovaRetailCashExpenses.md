@@ -320,3 +320,9 @@ Próximos pasos: completar la aceptación integrada del informe después de volv
 - El nuevo fallo ocurrió al inspeccionar el botón `PROPERTY(close(s))`: dos nodos DOM causaron strict-mode en `wait_for`, antes del click. La captura demuestra un solo botón «Cerrar turno» operativo visible. Por tanto no se ejecutó cierre ni reinicio y no hay aceptación de persistencia.
 - La resolución de acciones nativas se generaliza y se vuelve fail-closed por visibilidad, etiqueta, habilitación y estado readonly; `click_exact_action` acepta duplicados DOM solo si exactamente uno es visible.
 - **Aceptación:** quedan pendientes cierre normal, conciliación de importes y fechas, reinicio y relectura independiente sin duplicados.
+
+## Prevalidación del resolver genérico — #760 (1 de diciembre de 2026)
+
+- #760 terminó antes del build con 46/47 pruebas Node. La única aserción obsoleta esperaba el selector CSS literal de Devolver, eliminado al mover la resolución a `find_unique_visible_native_action`. Los tests Python de parches upstream (16) y `py_compile` pasaron.
+- Se actualiza la regresión para proteger el contrato actual del resolver (container, caption exacto, visible único, habilitado y no readonly), sin acoplar la prueba al selector CSS interno.
+- No hubo ejecución de runtime en #760. La evidencia de cierre normal y persistencia sigue pendiente.

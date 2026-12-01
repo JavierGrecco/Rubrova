@@ -129,3 +129,10 @@
 - **Fallo exacto:** al preparar el cierre final, `button[lsfusion-container="PROPERTY(close(s))"]` tenía dos instancias DOM. Playwright falló en `wait_for(state="visible")` por strict-mode antes de intentar cerrar el turno. La captura muestra el botón «Cerrar turno» visible en la sección Turno; no es un rechazo de negocio ni un cierre ya efectuado.
 - **Corrección en `main`:** generalizar la resolución a `find_unique_visible_native_action` (caption esperado, visibilidad, enabled y readonly), aplicarla a `PROPERTY(close(s))` y al botón Devolver. Además `click_exact_action` filtra copias del selector estable por visibilidad y falla explícitamente si hay más de una visible.
 - **Aceptación pendiente:** todavía no se accionó Cerrar turno, no se concilió `closingDateTime` ni los totales esperados y no se reinició el servidor. RCE-01 integrado permanece abierto.
+
+### 2026-12-01 — REP-119 — preflight alinea la regresión con el resolver genérico de acciones
+
+- El workflow [#760](https://github.com/JavierGrecco/Rubrova/actions/runs/46746284021), SHA `171243df79927388bd47d63f36ccfdf4483f332b`, se detuvo antes de compilar: 46/47 pruebas estáticas pasaron. La única falla fue una aserción antigua que seguía exigiendo el selector literal `button[lsfusion-container="PROPERTY(return(s,si))"]` después de encapsularlo en `find_unique_visible_native_action`.
+- No falló Python `py_compile` ni los 16 tests de parches upstream; la suite Node reportó exactamente una regresión obsoleta. Build y smoke fueron omitidos por la puerta de prevalidación, no ejecutados.
+- Se actualiza el test para verificar el contrato nuevo: el helper resuelve el container `PROPERTY(return(s,si))`, caption `Devolver`, exactamente una instancia visible y controles de enabled/readonly; deja de exigir la forma CSS interna que ya no es parte de la interfaz de prueba.
+- **Aceptación funcional:** #759 demostró grilla y botón Devolver visibles; #759 todavía no cerró el turno. El cambio de test no agrega evidencia de cierre ni de persistencia. RCE-01 sigue abierto.
