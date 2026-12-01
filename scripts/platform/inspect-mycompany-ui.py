@@ -908,76 +908,102 @@ def _cash_expense_number(payload: dict[str, Any], field: str, label: str) -> flo
 
 
 def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
-    """Dismiss only the unique visible GWT MESSAGE whose body matches the blocked-close notice."""
+    """Dismiss only the unique GWT MESSAGE whose visible button receives a real pointer hit."""
     deadline = time.monotonic() + 15
     observed = ""
 
     def inspect_matching_modals() -> dict[str, Any]:
-        # Use one DOM snapshot for modal, body and button visibility. Playwright's
-        # nested locator visibility checks disagreed with the rendered GWT DOM in
-        # smoke #747: the browser showed one visible body and button, but the
-        # locator-based matcher returned zero. Walking ancestors here makes the
-        # visibility rule explicit and returns stable indexes for the click.
+        # Do not reject a rendered child merely because an ancestor has a zero-size
+        # own box: GWT/Bootstrap may position overflowing dialog content outside
+        # such wrappers. CSS display/visibility are checked through the ancestor
+        # chain; body/button geometry is checked on each actionable element itself.
+        # The button's center must also hit the same button in the actual viewport.
         return page.evaluate(
             """expectedText => {
-                const isVisible = element => {
+                const cssVisible = element => {
                     for (let current = element; current; current = current.parentElement) {
                         const style = getComputedStyle(current);
-                        const rect = current.getBoundingClientRect();
                         if (style.display === "none" ||
                             style.visibility === "hidden" ||
-                            rect.width <= 0 || rect.height <= 0) return false;
+                            style.contentVisibility === "hidden") return false;
                     }
                     return true;
+                };
+                const box = element => {
+                    const rect = element.getBoundingClientRect();
+                    return {
+                        left: rect.left, top: rect.top,
+                        width: rect.width, height: rect.height,
+                        right: rect.right, bottom: rect.bottom,
+                        centerX: rect.left + rect.width / 2,
+                        centerY: rect.top + rect.height / 2
+                    };
+                };
+                const hasOwnBox = rect => rect.width > 0 && rect.height > 0;
+                const buttonHit = button => {
+                    const rect = box(button);
+                    if (!hasOwnBox(rect)) return {
+                        receivesPointer: false, hitTag: "", hitClass: "",
+                        box: rect
+                    };
+                    const hit = document.elementFromPoint(rect.centerX, rect.centerY);
+                    const receivesPointer = !!hit && (hit === button || button.contains(hit));
+                    return {
+                        receivesPointer,
+                        hitTag: hit ? hit.tagName.toLowerCase() : "",
+                        hitClass: hit && typeof hit.className === "string" ? hit.className : "",
+                        box: rect
+                    };
                 };
 
                 const modals = [...document.querySelectorAll(".modal.show")];
                 const matches = [];
                 const diagnostics = modals.map((modal, modalIndex) => {
-                    const modalVisible = isVisible(modal);
+                    const modalCssVisible = cssVisible(modal);
                     const bodies = [...modal.querySelectorAll(".modal-body")].map(
                         (body, bodyIndex) => {
                             const text = (body.innerText || body.textContent || "").trim();
-                            const bodyVisible = isVisible(body);
-                            const matching = modalVisible && bodyVisible &&
-                                text.includes(expectedText);
+                            const bodyCssVisible = cssVisible(body);
+                            const bodyBox = box(body);
+                            const bodyVisible = modalCssVisible &&
+                                bodyCssVisible && hasOwnBox(bodyBox);
+                            const matching = bodyVisible && text.includes(expectedText);
                             if (matching) matches.push({
-                                modalIndex,
-                                bodyIndex,
-                                text: text.slice(0, 1200)
+                                modalIndex, bodyIndex, text: text.slice(0, 1200)
                             });
                             return {
-                                bodyIndex,
-                                visible: bodyVisible,
-                                matching,
-                                text: text.slice(0, 500),
+                                bodyIndex, cssVisible: bodyCssVisible,
+                                ownBoxVisible: hasOwnBox(bodyBox), box: bodyBox,
+                                matching, text: text.slice(0, 500),
                                 className: typeof body.className === "string" ? body.className : ""
                             };
                         }
                     );
                     const buttons = [...modal.querySelectorAll(".modal-footer button")].map(
-                        (button, buttonIndex) => ({
-                            buttonIndex,
-                            visible: isVisible(button),
-                            text: (button.innerText || button.textContent || "").trim(),
-                            disabled: !!button.disabled,
-                            ariaDisabled: button.getAttribute("aria-disabled") || "",
-                            className: typeof button.className === "string" ? button.className : ""
-                        })
+                        (button, buttonIndex) => {
+                            const pointer = buttonHit(button);
+                            return {
+                                buttonIndex,
+                                cssVisible: cssVisible(button),
+                                ownBoxVisible: hasOwnBox(pointer.box),
+                                receivesPointer: pointer.receivesPointer,
+                                hitTag: pointer.hitTag,
+                                hitClass: pointer.hitClass,
+                                box: pointer.box,
+                                text: (button.innerText || button.textContent || "").trim(),
+                                disabled: !!button.disabled,
+                                ariaDisabled: button.getAttribute("aria-disabled") || "",
+                                className: typeof button.className === "string" ? button.className : ""
+                            };
+                        }
                     );
                     return {
-                        modalIndex,
-                        visible: modalVisible,
+                        modalIndex, cssVisible: modalCssVisible,
                         className: typeof modal.className === "string" ? modal.className : "",
-                        bodies,
-                        buttons
+                        bodies, buttons
                     };
                 });
-                return {
-                    modalCount: modals.length,
-                    matches,
-                    diagnostics
-                };
+                return { modalCount: modals.length, matches, diagnostics };
             }""",
             expected_text,
         )
@@ -999,37 +1025,34 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
             modal_details = modal_state["diagnostics"][modal_index]
             visible_buttons = [
                 button for button in modal_details["buttons"]
-                if button["visible"]
+                if button["cssVisible"] and button["ownBoxVisible"]
+                and button["receivesPointer"]
             ]
             if len(visible_buttons) != 1:
                 raise RuntimeError(
-                    "El mensaje informativo del bloqueo debe exponer exactamente "
-                    "un botón visible 'Cerrar'; el snapshot del modal devolvió "
+                    "El mensaje informativo debe exponer exactamente un botón visible "
+                    "que reciba el clic en su centro; diagnóstico: "
                     + json.dumps(modal_state, ensure_ascii=False)
                 )
 
             button_details = visible_buttons[0]
-            close_label = button_details["text"]
             if (
-                close_label != "Cerrar"
+                button_details["text"] != "Cerrar"
                 or button_details["disabled"]
                 or button_details["ariaDisabled"].casefold() == "true"
             ):
                 raise RuntimeError(
-                    "El mensaje informativo del bloqueo no expuso el botón nativo "
-                    "habilitado 'Cerrar': "
+                    "El mensaje informativo no expuso el botón neutral habilitado 'Cerrar': "
                     + json.dumps(button_details, ensure_ascii=False)
                 )
 
-            # Re-resolve the exact modal/body/button indexes immediately before
-            # clicking. If GWT replaced the overlay between inspection and action,
-            # abort rather than acting on a stale or different dialog.
+            # Revalidate the same message and the same hit-tested button directly
+            # before the mouse action; never click an arbitrary modal by index alone.
             confirmed_state = inspect_matching_modals()
             confirmed_matches = confirmed_state.get("matches", [])
             if len(confirmed_matches) != 1:
                 raise RuntimeError(
-                    "El modal GWT cambió entre la inspección y el clic; "
-                    "no se descarta por una identidad obsoleta: "
+                    "El modal GWT cambió entre la inspección y el clic: "
                     + json.dumps(confirmed_state, ensure_ascii=False)
                 )
             confirmed_match = confirmed_matches[0]
@@ -1038,14 +1061,15 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
                 or int(confirmed_match["bodyIndex"]) != body_index
             ):
                 raise RuntimeError(
-                    "El MESSAGE GWT cambió de posición antes del clic; "
-                    "no se elige por índice: "
+                    "El MESSAGE GWT cambió de identidad antes del clic: "
                     + json.dumps(confirmed_state, ensure_ascii=False)
                 )
+
             confirmed_details = confirmed_state["diagnostics"][modal_index]
             confirmed_buttons = [
                 button for button in confirmed_details["buttons"]
-                if button["visible"]
+                if button["cssVisible"] and button["ownBoxVisible"]
+                and button["receivesPointer"]
             ]
             if (
                 len(confirmed_buttons) != 1
@@ -1055,17 +1079,18 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
                 or int(confirmed_buttons[0]["buttonIndex"]) != int(button_details["buttonIndex"])
             ):
                 raise RuntimeError(
-                    "El botón neutral dejó de ser único o cambió antes del clic: "
+                    "El botón 'Cerrar' dejó de ser único o dejó de recibir el clic: "
                     + json.dumps(confirmed_state, ensure_ascii=False)
                 )
-            button_details = confirmed_buttons[0]
 
+            button_box = confirmed_buttons[0]["box"]
+            x, y = float(button_box["centerX"]), float(button_box["centerY"])
             modal_candidates = page.locator(".modal.show")
             if modal_index >= modal_candidates.count():
                 raise RuntimeError("El modal GWT desapareció antes de poder cerrarlo.")
             modal = modal_candidates.nth(modal_index)
             footer_buttons = modal.locator(".modal-footer button")
-            button_index = int(button_details["buttonIndex"])
+            button_index = int(confirmed_buttons[0]["buttonIndex"])
             if button_index >= footer_buttons.count():
                 raise RuntimeError("El botón Cerrar desapareció antes del clic.")
             close_button = footer_buttons.nth(button_index)
@@ -1080,29 +1105,35 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
                 "UI_CASH_EXPENSE_CLOSE_BLOCK_MODAL_MATCH="
                 + json.dumps(
                     {
-                        "modalIndex": modal_index,
-                        "bodyIndex": body_index,
-                        "buttonIndex": button_index,
-                        "button": actual_label,
+                        "modalIndex": modal_index, "bodyIndex": body_index,
+                        "buttonIndex": button_index, "button": actual_label,
+                        "center": {"x": x, "y": y},
+                        "hitTest": confirmed_buttons[0]["receivesPointer"]
                     },
                     ensure_ascii=False,
                 )
             )
             print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_BUTTON=Cerrar")
-            close_button.click(no_wait_after=True)
-            # GWT/Bootstrap may keep the hidden modal node mounted for reuse.
-            # The hidden state accepts either a detached node or a mounted invisible one.
-            modal.wait_for(state="hidden", timeout=10_000)
-            print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true")
-            return match["text"]
+            page.mouse.click(x, y)
+            dismiss_deadline = time.monotonic() + 10
+            while time.monotonic() < dismiss_deadline:
+                after_click = inspect_matching_modals()
+                if not after_click.get("matches"):
+                    print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true")
+                    return match["text"]
+                page.wait_for_timeout(100)
+            raise RuntimeError(
+                "El botón Cerrar recibió el clic, pero el MESSAGE siguió visible: "
+                + json.dumps(inspect_matching_modals(), ensure_ascii=False)
+            )
 
         body = page.locator("body").inner_text(timeout=5_000)
         if expected_text in body:
             observed = expected_text
             raise RuntimeError(
                 "El mensaje del hook beforeClose apareció en la página, pero no se pudo "
-                "identificar un único cuerpo visible de modal GWT con el botón neutral correcto. "
-                "Diagnóstico DOM: " + json.dumps(modal_state, ensure_ascii=False)
+                "identificar un botón neutral visible y con hit-test válido. Diagnóstico DOM: "
+                + json.dumps(modal_state, ensure_ascii=False)
             )
         page.wait_for_timeout(250)
 
