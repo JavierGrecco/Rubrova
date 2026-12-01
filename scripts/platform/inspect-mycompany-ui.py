@@ -399,36 +399,38 @@ def wait_until_pos_session_ready(
     label: str,
     timeout_seconds: int = 45,
 ) -> str:
-    """Select the POS Session subtab and wait for its native panel to stabilize."""
+    """Select the POS Session subtab and wait for its actual session controls."""
     deadline = time.monotonic() + timeout_seconds
     stable_reads = 0
     session_tab_activated = False
     last_state: dict[str, Any] = {
         "text": "",
-        "visibleSessionHeaders": 0,
+        "visibleSessionNumberLabels": 0,
+        "visibleSessionCloseActions": 0,
+        "visibleCashBalanceLabels": 0,
         "visibleSessionTabs": 0,
     }
 
+    def visible_exact_text_count(exact_text: str) -> int:
+        locator = page.get_by_text(exact_text, exact=True)
+        return sum(
+            1 for index in range(locator.count())
+            if locator.nth(index).is_visible()
+        )
+
     while time.monotonic() < deadline:
         try:
-            last_state = page.evaluate(
-                """() => {
-                    const visible = element => {
-                        const style = window.getComputedStyle(element);
-                        return style.display !== "none" && style.visibility !== "hidden" &&
-                            !!(element.offsetWidth || element.offsetHeight);
-                    };
-                    const sessionHeaders = [...document.querySelectorAll(
-                        "h6.caption-panel-header"
-                    )].filter(element =>
-                        (element.innerText || element.textContent || "").trim() === "Turno" &&
-                        visible(element)
-                    );
-                    return {
-                        text: (document.body && document.body.innerText) || "",
-                        visibleSessionHeaders: sessionHeaders.length
-                    };
-                }"""
+            last_state["text"] = page.evaluate(
+                "() => (document.body && document.body.innerText) || ''"
+            )
+            last_state["visibleSessionNumberLabels"] = visible_exact_text_count(
+                "Número de turno"
+            )
+            last_state["visibleSessionCloseActions"] = visible_exact_text_count(
+                "Cerrar turno"
+            )
+            last_state["visibleCashBalanceLabels"] = visible_exact_text_count(
+                "Efectivo disponible"
             )
         except PlaywrightError:
             stable_reads = 0
@@ -440,13 +442,18 @@ def wait_until_pos_session_ready(
             line.strip().casefold() in {"cargando", "loading"}
             for line in body_text.splitlines()
         )
+        session_panel_ready = (
+            last_state["visibleSessionNumberLabels"] == 1
+            and last_state["visibleSessionCloseActions"] == 1
+            and last_state["visibleCashBalanceLabels"] == 1
+        )
 
-        # Reopening the POS navigator item restores the form but preserves its
-        # last selected inner tab. After returning from the expense report that
-        # tab is "Pantalla táctil", so the Session panel header cannot exist yet.
-        # Activate only one visible, exact "Turno" tab; never use DOM indexes or
-        # a hidden duplicate retained by GWT.
-        if last_state.get("visibleSessionHeaders") == 0 and not session_tab_activated:
+        # The MyCompany POS Session subtab is not a caption-panel-header:
+        # its actual panel renders the shift number, available cash and the
+        # native "Cerrar turno" action. A header-only probe can miss a ready
+        # panel (as happened in smoke #742), so use these visible controls.
+        # If the panel is not present yet, select only one visible exact tab.
+        if not session_panel_ready and not session_tab_activated:
             session_tabs = page.get_by_text("Turno", exact=True)
             visible_session_tabs = [
                 session_tabs.nth(index)
@@ -518,11 +525,13 @@ def wait_until_pos_session_ready(
                 page.wait_for_timeout(250)
                 continue
 
-        ready = last_state.get("visibleSessionHeaders") == 1 and not is_loading
-        if ready:
+        if session_panel_ready and not is_loading:
             stable_reads += 1
             if stable_reads >= 2:
-                print(f"{label}_VISIBLE_SESSION_HEADERS=1")
+                print(
+                    f"{label}_SESSION_PANEL_MARKERS_READY="
+                    "shift_number,cash_available,close_action"
+                )
                 print(f"{label}_RENDER_STATUS=ready")
                 return body_text
         else:
@@ -533,11 +542,11 @@ def wait_until_pos_session_ready(
     print(f"{label}_RENDER_STATUS=timeout")
     print(f"{label}_LAST_STATE=" + json.dumps(last_state, ensure_ascii=False))
     raise RuntimeError(
-        f"{label} no terminó de renderizar el panel nativo 'Turno' "
+        f"{label} no mostró de forma estable los controles del turno "
+        "(Número de turno, Efectivo disponible y Cerrar turno) "
         f"en {timeout_seconds}s. Último texto visible: "
         f"{str(last_state.get('text', '')).strip()[:1800]}"
     )
-
 
 def select_pos_register(page: Any, register_name: str) -> None:
     """Verify the native POS selector across single-value and multi-register renderings."""

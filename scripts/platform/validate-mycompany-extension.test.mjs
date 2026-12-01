@@ -1288,7 +1288,14 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   const posSessionReadyHelper = uiSmokeSource
     .split("def wait_until_pos_session_ready(")[1]
     ?.split("\ndef select_pos_register(", 1)[0] ?? "";
-  assert.ok(posSessionReadyHelper.includes("visibleSessionHeaders"));
+  assert.ok(posSessionReadyHelper.includes("visibleSessionNumberLabels"));
+  assert.ok(posSessionReadyHelper.includes("visibleSessionCloseActions"));
+  assert.ok(posSessionReadyHelper.includes("visibleCashBalanceLabels"));
+  assert.ok(posSessionReadyHelper.includes('page.get_by_text("Número de turno", exact=True)'));
+  assert.ok(posSessionReadyHelper.includes('page.get_by_text("Cerrar turno", exact=True)'));
+  assert.ok(posSessionReadyHelper.includes('page.get_by_text("Efectivo disponible", exact=True)'));
+  assert.ok(!posSessionReadyHelper.includes("h6.caption-panel-header"),
+    "La aceptación debe comprobar los controles visibles reales, no un encabezado ausente en el panel POS.");
   assert.ok(posSessionReadyHelper.includes("is_loading"));
   assert.ok(posSessionReadyHelper.includes("stable_reads >= 2"));
   assert.ok(posSessionReadyHelper.includes('session_tabs = page.get_by_text("Turno", exact=True)'));
@@ -1296,6 +1303,7 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(posSessionReadyHelper.includes("session_tab.click(no_wait_after=True)"));
   assert.ok(posSessionReadyHelper.includes("session_tab_activated = True"));
   assert.ok(posSessionReadyHelper.includes("SESSION_TAB_ACTIVATED=true"));
+  assert.ok(posSessionReadyHelper.includes("SESSION_PANEL_MARKERS_READY"));
   assert.ok(posSessionReadyHelper.includes("len(visible_session_tabs) > 1"),
     "El retorno al POS debe fallar de forma explícita si hay más de una pestaña Turno visible.");
   assert.ok(uiSmokeSource.includes('wait_until_pos_session_ready(page, "UI_CASH_EXPENSE_REPORT_POS")'));
