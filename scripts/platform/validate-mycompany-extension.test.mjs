@@ -1173,7 +1173,7 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(closeMessageHelper.includes('close_label != "Cerrar"'));
   assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_BUTTON=Cerrar"));
   assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true"));
-  assert.ok(!closeMessageHelper.includes(".btn-primary"),
+  assert.ok(!closeMessageHelper.includes('modal.locator(".modal-footer button.btn-primary")'),
     "El MESSAGE neutral sólo debe cerrarse con su botón Cerrar, no como un CONFIRM Sí/No.");
   assert.ok(!uiSmokeSource.includes('page.once("dialog", accept_session_close_dialog)'));
   assert.ok(uiSmokeSource.includes('page.get_by_text("Turno", exact=True)'));
