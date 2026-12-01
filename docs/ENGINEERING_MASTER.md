@@ -4302,6 +4302,14 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-096 — RCE: el MESSAGE de bloqueo usa Cerrar, no btn-primary
+
+- El workflow [#714](https://github.com/JavierGrecco/Rubrova/actions/runs/46555745788), SHA `3c69c94d`, pasó prevalidación, Windows, compilación, empaquetado y arranque de Rubrova en Java 21 ARM64 + PostgreSQL 18 + Tomcat. La UI confirmó el Draft `RCE/000001` por ARS 300, con `RCE-OTR`, cuenta correcta, saldo ARS 500 y una fila visible en Gastos del turno.
+- El flujo llegó a ejecutar `Cerrar turno` y aceptar la confirmación `CONFIRM` «Sí». El hook `beforeClose` presentó correctamente el `MESSAGE` «Hay gastos de caja en borrador. Pagalos o eliminá los borradores antes de cerrar el turno»; la captura conservada muestra el turno «Abierto» y un único botón neutral «Cerrar».
+- **Causa del fallo #714:** `dismiss_ls_fusion_message` buscaba `.modal-footer button.btn-primary`, selector propio de la confirmación afirmativa «Sí». El mensaje informativo no tiene botón afirmativo; su único botón es «Cerrar». El helper falló antes de consultar `rubrovaTestSessionCloseApi`, así que el estado posterior al hook debe reconciliarse explícitamente en el próximo run.
+- **Corrección del harness:** el helper ahora cuenta botones visibles del footer, exige exactamente uno, valida texto exacto «Cerrar» y estado habilitado, lo pulsa y espera que desaparezca el modal. Se añaden aserciones estáticas para mantener separados los contratos `CONFIRM` (btn-primary / Sí) y `MESSAGE` (botón neutral / Cerrar). Luego la prueba consulta la fixture independiente y debe comprobar sesión OPEN, Draft intacto y saldo ARS 500.
+- **Estado:** RCE-01b/c tienen evidencia positiva de runtime; RCE-01d tiene evidencia visual del hook, pero está pendiente de lectura posterior del estado; RCE-01e/f aún no se ejecutaron en #714. La próxima ejecución debe demostrar pago Done ARS 300, saldo ARS 200, ausencia de pago espejo y persistencia tras cerrar/reiniciar.
+
 ### 2026-11-30 — REP-095 — RCE: confirmar el DIALOG con formOk y validar el numerador real
 
 - La extensión abre `Invoicing.outgoingPayment` mediante `DIALOG` síncrono y ejecuta `APPLY` dentro de su bloque `DO`.

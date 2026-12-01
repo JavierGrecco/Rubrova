@@ -1165,6 +1165,16 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes('modal.locator(".modal-footer button.btn-primary")'));
   assert.ok(uiSmokeSource.includes('affirmative_label != "Sí"'));
   assert.ok(uiSmokeSource.includes("UI_GWT_CONFIRMATION_ACCEPTED=true"));
+  const closeMessageHelperStart = uiSmokeSource.indexOf("def dismiss_ls_fusion_message");
+  const closeMessageHelperEnd = uiSmokeSource.indexOf("def verify_cash_expense_workflow", closeMessageHelperStart);
+  assert.ok(closeMessageHelperStart >= 0 && closeMessageHelperEnd > closeMessageHelperStart);
+  const closeMessageHelper = uiSmokeSource.slice(closeMessageHelperStart, closeMessageHelperEnd);
+  assert.ok(closeMessageHelper.includes('modal.locator(".modal-footer button")'));
+  assert.ok(closeMessageHelper.includes('close_label != "Cerrar"'));
+  assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_BUTTON=Cerrar"));
+  assert.ok(closeMessageHelper.includes("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true"));
+  assert.ok(!closeMessageHelper.includes(".btn-primary"),
+    "El MESSAGE neutral sólo debe cerrarse con su botón Cerrar, no como un CONFIRM Sí/No.");
   assert.ok(!uiSmokeSource.includes('page.once("dialog", accept_session_close_dialog)'));
   assert.ok(uiSmokeSource.includes('page.get_by_text("Turno", exact=True)'));
   assert.ok(uiSmokeSource.includes("visible_session_tabs"));

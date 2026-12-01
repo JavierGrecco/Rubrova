@@ -753,7 +753,7 @@ def _cash_expense_number(payload: dict[str, Any], field: str, label: str) -> flo
 
 
 def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
-    """Dismiss the native GWT MESSAGE emitted by the blocked close hook."""
+    """Dismiss the neutral GWT MESSAGE emitted by the blocked close hook."""
     deadline = time.monotonic() + 15
     observed = ""
     while time.monotonic() < deadline:
@@ -765,12 +765,36 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
                     "El mensaje nativo mostrado al bloquear el cierre no coincide: "
                     + repr(observed)
                 )
-            primary = modal.locator(".modal-footer button.btn-primary")
-            if primary.count() != 1:
+
+            # MESSAGE is informational: unlike CONFIRM, it has no affirmative
+            # btn-primary / "Sí" action. The native GWT dialog exposes one neutral
+            # footer button labelled "Cerrar". Require that exact shape before
+            # dismissing it; do not click an arbitrary modal action.
+            footer_buttons = modal.locator(".modal-footer button")
+            visible_buttons = [
+                footer_buttons.nth(index)
+                for index in range(footer_buttons.count())
+                if footer_buttons.nth(index).is_visible()
+            ]
+            if len(visible_buttons) != 1:
+                labels = [button.inner_text().strip() for button in visible_buttons]
                 raise RuntimeError(
-                    "El mensaje de bloqueo no expuso un único botón afirmativo para cerrarlo."
+                    "El mensaje informativo del bloqueo debe exponer exactamente "
+                    "un botón visible 'Cerrar'; se encontraron "
+                    f"{len(visible_buttons)}: {json.dumps(labels, ensure_ascii=False)}."
                 )
-            primary.click(no_wait_after=True)
+
+            close_button = visible_buttons[0]
+            close_label = close_button.inner_text().strip()
+            if close_label != "Cerrar" or not close_button.is_enabled():
+                raise RuntimeError(
+                    "El mensaje informativo del bloqueo no expuso el botón nativo "
+                    f"habilitado 'Cerrar': texto={close_label!r}, "
+                    f"habilitado={close_button.is_enabled()}."
+                )
+
+            print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_BUTTON=Cerrar")
+            close_button.click(no_wait_after=True)
             modal.wait_for(state="detached", timeout=10_000)
             print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true")
             return observed
@@ -778,8 +802,10 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
         body = page.locator("body").inner_text(timeout=5_000)
         if expected_text in body:
             observed = expected_text
-            print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_VISIBLE=true")
-            return observed
+            raise RuntimeError(
+                "El mensaje del hook beforeClose apareció fuera del modal GWT esperado; "
+                "no se descarta sin verificar su control de cierre."
+            )
         page.wait_for_timeout(250)
 
     visible_snapshot(page, "UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_NOT_VISIBLE")
