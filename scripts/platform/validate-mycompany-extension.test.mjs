@@ -1291,10 +1291,31 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(posSessionReadyHelper.includes("visibleSessionNumberLabels"));
   assert.ok(posSessionReadyHelper.includes("visibleSessionCloseActions"));
   assert.ok(posSessionReadyHelper.includes("visibleCashBalanceLabels"));
-  assert.ok(posSessionReadyHelper.includes("def visible_exact_text_count("));
-  assert.ok(posSessionReadyHelper.includes('"Número de turno"'));
-  assert.ok(posSessionReadyHelper.includes('"Cerrar turno"'));
-  assert.ok(posSessionReadyHelper.includes('"Efectivo disponible"'));
+  assert.match(
+    posSessionReadyHelper,
+    /locator = page\.get_by_text\(exact_text,\s*exact=True\)/,
+    "El contador debe usar coincidencia de texto exacta."
+  );
+  assert.match(
+    posSessionReadyHelper,
+    /if locator\.nth\(index\)\.is_visible\(\)/,
+    "El contador debe excluir nodos que existen en el DOM pero no son visibles."
+  );
+  assert.match(
+    posSessionReadyHelper,
+    /last_state\["visibleSessionNumberLabels"\]\s*=\s*visible_exact_text_count\(\s*"Número de turno"\s*\)/,
+    "El número de turno debe alimentar el marcador visible correspondiente."
+  );
+  assert.match(
+    posSessionReadyHelper,
+    /last_state\["visibleSessionCloseActions"\]\s*=\s*visible_exact_text_count\(\s*"Cerrar turno"\s*\)/,
+    "La acción de cierre debe alimentar el marcador visible correspondiente."
+  );
+  assert.match(
+    posSessionReadyHelper,
+    /last_state\["visibleCashBalanceLabels"\]\s*=\s*visible_exact_text_count\(\s*"Efectivo disponible"\s*\)/,
+    "El saldo disponible debe alimentar el marcador visible correspondiente."
+  );
   assert.ok(!posSessionReadyHelper.includes("h6.caption-panel-header"),
     "La aceptación debe comprobar los controles visibles reales, no un encabezado ausente en el panel POS.");
   assert.ok(posSessionReadyHelper.includes("is_loading"));
