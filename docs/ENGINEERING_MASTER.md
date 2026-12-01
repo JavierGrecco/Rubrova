@@ -4311,7 +4311,7 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - **Estado:** RCE-01b/c tienen evidencia positiva de persistencia y no impacto de caja en borrador. RCE-01 sigue no aceptado hasta demostrar cierre bloqueado, pago Done que reduzca caja de ARS 500 a ARS 200, ausencia de espejo y persistencia tras reinicio. El workflow #713 ejecuta el commit anterior (`bd4d0a0`) y todavía no incluye la corrección del prefijo del numerador.
 
 
-### 2026-11-30 — REP-094 — RCE: la UI muestra el importe, pero el diálogo no termina
+### 2026-11-30 — REP-094 — RCE: el DIALOG no termina y la lectura no encuentra el Draft
 
 - El workflow [#711](https://github.com/JavierGrecco/Rubrova/actions/runs/46362942797) compiló lsFusion/MyCompany, empaquetó artefactos e inició Rubrova en Java 21 ARM64 + PostgreSQL 18 + Tomcat. Los escenarios previos de ventas, devoluciones parciales y guard acumulado de reintegros finalizaron antes de RCE-01.
 - La captura nativa muestra el documento `RCE/000001`, tipo Gastos operativos, categoría Otros gastos operativos, cuenta Efectivo CI, nota e importe visual `300`. El inspector pulsó `formApply()`; la lectura independiente siguió devolviendo `expenseCount=0`, `draftCount=0` y saldo ARS 500.
