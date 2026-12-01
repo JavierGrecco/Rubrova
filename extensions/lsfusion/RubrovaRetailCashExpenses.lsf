@@ -252,11 +252,13 @@ FORM rubrovaRetailCashExpenseReport 'Gastos operativos de caja'
     FILTERS Invoicing.type(ec) = rubrovaRetailCashExpenseType(),
             Invoicing.done(ec), NOT Invoicing.canceled(ec)
 
-    OBJECTS e = Invoicing.OutgoingPayment PIVOT
+    // Detalle operativo: grilla estándar de sólo lectura, no un PIVOT.
+    // El usuario no necesita configurar dimensiones para localizar un egreso.
+    OBJECTS e = Invoicing.OutgoingPayment
     PROPERTIES(e) READONLY Invoicing.dateTime, Invoicing.number
     PROPERTIES READONLY 'Turno' = number(session(e)), 'Caja' = namePos(session(e))
     PROPERTIES(e) READONLY Invoicing.nameAnalyticAccount, Invoicing.note, Invoicing.nameStatus
-    PROPERTIES(e) READONLY MEASURE Invoicing.amount
+    PROPERTIES(e) READONLY Invoicing.amount
     FILTERS Invoicing.type(e) = rubrovaRetailCashExpenseType(),
             Invoicing.done(e), NOT Invoicing.canceled(e)
 ;

@@ -1306,7 +1306,43 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
     print("UI_CASH_EXPENSE_REPORT_CATEGORY_RECONCILED=true")
 
     click_report_tab("Detalle")
-    detail_text = page.locator("body").inner_text(timeout=5_000)
+    detail_grid_locator = page.locator('[lsfusion-container="GRID(e)"]')
+    detail_grid_deadline = time.monotonic() + 20
+    visible_detail_grids: list[Any] = []
+    while time.monotonic() < detail_grid_deadline:
+        visible_detail_grids = [
+            detail_grid_locator.nth(index)
+            for index in range(detail_grid_locator.count())
+            if detail_grid_locator.nth(index).is_visible()
+        ]
+        if len(visible_detail_grids) == 1:
+            break
+        page.wait_for_timeout(200)
+
+    if len(visible_detail_grids) != 1:
+        visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_DETAIL_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            "La pestaña Detalle debe mostrar una única grilla estándar GRID(e); "
+            f"se encontraron {len(visible_detail_grids)}."
+        )
+
+    detail_grid = visible_detail_grids[0]
+    detail_rows = detail_grid.locator("tr.data-grid-row:not(.data-grid-column-row)")
+    try:
+        detail_rows.first.wait_for(state="visible", timeout=20_000)
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_DETAIL_GRID_EMPTY")
+        raise RuntimeError(
+            "La grilla estándar de detalle no mostró el gasto pagado RCE/000001."
+        ) from error
+
+    detail_row_texts = detail_rows.all_inner_texts()
+    if len(detail_row_texts) != 1:
+        raise RuntimeError(
+            "El detalle de la fixture debía mostrar exactamente un egreso pagado: "
+            + json.dumps(detail_row_texts, ensure_ascii=False)
+        )
+    detail_text = detail_row_texts[0]
     for expected in (
         "RCE/000001",
         "Gasto de prueba Rubrova CI - limpieza",
@@ -1317,12 +1353,13 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
         if expected not in detail_text:
             visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_DETAIL_MISSING")
             raise RuntimeError(
-                f"El detalle de gastos no mostró {expected!r}: " + detail_text[:4000]
+                f"La fila de detalle no mostró {expected!r}: " + detail_text[:3000]
             )
     if not any(amount in detail_text for amount in ("300,00", "300.00", "300")):
         raise RuntimeError(
-            "El detalle del gasto no mostró el importe ARS 300: " + detail_text[:4000]
+            "La fila de detalle no mostró el importe ARS 300: " + detail_text[:3000]
         )
+    print("UI_CASH_EXPENSE_REPORT_DETAIL_GRID_RENDERED=true")
     print("UI_CASH_EXPENSE_REPORT_DETAIL_RECONCILED=true")
 
     report_screenshot = screenshot_path.with_name(

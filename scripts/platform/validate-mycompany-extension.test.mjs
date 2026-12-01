@@ -801,6 +801,15 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(retailCashExpensesSource.includes("Invoicing.dataReadonly(op) <- TRUE;"));
   assert.ok(retailCashExpensesSource.includes("FORM rubrovaRetailCashExpenseReport 'Gastos operativos de caja'"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.nameAnalyticAccount ROW, Invoicing.amount MEASURE"));
+  assert.ok(retailCashExpensesSource.includes(
+    "OBJECTS e = Invoicing.OutgoingPayment\n    PROPERTIES(e) READONLY Invoicing.dateTime, Invoicing.number"
+  ), "El detalle de gastos debe ser una grilla estándar, no exigir al usuario configurar un pivot.");
+  assert.doesNotMatch(retailCashExpensesSource, /OBJECTS e = Invoicing[.]OutgoingPayment PIVOT/,
+    "El detalle es una lista operativa; sólo Evolución y Categorías requieren pivots.");
+  assert.ok(retailCashExpensesSource.includes("PROPERTIES(e) READONLY Invoicing.amount"));
+  assert.ok(uiSmokeSource.includes('lsfusion-container="GRID(e)"'));
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_DETAIL_GRID_RENDERED=true"),
+    "La aceptación visual debe comprobar una fila real de la grilla de detalle, no sólo labels del formulario.");
   assert.ok(retailCashExpensesSource.includes("Invoicing.type(ew) = rubrovaRetailCashExpenseType()"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.done(ew), NOT Invoicing.canceled(ew)"));
   assert.ok(retailCashExpensesSource.includes("'Turno' = number(session(e))"));

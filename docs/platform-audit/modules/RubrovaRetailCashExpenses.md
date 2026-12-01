@@ -162,7 +162,7 @@ La extensión no define roles propios. Está pendiente verificar permisos negati
 | Permisos por sucursal/empresa | Hereda seguridad MyCompany | Pruebas negativas |
 | Gasto de proveedor no pagado | Fuera del módulo | Evaluar Bill/Debt, no usar gasto de caja |
 | Arqueo físico | No existe aquí | Módulo separado ligado a Session |
-| Reporte de gastos | Informe inicial de sólo lectura integrado en `RubrovaRetailCashExpenses` | La aceptación visual RCE-REPORT-01 sigue pendiente: el workflow #730 se detuvo por un falso negativo del inspector al contar pestañas homónimas de formularios ocultos; ampliar conciliación después de superar el smoke. |
+| Reporte de gastos | Informe inicial de sólo lectura integrado en `RubrovaRetailCashExpenses` | La aceptación visual RCE-REPORT-01 sigue pendiente: el workflow #732 seleccionó correctamente Categorías y Detalle y concilió el resumen por categoría, pero la grilla de detalle estaba implementada como PIVOT configurable sin dimensiones iniciales y apareció vacía. Se cambia a grilla estándar; aceptar sólo tras nueva prueba nativa con fila y valores conciliados. |
 
 No confundir gasto pagado con recepción/compra de mercadería: el costo del stock se reconoce mediante recepción y valoración; duplicarlo como gasto de caja distorsionaría el resultado.
 
@@ -231,3 +231,12 @@ Próximos pasos: completar RCE-01; diseñar compensación auditada; probar permi
 - El snapshot GWT fijado confirma que `FlexTabBar` procesa `ONMOUSEDOWN` y `Space`, y que `FlexTabbedPanel` muestra/oculta los paneles asociados. La verificación debe quedar acotada al label visible elegido y al `.tab-pane` hermano con el mismo índice dentro de su `.tab-panel`. No usar un conteo global de textos repetidos ni tratar el foco como prueba suficiente.
 - **Alcance observado:** el smoke ya había creado y pagado el gasto sintético `RCE/000001` por ARS 300; la lectura mostró `paidCount=1` y saldo ARS 200. La comprobación visual del resumen por categoría y del detalle no llegó a ejecutarse; por eso no se acepta todavía RCE-REPORT-01. Tampoco se atribuye el fallo al reporte LSF ni a los datos, porque el error se produjo en la aserción del inspector.
 - **Corrección de harness incorporada:** la espera observa el candidato visible y comprueba la selección y la visibilidad del panel asociado dentro del mismo `FlexTabbedPanel`. La aceptación depende de una nueva ejecución nativa completa, no de que la corrección estática compile.
+
+
+**Seguimiento RCE-REPORT-01 — workflow #732 (1 de diciembre de 2026):**
+
+- Commit probado: `b53e2589e13bc24b76852a329e7a8751c328a16a`. Prevalidación compartida, validación PowerShell, compilación completa lsFusion/GWT/MyCompany 6.2 y preparación del runtime nativo macOS ARM64 pasaron.
+- La UI seleccionó correctamente «Categorías» y «Detalle» dentro del mismo `FlexTabbedPanel`; el resumen por categoría encontró «Otros gastos operativos» y ARS 300 (`UI_CASH_EXPENSE_REPORT_CATEGORY_RECONCILED=true`). Por lo tanto, el falso negativo de pestañas homónimas de #730 quedó corregido.
+- **Nuevo fallo funcional real:** la vista «Detalle» se había declarado `OBJECTS e = OutgoingPayment PIVOT`. La captura `rubrova-native-login-failure.png` muestra el editor de pivot con sus campos configurables, pero sin una dimensión/columna de filas colocada y sin registros visibles. El dato RCE/000001 existe y el resumen por categoría lo lee; el problema está en el tipo de vista predeterminada, no en el documento ni en la pestaña.
+- **Corrección incorporada en esta revisión:** «Detalle» pasa a una grilla estándar lsFusion de sólo lectura, con fecha, numerador, turno, caja, categoría, descripción, estado e importe. Los pivots se conservan para «Evolución» y «Categorías», donde sí agregan valor analítico. El inspector ahora exige exactamente una `GRID(e)` visible, exactamente una fila de la fixture y los valores RCE/000001, ARS 300, RCE-OTR, SM/000001 y la caja.
+- **Estado:** RCE-01a…RCE-01f continúa aceptado por #717. RCE-REPORT-01 sigue pendiente hasta que una nueva ejecución nativa complete la fila de detalle, regrese al POS y continúe el cierre/reinicio sin fallos. #732 no alcanzó esas etapas porque falló en la lectura visual de detalle. Linux/Docker quedaron omitidos.
