@@ -190,6 +190,10 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/ProjectManufacturingOrderTimeEntry.md",
     title: "Ficha de integración — ProjectManufacturingOrderTimeEntry",
   },
+  RubrovaRetailCashExpenses: {
+    path: "docs/platform-audit/modules/RubrovaRetailCashExpenses.md",
+    title: "Ficha de integración — RubrovaRetailCashExpenses",
+  },
 };
 
 const PASSPORT_OVERRIDES = {

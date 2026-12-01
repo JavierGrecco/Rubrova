@@ -498,11 +498,11 @@ test("el CLI resuelve la extensión propia de gastos Retail antes de tocar su in
   assert.equal(route.namespace, "Retail");
   assert.deepEqual(route.requires, ["MyCompany", "Numerator"]);
   assert.equal(route.guide.path, "docs/ARCHITECTURE.md");
-  assert.equal(route.passport, null,
-    "El CLI reserva MODULE_PASSPORTS para fichas explícitas; extensiones sin entrada deben remitir a la plantilla.");
-  assert.ok(route.related.some(item =>
+  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailCashExpenses.md");
+  assert.equal(route.passport.title, "Ficha de integración — RubrovaRetailCashExpenses");
+  assert.ok(!route.related.some(item =>
     item.path === "docs/platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md"
-  ));
+  ), "Un módulo con ficha propia no debe recibir la plantilla genérica como sustituto.");
   assert.equal(route.sourceCommit, null);
 });
 

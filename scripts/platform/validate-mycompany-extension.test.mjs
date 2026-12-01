@@ -1158,6 +1158,12 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
     "El tab-bar GWT debe recibir un click físico en el rectángulo del texto visible.");
   assert.ok(uiSmokeSource.includes("=== label"),
     "El hit-test del tab debe comparar contra la etiqueta exacta que se intenta activar.");
+  assert.ok(uiSmokeSource.includes("const activeWithinTab = item =>"),
+    "El estado active se comprueba en el item real de FlexTabBar y sus ancestros, no sólo en el nodo de texto.");
+  assert.ok(uiSmokeSource.includes('page.keyboard.press("Space")'),
+    "El test debe usar el fallback de teclado soportado por FlexTabBar cuando el clic no selecciona.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_TAB_SELECTED_{label.upper()}=true"),
+    "La evidencia de selección sólo se emite después de observar el estado active real.");
   assert.doesNotMatch(uiSmokeSource, /arguments\[0\]/,
     "Los callbacks de page.evaluate usan argumentos explícitos, no arguments lexicales en arrow functions.");
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true"));

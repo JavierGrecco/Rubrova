@@ -1093,15 +1093,27 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
                     }
                     return true;
                 };
+                const activeWithinTab = item => {
+                    const tabBar = item.closest(".tab-bar");
+                    for (let current = item; current && current !== tabBar; current = current.parentElement) {
+                        const text = (current.innerText || current.textContent || "").trim();
+                        if (text === expectedLabel &&
+                            current.classList.contains("nav-item") &&
+                            current.classList.contains("nav-link") &&
+                            current.classList.contains("active")) return true;
+                    }
+                    return false;
+                };
                 return elements.map((item, index) => {
                     const text = (item.innerText || item.textContent || "").trim();
                     const pane = item.closest(".tab-pane");
-                    const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+                    const tabBar = item.closest(".tab-bar");
+                    const textWalker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
                     let textRect = null;
-                    while (walker.nextNode()) {
-                        if ((walker.currentNode.nodeValue || "").trim() !== expectedLabel) continue;
+                    while (textWalker.nextNode()) {
+                        if ((textWalker.currentNode.nodeValue || "").trim() !== expectedLabel) continue;
                         const range = document.createRange();
-                        range.selectNodeContents(walker.currentNode);
+                        range.selectNodeContents(textWalker.currentNode);
                         const rect = [...range.getClientRects()].find(
                             candidate => candidate.width > 0 && candidate.height > 0
                         );
@@ -1113,13 +1125,22 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
                             break;
                         }
                     }
+                    const ancestorChain = [];
+                    for (let current = item; current && current !== tabBar; current = current.parentElement) {
+                        ancestorChain.push({
+                            tag: current.tagName.toLowerCase(),
+                            className: typeof current.className === "string" ? current.className : "",
+                            text: (current.innerText || current.textContent || "").trim().slice(0, 100),
+                            tabIndex: current.tabIndex
+                        });
+                    }
                     return {
                         index, text, exactText: text === expectedLabel,
                         visible: visible(item),
-                        active: item.classList.contains("active"),
+                        active: activeWithinTab(item),
+                        ancestorChain,
                         paneClass: pane && typeof pane.className === "string" ? pane.className : "",
-                        tabBarClass: item.closest(".tab-bar") ?
-                            (typeof item.closest(".tab-bar").className === "string" ? item.closest(".tab-bar").className : "") : "",
+                        tabBarClass: tabBar && typeof tabBar.className === "string" ? tabBar.className : "",
                         textRect,
                         outerHTML: item.outerHTML.slice(0, 800)
                     };
@@ -1165,21 +1186,108 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
         page.mouse.click(x, y)
         print(f"UI_CASH_EXPENSE_REPORT_TAB_CLICKED_{label.upper()}=true")
 
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            active_count = tab_items.evaluate_all(
-                """(elements, expectedLabel) => elements.filter(item =>
-                    (item.innerText || item.textContent || "").trim() === expectedLabel &&
-                    item.classList.contains("active") && !!item.closest(".tab-pane")
-                ).length""",
+        def selected_count() -> int:
+            return tab_items.evaluate_all(
+                """(elements, expectedLabel) => {
+                    const isSelected = item => {
+                        const tabBar = item.closest(".tab-bar");
+                        for (let current = item; current && current !== tabBar; current = current.parentElement) {
+                            const text = (current.innerText || current.textContent || "").trim();
+                            if (text === expectedLabel &&
+                                current.classList.contains("nav-item") &&
+                                current.classList.contains("nav-link") &&
+                                current.classList.contains("active")) return true;
+                        }
+                        return false;
+                    };
+                    return elements.filter(item =>
+                        (item.innerText || item.textContent || "").trim() === expectedLabel &&
+                        !!item.closest(".tab-pane") && isSelected(item)
+                    ).length;
+                }""",
                 label,
             )
+
+        click_deadline = time.monotonic() + 2
+        active_count = 0
+        while time.monotonic() < click_deadline:
+            active_count = selected_count()
             if active_count == 1:
                 break
             page.wait_for_timeout(100)
-        else:
-            raise RuntimeError(f"La pestaña interna {label!r} no quedó seleccionada.")
 
+        if active_count != 1:
+            focus_state = page.evaluate(
+                """({expectedLabel}) => {
+                    const panes = [...document.querySelectorAll(".forms-container > .tab-pane")];
+                    const pane = panes.find(element => {
+                        const style = getComputedStyle(element);
+                        const rect = element.getBoundingClientRect();
+                        return style.display !== "none" && style.visibility !== "hidden" &&
+                            rect.width > 0 && rect.height > 0;
+                    });
+                    if (!pane) return {focused: false, reason: "active report pane not found"};
+                    const candidates = [...pane.querySelectorAll(".tab-bar .nav-item.nav-link")]
+                        .filter(element =>
+                            (element.innerText || element.textContent || "").trim() === expectedLabel
+                        );
+                    const target = candidates.find(element => element.tabIndex >= 0) || candidates[0];
+                    if (!target) return {focused: false, reason: "exact tab item not found"};
+                    target.focus({preventScroll: true});
+                    return {
+                        focused: document.activeElement === target,
+                        tag: target.tagName.toLowerCase(),
+                        className: typeof target.className === "string" ? target.className : "",
+                        tabIndex: target.tabIndex,
+                        active: target.classList.contains("active")
+                    };
+                }""",
+                {"expectedLabel": label},
+            )
+            print(
+                f"UI_CASH_EXPENSE_REPORT_TAB_KEYBOARD_FOCUS_{label.upper()}="
+                + json.dumps(focus_state, ensure_ascii=False)
+            )
+            if focus_state.get("focused"):
+                page.keyboard.press("Space")
+                print(f"UI_CASH_EXPENSE_REPORT_TAB_KEYBOARD_SPACE_SENT_{label.upper()}=true")
+                keyboard_deadline = time.monotonic() + 5
+                while time.monotonic() < keyboard_deadline:
+                    active_count = selected_count()
+                    if active_count == 1:
+                        break
+                    page.wait_for_timeout(100)
+
+        if active_count != 1:
+            final_state = tab_items.evaluate_all(
+                """(elements, expectedLabel) => elements
+                    .filter(item => (item.innerText || item.textContent || "").trim() === expectedLabel)
+                    .map(item => {
+                        const tabBar = item.closest(".tab-bar");
+                        const chain = [];
+                        for (let current = item; current && current !== tabBar; current = current.parentElement) {
+                            chain.push({
+                                tag: current.tagName.toLowerCase(),
+                                className: typeof current.className === "string" ? current.className : "",
+                                text: (current.innerText || current.textContent || "").trim().slice(0, 100),
+                                tabIndex: current.tabIndex
+                            });
+                        }
+                        return {chain, tabBarClass: tabBar && tabBar.className};
+                    })""",
+                label,
+            )
+            print(
+                f"UI_CASH_EXPENSE_REPORT_TAB_FINAL_STATE_{label.upper()}="
+                + json.dumps(final_state, ensure_ascii=False)
+            )
+            visible_snapshot(page, f"UI_CASH_EXPENSE_REPORT_TAB_NOT_SELECTED_{label.upper()}")
+            raise RuntimeError(
+                f"La pestaña interna {label!r} no quedó seleccionada después del clic "
+                "ni del fallback de teclado Espacio."
+            )
+
+        print(f"UI_CASH_EXPENSE_REPORT_TAB_SELECTED_{label.upper()}=true")
         page.wait_for_timeout(500)
 
     click_report_tab("Categorías")
