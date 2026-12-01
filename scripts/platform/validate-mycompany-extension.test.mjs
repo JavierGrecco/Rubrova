@@ -805,6 +805,10 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.match(uiSmokeSource, /amount_editor\.press_sequentially\("300", delay=75\)/);
   assert.match(uiSmokeSource, /amount_editor\.press\("Tab"\)/);
   assert.ok(uiSmokeSource.includes("Property Importe is not set"));
+  assert.ok(uiSmokeSource.includes('PROPERTY(formOk())'),
+    "El DIALOG síncrono debe cerrarse con formOk(), no sólo guardarse con formApply().");
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_DIALOG_OK_CLICKED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_DIALOG_CLOSED=true"));
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_CLOSE_BLOCKED=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true/);

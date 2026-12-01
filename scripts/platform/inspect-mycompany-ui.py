@@ -856,26 +856,27 @@ def verify_cash_expense_workflow(
     print("UI_CASH_EXPENSE_FORM_RENDERED=true")
     print("UI_CASH_EXPENSE_FORM_FIELDS_FILLED=true")
 
-    # OutgoingPayment utiliza el ciclo estándar de edición; su acción real es
-    # formApply(), no overFormOk (que pertenece a diálogos de confirmación del POS).
-    apply_container = page.locator('[lsfusion-container="PROPERTY(formApply())"]')
-    apply_deadline = time.monotonic() + 15
-    apply_button: Any | None = None
-    while time.monotonic() < apply_deadline:
-        visible_apply = [
-            apply_container.nth(index)
-            for index in range(apply_container.count())
-            if apply_container.nth(index).is_visible()
+    # La acción abre Invoicing.outgoingPayment en un DIALOG síncrono.
+    # formApply (Guardar) aplica cambios pero deja el formulario abierto;
+    # formOk (OK) cierra el diálogo y permite continuar el bloque DO.
+    dialog_ok_container = page.locator('[lsfusion-container="PROPERTY(formOk())"]')
+    dialog_ok_deadline = time.monotonic() + 15
+    dialog_ok_button: Any | None = None
+    while time.monotonic() < dialog_ok_deadline:
+        visible_ok = [
+            dialog_ok_container.nth(index)
+            for index in range(dialog_ok_container.count())
+            if dialog_ok_container.nth(index).is_visible()
         ]
-        if len(visible_apply) == 1:
-            apply_button = visible_apply[0]
-            apply_button.scroll_into_view_if_needed()
-            if apply_button.is_enabled():
+        if len(visible_ok) == 1:
+            dialog_ok_button = visible_ok[0]
+            dialog_ok_button.scroll_into_view_if_needed()
+            if dialog_ok_button.is_enabled():
                 break
         page.wait_for_timeout(250)
 
-    if apply_button is None or not apply_button.is_enabled():
-        diagnostics = apply_container.evaluate_all(
+    if dialog_ok_button is None or not dialog_ok_button.is_enabled():
+        diagnostics = dialog_ok_container.evaluate_all(
             """elements => elements.map(element => ({
                 tag: element.tagName.toLowerCase(),
                 text: (element.innerText || element.value || element.textContent || "").trim(),
@@ -885,17 +886,31 @@ def verify_cash_expense_workflow(
                 outerHTML: element.outerHTML.slice(0, 900)
             }))"""
         )
-        print("UI_CASH_EXPENSE_FORM_APPLY_DIAGNOSTIC="
+        print("UI_CASH_EXPENSE_DIALOG_OK_DIAGNOSTIC="
               + json.dumps(diagnostics, ensure_ascii=False))
         print("UI_CASH_EXPENSE_FORM_BODY="
               + page.locator("body").inner_text(timeout=5_000).strip()[-1600:])
         raise RuntimeError(
-            "El formulario nativo de gasto no habilitó PROPERTY(formApply()) "
+            "El diálogo síncrono de gasto no habilitó PROPERTY(formOk()) "
             "después de completar importe y descripción."
         )
 
-    apply_button.click(no_wait_after=True)
-    print("UI_CASH_EXPENSE_DOCUMENT_SAVE_ACTION_CLICKED=true")
+    dialog_ok_button.click(no_wait_after=True)
+    print("UI_CASH_EXPENSE_DIALOG_OK_CLICKED=true")
+
+    dialog_close_deadline = time.monotonic() + 10
+    dialog_closed = False
+    while time.monotonic() < dialog_close_deadline:
+        visible_ok_after = [
+            dialog_ok_container.nth(index)
+            for index in range(dialog_ok_container.count())
+            if dialog_ok_container.nth(index).is_visible()
+        ]
+        if not visible_ok_after:
+            dialog_closed = True
+            break
+        page.wait_for_timeout(250)
+
     page.wait_for_timeout(500)
     save_feedback = page.locator("body").inner_text(timeout=5_000)
     if (
@@ -907,10 +922,20 @@ def verify_cash_expense_workflow(
         )
         page.screenshot(path=str(failure_path), full_page=True)
         raise RuntimeError(
-            "MyCompany rechazó formApply(): el editor numérico siguió NULL aunque "
-            "el input mostraba un valor. Diagnóstico del editor: "
+            "MyCompany rechazó formOk(): el importe no llegó al modelo del servidor. "
+            "Diagnóstico del editor: "
             + json.dumps(amount_editor_state, ensure_ascii=False)
         )
+    if not dialog_closed:
+        failure_path = screenshot_path.with_name(
+            screenshot_path.stem + "-cash-expense-dialog-still-open" + screenshot_path.suffix
+        )
+        page.screenshot(path=str(failure_path), full_page=True)
+        raise RuntimeError(
+            "formOk() no cerró el diálogo síncrono de gasto; el bloque DO no terminó. "
+            + save_feedback.strip()[-1200:]
+        )
+    print("UI_CASH_EXPENSE_DIALOG_CLOSED=true")
 
     draft: dict[str, Any] = {}
     draft_deadline = time.monotonic() + 30

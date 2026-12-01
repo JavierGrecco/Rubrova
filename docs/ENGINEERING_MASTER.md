@@ -4302,6 +4302,14 @@ Fin del manual técnico canónico. Toda nueva evidencia, contrato, decisión, in
 - RI-14a…e prueba el aislamiento real, la única vía de guardado, doble operador, reintentos, rollback y cancelación concurrente. Hasta entonces la reemisión no se acepta para operación concurrente.
 - Referencias: [Form events v6](https://docs.lsfusion.org/v6/Form_events/) · [Apply changes v6](https://docs.lsfusion.org/v6/Apply_changes_APPLY/).
 
+### 2026-11-30 — REP-095 — RCE: confirmar el DIALOG con formOk, no sólo formApply
+
+- La extensión abre `Invoicing.outgoingPayment` mediante `DIALOG` síncrono y ejecuta `APPLY` dentro de su bloque `DO`.
+- La documentación oficial lsFusion 6.x distingue Save (`System.formApply`), que aplica cambios pero deja abierto el formulario, de OK (`System.formOk`), que lo cierra y, si es propietario de sesión, aplica los cambios. El `DIALOG` síncrono espera el cierre del formulario y sólo entonces continúa. Fuentes: [Interactive view](https://docs.lsfusion.org/v6/Interactive_view/) · [SHOW/DIALOG](https://docs.lsfusion.org/v6/In_an_interactive_view_SHOW_DIALOG/).
+- El inspector de #711 pulsaba `PROPERTY(formApply())`; por eso no demostraba que el diálogo se hubiera cerrado ni que el bloque `DO` terminara. La captura conservada muestra el formulario todavía abierto y la lectura independiente no encontró el Draft. La hipótesis anterior de que la causa fuera exclusivamente el editor numérico queda incompleta; todavía hay que verificar la escritura del importe con la acción correcta.
+- **Corrección del harness:** mantener la entrada de teclado y Tab; confirmar mediante `PROPERTY(formOk())`; exigir que el diálogo desaparezca; después consultar la fixture de lectura y conciliar documento, estado y caja. Se protege la interacción con aserciones estáticas. No se modifica la extensión de negocio ni se debilita `NONULL`.
+- **Estado:** el workflow #712 (`285adaa0`) ejecuta el inspector anterior con `formApply`, por lo que no prueba esta corrección. RCE-01 sigue no aceptado hasta verificar Draft ARS 300, caja ARS 500 sin efecto en borrador y ARS 200 al pagar, bloqueo del cierre, ausencia de pago espejo y persistencia tras reinicio.
+
 ### 2026-11-30 — REP-094 — El número RCE ya se genera; el editor numérico no confirma importe
 
 - El workflow [#711](https://github.com/JavierGrecco/Rubrova/actions/runs/46362942797) compiló lsFusion/MyCompany, empaquetó artefactos e inició Rubrova correctamente en Java 21 ARM64 + PostgreSQL 18 + Tomcat. La UI anterior de ventas, devoluciones parciales y guard acumulado de reintegros terminó sus escenarios antes de RCE-01.

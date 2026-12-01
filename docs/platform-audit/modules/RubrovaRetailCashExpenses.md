@@ -103,12 +103,14 @@ Los textos es_AR se definen en `RubrovaPOSLocalization`. La extensión utiliza f
 | Operación | Mecanismo | Justificación |
 |---|---|---|
 | Crear gasto | Acción lsFusion `rubrovaNewCashExpense` | Operación interna dentro del POS |
-| Completar gasto | Formulario nativo `Invoicing.outgoingPayment` | Requiere interacción y confirmación del usuario |
+| Completar gasto | Formulario nativo `Invoicing.outgoingPayment` en `DIALOG` síncrono | Confirmar con `System.formOk` para cerrar el formulario; `formApply` sólo guarda y lo deja abierto |
 | Marcar pagado | Acción lsFusion `rubrovaMarkCashExpensePaid` | Actualiza el documento y su ledger nativo |
 | Bloquear cierre | Hook `beforeClose(Session)` | Regla interna del ciclo de vida de Session |
 | Leer conciliación CI | APIs temporales de fixture | Sólo lectura/preparación en entorno efímero, no API de producción |
 
-La creación usa `NEWSESSION` y el diálogo nativo. La confirmación aplica primero la sesión actual, respeta cancelación y después abre una sesión nueva para marcar Done. La fixture de aceptación es temporal, vive en `scripts/platform/fixtures/RubrovaCISalesFixture.lsf` y nunca se incorpora a `RubrovaCustom`. Las APIs de esa fixture preparan y leen datos sintéticos; la escritura del gasto de prueba se hace desde la UI nativa.
+La creación usa `NEWSESSION` y un `DIALOG` síncrono. La confirmación de alta debe usar `System.formOk`: cierra el formulario y permite continuar el bloque `DO` del diálogo. `System.formApply` (Guardar) sólo aplica cambios y mantiene el formulario abierto; no sustituye la confirmación/cierre. La prueba UI escribe el importe con eventos de teclado, sale del editor con Tab y confirma con `formOk`. La acción posterior de marcar pagado aplica primero la sesión actual, respeta cancelación y después abre una sesión nueva para marcar Done. La fixture de aceptación es temporal, vive en `scripts/platform/fixtures/RubrovaCISalesFixture.lsf` y nunca se incorpora a `RubrovaCustom`. Las APIs de esa fixture preparan y leen datos sintéticos; la escritura del gasto de prueba se hace desde la UI nativa.
+
+Referencias de contrato: [Interactive view v6 — lifecycle actions](https://docs.lsfusion.org/v6/Interactive_view/) distingue Save (`formApply`) de OK (`formOk`); [In an interactive view (SHOW, DIALOG) v6](https://docs.lsfusion.org/v6/In_an_interactive_view_SHOW_DIALOG/) explica que el `DIALOG` síncrono espera el cierre del formulario para continuar.
 
 ## 7. Estados, transacciones y efectos
 
@@ -164,7 +166,7 @@ No confundir gasto pagado con recepción/compra de mercadería: el costo del sto
 | ID | Estado inicial / datos | Acción y mecanismo | Resultado esperado |
 |---|---|---|---|
 | RCE-01a | Turno abierto; cuenta de efectivo aislada | Fixture prepara fondo ARS 500 | Saldo y fondo = 500; sesión OPEN |
-| RCE-01b | Fondo ARS 500 | UI nativa crea gasto ARS 300, nota “Gasto de prueba Rubrova CI - limpieza” | Un OutgoingPayment Draft, cuenta y Session correctos, categoría RCE-OTR |
+| RCE-01b | Fondo ARS 500 | UI nativa completa importe ARS 300 y nota; confirma el `DIALOG` con `formOk` | Un OutgoingPayment Draft, cuenta y Session correctos, categoría RCE-OTR; el diálogo se cierra y termina su bloque `DO` |
 | RCE-01c | Gasto Draft | Consultar estado/ledger | Saldo permanece en ARS 500; no Ready/Done ni espejo |
 | RCE-01d | Gasto Draft | Intentar cierre desde UI nativa | Hook bloquea cierre; sesión sigue abierta y Draft no cambia |
 | RCE-01e | Gasto Draft; sesión abierta | Acción UI “Marcar como pagado” | Un Done por ARS 300; saldo ARS 200; sin IncomingPayment espejo |
@@ -172,7 +174,7 @@ No confundir gasto pagado con recepción/compra de mercadería: el costo del sto
 
 Datos, moneda y unidades: importes sintéticos expresados en ARS; tolerancia de conciliación 0,001. La fixture prepara/lee datos; la edición y pago del gasto se hacen desde la UI nativa. La prueba no demuestra arqueo físico, permisos por rol ni corrección compensatoria.
 
-**Estado observado al revisar esta ficha:** commit `11ba532`, workflow [#711](https://github.com/JavierGrecco/Rubrova/actions/runs/46362942797). La compilación y el arranque nativo macOS ARM64 fueron correctos; también pasaron los escenarios anteriores de ventas, devoluciones y límites de reintegros. La UI abrió `OutgoingPayment`, asignó el número `RCE/000001`, mostró tipo/categoría/cuenta/nota e importe `300`, pero `formApply()` fue rechazado por el servidor con `Property Importe is not set`. El artefacto `rubrova-native-runtime-smoke-macos-arm64.zip` conserva la captura `rubrova-native-login-failure.png`. El problema ya no es la numeración: el texto se veía en el input, pero el editor numérico no había confirmado el valor en el modelo lsFusion. La siguiente iteración reemplaza el llenado directo por escritura mediante eventos de teclado (`press_sequentially`) y salida explícita del editor (`Tab`), registra el estado DOM y detecta inmediatamente el mensaje del servidor. RCE-01 sigue **no aceptado** hasta demostrar persistencia, saldo, cierre bloqueado, pago y reinicio. Los diagnósticos Linux/Docker opcionales con estado `skipped` no se cuentan como aprobados.
+**Estado observado en #711:** compilación y arranque nativo macOS ARM64 correctos; los escenarios previos de ventas, devoluciones y límites de reintegros pasaron. La UI abrió `OutgoingPayment`, asignó `RCE/000001` y mostró tipo, categoría, cuenta, nota e importe `300`. Sin embargo, el inspector pulsó `formApply()` dentro de un `DIALOG` síncrono. La documentación de lsFusion indica que `formApply` guarda sin cerrar; el diálogo siguió abierto, el bloque `DO` no terminó y la lectura independiente no encontró el borrador. Por tanto, la explicación anterior de que la causa fuera exclusivamente un editor numérico que conservaba NULL no quedó demostrada y se retira como conclusión. La nueva iteración conserva el ingreso real por teclado y Tab, pero confirma con `formOk()`, exige el cierre del diálogo y recién después concilia el Draft con la fixture de lectura. RCE-01 sigue **no aceptado** hasta demostrar persistencia, saldo, cierre bloqueado, pago y reinicio. Los diagnósticos Linux/Docker opcionales con estado `skipped` no se cuentan como aprobados.
 
 ## 12. Decisión reuse-first y plan
 
