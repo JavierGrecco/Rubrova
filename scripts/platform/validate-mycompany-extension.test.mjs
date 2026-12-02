@@ -2749,11 +2749,11 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
 
 
 test("las pestañas POS distinguen la navegación real de tooltips y paneles retenidos", () => {
-  assert.match(uiSmokeSource, /def visible_tab_bar_items\\(page: Any, label: str\\) -> list\\[Any\\]:/);
+  assert.ok(uiSmokeSource.includes("def visible_tab_bar_items(page: Any, label: str) -> list[Any]:"));
   assert.ok(uiSmokeSource.includes('page.locator(".tab-bar label.nav-item.nav-link")'));
   assert.ok(uiSmokeSource.includes('candidate.inner_text(timeout=1_000).strip() == label'));
   assert.equal(
-    (uiSmokeSource.match(/visible_tab_bar_items\\(page, "Turno"\\)/g) || []).length,
+    uiSmokeSource.split('visible_tab_bar_items(page, "Turno")').length - 1,
     4,
     "Todos los flujos que seleccionan la pestaña Turno deben usar el selector de navegación."
   );
