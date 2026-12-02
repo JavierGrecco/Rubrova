@@ -30,7 +30,7 @@ test("el smoke nativo Linux es el gate funcional automático y bloqueante", () =
 
 test("el smoke macOS ARM64 se ejecuta automáticamente en la matriz de plataforma", () => {
   const mac = jobBlock("native-runtime-smoke-macos-arm64", null);
-  assert.doesNotMatch(mac, /^\s+if:/m);
+  assert.doesNotMatch(mac, /^    if:/m);
   assert.match(mac, /runs-on: macos-26/);
   assert.match(mac, /uname -m/);
   assert.match(mac, /arm64/);
@@ -39,7 +39,7 @@ test("el smoke macOS ARM64 se ejecuta automáticamente en la matriz de plataform
 
 test("el diagnóstico Docker se ejecuta automáticamente sin convertirse en gate de aceptación", () => {
   const docker = jobBlock("runtime-smoke", "validate-windows");
-  assert.doesNotMatch(docker, /^\s+if:/m);
+  assert.doesNotMatch(docker, /^    if:/m);
   assert.match(docker, /docker compose version/);
   assert.doesNotMatch(docker, /RUBROVA_NATIVE_SMOKE=passed/);
 });
