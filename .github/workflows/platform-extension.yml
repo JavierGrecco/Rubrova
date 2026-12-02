@@ -344,8 +344,15 @@ jobs:
         run: bash scripts/platform/test-runtime-smoke.sh
       - name: Informar el resultado del diagnóstico Docker/Linux
         if: steps.docker-pos-acceptance.outcome == 'failure'
+        shell: bash
         run: |
-          echo "::warning title=Docker/Linux no aprobado::El cliente web no respondió durante el smoke Docker/Linux. Se conserva el fallo para investigación; no bloquea la aceptación del runtime nativo macOS/Linux."
+          echo "::warning title=Docker/Linux no aprobado::El smoke funcional Docker/Linux terminó con fallo. Este job es no bloqueante; su resultado no se contabiliza como aceptación Docker ni sustituye los smokes nativos."
+          {
+            echo "### Diagnóstico POS Docker/Linux"
+            echo "- **Resultado del smoke:** fallo (paso no bloqueante por política del workflow)."
+            echo "- El job puede terminar `success` por `continue-on-error: true`; eso no significa que el smoke Docker haya aprobado."
+            echo "- Revisar el paso `Levantar runtime Rubrova, inspeccionar POS y limpiar datos efímeros` y su primer error funcional."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Conservar capturas de acceso y pantalla autenticada
         if: always()
         uses: actions/upload-artifact@v7
