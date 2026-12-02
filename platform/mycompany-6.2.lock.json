@@ -38,7 +38,7 @@
     "entrypoint": "extensions/lsfusion/RubrovaCustom.lsf",
     "locale": "es_AR",
     "resourceBundle": "extensions/lsfusion/MyCompanyResourceBundle_es_AR.properties",
-    "translationStatus": "partial-es_AR; 121 of 1559 upstream values differ from English; full module and runtime coverage pending",
+    "translationStatus": "partial-es_AR; 123 of 1559 upstream values differ from English; full module and runtime coverage pending",
     "modules": [
       {
         "name": "RubrovaCustom",
