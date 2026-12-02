@@ -559,8 +559,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(sourcePatcherSource, /apply_receipt_cancellation_reservation_guard\(\)/);
   assert.match(sourcePatcherTestsSource, /class ReceiptCancellationReservationPatchTests/);
   assert.match(sourcePatcherSource, /INVENTORY_REPORT_FILTER_AFTER/);
-  assert.match(sourcePatcherSource, /dateTime\\(rl\\) <= dt OR NOT dt/);
-  assert.match(sourcePatcherSource, /apply_inventory_report_reservation_date_filter\\(\\)/);
+  assert.ok(sourcePatcherSource.includes("dateTime(rl) <= dt OR NOT dt"));
+  assert.ok(sourcePatcherSource.includes("apply_inventory_report_reservation_date_filter()"));
   assert.match(sourcePatcherTestsSource, /class InventoryReportReservationDatePatchTests/);
   assert.match(sourcePatcherTestsSource, /test_inventory_report_partial_patch_fails_without_mutating_source/);
   assert.match(nativeReplenishmentFixtureSource, /rubrova-ci-incoming/);
