@@ -6599,6 +6599,11 @@ def inspect_page(url: str) -> int:
 
                 if os.environ.get("RUBROVA_UI_VERIFY_PERSISTED_ONLY", "false").lower() == "true":
                     verify_restarted_persistence(context, url)
+                    # Reopen the historical report after PostgreSQL restart. The R2
+                    # fixture was intentionally retained by the first pass; this
+                    # second pass checks the same ResLedger rows and performs its
+                    # native child/parent cancellation and stock-baseline proof.
+                    verify_inventory_report_historical_cut_ui(context, url, page, screenshot_path)
                     print("UI_RESTART_PERSISTENCE_VERIFIED=true")
                     return 0
 
