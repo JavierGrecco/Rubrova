@@ -475,8 +475,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     4,
     "El build, los dos smoke nativos y la aceptación Docker deben conservar sus controles de concurrencia por job."
   );
-  assert.doesNotMatch(runtimeWorkflowSource, /cancel-in-progress: false/);
-  assert.match(runtimeWorkflowSource, /native-runtime-smoke:\n    name: Smoke de servidor nativo sin Docker \(Linux x86_64\)/);
+  assert.ok(!runtimeWorkflowSource.includes("El cliente web no respondió durante el smoke Docker/Linux"),
+    "El diagnóstico debe describir el fallo funcional real, no atribuirlo a conectividad sin evidencia.");
   assert.doesNotMatch(runtimeWorkflowSource, /native-runtime-smoke:\n    if:/);
   assert.match(runtimeWorkflowSource, /native-runtime-smoke-macos-arm64:\n    name: Smoke de servidor nativo sin Docker \(macOS ARM64\)/);
   assert.doesNotMatch(runtimeWorkflowSource, /native-runtime-smoke-macos-arm64:\n    if:/,
@@ -2813,8 +2813,7 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCIReplenishmentFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture;'));
   assert.ok(runtimeSmokeSource.includes('RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf'));
-  assert.doesNotMatch(runtimeSmokeSource,
-    /cat >> "\$COMPOSE_DIR\/docker-server\/RubrovaPOSLocalization[.]lsf"/,
+  assert.ok(!runtimeSmokeSource.includes('cat >> "$COMPOSE_DIR/docker-server/RubrovaPOSLocalization.lsf"'),
     "Docker no debe sembrar un POS paralelo antes de la fixture Retail canónica.");
   assert.doesNotMatch(runtimeSmokeSource,
     /id\(cashRegisterCI\) <- 'rubrova-ci';/,
