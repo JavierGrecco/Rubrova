@@ -229,8 +229,12 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(uiSmokeSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi"));
   assert.ok(uiSmokeSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi"));
   const persistedOnlyBranch = uiSmokeSource.split('if os.environ.get("RUBROVA_UI_VERIFY_PERSISTED_ONLY", "false").lower() == "true":')[1]?.split("return 0")[0] || "";
-  assert.ok(persistedOnlyBranch.includes("verify_restarted_persistence(context, url)"));
-  assert.ok(persistedOnlyBranch.includes("verify_inventory_report_historical_cut_ui(context, url, page, screenshot_path)"));
+  const historicalReportIndex = persistedOnlyBranch.indexOf("verify_inventory_report_historical_cut_ui(context, url, page, screenshot_path)");
+  const persistenceIndex = persistedOnlyBranch.indexOf("verify_restarted_persistence(context, url)");
+  assert.ok(
+    historicalReportIndex >= 0 && persistenceIndex > historicalReportIndex,
+    "La fixture histórica se debe cancelar antes de conciliar el saldo persistente del POS."
+  );
 });
 
 test("InventoryReport tiene pasaporte propio y declara sus límites temporales", () => {
