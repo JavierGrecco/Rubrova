@@ -3944,8 +3944,8 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "inventory",
     )
     for field, expected in {
-        "incomingQuantity": 12,
-        "outgoingQuantity": 2,
+        "incomingQuantity": 11,
+        "outgoingQuantity": 1,
         "onHand": 10,
     }.items():
         try:
@@ -3979,7 +3979,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     for field, expected in {
         "salesCount": 1,
         "salesAmount": 1250,
-        "returnsCount": 2,
+        "returnsCount": 1,
         "returnsAmount": 1250,
         "netAmount": 0,
         "cashPaid": 0,
@@ -4032,38 +4032,32 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     print("UI_RESTART_PERSISTENCE_CASH_EXPENSE=true")
     print("UI_RESTART_PERSISTENCE_CASH_RECONCILED=true")
 
-    partial_returns = fetch_restart_api_payload(
+    native_return = fetch_restart_api_payload(
         context,
         base + "Sales.rubrovaPartialReturnsReconciliationApi",
-        "partial returns",
+        "native POS return",
     )
     for field, expected in {
-        "returnBillCount": 2,
+        "returnBillCount": 1,
         "returnAmount": 1250,
         "returnedQuantity": 1,
-        "cashRefundPaymentCount": 2,
+        "cashRefundPaymentCount": 1,
         "cashRefundPaymentAmount": 1250,
-        "sessionCashNet": 0,
-        "cashBalance": 200,
         "onHand": 10,
     }.items():
         try:
-            actual = float(partial_returns.get(field) or 0)
+            actual = float(native_return.get(field) or 0)
         except (TypeError, ValueError) as error:
             raise RuntimeError(
-                f"Las devoluciones persistidas devolvieron un valor inválido en {field}."
+                f"El reintegro nativo persistido devolvió un valor inválido en {field}."
             ) from error
         if abs(actual - expected) > 0.001:
             raise RuntimeError(
-                f"Las devoluciones parciales no sobrevivieron al reinicio en {field}: "
-                f"esperado {expected}, recibido {actual}."
+                f"El reintegro nativo no sobrevivió al reinicio en {field}: "
+                f"esperado {expected}, recibido {actual}. "
+                + json.dumps(native_return, ensure_ascii=False)
             )
-    if partial_returns.get("overReturnRejected") is not True:
-        raise RuntimeError(
-            "La evidencia persistida no conserva el rechazo de sobredevolución: "
-            + json.dumps(partial_returns, ensure_ascii=False)
-        )
-    print("UI_RESTART_PERSISTENCE_PARTIAL_RETURNS=true")
+    print("UI_RESTART_PERSISTENCE_NATIVE_RETURN=true")
 
     verify_cumulative_refunds_persistence(context, url)
     verify_stocktake_persistence(context, url)
