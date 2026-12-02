@@ -12,7 +12,7 @@ resLedger = AGGR ShipmentResLedger WHERE lineReserved(ShipmentLine line) > 0 AND
 
 type(ShipmentResLedger l) += nameType(shipment(line(l)));
 
-dateTime(ShipmentResLedger r) += executionDateTime(shipment(line(r)));
+dateTime(ShipmentResLedger r) += scheduledDateTime(shipment(line(r)));
 number(ShipmentResLedger r) += number(shipment(line(r)));
 
 location(ShipmentResLedger r) += location(shipment(line(r)));
