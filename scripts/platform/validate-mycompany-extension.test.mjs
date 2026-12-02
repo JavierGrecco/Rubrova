@@ -683,7 +683,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeSmokeSource, /Argumento Java activo/);
   assert.match(runtimeSmokeSource, /RUBROVA_CUSTOM_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /RUBROVA_LOCALIZATION_LOG_EVIDENCE/);
-  assert.match(runtimeSmokeSource, /Los registros confirman los módulos Rubrova y el fixture de precios CI/);
+  assert.match(runtimeSmokeSource, /Los registros confirman los módulos Rubrova, el fixture de precios y la fixture de abastecimiento CI/);
   assert.match(runtimeSmokeSource, /RUBROVA_CI_SALES_LOG_EVIDENCE/);
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINES/);
   assert.match(uiSmokeSource, /UI_RECEIPT_LINE_COUNT/);
@@ -1355,7 +1355,7 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
     "La aceptación debe comprobar los controles visibles reales, no un encabezado ausente en el panel POS.");
   assert.ok(posSessionReadyHelper.includes("is_loading"));
   assert.ok(posSessionReadyHelper.includes("stable_reads >= 2"));
-  assert.ok(posSessionReadyHelper.includes('session_tabs = page.get_by_text("Turno", exact=True)'));
+  assert.ok(posSessionReadyHelper.includes('visible_session_tabs = visible_tab_bar_items(page, "Turno")'));
   assert.ok(posSessionReadyHelper.includes("visible_session_tabs"));
   assert.ok(posSessionReadyHelper.includes("session_tab.click(no_wait_after=True)"));
   assert.ok(posSessionReadyHelper.includes("session_tab_activated = True"));
