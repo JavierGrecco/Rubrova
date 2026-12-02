@@ -1709,6 +1709,169 @@ def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -
     )
 
 
+def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) -> None:
+    """Prove that InventoryReport hides current ResLedger totals only while dt is set."""
+    if not click_exact_link(page, "Informes", submenu_label="Informe de inventario"):
+        visible_snapshot(page, "UI_INVENTORY_REPORT_NAVIGATION_FAILED")
+        raise RuntimeError("No se pudo expandir Informes para mostrar Informe de inventario.")
+    if not click_exact_link(page, "Informe de inventario"):
+        visible_snapshot(page, "UI_INVENTORY_REPORT_OPEN_FAILED")
+        raise RuntimeError("No se pudo abrir el informe nativo Informe de inventario.")
+
+    activate_open_form_tab(page, "Informe de inventario")
+    form = page.locator('[lsfusion-form="Inventory.inventoryReport"]')
+    try:
+        form.wait_for(state="visible", timeout=30_000)
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_FORM_NOT_VISIBLE")
+        raise RuntimeError("El formulario Inventory.inventoryReport no quedó visible.") from error
+    print("UI_INVENTORY_REPORT_FORM_OPENED=true")
+
+    def property_state(expressions: tuple[str, ...]) -> dict[str, dict[str, int]]:
+        result: dict[str, dict[str, int]] = {}
+        for expression in expressions:
+            container_id = f"PROPERTY({expression})"
+            matches = form.locator(f'[lsfusion-container="{container_id}"]')
+            visible_count = 0
+            match_count = matches.count()
+            for index in range(match_count):
+                try:
+                    if matches.nth(index).is_visible():
+                        visible_count += 1
+                except PlaywrightError:
+                    continue
+            result[expression] = {"matches": match_count, "visible": visible_count}
+        return result
+
+    grid_metrics = ("expected(l,p)", "reserved(l,p)", "available(l,p)")
+    pivot_metrics = ("expected(ll,rp)", "reserved(ll,rp)", "available(ll,rp)")
+
+    def require_visibility(
+        expressions: tuple[str, ...],
+        expected_visible: bool,
+        marker: str,
+    ) -> None:
+        state = property_state(expressions)
+        mismatches = {
+            expression: value
+            for expression, value in state.items()
+            if (value["visible"] > 0) != expected_visible
+        }
+        print(f"{marker}_PROPERTY_STATE=" + json.dumps(state, ensure_ascii=False))
+        if mismatches:
+            visible_snapshot(page, marker + "_FAILED")
+            raise RuntimeError(
+                f"{marker}: visibilidad incorrecta en InventoryReport: "
+                + json.dumps(mismatches, ensure_ascii=False)
+            )
+
+    require_visibility(grid_metrics, True, "UI_INVENTORY_REPORT_CURRENT_GRID")
+    require_visibility(("onHandA(l,p,dt)",), False, "UI_INVENTORY_REPORT_CURRENT_ON_HAND_A")
+    current_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-inventory-report-current" + screenshot_path.suffix
+    )
+    visible_snapshot(page, "UI_INVENTORY_REPORT_CURRENT")
+    page.screenshot(path=str(current_screenshot), full_page=True)
+    print(f"UI_INVENTORY_REPORT_CURRENT_SCREENSHOT={current_screenshot}")
+
+    def choose_picker_range(*tokens: str) -> str:
+        picker = page.locator(".daterangepicker")
+        picker.wait_for(state="visible", timeout=5_000)
+        range_items = picker.locator(".ranges li")
+        range_labels = range_items.all_inner_texts()
+        candidates = [
+            index for index, label in enumerate(range_labels)
+            if any(token in label.strip().casefold() for token in tokens)
+        ]
+        if len(candidates) != 1:
+            raise RuntimeError(
+                "El selector nativo de fechas no expuso una única opción "
+                f"para {tokens}: {json.dumps(range_labels, ensure_ascii=False)}"
+            )
+        selected = range_labels[candidates[0]].strip()
+        range_items.nth(candidates[0]).click(no_wait_after=True)
+        return selected
+
+    def set_past_cutoff() -> str:
+        editor = lsfusion_property_editor(page, "dateTime(dt)")
+        state = editor.evaluate(
+            """element => ({
+                type: element.type || "",
+                value: element.value || "",
+                placeholder: element.getAttribute("placeholder") || "",
+                pattern: element.getAttribute("pattern") || "",
+                title: element.getAttribute("title") || "",
+                outerHTML: element.outerHTML.slice(0, 700)
+            })"""
+        )
+        print("UI_INVENTORY_REPORT_DATE_EDITOR=" + json.dumps(state, ensure_ascii=False))
+        if state.get("type") == "datetime-local":
+            editor.fill("2000-01-01T00:00")
+            editor.press("Tab")
+            return "2000-01-01T00:00"
+        editor.click()
+        return choose_picker_range("ayer", "yesterday")
+
+    cutoff_description = set_past_cutoff()
+    page.wait_for_timeout(1_000)
+    require_visibility(grid_metrics, False, "UI_INVENTORY_REPORT_HISTORICAL_GRID")
+    require_visibility(("onHandA(l,p,dt)",), True, "UI_INVENTORY_REPORT_HISTORICAL_ON_HAND")
+    print("UI_INVENTORY_REPORT_HISTORICAL_CUTOFF=" + cutoff_description)
+    print("UI_INVENTORY_REPORT_HISTORICAL_METRICS_HIDDEN=true")
+    print("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VISIBLE=true")
+
+    historical_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-inventory-report-historical" + screenshot_path.suffix
+    )
+    visible_snapshot(page, "UI_INVENTORY_REPORT_HISTORICAL")
+    page.screenshot(path=str(historical_screenshot), full_page=True)
+    print(f"UI_INVENTORY_REPORT_HISTORICAL_SCREENSHOT={historical_screenshot}")
+
+    pivot_tabs = visible_tab_bar_items(page, "Pivot")
+    if len(pivot_tabs) != 1:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_PIVOT_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            "Se esperaba una única pestaña Pivot en InventoryReport; "
+            f"encontradas={len(pivot_tabs)}."
+        )
+    pivot_tabs[0].click(no_wait_after=True)
+    page.wait_for_timeout(750)
+    require_visibility(pivot_metrics, False, "UI_INVENTORY_REPORT_HISTORICAL_PIVOT")
+    require_visibility(("onHand(ll,rp)",), True, "UI_INVENTORY_REPORT_HISTORICAL_PIVOT_ON_HAND")
+    print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true")
+
+    date_editor = lsfusion_property_editor(page, "dateTime(dt)")
+    clear_state = date_editor.evaluate("element => ({type: element.type || '', value: element.value || ''})")
+    if clear_state.get("type") == "datetime-local":
+        date_editor.fill("")
+        date_editor.press("Tab")
+    else:
+        date_editor.click()
+        choose_picker_range("clear", "limpiar", "borrar")
+
+    page.wait_for_timeout(1_000)
+    require_visibility(pivot_metrics, True, "UI_INVENTORY_REPORT_CURRENT_PIVOT_RESTORED")
+    main_tabs = visible_tab_bar_items(page, "Informe de inventario")
+    if len(main_tabs) != 1:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_MAIN_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            "Se esperaba una única pestaña Informe de inventario al regresar desde Pivot; "
+            f"encontradas={len(main_tabs)}."
+        )
+    main_tabs[0].click(no_wait_after=True)
+    page.wait_for_timeout(750)
+    require_visibility(grid_metrics, True, "UI_INVENTORY_REPORT_CURRENT_GRID_RESTORED")
+    print("UI_INVENTORY_REPORT_CURRENT_METRICS_RESTORED=true")
+
+    pivot_current_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-inventory-report-pivot-current" + screenshot_path.suffix
+    )
+    visible_snapshot(page, "UI_INVENTORY_REPORT_CURRENT_RESTORED")
+    page.screenshot(path=str(pivot_current_screenshot), full_page=True)
+    print(f"UI_INVENTORY_REPORT_CURRENT_RESTORED_SCREENSHOT={pivot_current_screenshot}")
+    print("UI_INVENTORY_REPORT_HISTORICAL_CUT_UI_ACCEPTANCE=passed")
+
+
 def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
     """Open the native expense report and reconcile the paid UI-created expense."""
     if not click_exact_link(page, "Comercio", submenu_label="Informes"):
@@ -2704,6 +2867,8 @@ NAVIGATOR_CONTAINER_BY_LABEL = {
     "Comercio": "Retail.retail",
     "Punto de venta": "Retail.posDashboard",
     "Órdenes de compra": "Purchase.orders",
+    "Informes": "Inventory.reporting",
+    "Informe de inventario": "Inventory.inventoryReport",
 }
 
 ACTION_CONTAINER_BY_LABEL = {
@@ -6741,6 +6906,8 @@ def inspect_page(url: str) -> int:
                 visible_snapshot(page, "UI_RECEIPT_WITH_ITEM")
                 page.screenshot(path=str(item_screenshot), full_page=True)
                 print(f"UI_ITEM_SCREENSHOT={item_screenshot}")
+
+                verify_inventory_report_historical_cut_ui(page, screenshot_path)
 
             elif not initial_text.strip():
                 raise RuntimeError(

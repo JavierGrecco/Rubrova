@@ -630,6 +630,16 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /verify_purchase_receipt_cancellation_reservation\(context, url\)/);
   assert.match(nativeSmokeSource, /UI_REPLENISHMENT_RECEIPT_CANCELLATION_DIAGNOSTICS_VERIFIED=true/);
   assert.match(uiSmokeSource, /def prepare_ci_outgoing_reservation\(/);
+  assert.ok(uiSmokeSource.includes('"Informes": "Inventory.reporting"'));
+  assert.ok(uiSmokeSource.includes('"Informe de inventario": "Inventory.inventoryReport"'));
+  assert.match(uiSmokeSource, /def verify_inventory_report_historical_cut_ui\\(/);
+  assert.match(uiSmokeSource, /UI_INVENTORY_REPORT_HISTORICAL_METRICS_HIDDEN=true/);
+  assert.match(uiSmokeSource, /UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true/);
+  assert.match(uiSmokeSource, /UI_INVENTORY_REPORT_CURRENT_METRICS_RESTORED=true/);
+  assert.match(uiSmokeSource, /verify_inventory_report_historical_cut_ui\\(page, screenshot_path\\)/);
+  assert.match(uiSmokeSource, /lsfusion_property_editor\\(page, "dateTime\\(dt\\)"\\)/);
+  assert.match(uiSmokeSource, /PROPERTY\\(expected\\(l,p\\)\\)/);
+  assert.match(uiSmokeSource, /PROPERTY\\(expected\\(ll,rp\\)\\)/);
   assert.match(uiSmokeSource, /rubrovaPrepareOutgoingReservation/);
   assert.match(uiSmokeSource, /UI_REPLENISHMENT_CI_RESERVATION_PREPARED=/);
   assert.match(nativeReplenishmentFixtureSource, /Inventory[.]increaseAvailableStock\(Inventory[.]receiptType\('receipt'\)\) <- NULL/);
@@ -1184,7 +1194,7 @@ test("el glosario inicial tiene claves únicas, no vacías y necesarias para el 
     "rubrova.pos.return_payment_title", "rubrova.pos.previous_payment",
     "rubrova.pos.refund_by_method", "rubrova.pos.refund_remaining", "rubrova.pos.confirm_return",
     "rubrova.payment.method_title",
-    "Attributes", "Companies", "Partners", "Countries", "Configuration",
+    "Attributes", "Companies", "Partners", "Countries", "Configuration", "Reporting",
     "Images", "Operations", "Manufacturing", "Retail", "sales", "Settings",
     "Employees", "Units_of_measure", "Contracts", "Positions", "Currencies",
     "Exchange_rates", "Projects", "Human_resources", "Activities", "Fleet",
@@ -1195,6 +1205,7 @@ test("el glosario inicial tiene claves únicas, no vacías y necesarias para el 
   const customIds = [...moduleSource.matchAll(/\{(rubrova\.[^}]+)\}/g)].map((match) => match[1]);
   for (const id of customIds) assert.ok(entries.has(id), "Falta traducción del caption Rubrova: " + id);
   assert.equal(entries.get("Retail"), "Comercio");
+  assert.equal(entries.get("Reporting"), "Informes");
   assert.equal(entries.get("By_order"), "Por pedido");
   assert.equal(entries.get("Name_full_"), "Nombre completo");
   assert.equal(entries.get("Discount_p"), "Descuento, %");

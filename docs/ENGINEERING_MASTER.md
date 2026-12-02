@@ -250,3 +250,13 @@
 - **Evidencia de la base anterior:** el workflow #818, SHA `73801b7d7d97a65fa24f56b2f6ca068a7e70e511`, terminó `success` en prevalidación, Windows, compilación completa, smoke nativo Linux x86_64, smoke nativo macOS ARM64 y diagnóstico POS Docker/Linux. Esa ejecución es anterior a REP-130 y no valida este cambio.
 - **Pendiente para REP-130:** ejecutar CI sobre el nuevo commit y realizar una aceptación UI específica del corte histórico: reservas anteriores y posteriores a `dt`, métricas actuales ocultas, existencia `onHandA` correcta y detalle conciliado. No declarar cerrado R2 hasta completar esa comprobación.
 - **Límite de producto:** la protección evita una presentación engañosa; no reconstruye disponibilidad histórica. Eso requeriría historial verificable de creación, modificación, cancelación y finalización de reservas. R3, costos y rentabilidad siguen bloqueados hasta cerrar sus propias conciliaciones.
+
+
+### 2026-12-02 — REP-131 — smoke UI del corte histórico nativo
+
+- **Trabajo:** se amplía `inspect-mycompany-ui.py` para abrir `Inventory.inventoryReport`, comprobar las métricas actuales, seleccionar un corte pasado con el editor nativo de fecha y verificar que `expected/reserved/available` se oculten en la grilla y el pivot; `onHandA` y la medida On hand deben permanecer visibles. Luego borra el corte y comprueba la restauración de las métricas.
+- **Navegación:** se agrega el nodo `Reporting=Informes` al bundle español y se resuelven los identificadores nativos `Inventory.reporting` / `Inventory.inventoryReport`.
+- **Guardas:** el test Node protege rutas, marcadores de aceptación, editor de fecha y propiedades de ambas vistas. El workflow conserva tres capturas UI del informe. Se ajusta `platform/mycompany-6.2.lock.json` para reflejar la clave upstream traducida.
+- **Alcance:** la prueba acepta el comportamiento de ocultación/restauración de REP-130 en UI; no prueba por sí sola la conciliación del detalle de `ResLedger` con reservas anteriores y posteriores al corte. R2 continúa abierto hasta esa segunda verificación.
+- **Estado:** código integrado en `main`; ejecución de preflight, compilación y smoke sobre este cambio pendiente.
+

@@ -92,6 +92,12 @@ El stock físico no debe calcularse a partir de costo; el disponible no equivale
 
 **Límite y protección del corte histórico:** `InventoryReport` calcula `onHandA(l,p,dt)` para la existencia física al corte y filtra los detalles de `InvLedger`/`ResLedger` por fecha; en cambio, `expected`, `reserved` y `available` son agregados actuales de ResLedger, sin parámetro temporal. Rubrova aplica un guard al informe nativo: oculta esos tres agregados tanto en la grilla como en el pivot cuando `dt` está informado, y hace neutrales (`TRUE`) las opciones de filtro Expected/Reserved/Available durante ese corte. Al quitar la fecha, las métricas y filtros vuelven a funcionar normalmente. Se conserva `onHandA` y el detalle de movimientos. Esta protección evita mezclar cifras actuales con una existencia pasada; **no reconstruye** reservas históricas ni permite llamar “disponible al corte” a un valor que aún no existe.
 
+### Verificación en interfaz del guard histórico
+
+El smoke nativo de interfaz abre `Informe de inventario`, comprueba que Expected/Reserved/Available aparezcan sin fecha, establece un corte pasado y exige que las tres propiedades desaparezcan tanto de la grilla como del pivot mientras `onHandA` permanece visible. Luego elimina el corte y comprueba que vuelvan los agregados actuales. Se usa el selector de fecha nativo de lsFusion o el control HTML `datetime-local`; el test no modifica ledgers ni fuerza valores mediante API.
+
+Esta prueba valida la presentación condicional de REP-130. No demuestra todavía la selección de filas históricas de `ResLedger` para reservas a ambos lados de la fecha; esa conciliación sigue siendo un criterio funcional separado antes de cerrar R2.
+
 ### Corrección controlada del filtro histórico de reservas
 
 La versión fijada de MyCompany 6.2 (`d21ca6978717b98b6300d90267f9767db7414008`) contiene una referencia cruzada en `InventoryReport.lsf`: el bloque de `rl = ResLedger` filtra usando `dateTime(il)`, aunque `il` es el objeto del ledger físico. La condición correcta para el detalle de reservas es `dateTime(rl) <= dt OR NOT dt`, usando la fecha del propio movimiento reservado. Para que las reservas pendientes tengan fecha, el backport normaliza además `ReceiptResLedger` y `ShipmentResLedger` a `scheduledDateTime`: `executionDateTime` sólo se completa cuando el documento pasa a Done. La fecha programada es la que corresponde a un esperado o compromiso aún no ejecutado.

@@ -371,6 +371,9 @@ jobs:
             ${{ runner.temp }}/rubrova-mycompany-ui-return-payment-filled.png
             ${{ runner.temp }}/rubrova-mycompany-ui-return-payment-confirmed.png
             ${{ runner.temp }}/rubrova-mycompany-ui-session-closed.png
+            ${{ runner.temp }}/rubrova-mycompany-ui-inventory-report-current.png
+            ${{ runner.temp }}/rubrova-mycompany-ui-inventory-report-historical.png
+            ${{ runner.temp }}/rubrova-mycompany-ui-inventory-report-pivot-current.png
             ${{ runner.temp }}/rubrova-mycompany-ui-after-restart.png
             ${{ runner.temp }}/rubrova-mycompany-ui-after-restart-after-login.png
           if-no-files-found: warn
