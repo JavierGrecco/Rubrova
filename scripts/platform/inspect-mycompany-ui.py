@@ -1711,9 +1711,23 @@ def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -
 
 def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) -> None:
     """Prove that InventoryReport hides current ResLedger totals only while dt is set."""
-    if not click_exact_link(page, "Informes", submenu_label="Informe de inventario"):
+    if not click_exact_link(
+        page,
+        "Inventario",
+        submenu_label="Informes",
+        submenu_container_id="Inventory.reporting",
+    ):
         visible_snapshot(page, "UI_INVENTORY_REPORT_NAVIGATION_FAILED")
-        raise RuntimeError("No se pudo expandir Informes para mostrar Informe de inventario.")
+        raise RuntimeError("No se pudo expandir Inventario para mostrar su carpeta Informes.")
+    if not click_exact_link(
+        page,
+        "Informes",
+        container_id="Inventory.reporting",
+        submenu_label="Informe de inventario",
+        submenu_container_id="Inventory.inventoryReport",
+    ):
+        visible_snapshot(page, "UI_INVENTORY_REPORT_FOLDER_FAILED")
+        raise RuntimeError("No se pudo expandir Informes de Inventario para mostrar Informe de inventario.")
     if not click_exact_link(page, "Informe de inventario"):
         visible_snapshot(page, "UI_INVENTORY_REPORT_OPEN_FAILED")
         raise RuntimeError("No se pudo abrir el informe nativo Informe de inventario.")
@@ -1874,13 +1888,28 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
 
 def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
     """Open the native expense report and reconcile the paid UI-created expense."""
-    if not click_exact_link(page, "Comercio", submenu_label="Informes"):
+    if not click_exact_link(
+        page,
+        "Comercio",
+        submenu_label="Informes",
+        submenu_container_id="Retail.rubrovaRetailReports",
+    ):
         visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_NAVIGATION_FAILED")
-        raise RuntimeError("No se pudo expandir Comercio para mostrar Informes.")
-    if not click_exact_link(page, "Informes", submenu_label="Gastos operativos de caja"):
+        raise RuntimeError("No se pudo expandir Comercio para mostrar su carpeta Informes.")
+    if not click_exact_link(
+        page,
+        "Informes",
+        container_id="Retail.rubrovaRetailReports",
+        submenu_label="Gastos operativos de caja",
+        submenu_container_id="Retail.rubrovaRetailCashExpenseReport",
+    ):
         visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_FOLDER_FAILED")
-        raise RuntimeError("No se encontró Gastos operativos de caja dentro de Informes.")
-    if not click_exact_link(page, "Gastos operativos de caja"):
+        raise RuntimeError("No se encontró Gastos operativos de caja dentro de Informes de Comercio.")
+    if not click_exact_link(
+        page,
+        "Gastos operativos de caja",
+        container_id="Retail.rubrovaRetailCashExpenseReport",
+    ):
         visible_snapshot(page, "UI_CASH_EXPENSE_REPORT_OPEN_FAILED")
         raise RuntimeError("No se pudo abrir el informe Gastos operativos de caja.")
 
@@ -3009,11 +3038,20 @@ def click_navigator_anchor(page: Any, link: Any, label: str) -> None:
 
 
 def click_exact_link(
-    page: Any, label: str, submenu_label: str | None = None
+    page: Any,
+    label: str,
+    submenu_label: str | None = None,
+    *,
+    container_id: str | None = None,
+    submenu_container_id: str | None = None,
 ) -> bool:
-    # MyCompany navigator anchors intentionally have no href and no ARIA role.
-    # Use lsFusion's stable container IDs instead of role=link or DOM indexes.
-    link = navigator_item(page, label)
+    # Some modules reuse the same visible caption ("Informes") under different
+    # navigator parents. Context-specific IDs avoid resolving the wrong folder.
+    link = (
+        page.locator(f'a[lsfusion-container="{container_id}"]')
+        if container_id
+        else navigator_item(page, label)
+    )
     match_count = link.count()
     if match_count != 1:
         print(f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_MATCH_COUNT={match_count}")
@@ -3034,12 +3072,36 @@ def click_exact_link(
         return False
 
     target = describe_navigator_item(link)
+    if target.get("text") != label:
+        print(
+            f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_LABEL_MISMATCH="
+            + json.dumps(
+                {"expected": label, "actual": target.get("text", ""), "container": container_id or ""},
+                ensure_ascii=False,
+            )
+        )
+        return False
     print(
         f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_TARGET="
         + json.dumps(target, ensure_ascii=False)
     )
 
-    submenu = navigator_item(page, submenu_label) if submenu_label else None
+    submenu = (
+        page.locator(f'a[lsfusion-container="{submenu_container_id}"]')
+        if submenu_container_id
+        else (navigator_item(page, submenu_label) if submenu_label else None)
+    )
+    if submenu is not None and submenu_container_id and submenu.count() == 1:
+        submenu_target = describe_navigator_item(submenu)
+        if submenu_target.get("text") != submenu_label:
+            print(
+                f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_SUBMENU_LABEL_MISMATCH="
+                + json.dumps(
+                    {"expected": submenu_label, "actual": submenu_target.get("text", ""), "container": submenu_container_id},
+                    ensure_ascii=False,
+                )
+            )
+            return False
     if submenu is not None and submenu.count() == 1 and submenu.is_visible():
         print(f"UI_NAV_LINK_{label.upper().replace(' ', '_')}_EXPANDED=true")
         return True

@@ -260,3 +260,11 @@
 - **Alcance:** la prueba acepta el comportamiento de ocultación/restauración de REP-130 en UI; no prueba por sí sola la conciliación del detalle de `ResLedger` con reservas anteriores y posteriores al corte. R2 continúa abierto hasta esa segunda verificación.
 - **Estado:** código integrado en `main`; ejecución de preflight, compilación y smoke sobre este cambio pendiente.
 
+
+
+### 2026-12-02 — REP-131 — navegación del smoke por carpetas con captions duplicados
+
+- **Diagnóstico de CI #822** (SHA `a5235074c8fff5cb5bf9be55817b8fa3132d1ce6`): prevalidación, validación Windows y compilación lsFusion/GWT/MyCompany pasaron; el smoke POS Docker/Linux, no bloqueante, terminó correctamente. Linux x86_64 y macOS ARM64 iniciaron el servidor, autenticaron y ejecutaron pruebas previas, pero fallaron al navegar al informe de gastos.
+- **Causa confirmada en la evidencia DOM de ambos runtimes:** existen dos carpetas visibles con caption `Informes`: `Retail.rubrovaRetailReports` dentro de Comercio y `Inventory.reporting` en Inventario. El helper global resolvía siempre el segundo ID. Al buscarlo bajo Comercio, no lo encontraba; repetía el clic del padre y colapsaba el menú. No era un problema de arranque, login, InventoryReport ni PostgreSQL.
+- **Corrección:** `click_exact_link` admite IDs explícitos para destino y subcarpeta y verifica que cada ID conserve el caption esperado. El smoke de gastos navega Comercio → Informes de Comercio → Gastos operativos de caja usando IDs `Retail.*`; el smoke histórico navega Inventario → Informes de Inventario → Informe de inventario usando IDs `Inventory.*`. Se agregan regresiones estáticas para ambas rutas.
+- **Estado:** la corrección está integrada en este commit. El preflight, build y nuevos smokes Linux/macOS deben pasar antes de declarar aceptada la visibilidad histórica de REP-130. El detalle de reservas históricas sigue siendo una verificación separada y R2 permanece abierto.

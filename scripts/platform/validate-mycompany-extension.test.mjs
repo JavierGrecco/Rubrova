@@ -1368,6 +1368,17 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.match(uiSmokeSource, /navigator_diagnostics\(page\)/);
   assert.doesNotMatch(uiSmokeSource, /page[.]get_by_role\("link", name=candidate_label, exact=True\)/);
   assert.match(uiSmokeSource, /submenu_label: str \| None = None/);
+  assert.match(uiSmokeSource, /container_id: str \\| None = None/);
+  assert.match(uiSmokeSource, /submenu_container_id: str \\| None = None/);
+  assert.ok(uiSmokeSource.includes('submenu_container_id="Retail.rubrovaRetailReports"'));
+  assert.ok(uiSmokeSource.includes('container_id="Retail.rubrovaRetailReports"'));
+  assert.ok(uiSmokeSource.includes('submenu_container_id="Retail.rubrovaRetailCashExpenseReport"'));
+  assert.ok(uiSmokeSource.includes('container_id="Retail.rubrovaRetailCashExpenseReport"'));
+  assert.ok(uiSmokeSource.includes('submenu_container_id="Inventory.reporting"'));
+  assert.ok(uiSmokeSource.includes('container_id="Inventory.reporting"'));
+  assert.ok(uiSmokeSource.includes('submenu_container_id="Inventory.inventoryReport"'));
+  assert.ok(uiSmokeSource.includes('click_exact_link(\n        page,\n        "Inventario",'));
+  assert.ok(uiSmokeSource.includes('click_exact_link(\n        page,\n        "Comercio",'));
   assert.match(uiSmokeSource, /UI_NAV_LINK_.*_CLICKED=true/);
   assert.match(uiSmokeSource, /def click_navigator_anchor\(/);
   assert.ok(uiSmokeSource.includes("document.createTreeWalker(element, NodeFilter.SHOW_TEXT)"),
