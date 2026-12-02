@@ -3139,6 +3139,12 @@ def prepare_ci_outgoing_reservation(context: Any, url: str) -> None:
     if not isinstance(payload, dict):
         raise RuntimeError("La preparación de reserva CI no devolvió un objeto JSON.")
     print("UI_REPLENISHMENT_CI_RESERVATION_DIAGNOSTICS=" + json.dumps(payload, ensure_ascii=False))
+    if payload.get("outgoingReservationDateMatchesSchedule") is not True:
+        raise RuntimeError(
+            "ShipmentResLedger no conserva la fecha programada del despacho pendiente: "
+            + json.dumps(payload, ensure_ascii=False)
+        )
+    print("UI_REPLENISHMENT_SHIPMENT_SCHEDULED_DATE_VERIFIED=true")
 
     def quantity(field: str) -> float:
         value = payload.get(field)
@@ -3191,6 +3197,16 @@ def verify_purchase_receipt_cancellation_reservation(context: Any, url: str) -> 
     )
     if payload.get("executed") is not True:
         raise RuntimeError("La reproducción nativa de cancelación no quedó marcada como ejecutada.")
+    for field in (
+        "originalReservationDateMatchesSchedule",
+        "replacementReservationDateMatchesSchedule",
+    ):
+        if payload.get(field) is not True:
+            raise RuntimeError(
+                f"ReceiptResLedger no conserva scheduledDateTime en {field}: "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+    print("UI_REPLENISHMENT_RECEIPT_SCHEDULED_DATE_VERIFIED=true")
 
     def quantity(field: str) -> float:
         value = payload.get(field)
