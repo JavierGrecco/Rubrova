@@ -2,7 +2,7 @@
 
 **Fuente fijada:** MyCompany 6.2 · commit `d21ca6978717b98b6300d90267f9767db7414008`  
 **Composición:** incluido en el cierre actual de `RubrovaCustom`, según el catálogo estructural.  
-**Evidencia:** revisión estática de fuente; runtime, conciliación y aceptación deben probarse aparte.
+**Evidencia:** revisión estática de fuente y smoke nativo Linux #762 para venta/cobro, sesión, gasto POS, cierre y persistencia; hardware/fiscal, arqueo físico y parte de la conciliación todavía requieren pruebas específicas.
 
 **Identificador:** `MODULE Pos` · **Namespace:** `Retail`  
 **Fuente:** [Pos.lsf](../../../vendor/mycompany/src/main/lsfusion/retail/pos/Pos.lsf#L1-L55)  
@@ -63,7 +63,7 @@ La empresa se propone desde `defaultCompany()`. La asignación a computadora pue
 7. Controlador/terminal desconectado, timeout y respuesta incierta.
 8. Impresora/fiscal/hardware real y conciliación en equipo físico.
 
-**Aceptación:** el dossier marca lectura de 30 fuentes retail; hardware/fiscal, runtime y conciliación siguen pendientes.
+**Aceptación:** la prueba nativa Linux #762 confirma el flujo base de POS/turno, venta y cobro, gasto operativo, cierre y persistencia después de reinicio. La devolución finalizada enteramente desde UI, depósitos/retiros completos, arqueo físico, concurrencia/permisos y hardware/fiscal real siguen pendientes. La lectura de 30 fuentes retail es evidencia de revisión, no de aceptación de todas las capacidades.
 
 ## 7. Lecturas siguientes
 
