@@ -695,15 +695,17 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeSmokeSource, /logics\\\\\.\(topModule\|includePaths\|excludePaths\)/);
   assert.match(runtimeSmokeSource, /EXPECTED_UPSTREAM_MODULES=712/);
   assert.match(runtimeSmokeSource, /EXPECTED_TOTAL_MODULES/);
-  assert.ok(runtimeSmokeSource.includes('EXPECTED_UPSTREAM_MODULES + 9'));
+  assert.ok(runtimeSmokeSource.includes('EXPECTED_UPSTREAM_MODULES + 10'));
+  assert.match(runtimeSmokeSource, /RubrovaCIRetailFixture[.]lsf/);
   assert.match(runtimeSmokeSource, /RubrovaCISalesFixture[.]lsf/);
+  assert.match(runtimeSmokeSource, /RUBROVA_CI_RETAIL_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /currency\(priceType\('retail'\)\) <- MasterData[.]defaultCurrency\(\)/);
   assert.match(runtimeSmokeSource, /RUBROVA_CI_SALES_LOG_EVIDENCE/);
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINES/);
   assert.match(uiSmokeSource, /UI_RECEIPT_LINE_COUNT/);
   assert.match(runtimeSmokeSource, /RUBROVA_RESILIENCE_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE/);
-  assert.match(runtimeSmokeSource, /RubrovaIntegrationResilience\|RubrovaPaymentTerminals\|RubrovaReplenishmentExport\|RubrovaRetailReturns\|RubrovaRetailRefundLimits\|RubrovaRetailCashExpenses\|RubrovaCISalesFixture\|RubrovaCIReplenishmentFixture\|topModule/);
+  assert.match(runtimeSmokeSource, /RubrovaIntegrationResilience\|RubrovaPaymentTerminals\|RubrovaReplenishmentExport\|RubrovaRetailReturns\|RubrovaRetailRefundLimits\|RubrovaRetailCashExpenses\|RubrovaCIRetailFixture\|RubrovaCISalesFixture\|RubrovaCIReplenishmentFixture\|topModule/);
   assert.match(runtimeSmokeSource, /MODULE_PROGRESS_CHANGED_AT/);
   assert.match(runtimeSmokeSource, /Exception while starting logics instance/);
   assert.match(runtimeSmokeSource, /missing \.\+ at/);
@@ -1300,9 +1302,14 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(closeMessageHelper.includes("def inspect_matching_modals() -> dict[str, Any]:"));
   assert.ok(closeMessageHelper.includes('document.querySelectorAll(".modal.show")'));
   assert.ok(closeMessageHelper.includes('document.querySelectorAll("body *")'));
-  assert.ok(closeMessageHelper.includes("const deepestTextElements ="));
-  assert.ok(closeMessageHelper.includes("const genericMessageMatches = []"));
+  assert.ok(closeMessageHelper.includes("const messageElements ="));
+  assert.ok(closeMessageHelper.includes("const closeCandidates ="));
+  assert.ok(closeMessageHelper.includes("const pairs = []"));
+  assert.ok(closeMessageHelper.includes("root.contains(messageElement)"));
+  assert.ok(closeMessageHelper.includes("rootCloseButtons.length !== 1"));
   assert.ok(closeMessageHelper.includes('kind: "generic"'));
+  assert.ok(closeMessageHelper.includes("messageCandidateCount"));
+  assert.ok(closeMessageHelper.includes("closeCandidateCount"));
   assert.ok(closeMessageHelper.includes("buttonHit(button)"));
   assert.ok(closeMessageHelper.includes('modal.querySelectorAll(".modal-body")'));
   assert.ok(closeMessageHelper.includes('modal.querySelectorAll(".modal-footer button")'));
@@ -2107,7 +2114,7 @@ test("la configuración de terminales se despliega en todas las rutas de ejecuci
   assert.ok(runtimeSmokeSource.includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailReturns.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailRefundLimits.lsf"));
-  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 9))"));
+  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 10))"));
   assert.ok(runtimeSmokeSource.includes("7 módulos propios de Rubrova + 2 fixtures temporales de CI"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture.lsf"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
@@ -2776,10 +2783,17 @@ test("las pestañas POS distinguen la navegación real de tooltips y paneles ret
   );
 });
 
-test("el diagnóstico Docker carga la fixture que expone las sondas de cancelación de recepción", () => {
+test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales y abastecimiento que CI nativo", () => {
+  assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCIRetailFixture.lsf"'));
+  assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCISalesFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCIReplenishmentFixture.lsf"'));
-  assert.ok(runtimeSmokeSource.includes('RubrovaCISalesFixture, RubrovaCIReplenishmentFixture;'));
-  assert.ok(runtimeSmokeSource.includes('RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf'));
+  assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture;'));
+  assert.ok(runtimeSmokeSource.includes('RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf'));
+  assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_RETAIL_LOG_EVIDENCE"));
+  assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_SALES_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
-  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestPurchaseReceiptCancellationReservationApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodeZeroApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodeNullApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodePositiveApi"));
+  assert.ok(nativeRetailFixtureSource.includes("Caja de prueba Rubrova"));
 });

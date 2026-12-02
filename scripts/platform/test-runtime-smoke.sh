@@ -324,128 +324,11 @@ grep -qx 'logics.topModule = RubrovaCustom' "$SETTINGS_FILE" || {
   echo "No se configuró el punto de entrada RubrovaCustom." >&2
   exit 1
 }
-echo "Preparando tipo de precio minorista con moneda ARS en un módulo de prueba aislado."
-cat > "$COMPOSE_DIR/docker-server/RubrovaCISalesFixture.lsf" <<'LSF'
-MODULE RubrovaCISalesFixture;
-REQUIRE MyCompany, RubrovaPOSLocalization;
-NAMESPACE Sales;
-
-// El POS convierte el precio de lista usando la moneda de la organización.
-loadDefaultData () + {
-    currency(priceType('retail')) <- MasterData.defaultCurrency();
-    priceType(Invoicing.invoiceType('retail')) <- priceType('retail');
-    Invoicing.currency(Invoicing.invoiceType('retail')) <- MasterData.defaultCurrency();
-}
-
-// Identidades y stock sintéticos del depósito de CI.
-rubrovaCITestLocation() = GROUP MAX Inventory.Location l
-    IF Inventory.id(l) = 'rubrova-ci-location';
-rubrovaCITestProduct() = GROUP MAX MasterData.Product p
-    IF MasterData.id(p) = 'rubrova-ci-product';
-rubrovaCITestStockSeeded = DATA BOOLEAN ();
-
-loadDefaultData () + {
-    IF NOT rubrovaCITestLocation() THEN
-        NEW locationCI = Inventory.Location {
-            Inventory.id(locationCI) <- 'rubrova-ci-location';
-            Inventory.name(locationCI) <- 'Depósito de prueba Rubrova';
-            Inventory.company(locationCI) <- MasterData.defaultCompany();
-        }
-
-    Inventory.positiveOnHand(rubrovaCITestLocation()) <- TRUE;
-
-    IF NOT rubrovaCITestStockSeeded() THEN {
-        NEW adjustmentCI = Inventory.Adjustment {
-            Inventory.type(adjustmentCI) <- Inventory.AdjustmentType.all;
-            Inventory.location(adjustmentCI) <- rubrovaCITestLocation();
-            Inventory.inProgress(adjustmentCI) <- TRUE;
-
-            NEW adjustmentLineCI = Inventory.AdjustmentLine {
-                Inventory.adjustment(adjustmentLineCI) <- adjustmentCI;
-                Inventory.product(adjustmentLineCI) <- rubrovaCITestProduct();
-                Inventory.location(adjustmentLineCI) <- rubrovaCITestLocation();
-                Inventory.realQuantity(adjustmentLineCI) <- 10;
-            }
-
-            Inventory.done(adjustmentCI) <- TRUE;
-        }
-        rubrovaCITestStockSeeded() <- TRUE;
-    }
-
-    // MyCompany ya incorpora SessionShipment: sólo enlazamos la caja al depósito CI.
-    Retail.location(Retail.pos('rubrova-ci')) <- rubrovaCITestLocation();
-}
-
-rubrovaTestInventoryApi () {
-    EXPORT JSON FROM
-        incomingQuantity = Inventory.inQuantity(rubrovaCITestLocation(), rubrovaCITestProduct()),
-        outgoingQuantity = Inventory.outQuantity(rubrovaCITestLocation(), rubrovaCITestProduct()),
-        onHand = Inventory.onHand(rubrovaCITestLocation(), rubrovaCITestProduct());
-} @@api;
-
-// Mantener en Docker el mismo contrato de protección contra sobredevolución
-// que se prueba con la fixture nativa de CI.
-rubrovaReturnSafetyApi () {
-    EXPORT JSON FROM
-        retailReturnQuantityGuardEnabled = Invoicing.checkReturnedQuantity(Invoicing.invoiceType('retail'));
-} @@api;
-
-rubrovaCISaleCount() = GROUP SUM 1
-    IF Retail.session(Invoicing.Invoice i)
-       AND Retail.pos(Retail.session(i)) = Retail.pos('rubrova-ci')
-       AND Invoicing.countProductLines(i) > 0;
-
-rubrovaCIPaidSaleCount() = GROUP SUM 1
-    IF Retail.session(Invoicing.Invoice i)
-       AND Retail.pos(Retail.session(i)) = Retail.pos('rubrova-ci')
-       AND Invoicing.countProductLines(i) > 0 AND Invoicing.done(i);
-
-rubrovaCISalesAmount() = GROUP SUM Invoicing.amount(Invoicing.Invoice i)
-    IF Retail.session(i) AND Retail.pos(Retail.session(i)) = Retail.pos('rubrova-ci')
-       AND Invoicing.countProductLines(i) > 0;
-
-rubrovaCIPaidAmount() = GROUP SUM Invoicing.paid(Invoicing.Invoice i)
-    IF Retail.session(i) AND Retail.pos(Retail.session(i)) = Retail.pos('rubrova-ci')
-       AND Invoicing.countProductLines(i) > 0;
-
-rubrovaCICashPaymentAmount() = GROUP SUM Retail.paid(Invoicing.Invoice i, Retail.cashPaymentMethod())
-    IF Retail.session(i) AND Retail.pos(Retail.session(i)) = Retail.pos('rubrova-ci')
-       AND Invoicing.countProductLines(i) > 0;
-
-rubrovaCIIncomingPaymentCount() = GROUP SUM Invoicing.countIncomingPayment(Invoicing.Invoice i)
-    IF Retail.session(i) AND Retail.pos(Retail.session(i)) = Retail.pos('rubrova-ci')
-       AND Invoicing.countProductLines(i) > 0;
-
-rubrovaTestSalesReconciliationApi () {
-    EXPORT JSON FROM
-        salesCount = rubrovaCISaleCount(),
-        paidSalesCount = rubrovaCIPaidSaleCount(),
-        invoiceAmount = rubrovaCISalesAmount(),
-        paidAmount = rubrovaCIPaidAmount(),
-        cashPaidAmount = rubrovaCICashPaymentAmount(),
-        incomingPaymentCount = rubrovaCIIncomingPaymentCount(),
-        sessionCashPaid = Retail.paid(Retail.openedSession(Retail.pos('rubrova-ci')), Retail.cashPaymentMethod()),
-        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
-} @@api;
-
-rubrovaCITestSession() = GROUP MAX Retail.Session s
-    IF Retail.pos(s) = Retail.pos('rubrova-ci');
-
-rubrovaTestSessionCloseApi () {
-    EXPORT JSON FROM
-        sessionNumber = Retail.number(rubrovaCITestSession()),
-        openingDateTime = Retail.openingDateTime(rubrovaCITestSession()),
-        closingDateTime = Retail.closingDateTime(rubrovaCITestSession()),
-        sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED',
-        salesCount = Retail.countInvoices(rubrovaCITestSession()),
-        salesAmount = Retail.totalAmountInvoice(rubrovaCITestSession()),
-        returnsCount = Retail.countBills(rubrovaCITestSession()),
-        returnsAmount = Retail.totalAmountBill(rubrovaCITestSession()),
-        netAmount = Retail.amount(rubrovaCITestSession()),
-        cashPaid = Retail.paid(rubrovaCITestSession(), Retail.cashPaymentMethod()),
-        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
-} @@api;
-LSF
+echo "Preparando las fixtures canónicas de POS compartidas con el smoke nativo."
+cp "$SCRIPT_DIR/fixtures/RubrovaCIRetailFixture.lsf" \
+  "$COMPOSE_DIR/docker-server/RubrovaCIRetailFixture.lsf"
+cp "$SCRIPT_DIR/fixtures/RubrovaCISalesFixture.lsf" \
+  "$COMPOSE_DIR/docker-server/RubrovaCISalesFixture.lsf"
 
 # La fixture de abastecimiento contiene sondas necesarias para el diagnóstico
 # de cancelación de recepción. Sólo se copia al runtime efímero de CI.
@@ -460,13 +343,13 @@ import sys
 path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
 old = "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits;"
-new = "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture;"
+new = "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture;"
 if source.count(old) != 1:
     raise SystemExit("No se encontró una única lista de REQUIRE esperada en RubrovaCustom.lsf.")
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PY
 
-for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaPaymentTerminals.lsf RubrovaReplenishmentExport.lsf RubrovaRetailReturns.lsf RubrovaRetailRefundLimits.lsf RubrovaRetailCashExpenses.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
+for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaPaymentTerminals.lsf RubrovaReplenishmentExport.lsf RubrovaRetailReturns.lsf RubrovaRetailRefundLimits.lsf RubrovaRetailCashExpenses.lsf RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
   [[ -s "$COMPOSE_DIR/docker-server/$module_file" ]] || {
     echo "No se preparó el archivo de extensión: $module_file" >&2
     exit 1
@@ -889,7 +772,7 @@ print(matches[0])
 echo "docker-server está montado en: $SERVER_MOUNT_DESTINATION"
 docker exec "$SERVER_CONTAINER_ID" sh -ec '
   mount_dir="$1"
-  for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
+  for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
     test -s "$mount_dir/$module_file" || {
       echo "El contenedor server no ve $module_file en $mount_dir" >&2
       exit 1
@@ -956,7 +839,7 @@ LOG_DIR="$COMPOSE_DIR/docker-server/logs"
 START_LOG="$LOG_DIR/start.log"
 STDOUT_LOG="$LOG_DIR/stdout.log"
 EXPECTED_UPSTREAM_MODULES=712
-EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 9))
+EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 10))
 MODULES_READY=false
 LAST_MODULE_PROGRESS=""
 MODULE_PROGRESS_CHANGED_AT=0
@@ -995,7 +878,7 @@ while (( SECONDS < STARTUP_TIMEOUT_SECONDS )); do
     if (( current_module == total_modules && total_modules >= EXPECTED_TOTAL_MODULES )); then
       ALL_MODULES_READY=true
     elif (( current_module == total_modules && total_modules < EXPECTED_TOTAL_MODULES && SECONDS - MODULE_PROGRESS_CHANGED_AT >= 60 )); then
-      echo "La inicialización terminó con $total_modules módulos; se esperaban al menos $EXPECTED_TOTAL_MODULES (MyCompany + 7 módulos propios de Rubrova + 2 fixtures temporales de CI)." >&2
+      echo "La inicialización terminó con $total_modules módulos; se esperaban al menos $EXPECTED_TOTAL_MODULES (MyCompany + 7 módulos propios de Rubrova + 3 fixtures temporales de CI)." >&2
       exit 1
     fi
   fi
@@ -1034,7 +917,7 @@ fi
 }
 if [[ "$MODULES_READY" != "true" ]]; then
   echo "El cliente web respondió HTTP $HTTP_STATUS, pero la lógica no completó la inicialización esperada." >&2
-  echo "Se esperaban al menos $EXPECTED_TOTAL_MODULES módulos (712 de MyCompany 6.2 + 7 módulos propios de Rubrova + 2 fixtures temporales de CI)." >&2
+  echo "Se esperaban al menos $EXPECTED_TOTAL_MODULES módulos (712 de MyCompany 6.2 + 7 módulos propios de Rubrova + 3 fixtures temporales de CI)." >&2
   echo "Último progreso: ${LAST_MODULE_PROGRESS:-sin datos}" >&2
   exit 1
 fi
@@ -1332,6 +1215,7 @@ RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE=false
 RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE=false
 RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE=false
 RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE=false
+RUBROVA_CI_RETAIL_LOG_EVIDENCE=false
 RUBROVA_CI_SALES_LOG_EVIDENCE=false
 RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE=false
 echo "Archivos creados en docker-server (primeros 80):"
@@ -1347,7 +1231,7 @@ if [[ -d "$LOG_DIR" ]]; then
         tail -n 80 "$log_file"
         ;;
     esac
-    matches="$(grep -Ein 'RubrovaCustom|RubrovaPOSLocalization|RubrovaIntegrationResilience|RubrovaPaymentTerminals|RubrovaReplenishmentExport|RubrovaRetailReturns|RubrovaRetailRefundLimits|RubrovaRetailCashExpenses|RubrovaCISalesFixture|RubrovaCIReplenishmentFixture|topModule|Exception|ERROR|Failed|not found|syntax|module|successfully started' "$log_file" | tail -n 40 || true)"
+    matches="$(grep -Ein 'RubrovaCustom|RubrovaPOSLocalization|RubrovaIntegrationResilience|RubrovaPaymentTerminals|RubrovaReplenishmentExport|RubrovaRetailReturns|RubrovaRetailRefundLimits|RubrovaRetailCashExpenses|RubrovaCIRetailFixture|RubrovaCISalesFixture|RubrovaCIReplenishmentFixture|topModule|Exception|ERROR|Failed|not found|syntax|module|successfully started' "$log_file" | tail -n 40 || true)"
     if [[ -n "$matches" ]]; then
       printf '%s\n%s\n' "--- Coincidencias: $(basename "$log_file") ---" "$matches"
       if grep -Fq 'RubrovaCustom' <<< "$matches"; then
@@ -1370,6 +1254,9 @@ if [[ -d "$LOG_DIR" ]]; then
       fi
       if grep -Fq 'RubrovaRetailCashExpenses' <<< "$matches"; then
         RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE=true
+      fi
+      if grep -Fq 'RubrovaCIRetailFixture' <<< "$matches"; then
+        RUBROVA_CI_RETAIL_LOG_EVIDENCE=true
       fi
       if grep -Fq 'RubrovaCISalesFixture' <<< "$matches"; then
         RUBROVA_CI_SALES_LOG_EVIDENCE=true
@@ -1409,6 +1296,9 @@ if [[ -n "$SERVER_MATCHES" ]]; then
   if grep -Fq 'RubrovaRetailCashExpenses' <<< "$SERVER_MATCHES"; then
     RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE=true
   fi
+  if grep -Fq 'RubrovaCIRetailFixture' <<< "$SERVER_MATCHES"; then
+    RUBROVA_CI_RETAIL_LOG_EVIDENCE=true
+  fi
   if grep -Fq 'RubrovaCISalesFixture' <<< "$SERVER_MATCHES"; then
     RUBROVA_CI_SALES_LOG_EVIDENCE=true
   fi
@@ -1420,10 +1310,10 @@ else
   printf '%s\n' "$SERVER_LOGS" | tail -n 60
 fi
 
-if [[ "$RUBROVA_CUSTOM_LOG_EVIDENCE" != "true" || "$RUBROVA_LOCALIZATION_LOG_EVIDENCE" != "true" || "$RUBROVA_RESILIENCE_LOG_EVIDENCE" != "true" || "$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_SALES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE" != "true" ]]; then
-  echo "No se encontró evidencia de carga de los módulos Rubrova y las dos fixtures CI: RubrovaCustom=$RUBROVA_CUSTOM_LOG_EVIDENCE, RubrovaPOSLocalization=$RUBROVA_LOCALIZATION_LOG_EVIDENCE, RubrovaIntegrationResilience=$RUBROVA_RESILIENCE_LOG_EVIDENCE, RubrovaReplenishmentExport=$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE, RubrovaRetailReturns=$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE, RubrovaRetailRefundLimits=$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE, RubrovaRetailCashExpenses=$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE, RubrovaCISalesFixture=$RUBROVA_CI_SALES_LOG_EVIDENCE, RubrovaCIReplenishmentFixture=$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE." >&2
+if [[ "$RUBROVA_CUSTOM_LOG_EVIDENCE" != "true" || "$RUBROVA_LOCALIZATION_LOG_EVIDENCE" != "true" || "$RUBROVA_RESILIENCE_LOG_EVIDENCE" != "true" || "$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_RETAIL_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_SALES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE" != "true" ]]; then
+  echo "No se encontró evidencia de carga de los módulos Rubrova y las dos fixtures CI: RubrovaCustom=$RUBROVA_CUSTOM_LOG_EVIDENCE, RubrovaPOSLocalization=$RUBROVA_LOCALIZATION_LOG_EVIDENCE, RubrovaIntegrationResilience=$RUBROVA_RESILIENCE_LOG_EVIDENCE, RubrovaReplenishmentExport=$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE, RubrovaRetailReturns=$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE, RubrovaRetailRefundLimits=$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE, RubrovaRetailCashExpenses=$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE, RubrovaCIRetailFixture=$RUBROVA_CI_RETAIL_LOG_EVIDENCE, RubrovaCISalesFixture=$RUBROVA_CI_SALES_LOG_EVIDENCE, RubrovaCIReplenishmentFixture=$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE." >&2
   exit 1
 fi
-echo "Los registros confirman los módulos Rubrova, el fixture de precios y la fixture de abastecimiento CI."
+echo "Los registros confirman los módulos Rubrova y las tres fixtures CI canónicas (Retail, Sales y abastecimiento)."
 
 echo "OK: MyCompany 6.2 arrancó, el POS confirmó una venta sintética y CI concilió pago, caja e inventario. Esto no sustituye la aceptación de devoluciones, cierre, seguridad ni backup/restore."

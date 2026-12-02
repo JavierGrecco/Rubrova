@@ -1085,91 +1085,83 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
                     };
                 });
                 if (matches.length === 0) {
-                    const visibleText = element => {
-                        const style = getComputedStyle(element);
+                    const visibleElement = element => {
+                        for (let current = element; current; current = current.parentElement) {
+                            const style = getComputedStyle(current);
+                            if (style.display === "none" || style.visibility === "hidden" ||
+                                style.contentVisibility === "hidden" || Number(style.opacity) === 0) return false;
+                        }
                         const rect = element.getBoundingClientRect();
-                        return style.display !== "none" &&
-                            style.visibility !== "hidden" &&
-                            style.contentVisibility !== "hidden" &&
-                            rect.width > 0 && rect.height > 0;
+                        return rect.width > 0 && rect.height > 0;
                     };
-                    const textElements = [...document.querySelectorAll("body *")].filter(
-                        element => visibleText(element) &&
-                            (element.innerText || element.textContent || "")
-                                .trim().includes(expectedText)
+                    const elementText = element =>
+                        (element.innerText || element.value || element.textContent || "").trim();
+                    const messageElements = [...document.querySelectorAll("body *")].filter(
+                        element => visibleElement(element) && elementText(element).includes(expectedText)
                     );
-                    const deepestTextElements = textElements.filter(element =>
-                        ![...element.children].some(child =>
-                            visibleText(child) &&
-                            (child.innerText || child.textContent || "")
-                                .trim().includes(expectedText)
-                        )
+                    const closeCandidates = [...document.querySelectorAll(
+                        'button, input[type="button"], input[type="submit"], [role="button"]'
+                    )].filter(button =>
+                        visibleElement(button) && elementText(button) === "Cerrar" &&
+                        !button.disabled && button.getAttribute("aria-disabled") !== "true"
                     );
-                    const genericMessageMatches = [];
-                    const seenRoots = new Set();
-                    for (const body of deepestTextElements) {
-                        for (let root = body; root && root !== document.body;
-                             root = root.parentElement) {
-                            const controls = [...root.querySelectorAll(
-                                'button, input[type="button"], input[type="submit"], [role="button"]'
-                            )].filter(visibleText);
-                            const closeButtons = controls.filter(button =>
-                                (button.innerText || button.value || button.textContent || "").trim()
-                                    === "Cerrar"
-                            );
-                            if (closeButtons.length === 1 && controls.length === 1) {
-                                const button = closeButtons[0];
-                                const pointer = buttonHit(button);
-                                if (pointer.receivesPointer && !button.disabled &&
-                                    button.getAttribute("aria-disabled") !== "true" &&
-                                    !seenRoots.has(root)) {
-                                    seenRoots.add(root);
-                                    genericMessageMatches.push({
-                                        body, root, button, pointer,
-                                        messageText: (body.innerText || body.textContent || "")
-                                            .trim().slice(0, 1200)
-                                    });
-                                }
-                                break;
+                    const pairs = [];
+                    const seenButtons = new Set();
+                    for (const messageElement of messageElements) {
+                        for (const button of closeCandidates) {
+                            let root = button.parentElement;
+                            while (root && root !== document.body && !root.contains(messageElement)) {
+                                root = root.parentElement;
                             }
+                            if (!root || root === document.body) continue;
+                            const rootCloseButtons = [...root.querySelectorAll(
+                                'button, input[type="button"], input[type="submit"], [role="button"]'
+                            )].filter(candidate =>
+                                visibleElement(candidate) && elementText(candidate) === "Cerrar"
+                            );
+                            if (rootCloseButtons.length !== 1 || rootCloseButtons[0] !== button) continue;
+                            const pointer = buttonHit(button);
+                            if (!pointer.receivesPointer || seenButtons.has(button)) continue;
+                            seenButtons.add(button);
+                            pairs.push({ messageElement, root, button, pointer });
                         }
                     }
-                    if (genericMessageMatches.length) {
-                        genericMessageMatches.forEach(candidate => {
-                            const modalIndex = diagnostics.length;
-                            matches.push({
-                                modalIndex, bodyIndex: 0, kind: "generic",
-                                text: candidate.messageText
-                            });
-                            diagnostics.push({
-                                modalIndex,
-                                cssVisible: true,
-                                className: typeof candidate.root.className === "string"
-                                    ? candidate.root.className : "",
-                                rootTag: candidate.root.tagName.toLowerCase(),
-                                kind: "generic",
-                                bodies: [{
-                                    bodyIndex: 0,
-                                    cssVisible: true,
-                                    ownBoxVisible: true,
-                                    matching: true,
-                                    text: candidate.messageText.slice(0, 500)
-                                }],
-                                buttons: [{
-                                    buttonIndex: 0,
-                                    cssVisible: true,
-                                    ownBoxVisible: true,
-                                    receivesPointer: candidate.pointer.receivesPointer,
-                                    hitTag: candidate.pointer.hitTag,
-                                    hitClass: candidate.pointer.hitClass,
-                                    box: candidate.pointer.box,
-                                    text: "Cerrar",
-                                    disabled: !!candidate.button.disabled,
-                                    ariaDisabled: candidate.button.getAttribute("aria-disabled") || "",
-                                    className: typeof candidate.button.className === "string"
-                                        ? candidate.button.className : ""
-                                }]
-                            });
+                    if (pairs.length === 1) {
+                        const candidate = pairs[0];
+                        const modalIndex = diagnostics.length;
+                        const messageText = elementText(candidate.messageElement).slice(0, 1200);
+                        matches.push({ modalIndex, bodyIndex: 0, kind: "generic", text: messageText });
+                        diagnostics.push({
+                            modalIndex, cssVisible: true, kind: "generic",
+                            rootTag: candidate.root.tagName.toLowerCase(),
+                            className: typeof candidate.root.className === "string" ? candidate.root.className : "",
+                            messageTag: candidate.messageElement.tagName.toLowerCase(),
+                            messageClass: typeof candidate.messageElement.className === "string" ? candidate.messageElement.className : "",
+                            messageText,
+                            bodies: [{ bodyIndex: 0, cssVisible: true, ownBoxVisible: true, matching: true, text: messageText.slice(0, 500) }],
+                            buttons: [{
+                                buttonIndex: 0, cssVisible: true, ownBoxVisible: true,
+                                receivesPointer: candidate.pointer.receivesPointer,
+                                hitTag: candidate.pointer.hitTag, hitClass: candidate.pointer.hitClass,
+                                box: candidate.pointer.box, text: "Cerrar", disabled: !!candidate.button.disabled,
+                                ariaDisabled: candidate.button.getAttribute("aria-disabled") || "",
+                                className: typeof candidate.button.className === "string" ? candidate.button.className : ""
+                            }]
+                        });
+                    } else {
+                        const describe = element => ({
+                            tag: element.tagName.toLowerCase(),
+                            className: typeof element.className === "string" ? element.className : "",
+                            text: elementText(element).slice(0, 500),
+                            box: box(element), outerHTML: element.outerHTML.slice(0, 900)
+                        });
+                        diagnostics.push({
+                            kind: "generic-message-discovery",
+                            messageCandidateCount: messageElements.length,
+                            closeCandidateCount: closeCandidates.length,
+                            pairCount: pairs.length,
+                            messageCandidates: messageElements.slice(0, 6).map(describe),
+                            closeCandidates: closeCandidates.slice(0, 6).map(button => ({ ...describe(button), pointer: buttonHit(button) }))
                         });
                     }
                 }
