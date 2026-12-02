@@ -1460,24 +1460,27 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes("actual_label != expected_label"));
   assert.ok(uiSmokeSource.includes("or \"is-readonly\" in action_class"));
   assert.ok(uiSmokeSource.includes('button[lsfusion-container="PROPERTY(posPayment(s,b))"]'));
-  assert.ok(uiSmokeSource.includes('click_exact_action(page, "Nueva venta", require_spanish=True)'));
-  assert.ok(uiSmokeSource.includes('"Nueva venta": "PROPERTY(newReceipt(s))"'));
-  assert.ok(uiSmokeSource.includes('"Nueva venta": ("Nueva venta", "Nueva venta (shift F12)", "New receipt (shift F12)")'));
-  assert.ok(uiSmokeSource.includes('require_spanish and label == "Nueva venta"'));
-  assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_DISCARD_ACTION_SPANISH=true"));
-  assert.ok(uiSmokeSource.includes("UI_ACTION_NUEVA_VENTA_LABEL_ES=true"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_ACTION_CLICKED=true"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_GRID_RENDERED=true"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_PAYMENT_ACTION_PRESENT=true"));
   assert.ok(uiSmokeSource.includes('page, "posPayment(s,b)", "Pago devolución"'));
   assert.ok(uiSmokeSource.includes('payment_grid_candidates = page.locator(\'[lsfusion-container="GRID(pm)"]\')'));
   assert.ok(uiSmokeSource.includes("UI_RETURN_PAYMENT_DIALOG_ROWS="));
-  assert.ok(uiSmokeSource.includes("UI_RETURN_PAYMENT_DIALOG_OPENED=true"));
-  assert.ok(uiSmokeSource.includes('page, "formClose()", "Cerrar diálogo devolución"'));
-  assert.ok(uiSmokeSource.includes("UI_RETURN_PAYMENT_DIALOG_CLOSED=true"));
-  assert.ok(uiSmokeSource.includes('"-return-payment-dialog"'));
+  assert.ok(uiSmokeSource.includes('cash_rows = payment_grid.locator('));
+  assert.ok(uiSmokeSource.includes('cash_row.locator("td").all_inner_texts()'));
+  assert.ok(uiSmokeSource.includes('page, "posPaymentReturnPressC(pm)", "Limpiar importe de reintegro"'));
+  assert.ok(uiSmokeSource.includes('f"posPaymentReturnPress{digit}(pm)"'));
+  assert.ok(uiSmokeSource.includes("UI_RETURN_PAYMENT_KEYPAD_AMOUNT_ENTERED=true"));
+  assert.ok(uiSmokeSource.includes('page, "overFormOk", "Confirmar reintegro"'));
+  assert.ok(uiSmokeSource.includes("UI_RETURN_PAYMENT_CONFIRM_ACTION_CLICKED=true"));
+  assert.ok(uiSmokeSource.includes("UI_NATIVE_RETURN_PAYMENT_RECONCILIATION="));
+  assert.ok(uiSmokeSource.includes("UI_NATIVE_RETURN_LEDGER_RECONCILED=true"));
+  assert.ok(uiSmokeSource.includes("UI_NATIVE_RETURN_STOCK_REENTERED=true"));
+  assert.ok(uiSmokeSource.includes("UI_NATIVE_RETURN_COMPLETED_END_TO_END=true"));
+  assert.ok(uiSmokeSource.includes('"-return-payment-filled"'));
+  assert.ok(uiSmokeSource.includes('"-return-payment-confirmed"'));
   const restoredReceiptBlock = uiSmokeSource
-    .split('print("UI_RETURN_DRAFT_DISCARD_CONFIRMATION_ACCEPTED=true")')[1]
+    .split('print("UI_NATIVE_RETURN_PAYMENT_RECONCILED=true")')[1]
     ?.split('after = read_session_state("after")')[0] ?? "";
   assert.ok(restoredReceiptBlock.includes("receipt_grid_candidates = page.locator("));
   assert.ok(restoredReceiptBlock.includes("header_context = ("));
@@ -1492,11 +1495,10 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(restoredReceiptBlock.includes('"price" in header_folded or "precio" in header_folded'));
   assert.ok(restoredReceiptBlock.includes("has_quantity_column"));
   assert.ok(restoredReceiptBlock.includes("has_price_column"));
-  assert.ok(restoredReceiptBlock.includes("UI_RETURN_DRAFT_RESTORED_GRID_SELECTED_BY_COLUMNS=true"));
+  assert.ok(restoredReceiptBlock.includes("UI_NATIVE_RETURN_RECEIPT_GRID_SELECTED_BY_COLUMNS=true"));
   assert.ok(!restoredReceiptBlock.includes("receipt_grid = page.locator('[lsfusion-container=\"GRID(l)\"]')"));
-  assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_DISCARDED=true"));
-  assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_NO_LEDGER_EFFECT=true"));
   assert.ok(uiSmokeSource.includes('"returnsCount": 0'));
+  assert.ok(uiSmokeSource.includes('"returnsCount": 1'));
   assert.ok(uiSmokeSource.includes("UI_SESSION_CLOSE_BUTTON_VISIBLE=true"));
   assert.ok(uiSmokeSource.includes("UI_SESSION_CLOSE_ACTION_CLICKED=true"));
   assert.ok(uiSmokeSource.includes('closed_session_payload.get("sessionStatus") == "CLOSED"'));
@@ -2478,7 +2480,12 @@ test("las devoluciones parciales usan el documento original y sólo permiten el 
   assert.match(nativeSalesFixtureSource, /sourceInvoiceLineFound = CASE WHEN rubrovaCITestInvoiceLine\(\) THEN 1 ELSE 0/);
   assert.match(nativeSalesFixtureSource, /rubrovaCIReturnedQuantity\(\)/);
   assert.match(nativeSalesFixtureSource, /rubrovaPartialReturnsReconciliationApi/);
-  assert.match(uiSmokeSource, /verify_partial_returns\(context, url\)/);
+  const nativePosAcceptanceSequence = uiSmokeSource
+    .split('UI_SALE_STOCK_DEDUCTED=true')[1]
+    ?.split('UI_SALE_SCREENSHOT=')[0] ?? "";
+  assert.match(nativePosAcceptanceSequence, /verify_native_return_draft\(context, url, page, screenshot_path\)/);
+  assert.doesNotMatch(nativePosAcceptanceSequence, /verify_partial_returns\(context, url\)/);
+  assert.match(uiSmokeSource, /UI_NATIVE_RETURN_COMPLETED_END_TO_END=true/);
   assert.match(uiSmokeSource, /UI_PARTIAL_RETURNS_RECONCILED=true/);
   assert.match(nativeSmokeSource, /UI_PARTIAL_RETURNS_RECONCILED=true/);
   assert.match(uiSmokeSource, /UI_RESTART_PERSISTENCE_PARTIAL_RETURNS=true/);
