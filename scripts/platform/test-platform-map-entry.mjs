@@ -192,7 +192,7 @@ test("el índice mantiene las rutas de lectura, relaciones cruzadas y anexos his
     "Facturación, impuestos, deuda, pagos y contabilidad argentina",
     "800 módulos LSF",
     "103 documentos Markdown en",
-    "1.144 archivos Markdown",
+    "1.145 archivos Markdown",
     "107 documentos mantenidos por Rubrova",
     "1.038 archivos Markdown",
     "1.031 páginas de documentación upstream",

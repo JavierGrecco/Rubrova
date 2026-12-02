@@ -93,7 +93,7 @@
 
 - El registro `rubrova-lsf-source-catalog` generado en la prevalidación del workflow [#754](https://github.com/JavierGrecco/Rubrova/actions/runs/46720222536) (SHA `74ff57e5fbae8f4ea43097afe29dd70ed4118749`) enumera **800 módulos MyCompany (688 en el cierre)**, **49 módulos lsFusion (24 en el cierre)** y **8 módulos LSF Rubrova (8 en el cierre)**. Las ocho filas propias incluyen `RubrovaCustom` y las siete extensiones que incorpora; el catálogo informa cero dependencias sin resolver.
 - Por lo tanto, el snapshot contiene **857 módulos** y el cierre estático desde `RubrovaCustom` contiene **720 módulos**: 688 + 24 + 8. Quedan fuera del cierre 112 módulos MyCompany y 25 módulos lsFusion. El valor anterior de 719/7 contaba un módulo Rubrova menos y era inconsistente con los ocho archivos `.lsf` y sus ocho entradas alcanzables.
-- El directorio de integración vigente declara **86 rutas rápidas** y **24 fichas individuales upstream**. Las dos cifras se separan: una ruta rápida no equivale a un pasaporte funcional completo, y los pasaportes de proceso no aumentan el conteo de fichas individuales.
+- El directorio de integración vigente declara **86 rutas rápidas** y **25 fichas individuales upstream**. Las dos cifras se separan: una ruta rápida no equivale a un pasaporte funcional completo, y los pasaportes de proceso no aumentan el conteo de fichas individuales.
 - Se corrigieron los totales en el índice de plataforma, el mapa funcional, la ficha `PosDashboardCash`, el validador documental y el issue #18.
 - **Límite de evidencia:** el catálogo demuestra archivos, composición estructural y cierre de dependencias, no lectura funcional de cada módulo ni carga/aceptación runtime de todas sus capacidades. La puerta 9.7 permanece abierta.
 
