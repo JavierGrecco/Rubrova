@@ -503,12 +503,12 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(runtimeWorkflowSource.includes("group: rubrova-build-fork-${{ github.ref }}"));
   assert.ok(
     runtimeWorkflowSource.includes("group: rubrova-platform-${{ github.event.pull_request.number || github.ref }}"),
-    "El workflow completo debe cancelar la corrida anterior del mismo PR cuando llega un commit nuevo."
+    "El workflow completo debe serializar las corridas del mismo PR/rama sin interrumpir una prueba en curso."
   );
   assert.equal(
-    (runtimeWorkflowSource.match(/^      cancel-in-progress: true$/gm) || []).length,
+    (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
     4,
-    "El build, los dos smoke nativos y la aceptación Docker deben conservar sus controles de concurrencia por job."
+    "El build, los dos smoke nativos y el diagnóstico Docker deben conservar sus grupos de concurrencia sin cancelar trabajos activos."
   );
   assert.ok(!runtimeWorkflowSource.includes("El cliente web no respondió durante el smoke Docker/Linux"),
     "El diagnóstico debe describir el fallo funcional real, no atribuirlo a conectividad sin evidencia.");
