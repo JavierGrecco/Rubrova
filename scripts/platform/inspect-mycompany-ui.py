@@ -2241,7 +2241,7 @@ def _verify_inventory_report_historical_cut_ui(
     page.screenshot(path=str(historical_screenshot), full_page=True)
     print(f"UI_INVENTORY_REPORT_HISTORICAL_SCREENSHOT={historical_screenshot}")
 
-    pivot_tabs = visible_tab_bar_items(page, "Pivot")
+    pivot_tabs = visible_tab_bar_items(form, "Pivot")
     if len(pivot_tabs) != 1:
         visible_snapshot(page, "UI_INVENTORY_REPORT_PIVOT_TAB_NOT_UNIQUE")
         raise RuntimeError(
@@ -2322,7 +2322,7 @@ def _verify_inventory_report_historical_cut_ui(
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true")
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_ON_HAND_VISIBLE=true")
 
-    inventory_tabs_before_ledger = visible_tab_bar_items(page, "Informe de inventario")
+    inventory_tabs_before_ledger = visible_tab_bar_items(form, "Informe de inventario")
     if len(inventory_tabs_before_ledger) != 1:
         visible_snapshot(page, "UI_INVENTORY_REPORT_MAIN_TAB_NOT_UNIQUE_BEFORE_LEDGER")
         raise RuntimeError(
@@ -2331,7 +2331,7 @@ def _verify_inventory_report_historical_cut_ui(
     inventory_tabs_before_ledger[0].click(no_wait_after=True)
     page.wait_for_timeout(750)
 
-    reservation_tabs = visible_tab_bar_items(page, "Reservation ledger")
+    reservation_tabs = visible_tab_bar_items(form, "Reservation ledger")
     if len(reservation_tabs) != 1:
         visible_snapshot(page, "UI_INVENTORY_REPORT_RESERVATION_LEDGER_TAB_NOT_UNIQUE")
         raise RuntimeError(
@@ -2379,7 +2379,7 @@ def _verify_inventory_report_historical_cut_ui(
         )
     print("UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_ROWS_ACCEPTANCE=passed")
 
-    pivot_tabs = visible_tab_bar_items(page, "Pivot")
+    pivot_tabs = visible_tab_bar_items(form, "Pivot")
     if len(pivot_tabs) != 1:
         visible_snapshot(page, "UI_INVENTORY_REPORT_PIVOT_TAB_NOT_UNIQUE_AFTER_LEDGER")
         raise RuntimeError(
@@ -2406,7 +2406,7 @@ def _verify_inventory_report_historical_cut_ui(
         True,
         "UI_INVENTORY_REPORT_CURRENT_PIVOT_RESTORED",
     )
-    main_tabs = visible_tab_bar_items(page, "Informe de inventario")
+    main_tabs = visible_tab_bar_items(form, "Informe de inventario")
     if len(main_tabs) != 1:
         visible_snapshot(page, "UI_INVENTORY_REPORT_MAIN_TAB_NOT_UNIQUE")
         raise RuntimeError(
