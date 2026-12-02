@@ -1161,6 +1161,20 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.ok(formTabHelperStart >= 0 && formTabHelperEnd > formTabHelperStart);
   const formTabHelperSource = uiSmokeSource.slice(formTabHelperStart, formTabHelperEnd);
   assert.ok(formTabHelperSource.includes("page.mouse.click(x, y)"));
+  assert.ok(formTabHelperSource.includes('if hit.get("belongsToTarget"):'));
+  assert.ok(formTabHelperSource.includes("UI_FORM_TAB_{marker}_POINTER_CLICK_SKIPPED=true"));
+  assert.ok(formTabHelperSource.includes("UI_FORM_TAB_{marker}_POINTER_INTERCEPTED=true"));
+  assert.ok(formTabHelperSource.includes("target_tab.focus()"));
+  assert.ok(formTabHelperSource.includes('focus_state.get("focused")'));
+  assert.ok(
+    formTabHelperSource.indexOf("target_tab.focus()") < formTabHelperSource.indexOf('page.keyboard.press("Space")'),
+    "El fallback sólo pulsa Space después de enfocar el tab exacto resuelto."
+  );
+  assert.doesNotMatch(
+    formTabHelperSource,
+    /if not hit\.get\("belongsToTarget"\):\s*visible_snapshot/,
+    "Un overlay de GWT no debe abortar antes del fallback de teclado verificado."
+  );
   assert.ok(formTabHelperSource.includes('page.keyboard.press("Space")'));
   assert.ok(formTabHelperSource.includes("activeLabelCount === 1 && paneVisible"));
   assert.ok(formTabHelperSource.includes('target_tab = tabs.nth(int(target["index"]))'));
