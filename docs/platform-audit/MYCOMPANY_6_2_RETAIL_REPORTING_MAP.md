@@ -94,7 +94,7 @@ El stock físico no debe calcularse a partir de costo; el disponible no equivale
 
 ### Verificación en interfaz del guard histórico
 
-El smoke nativo de interfaz abre `Informe de inventario`, comprueba que Expected/Reserved/Available aparezcan sin fecha, establece un corte pasado y exige que las tres propiedades desaparezcan tanto de la grilla como del pivot mientras `onHandA` permanece visible. Luego elimina el corte y comprueba que vuelvan los agregados actuales. Se usa el selector de fecha nativo de lsFusion o el control HTML `datetime-local`; el test no modifica ledgers ni fuerza valores mediante API.
+El smoke nativo de interfaz abre `Informe de inventario` y lee los encabezados reales de `GRID(lp)` (no busca nodos `PROPERTY(...)`, que no representan columnas de la grilla). Comprueba que Expected/Reserved/Available aparezcan sin fecha, establece un corte pasado y exige que los tres encabezados desaparezcan. En la pestaña Pivot cambia la presentación a `Table` y valida el mismo estado en el componente visible del objeto `rlp`. Luego elimina el corte y comprueba que las métricas vuelvan en el pivot y en la grilla principal. Se usa el selector de fecha nativo de lsFusion o el control HTML `datetime-local`; el test no modifica ledgers ni fuerza valores mediante API. La comprobación visual se limita a la presencia/ausencia de los tres agregados; `onHandA` se conserva por el patch de fuente y sus pruebas estáticas, pero no se declara validado visualmente en este smoke.
 
 Esta prueba valida la presentación condicional de REP-130. No demuestra todavía la selección de filas históricas de `ResLedger` para reservas a ambos lados de la fecha; esa conciliación sigue siendo un criterio funcional separado antes de cerrar R2.
 

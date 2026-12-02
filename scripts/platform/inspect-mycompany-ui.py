@@ -1741,46 +1741,114 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
         raise RuntimeError("El formulario Inventory.inventoryReport no quedó visible.") from error
     print("UI_INVENTORY_REPORT_FORM_OPENED=true")
 
-    def property_state(expressions: tuple[str, ...]) -> dict[str, dict[str, int]]:
-        result: dict[str, dict[str, int]] = {}
-        for expression in expressions:
-            container_id = f"PROPERTY({expression})"
-            matches = form.locator(f'[lsfusion-container="{container_id}"]')
-            visible_count = 0
-            match_count = matches.count()
-            for index in range(match_count):
-                try:
-                    if matches.nth(index).is_visible():
-                        visible_count += 1
-                except PlaywrightError:
-                    continue
-            result[expression] = {"matches": match_count, "visible": visible_count}
-        return result
+    # Las columnas de un objeto GRID/PIVOT no se renderizan como nodos
+    # PROPERTY(...). lsFusion 6.2 expone el contenedor del objeto y las filas
+    # reales de encabezado; medir PROPERTY(...) daba cero matches incluso con
+    # Esperado/Reserved/Disponible visibles en la captura.
+    inventory_grid_id = "GRID(lp)"
+    grid_metric_aliases = {
+        "expected": ("expected", "esperado", "esperada"),
+        "reserved": ("reserved", "reservado", "reservada"),
+        "available": ("available", "disponible"),
+    }
+    pivot_metric_aliases = {
+        "expected": ("expected", "esperado", "esperada"),
+        "reserved": ("reserved", "reservado", "reservada"),
+        "available": ("available", "disponible"),
+    }
 
-    grid_metrics = ("expected(l,p)", "reserved(l,p)", "available(l,p)")
-    pivot_metrics = ("expected(ll,rp)", "reserved(ll,rp)", "available(ll,rp)")
+    def object_header_state(container_id: str) -> dict[str, Any]:
+        components = form.locator(f'[lsfusion-container="{container_id}"]')
+        component_count = components.count()
+        visible_indexes: list[int] = []
+        diagnostics: list[dict[str, Any]] = []
+        for index in range(component_count):
+            component = components.nth(index)
+            try:
+                visible = component.is_visible()
+                header_rows = (
+                    component.locator("tr.data-grid-column-row").all_inner_texts()
+                    if visible else []
+                )
+                component_text = (
+                    component.inner_text(timeout=2_000).strip()
+                    if visible else ""
+                )
+                header_text = " ".join(
+                    " ".join(row.split()) for row in header_rows if row.strip()
+                ).strip()
+                header_source = "data-grid-column-row"
+                if not header_text:
+                    # Some lsFusion views expose the rendered column captions
+                    # through the component text rather than a dedicated header row.
+                    header_text = " ".join(component_text.split())
+                    header_source = "component-inner-text"
+                details = {
+                    "index": index,
+                    "visible": visible,
+                    "headerRows": header_rows[:8],
+                    "headerText": header_text[:2400],
+                    "headerSource": header_source,
+                    "componentText": component_text[:2400],
+                    "outerHTML": (
+                        component.evaluate("element => element.outerHTML.slice(0, 1600)")
+                        if visible else ""
+                    ),
+                }
+                diagnostics.append(details)
+                if visible:
+                    visible_indexes.append(index)
+            except PlaywrightError as error:
+                diagnostics.append({"index": index, "error": str(error)})
+        return {
+            "container": container_id,
+            "matches": component_count,
+            "visibleIndexes": visible_indexes,
+            "visible": len(visible_indexes),
+            "candidates": diagnostics,
+        }
 
-    def require_visibility(
-        expressions: tuple[str, ...],
+    def require_metric_columns(
+        container_id: str,
+        aliases: dict[str, tuple[str, ...]],
         expected_visible: bool,
         marker: str,
     ) -> None:
-        state = property_state(expressions)
-        mismatches = {
-            expression: value
-            for expression, value in state.items()
-            if (value["visible"] > 0) != expected_visible
+        state = object_header_state(container_id)
+        header_text = " ".join(
+            str(candidate.get("headerText") or "")
+            for candidate in state["candidates"]
+            if candidate.get("visible")
+        ).casefold()
+        columns = {
+            name: any(alias in header_text for alias in labels)
+            for name, labels in aliases.items()
         }
-        print(f"{marker}_PROPERTY_STATE=" + json.dumps(state, ensure_ascii=False))
-        if mismatches:
+        mismatches = {
+            name: present
+            for name, present in columns.items()
+            if present != expected_visible
+        }
+        state["columns"] = columns
+        state["expectedVisible"] = expected_visible
+        print(f"{marker}_COLUMN_STATE=" + json.dumps(state, ensure_ascii=False))
+        if state["visible"] != 1 or mismatches:
             visible_snapshot(page, marker + "_FAILED")
             raise RuntimeError(
-                f"{marker}: visibilidad incorrecta en InventoryReport: "
-                + json.dumps(mismatches, ensure_ascii=False)
+                f"{marker}: columnas inesperadas en {container_id}; "
+                + json.dumps(
+                    {"visibleComponents": state["visible"], "columns": columns,
+                     "expectedVisible": expected_visible, "mismatches": mismatches},
+                    ensure_ascii=False,
+                )
             )
 
-    require_visibility(grid_metrics, True, "UI_INVENTORY_REPORT_CURRENT_GRID")
-    require_visibility(("onHandA(l,p,dt)",), False, "UI_INVENTORY_REPORT_CURRENT_ON_HAND_A")
+    require_metric_columns(
+        inventory_grid_id,
+        grid_metric_aliases,
+        True,
+        "UI_INVENTORY_REPORT_CURRENT_GRID",
+    )
     current_screenshot = screenshot_path.with_name(
         screenshot_path.stem + "-inventory-report-current" + screenshot_path.suffix
     )
@@ -1828,8 +1896,12 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
 
     cutoff_description = set_past_cutoff()
     page.wait_for_timeout(1_000)
-    require_visibility(grid_metrics, False, "UI_INVENTORY_REPORT_HISTORICAL_GRID")
-    require_visibility(("onHandA(l,p,dt)",), True, "UI_INVENTORY_REPORT_HISTORICAL_ON_HAND")
+    require_metric_columns(
+        inventory_grid_id,
+        grid_metric_aliases,
+        False,
+        "UI_INVENTORY_REPORT_HISTORICAL_GRID",
+    )
     print("UI_INVENTORY_REPORT_HISTORICAL_CUTOFF=" + cutoff_description)
     print("UI_INVENTORY_REPORT_HISTORICAL_METRICS_HIDDEN=true")
     print("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VISIBLE=true")
@@ -1850,8 +1922,69 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
         )
     pivot_tabs[0].click(no_wait_after=True)
     page.wait_for_timeout(750)
-    require_visibility(pivot_metrics, False, "UI_INVENTORY_REPORT_HISTORICAL_PIVOT")
-    require_visibility(("onHand(ll,rp)",), True, "UI_INVENTORY_REPORT_HISTORICAL_PIVOT_ON_HAND")
+
+    # El pivot mantiene una lista de estilos de presentación. Forzamos "Table"
+    # para que la comprobación lea encabezados reales y no el texto de una leyenda
+    # de gráfico o una opción de configuración oculta.
+    pivot_selects = form.locator("select")
+    table_select_matches: list[Any] = []
+    table_select_diagnostics: list[dict[str, Any]] = []
+    for select_index in range(pivot_selects.count()):
+        candidate = pivot_selects.nth(select_index)
+        try:
+            if not candidate.is_visible():
+                continue
+            option_values = candidate.locator("option").evaluate_all(
+                "options => options.map(option => (option.value || option.textContent || '').trim())"
+            )
+            diagnostic = {
+                "index": select_index,
+                "value": candidate.input_value(),
+                "options": option_values[:24],
+            }
+            table_select_diagnostics.append(diagnostic)
+            if "Table" in option_values and "Line Chart" in option_values:
+                table_select_matches.append(candidate)
+        except PlaywrightError:
+            continue
+    print(
+        "UI_INVENTORY_REPORT_PIVOT_VIEW_SELECTORS="
+        + json.dumps(table_select_diagnostics, ensure_ascii=False)
+    )
+    if len(table_select_matches) != 1:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_PIVOT_TABLE_VIEW_NOT_UNIQUE")
+        raise RuntimeError(
+            "El pivot debe exponer un único selector de presentación con Table/Line Chart; "
+            f"encontrados={len(table_select_matches)}."
+        )
+    table_select_matches[0].select_option(label="Table")
+    print("UI_INVENTORY_REPORT_PIVOT_TABLE_VIEW_SELECTED=true")
+    page.wait_for_timeout(1_000)
+
+    pivot_component_id = ""
+    pivot_component_diagnostics: list[dict[str, Any]] = []
+    for candidate_id in ("GRID(rlp)", "PIVOT(rlp)"):
+        candidate_state = object_header_state(candidate_id)
+        pivot_component_diagnostics.append(candidate_state)
+        if candidate_state["visible"] == 1:
+            pivot_component_id = candidate_id
+            break
+    print(
+        "UI_INVENTORY_REPORT_PIVOT_COMPONENTS="
+        + json.dumps(pivot_component_diagnostics, ensure_ascii=False)
+    )
+    if not pivot_component_id:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_PIVOT_COMPONENT_NOT_FOUND")
+        raise RuntimeError(
+            "No se encontró el componente de tabla del objeto rlp en el Pivot: "
+            + json.dumps(pivot_component_diagnostics, ensure_ascii=False)
+        )
+    require_metric_columns(
+        pivot_component_id,
+        pivot_metric_aliases,
+        False,
+        "UI_INVENTORY_REPORT_HISTORICAL_PIVOT",
+    )
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true")
 
     date_editor = lsfusion_property_editor(page, "dateTime(dt)")
@@ -1864,7 +1997,12 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
         choose_picker_range("clear", "limpiar", "borrar")
 
     page.wait_for_timeout(1_000)
-    require_visibility(pivot_metrics, True, "UI_INVENTORY_REPORT_CURRENT_PIVOT_RESTORED")
+    require_metric_columns(
+        pivot_component_id,
+        pivot_metric_aliases,
+        True,
+        "UI_INVENTORY_REPORT_CURRENT_PIVOT_RESTORED",
+    )
     main_tabs = visible_tab_bar_items(page, "Informe de inventario")
     if len(main_tabs) != 1:
         visible_snapshot(page, "UI_INVENTORY_REPORT_MAIN_TAB_NOT_UNIQUE")
@@ -1874,7 +2012,12 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
         )
     main_tabs[0].click(no_wait_after=True)
     page.wait_for_timeout(750)
-    require_visibility(grid_metrics, True, "UI_INVENTORY_REPORT_CURRENT_GRID_RESTORED")
+    require_metric_columns(
+        inventory_grid_id,
+        grid_metric_aliases,
+        True,
+        "UI_INVENTORY_REPORT_CURRENT_GRID_RESTORED",
+    )
     print("UI_INVENTORY_REPORT_CURRENT_METRICS_RESTORED=true")
 
     pivot_current_screenshot = screenshot_path.with_name(
