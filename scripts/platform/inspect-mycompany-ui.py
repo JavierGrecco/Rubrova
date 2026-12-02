@@ -2396,6 +2396,172 @@ def verify_cash_expense_workflow(
     verify_cash_expense_report_ui(page, screenshot_path)
 
 
+def verify_cash_transfer_workflow(
+    context: Any, url: str, page: Any, screenshot_path: Path
+) -> None:
+    """Exercise native deposit/withdraw dialogs and reconcile both sides of each transfer."""
+    opening = fetch_sales_fixture_payload(
+        context, url, "rubrovaPrepareCITestCashTransfersApi", "opening_balances"
+    )
+    if opening.get("sessionStatus") != "OPEN":
+        raise RuntimeError("La preparación de transferencias no encontró el turno CI abierto.")
+    for field, expected in {
+        "centralOpeningAmount": 100000,
+        "centralBalance": 100000,
+        "cashBalance": 200,
+        "combinedBalance": 100200,
+    }.items():
+        actual = _cash_expense_number(opening, field, "cash transfers opening")
+        if abs(actual - expected) > 0.001:
+            raise RuntimeError(
+                f"El saldo inicial de transferencias no coincide en {field}: "
+                f"esperado {expected}, recibido {actual}. "
+                + json.dumps(opening, ensure_ascii=False)
+            )
+    print("UI_CASH_TRANSFERS_OPENING_BALANCES_RECONCILED=true")
+
+    session_tabs = visible_tab_bar_items(page, "Turno")
+    if len(session_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_TRANSFERS_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            "Se esperaba una única pestaña visible 'Turno' antes de probar depósitos/retiros; "
+            f"encontradas={len(session_tabs)}."
+        )
+    session_tabs[0].click(no_wait_after=True)
+    page.wait_for_timeout(500)
+
+    def complete_native_cash_amount(action_property: str, action_label: str, amount: str) -> None:
+        if not click_lsfusion_property_action(page, action_property, action_label):
+            visible_snapshot(page, f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_ACTION_FAILED")
+            raise RuntimeError(f"No se pudo abrir la acción nativa {action_label!r}.")
+
+        # inputMoney uses the shared lsFusion decimal keyboard. Clear it explicitly,
+        # enter digits via its own properties and confirm the DIALOG with formOk().
+        if not click_lsfusion_property_action(
+            page, "inputMoneyPressC()", f"Limpiar importe - {action_label}"
+        ):
+            visible_snapshot(page, f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_CLEAR_FAILED")
+            raise RuntimeError(f"No se pudo limpiar el importe de {action_label!r}.")
+        for digit in amount:
+            if not click_lsfusion_property_action(
+                page, f"inputMoneyPress{digit}()", f"Tecla {digit} - {action_label}"
+            ):
+                visible_snapshot(page, f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_KEY_{digit}_FAILED")
+                raise RuntimeError(
+                    f"El teclado nativo no pudo ingresar el dígito {digit} para {action_label!r}."
+                )
+            page.wait_for_timeout(100)
+
+        visible_snapshot(page, f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_AMOUNT_ENTERED")
+        amount_screenshot = screenshot_path.with_name(
+            screenshot_path.stem + f"-cash-{action_label.lower().replace(' ', '-')}-amount" + screenshot_path.suffix
+        )
+        page.screenshot(path=str(amount_screenshot), full_page=True)
+        print(f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_AMOUNT_SCREENSHOT={amount_screenshot}")
+
+        if not click_lsfusion_property_action(
+            page, "formOk()", f"Confirmar {action_label}"
+        ):
+            visible_snapshot(page, f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_CONFIRM_FAILED")
+            raise RuntimeError(f"No se pudo confirmar el diálogo nativo de {action_label!r}.")
+
+        ok_container = page.locator('[lsfusion-container="PROPERTY(formOk())"]')
+        close_deadline = time.monotonic() + 15
+        while time.monotonic() < close_deadline:
+            visible_ok = [
+                ok_container.nth(index)
+                for index in range(ok_container.count())
+                if ok_container.nth(index).is_visible()
+            ]
+            if not visible_ok:
+                break
+            page.wait_for_timeout(250)
+        else:
+            visible_snapshot(page, f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_DIALOG_STILL_OPEN")
+            raise RuntimeError(f"El diálogo nativo de {action_label!r} no se cerró con formOk().")
+        print(f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_DIALOG_CLOSED=true")
+
+    def wait_for_transfer_state(stage: str, expected: dict[str, float]) -> dict[str, Any]:
+        state: dict[str, Any] = {}
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            state = fetch_sales_fixture_payload(
+                context, url, "rubrovaTestCashTransferStateApi", stage
+            )
+            if all(
+                abs(_cash_expense_number(state, field, stage) - value) <= 0.001
+                for field, value in expected.items()
+            ):
+                return state
+            page.wait_for_timeout(500)
+        for field, value in expected.items():
+            actual = _cash_expense_number(state, field, stage)
+            if abs(actual - value) > 0.001:
+                raise RuntimeError(
+                    f"La transferencia no quedó conciliada en {field}: esperado {value}, "
+                    f"recibido {actual}. Respuesta: {json.dumps(state, ensure_ascii=False)}"
+                )
+        return state
+
+    complete_native_cash_amount("deposit(p)", "Ingreso de efectivo", "5000")
+    deposited = wait_for_transfer_state("after_deposit", {
+        "depositCount": 1,
+        "depositAmount": 5000,
+        "depositActiveCount": 1,
+        "depositMirrorCount": 1,
+        "depositMirrorActiveCount": 1,
+        "depositMirrorAmount": 5000,
+        "depositSessionMatches": 1,
+        "depositCashAccountMatches": 1,
+        "depositCentralPartnerAccountMatches": 1,
+        "depositMirrorCentralAccountMatches": 1,
+        "depositMirrorCashAccountMatches": 1,
+        "cashBalance": 5200,
+        "centralBalance": 95000,
+        "combinedBalance": 100200,
+    })
+    if deposited.get("sessionStatus") != "OPEN":
+        raise RuntimeError("El depósito dejó de estar vinculado al turno abierto.")
+    print("UI_CASH_DEPOSIT_COMPLETED=true")
+    print("UI_CASH_DEPOSIT_MIRROR_RECONCILED=true")
+
+    complete_native_cash_amount("withdraw(p)", "Retiro de efectivo", "2000")
+    withdrawn = wait_for_transfer_state("after_withdrawal", {
+        "depositCount": 1,
+        "depositAmount": 5000,
+        "depositActiveCount": 1,
+        "depositMirrorCount": 1,
+        "depositMirrorActiveCount": 1,
+        "depositMirrorAmount": 5000,
+        "withdrawCount": 1,
+        "withdrawAmount": 2000,
+        "withdrawActiveCount": 1,
+        "withdrawMirrorCount": 1,
+        "withdrawMirrorActiveCount": 1,
+        "withdrawMirrorAmount": 2000,
+        "withdrawSessionMatches": 1,
+        "withdrawCashAccountMatches": 1,
+        "withdrawCentralPartnerAccountMatches": 1,
+        "withdrawMirrorCentralAccountMatches": 1,
+        "withdrawMirrorCashAccountMatches": 1,
+        "cashBalance": 3200,
+        "centralBalance": 97000,
+        "combinedBalance": 100200,
+    })
+    if withdrawn.get("sessionStatus") != "OPEN":
+        raise RuntimeError("El retiro dejó de estar vinculado al turno abierto.")
+    print("UI_CASH_WITHDRAWAL_COMPLETED=true")
+    print("UI_CASH_WITHDRAWAL_MIRROR_RECONCILED=true")
+    print("UI_CASH_TRANSFERS_RECONCILED=true")
+
+    transfer_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-cash-transfers-reconciled" + screenshot_path.suffix
+    )
+    visible_snapshot(page, "UI_CASH_TRANSFERS_RECONCILED")
+    page.screenshot(path=str(transfer_screenshot), full_page=True)
+    print(f"UI_CASH_TRANSFERS_SCREENSHOT={transfer_screenshot}")
+
+
 def wait_for_payment_dialog(page: Any, timeout_seconds: int = 20) -> str:
     """Wait for the asynchronous lsFusion payment dialog, not an arbitrary delay."""
     deadline = time.monotonic() + timeout_seconds
@@ -3921,7 +4087,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "paidAmount": 1250,
         "cashPaidAmount": 1250,
         "incomingPaymentCount": 1,
-        "cashBalance": 200,
+        "cashBalance": 3200,
     }
     for field, expected in expected_sales.items():
         try:
@@ -3986,7 +4152,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "returnsAmount": 1250,
         "netAmount": 0,
         "cashPaid": 0,
-        "cashBalance": 200,
+        "cashBalance": 3200,
     }.items():
         try:
             actual = float(session.get(field) or 0)
@@ -4014,7 +4180,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "paidAmount": 300,
         "incomingMirrorCount": 0,
         "openingCashAmount": 500,
-        "cashBalance": 200,
+        "cashBalance": 3200,
         "expenseAmount": 300,
     }.items():
         actual = _cash_expense_number(cash_expense, field, "restart")
@@ -4061,6 +4227,51 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
                 + json.dumps(native_return, ensure_ascii=False)
             )
     print("UI_RESTART_PERSISTENCE_NATIVE_RETURN=true")
+
+    cash_transfers = fetch_restart_api_payload(
+        context,
+        base + "Sales.rubrovaTestCashTransferStateApi",
+        "cash transfers",
+    )
+    for field, expected in {
+        "centralOpeningAmount": 100000,
+        "centralBalance": 97000,
+        "cashBalance": 3200,
+        "combinedBalance": 100200,
+        "depositCount": 1,
+        "depositAmount": 5000,
+        "depositActiveCount": 1,
+        "depositMirrorCount": 1,
+        "depositMirrorActiveCount": 1,
+        "depositMirrorAmount": 5000,
+        "depositSessionMatches": 1,
+        "depositCashAccountMatches": 1,
+        "depositCentralPartnerAccountMatches": 1,
+        "depositMirrorCentralAccountMatches": 1,
+        "depositMirrorCashAccountMatches": 1,
+        "withdrawCount": 1,
+        "withdrawAmount": 2000,
+        "withdrawActiveCount": 1,
+        "withdrawMirrorCount": 1,
+        "withdrawMirrorActiveCount": 1,
+        "withdrawMirrorAmount": 2000,
+        "withdrawSessionMatches": 1,
+        "withdrawCashAccountMatches": 1,
+        "withdrawCentralPartnerAccountMatches": 1,
+        "withdrawMirrorCentralAccountMatches": 1,
+        "withdrawMirrorCashAccountMatches": 1,
+    }.items():
+        actual = _cash_expense_number(cash_transfers, field, "cash transfers restart")
+        if abs(actual - expected) > 0.001:
+            raise RuntimeError(
+                f"Los depósitos/retiros no sobrevivieron al reinicio en {field}: "
+                f"esperado {expected}, recibido {actual}. "
+                f"Respuesta: {json.dumps(cash_transfers, ensure_ascii=False)}"
+            )
+    if cash_transfers.get("sessionStatus") != "CLOSED":
+        raise RuntimeError("Las transferencias no conservaron el turno cerrado tras el reinicio.")
+    print("UI_RESTART_PERSISTENCE_CASH_TRANSFERS=true")
+    print("UI_RESTART_PERSISTENCE_CASH_TRANSFERS_LEDGER_RECONCILED=true")
 
     verify_cumulative_refunds_persistence(context, url)
     verify_stocktake_persistence(context, url)
@@ -5986,6 +6197,7 @@ def inspect_page(url: str) -> int:
                 # Ejecuta el circuito de crédito nativo y comprueba reintegro y reingreso de stock.
                 verify_cumulative_refunds(context, url, browser)
                 verify_cash_expense_workflow(context, url, page, screenshot_path)
+                verify_cash_transfer_workflow(context, url, page, screenshot_path)
 
                 sale_screenshot = screenshot_path.with_name(
                     screenshot_path.stem + "-sale" + screenshot_path.suffix
@@ -6233,7 +6445,7 @@ def inspect_page(url: str) -> int:
                     "returnsAmount": 1250,
                     "netAmount": 0,
                     "cashPaid": 0,
-                    "cashBalance": 200,
+                    "cashBalance": 3200,
                 }
                 for field, expected in expected_close.items():
                     try:

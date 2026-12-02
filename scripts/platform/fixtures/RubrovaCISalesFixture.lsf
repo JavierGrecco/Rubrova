@@ -288,6 +288,144 @@ rubrovaTestCashExpenseStateApi () {
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
 } @@api;
 
+// Acceptance fixture for the native deposit/withdraw actions in PosDashboardCash.
+// The opening amount belongs to the central account; drawer operations remain linked
+// to the POS session and are reconciled independently after every UI action.
+rubrovaCITestCentralOpeningPayment = DATA Invoicing.IncomingPayment ();
+
+rubrovaCITestDeposit() = GROUP MAX Invoicing.IncomingPayment ip
+    IF Retail.session(ip) = rubrovaCITestSession()
+       AND Invoicing.type(ip) = Retail.depositPaymentType();
+
+rubrovaCITestWithdraw() = GROUP MAX Invoicing.OutgoingPayment op
+    IF Retail.session(op) = rubrovaCITestSession()
+       AND Invoicing.type(op) = Retail.withdrawPaymentType();
+
+rubrovaCITestDepositCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.IncomingPayment ip
+       AND Retail.session(ip) = rubrovaCITestSession()
+       AND Invoicing.type(ip) = Retail.depositPaymentType()), 0;
+
+rubrovaCITestDepositAmount() = OVERRIDE (GROUP SUM Invoicing.amount(Invoicing.IncomingPayment ip)
+    IF Retail.session(ip) = rubrovaCITestSession()
+       AND Invoicing.type(ip) = Retail.depositPaymentType()), 0.0;
+
+rubrovaCITestDepositActiveCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.IncomingPayment ip
+       AND Retail.session(ip) = rubrovaCITestSession()
+       AND Invoicing.type(ip) = Retail.depositPaymentType()
+       AND Invoicing.active(ip)), 0;
+
+rubrovaCITestDepositMirrorCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.IncomingPayment ip
+       AND Retail.session(ip) = rubrovaCITestSession()
+       AND Invoicing.type(ip) = Retail.depositPaymentType()
+       AND Invoicing.outgoingPayment(ip)), 0;
+
+rubrovaCITestDepositMirrorActiveCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.IncomingPayment ip
+       AND Retail.session(ip) = rubrovaCITestSession()
+       AND Invoicing.type(ip) = Retail.depositPaymentType()
+       AND Invoicing.outgoingPayment(ip)
+       AND Invoicing.active(Invoicing.outgoingPayment(ip))), 0;
+
+rubrovaCITestWithdrawCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+       AND Retail.session(op) = rubrovaCITestSession()
+       AND Invoicing.type(op) = Retail.withdrawPaymentType()), 0;
+
+rubrovaCITestWithdrawAmount() = OVERRIDE (GROUP SUM Invoicing.amount(Invoicing.OutgoingPayment op)
+    IF Retail.session(op) = rubrovaCITestSession()
+       AND Invoicing.type(op) = Retail.withdrawPaymentType()), 0.0;
+
+rubrovaCITestWithdrawActiveCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+       AND Retail.session(op) = rubrovaCITestSession()
+       AND Invoicing.type(op) = Retail.withdrawPaymentType()
+       AND Invoicing.active(op)), 0;
+
+rubrovaCITestWithdrawMirrorCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+       AND Retail.session(op) = rubrovaCITestSession()
+       AND Invoicing.type(op) = Retail.withdrawPaymentType()
+       AND Invoicing.incomingPayment(op)), 0;
+
+rubrovaCITestWithdrawMirrorActiveCount() = OVERRIDE (GROUP SUM 1
+    IF Invoicing.OutgoingPayment op
+       AND Retail.session(op) = rubrovaCITestSession()
+       AND Invoicing.type(op) = Retail.withdrawPaymentType()
+       AND Invoicing.incomingPayment(op)
+       AND Invoicing.active(Invoicing.incomingPayment(op))), 0;
+
+rubrovaPrepareCITestCashTransfersApi () {
+    IF NOT rubrovaCITestCentralOpeningPayment() THEN
+        NEWSESSION {
+            NEW centralOpeningCI = Invoicing.IncomingPayment {
+                Invoicing.type(centralOpeningCI) <- Invoicing.incomingPaymentType('initial');
+                Invoicing.company(centralOpeningCI) <- Retail.company(Retail.pos('rubrova-ci'));
+                Invoicing.companyAccount(centralOpeningCI) <- Retail.account(Retail.pos('rubrova-ci'));
+                Invoicing.amount(centralOpeningCI) <- 100000;
+                Invoicing.note(centralOpeningCI) <- 'Fondo central sintético para aceptación de depósitos y retiros';
+                Invoicing.reference(centralOpeningCI) <- 'rubrova-ci-central-opening';
+                // El fondo pertenece a la cuenta central, no al arqueo del turno POS.
+                Invoicing.done(centralOpeningCI) <- TRUE;
+                rubrovaCITestCentralOpeningPayment() <- centralOpeningCI;
+                APPLY SERIALIZABLE;
+                IF canceled() THEN RETURN;
+            }
+        }
+
+    EXPORT JSON FROM
+        centralOpeningAmount = Invoicing.amount(rubrovaCITestCentralOpeningPayment()),
+        centralBalance = Invoicing.balance(Retail.account(Retail.pos('rubrova-ci'))),
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        combinedBalance = Invoicing.balance(Retail.account(Retail.pos('rubrova-ci')))
+            + Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))),
+        sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED';
+} @@api;
+
+rubrovaTestCashTransferStateApi () {
+    EXPORT JSON FROM
+        sessionNumber = Retail.number(rubrovaCITestSession()),
+        sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED',
+        centralOpeningAmount = Invoicing.amount(rubrovaCITestCentralOpeningPayment()),
+        centralBalance = Invoicing.balance(Retail.account(Retail.pos('rubrova-ci'))),
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        combinedBalance = Invoicing.balance(Retail.account(Retail.pos('rubrova-ci')))
+            + Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))),
+        depositCount = rubrovaCITestDepositCount(),
+        depositAmount = rubrovaCITestDepositAmount(),
+        depositActiveCount = rubrovaCITestDepositActiveCount(),
+        depositMirrorCount = rubrovaCITestDepositMirrorCount(),
+        depositMirrorActiveCount = rubrovaCITestDepositMirrorActiveCount(),
+        depositMirrorAmount = Invoicing.amount(Invoicing.outgoingPayment(rubrovaCITestDeposit())),
+        depositSessionMatches = CASE WHEN Retail.session(rubrovaCITestDeposit()) = rubrovaCITestSession() THEN 1 ELSE 0,
+        depositCashAccountMatches = CASE WHEN Invoicing.companyAccount(rubrovaCITestDeposit())
+            = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        depositCentralPartnerAccountMatches = CASE WHEN Invoicing.partnerAccount(rubrovaCITestDeposit())
+            = Retail.account(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        depositMirrorCentralAccountMatches = CASE WHEN Invoicing.companyAccount(Invoicing.outgoingPayment(rubrovaCITestDeposit()))
+            = Retail.account(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        depositMirrorCashAccountMatches = CASE WHEN Invoicing.partnerAccount(Invoicing.outgoingPayment(rubrovaCITestDeposit()))
+            = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        withdrawCount = rubrovaCITestWithdrawCount(),
+        withdrawAmount = rubrovaCITestWithdrawAmount(),
+        withdrawActiveCount = rubrovaCITestWithdrawActiveCount(),
+        withdrawMirrorCount = rubrovaCITestWithdrawMirrorCount(),
+        withdrawMirrorActiveCount = rubrovaCITestWithdrawMirrorActiveCount(),
+        withdrawMirrorAmount = Invoicing.amount(Invoicing.incomingPayment(rubrovaCITestWithdraw())),
+        withdrawSessionMatches = CASE WHEN Retail.session(rubrovaCITestWithdraw()) = rubrovaCITestSession() THEN 1 ELSE 0,
+        withdrawCashAccountMatches = CASE WHEN Invoicing.companyAccount(rubrovaCITestWithdraw())
+            = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        withdrawCentralPartnerAccountMatches = CASE WHEN Invoicing.partnerAccount(rubrovaCITestWithdraw())
+            = Retail.account(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        withdrawMirrorCentralAccountMatches = CASE WHEN Invoicing.companyAccount(Invoicing.incomingPayment(rubrovaCITestWithdraw()))
+            = Retail.account(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        withdrawMirrorCashAccountMatches = CASE WHEN Invoicing.partnerAccount(Invoicing.incomingPayment(rubrovaCITestWithdraw()))
+            = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0;
+} @@api;
+
+
 rubrovaCITestInvoice() = GROUP MAX Invoicing.Invoice i
     IF Retail.session(i) = rubrovaCITestSession()
        AND Invoicing.countProductLines(i) > 0

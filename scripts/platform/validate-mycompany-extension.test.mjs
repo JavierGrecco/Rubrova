@@ -1003,6 +1003,38 @@ test("la extensión superior requiere MyCompany sin copiar sus módulos", () => 
   assert.match(moduleSource, /nameOutgoingPaymentType/);
 });
 
+test("depósitos y retiros reutilizan las transferencias espejo nativas de MyCompany", () => {
+  assert.match(cashMovementSource, /deposit 'Deposit cash' \(Pos p\)/);
+  assert.match(cashMovementSource, /withdraw 'Withdraw' \(Pos p\)/);
+  assert.ok(cashMovementSource.includes("type(ip) <- depositPaymentType();"));
+  assert.ok(cashMovementSource.includes("session(ip) <- openedSession(p);"));
+  assert.ok(cashMovementSource.includes("type(op) <- withdrawPaymentType();"));
+  assert.ok(cashMovementSource.includes("session(op) <- openedSession(p);"));
+  assert.ok(cashMovementSource.includes("PROPERTIES(p)  deposit DRAW ip TOOLBAR"));
+  assert.ok(cashMovementSource.includes("PROPERTIES(p)  withdraw DRAW op TOOLBAR"));
+});
+
+test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos y sesión", () => {
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaPrepareCITestCashTransfersApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashTransferStateApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestCentralOpeningPayment"));
+  assert.ok(nativeSalesFixtureSource.includes("Invoicing.outgoingPayment(rubrovaCITestDeposit())"));
+  assert.ok(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(rubrovaCITestWithdraw())"));
+  assert.ok(nativeSalesFixtureSource.includes("depositMirrorActiveCount"));
+  assert.ok(nativeSalesFixtureSource.includes("withdrawMirrorActiveCount"));
+  assert.ok(nativeSalesFixtureSource.includes("combinedBalance"));
+  assert.match(uiSmokeSource, /def verify_cash_transfer_workflow\(/);
+  assert.ok(uiSmokeSource.includes('complete_native_cash_amount("deposit(p)", "Ingreso de efectivo", "5000")'));
+  assert.ok(uiSmokeSource.includes('complete_native_cash_amount("withdraw(p)", "Retiro de efectivo", "2000")'));
+  assert.ok(uiSmokeSource.includes("inputMoneyPressC()"));
+  assert.ok(uiSmokeSource.includes('PROPERTY(formOk())'));
+  assert.ok(uiSmokeSource.includes("UI_CASH_DEPOSIT_COMPLETED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_WITHDRAWAL_COMPLETED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_TRANSFERS_RECONCILED=true"));
+  assert.ok(uiSmokeSource.includes("UI_RESTART_PERSISTENCE_CASH_TRANSFERS=true"));
+  assert.ok(uiSmokeSource.includes("verify_cash_transfer_workflow(context, url, page, screenshot_path)"));
+});
+
 test("el glosario inicial tiene claves únicas, no vacías y necesarias para el POS", () => {
   const entries = parseProperties(bundle);
   const required = [
