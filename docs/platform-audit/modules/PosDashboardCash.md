@@ -306,7 +306,7 @@ Fuentes: `SalesLedger.lsf`, `SalesLedgerInvoice.lsf`, `SalesLedgerInvoiceShipmen
 
 **No aceptado en runtime:** depósitos/retiros completos con conciliación de ambas cuentas, cancelación de ambos lados, pagos con autorización negativa, reinicio, permisos y concurrencia.
 
-**Con evidencia runtime parcial:** gastos operativos POS asociados al turno reutilizan `OutgoingPayment`/`Retail.session`; el informe de gastos muestra y concilia categoría y detalle (#735), pero falta aceptar el recorrido integrado tras retorno al POS, cierre y reinicio.
+**Con evidencia runtime Linux nativa (#762, SHA `085d4f2`):** la UI registró una venta/cobro por ARS 1.250, abrió y descartó un borrador desde `Devolver`, registró el gasto `RCE/000001` por ARS 300 y mostró el informe con categoría/detalle; el turno `SM/000001` se cerró desde la acción nativa y permaneció CLOSED después de reiniciar. Las fixtures/API verificaron devoluciones parciales/acumuladas, rechazo de sobredevolución, reintegros y reingreso de inventario. `RUBROVA_NATIVE_POS_ACCEPTANCE`, backup/restore PostgreSQL y `RUBROVA_NATIVE_RESTART_PERSISTENCE` pasaron. **Todavía no aceptado:** completar y cobrar/reintegrar una devolución enteramente desde el formulario UI; depósitos/retiros completos, arqueo físico y compensaciones autorizadas.
 
 **No implementado ni aceptado en esta ficha:** fondo inicial como dato de apertura, arqueo físico por denominación, diferencia/motivo/aprobación, compensación autorizada y conciliación del cierre contra el conteo físico.
 
