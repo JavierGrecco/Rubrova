@@ -232,14 +232,14 @@ test("la inicialización de conexiones RMI serializa las escrituras de locale po
 test("los pushes nuevos no cancelan smokes de runtime ya iniciados", () => {
   assert.match(
     runtimeWorkflowSource,
-    /concurrency:\s*\\n\s*group: rubrova-platform-[^\\n]+\\n\s*cancel-in-progress: false/
+    /concurrency:\s*\n\s*group: rubrova-platform-[^\n]+\n\s*cancel-in-progress: false/
   );
   assert.equal(
     (runtimeWorkflowSource.match(/cancel-in-progress: false/g) || []).length,
     5,
     "Workflow, build, smoke nativo Linux, diagnóstico Docker y smoke macOS deben quedar serializados sin cancelación."
   );
-  assert.doesNotMatch(runtimeWorkflowSource, /cancel-in-progress:\\s*true/);
+  assert.doesNotMatch(runtimeWorkflowSource, /cancel-in-progress:\s*true/);
 });
 
 test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con opt-in", () => {
