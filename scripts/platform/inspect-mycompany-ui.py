@@ -4646,6 +4646,139 @@ def verify_native_return_draft(
     page.screenshot(path=str(draft_screenshot), full_page=True)
     print(f"UI_RETURN_DRAFT_SCREENSHOT={draft_screenshot}")
 
+    # Abrir el diálogo de pago real para inspeccionar el contrato de medios de devolución.
+    # En esta primera pasada no se confirma ningún egreso: sólo se comprueba el modal y
+    # se conserva la evidencia de sus filas/editores antes de cerrar el formulario.
+    if not click_lsfusion_property_action(
+        page, "posPayment(s,b)", "Pago devolución"
+    ):
+        visible_snapshot(page, "UI_RETURN_PAYMENT_ACTION_CLICK_FAILED")
+        raise RuntimeError("La acción nativa Pago no pudo abrir el diálogo de reintegro.")
+
+    payment_grid_candidates = page.locator('[lsfusion-container="GRID(pm)"]')
+    payment_grid = None
+    payment_grid_deadline = time.monotonic() + 20
+    payment_grid_diagnostics: list[dict[str, Any]] = []
+    while time.monotonic() < payment_grid_deadline:
+        visible_payment_grids = []
+        payment_grid_diagnostics = []
+        for index in range(payment_grid_candidates.count()):
+            candidate = payment_grid_candidates.nth(index)
+            visible = candidate.is_visible()
+            payment_grid_diagnostics.append({
+                "index": index,
+                "visible": visible,
+                "text": candidate.inner_text()[:1200] if visible else "",
+                "rows": (
+                    candidate.locator(
+                        "tr.data-grid-row:not(.data-grid-column-row)"
+                    ).count()
+                    if visible else 0
+                ),
+                "outerHTML": (
+                    candidate.evaluate("element => element.outerHTML.slice(0, 2200)")
+                    if visible else ""
+                ),
+            })
+            if visible:
+                visible_payment_grids.append(candidate)
+        if len(visible_payment_grids) == 1:
+            payment_grid = visible_payment_grids[0]
+            break
+        if len(visible_payment_grids) > 1:
+            break
+        page.wait_for_timeout(250)
+
+    if payment_grid is None:
+        print(
+            "UI_RETURN_PAYMENT_GRID_DIAGNOSTICS="
+            + json.dumps(payment_grid_diagnostics, ensure_ascii=False)
+        )
+        visible_snapshot(page, "UI_RETURN_PAYMENT_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            "El diálogo Pago no expuso una única grilla de medios de pago visible."
+        )
+
+    payment_grid_rows = payment_grid.evaluate(
+        """element => Array.from(
+            element.querySelectorAll("tr.data-grid-row:not(.data-grid-column-row)")
+        ).map(row => ({
+            text: (row.innerText || "").replace(/\\s+/g, " ").trim(),
+            cells: Array.from(row.cells || []).map(cell => ({
+                text: (cell.innerText || "").replace(/\\s+/g, " ").trim(),
+                properties: Array.from(
+                    cell.querySelectorAll("[lsfusion-container]")
+                ).map(node => ({
+                    property: node.getAttribute("lsfusion-container") || "",
+                    tag: node.tagName.toLowerCase(),
+                    text: (node.innerText || node.value || node.textContent || "")
+                        .replace(/\\s+/g, " ").trim().slice(0, 180),
+                    outerHTML: node.outerHTML.slice(0, 900)
+                })),
+                controls: Array.from(
+                    cell.querySelectorAll("input, textarea, select")
+                ).map(control => ({
+                    tag: control.tagName.toLowerCase(),
+                    type: control.type || "",
+                    value: control.value || "",
+                    visible: !!(control.offsetWidth || control.offsetHeight),
+                    outerHTML: control.outerHTML.slice(0, 700)
+                }))
+            }))
+        }))"""
+    )
+    print(
+        "UI_RETURN_PAYMENT_DIALOG_ROWS="
+        + json.dumps(payment_grid_rows, ensure_ascii=False)
+    )
+    print(
+        "UI_RETURN_PAYMENT_DIALOG_ACTIONS="
+        + json.dumps(
+            page.locator(
+                'button[lsfusion-container], input[type="submit"][lsfusion-container]'
+            ).evaluate_all(
+                """elements => elements.map(element => ({
+                    property: element.getAttribute("lsfusion-container") || "",
+                    text: (element.innerText || element.value || element.textContent || "")
+                        .replace(/\\s+/g, " ").trim(),
+                    visible: !!(element.offsetWidth || element.offsetHeight),
+                    disabled: !!element.disabled
+                })).filter(item => item.visible)"""
+            ),
+            ensure_ascii=False,
+        )
+    )
+    visible_snapshot(page, "UI_RETURN_PAYMENT_DIALOG")
+    payment_dialog_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-return-payment-dialog" + screenshot_path.suffix
+    )
+    page.screenshot(path=str(payment_dialog_screenshot), full_page=True)
+    print(f"UI_RETURN_PAYMENT_DIALOG_SCREENSHOT={payment_dialog_screenshot}")
+    print("UI_RETURN_PAYMENT_DIALOG_OPENED=true")
+
+    # No confirmar el egreso durante la inspección: cerrar el diálogo nativo sin guardar.
+    close_payment_dialog_clicked = click_lsfusion_property_action(
+        page, "formClose()", "Cerrar diálogo devolución"
+    )
+    if not close_payment_dialog_clicked:
+        page.keyboard.press("Escape")
+    payment_dialog_close_deadline = time.monotonic() + 12
+    payment_dialog_closed = False
+    while time.monotonic() < payment_dialog_close_deadline:
+        visible_grid_count = sum(
+            1
+            for index in range(payment_grid_candidates.count())
+            if payment_grid_candidates.nth(index).is_visible()
+        )
+        if visible_grid_count == 0:
+            payment_dialog_closed = True
+            break
+        page.wait_for_timeout(250)
+    if not payment_dialog_closed:
+        visible_snapshot(page, "UI_RETURN_PAYMENT_DIALOG_DID_NOT_CLOSE")
+        raise RuntimeError("El diálogo de pago de devolución no se cerró sin confirmar.")
+    print("UI_RETURN_PAYMENT_DIALOG_CLOSED=true")
+
     # Resolve by the native property, but require its visible caption to be Spanish.
     # This action begins with CANCEL and safely abandons the unconfirmed credit-note draft.
     if not click_exact_action(page, "Nueva venta", require_spanish=True):
