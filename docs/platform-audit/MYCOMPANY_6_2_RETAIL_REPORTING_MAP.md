@@ -90,6 +90,8 @@ Las tres vistas filtran el tipo `rubrova-cash`, pagos `Done` y documentos no can
 
 El stock físico no debe calcularse a partir de costo; el disponible no equivale al stock físico; y la valuación no prueba por sí misma que el producto pueda venderse. Los informes deben conservar ubicación, producto, UOM y fecha de corte.
 
+**Límite adicional del corte histórico upstream:** `InventoryReport` usa `onHandA(l,p,dt)` para la existencia física al corte y aplica `dt` a los detalles de `InvLedger`/`ResLedger`; sin embargo, las columnas agregadas `expected`, `reserved` y `available` se enlazan a propiedades de ResLedger sin parámetro temporal. Al seleccionar una fecha, la vista puede mezclar existencia física histórica con reservas/disponibilidad actuales. Hasta construir y aceptar agregados temporales equivalentes —respetando `skipAvailable`, la fecha programada y la jerarquía de ubicación— no se debe interpretar `available` como “disponible al corte”.
+
 ### Corrección controlada del filtro histórico de reservas
 
 La versión fijada de MyCompany 6.2 (`d21ca6978717b98b6300d90267f9767db7414008`) contiene una referencia cruzada en `InventoryReport.lsf`: el bloque de `rl = ResLedger` filtra usando `dateTime(il)`, aunque `il` es el objeto del ledger físico. La condición correcta para el detalle de reservas es `dateTime(rl) <= dt OR NOT dt`, usando la fecha del propio movimiento reservado. Para que las reservas pendientes tengan fecha, el backport normaliza además `ReceiptResLedger` y `ShipmentResLedger` a `scheduledDateTime`: `executionDateTime` sólo se completa cuando el documento pasa a Done. La fecha programada es la que corresponde a un esperado o compromiso aún no ejecutado.
