@@ -1244,10 +1244,9 @@ fi
 # Accept the extension only when its configured consumer is loaded and the
 # native UI run proves both a completed return and cumulative refund behavior.
 RUBROVA_RETAIL_RETURNS_RUNTIME_EVIDENCE=false
-if [[ "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" == "true" \
-  && -f "$RUBROVA_UI_INSPECTION_LOG" \
+if [[ "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" == "true" && -f "$RUBROVA_UI_INSPECTION_LOG" ]] \
   && grep -Fq 'UI_NATIVE_RETURN_COMPLETED_END_TO_END=true' "$RUBROVA_UI_INSPECTION_LOG" \
-  && grep -Fq 'UI_CUMULATIVE_REFUNDS_FINAL=' "$RUBROVA_UI_INSPECTION_LOG" ]]; then
+  && grep -Fq 'UI_CUMULATIVE_REFUNDS_FINAL=' "$RUBROVA_UI_INSPECTION_LOG"; then
   RUBROVA_RETAIL_RETURNS_RUNTIME_EVIDENCE=true
 fi
 if [[ "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" \
