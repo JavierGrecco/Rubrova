@@ -403,6 +403,95 @@ class InventoryReportReservationDatePatchTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
 
+def upstream_inventory_report_historical_aggregate_source() -> str:
+    """Return the exact upstream properties, filters and pivot measure guarded for historical cuts."""
+    return "\n".join(
+        (
+            "MODULE InventoryReport;",
+            *[before for before, _ in PATCHER.INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS],
+            "",
+        )
+    )
+
+
+class InventoryReportHistoricalAggregateGuardTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="rubrova-inventory-report-history-")
+        self.target = Path(self.temp_dir.name) / "InventoryReport.lsf"
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def apply_patch(self) -> tuple[bool, str, str]:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.object(PATCHER, "INVENTORY_REPORT_TARGET", self.target):
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                result = PATCHER.apply_inventory_report_historical_aggregate_guard()
+        return result, stdout.getvalue(), stderr.getvalue()
+
+    def test_historical_guard_hides_current_aggregates_and_neutralizes_filters(self) -> None:
+        original = upstream_inventory_report_historical_aggregate_source()
+        self.target.write_text(original, encoding="utf-8")
+
+        result, output, error = self.apply_patch()
+
+        self.assertTrue(result, error)
+        updated = self.target.read_text(encoding="utf-8")
+        for before, after in PATCHER.INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS:
+            self.assertEqual(updated.count(after), 1)
+            self.assertNotIn(before, updated)
+        self.assertIn("onHand 'On hand' = IF dt IS DATETIME THEN onHandA(ll, rp, dt)", updated)
+        self.assertIn("FILTER 'Expected' IF dt IS DATETIME THEN TRUE ELSE expected(l, p)", updated)
+        self.assertIn("InventoryReport oculta expected/reserved/available", output)
+
+    def test_historical_guard_is_idempotent(self) -> None:
+        self.target.write_text(upstream_inventory_report_historical_aggregate_source(), encoding="utf-8")
+        first_result, _, first_error = self.apply_patch()
+        self.assertTrue(first_result, first_error)
+        first_content = self.target.read_text(encoding="utf-8")
+
+        second_result, output, second_error = self.apply_patch()
+
+        self.assertTrue(second_result, second_error)
+        self.assertEqual(self.target.read_text(encoding="utf-8"), first_content)
+        self.assertIn("ya protege los agregados", output)
+
+    def test_partial_historical_guard_patch_fails_without_mutating_source(self) -> None:
+        original = upstream_inventory_report_historical_aggregate_source()
+        partial = original.replace(
+            PATCHER.INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS[0][0],
+            PATCHER.INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS[0][1],
+            1,
+        )
+        self.target.write_text(partial, encoding="utf-8")
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("parcialmente modificado", error)
+        self.assertEqual(self.target.read_text(encoding="utf-8"), partial)
+
+    def test_historical_guard_upstream_drift_fails_closed(self) -> None:
+        original = upstream_inventory_report_historical_aggregate_source()
+        before = PATCHER.INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS[2][0]
+        drifted = original.replace(before, "FILTER 'Expected' expected(l, p) > 0", 1)
+        self.target.write_text(drifted, encoding="utf-8")
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("difiere del snapshot esperado", error)
+        self.assertEqual(self.target.read_text(encoding="utf-8"), drifted)
+
+    def test_missing_historical_guard_target_fails_without_creating_a_file(self) -> None:
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("No se encontró InventoryReport", error)
+        self.assertFalse(self.target.exists())
+
+
 def upstream_reservation_date_sources() -> dict[str, str]:
     """Return the exact MyCompany 6.2 date assignments for pending reservations."""
     return {

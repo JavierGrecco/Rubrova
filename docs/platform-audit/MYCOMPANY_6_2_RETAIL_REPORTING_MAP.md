@@ -90,7 +90,7 @@ Las tres vistas filtran el tipo `rubrova-cash`, pagos `Done` y documentos no can
 
 El stock físico no debe calcularse a partir de costo; el disponible no equivale al stock físico; y la valuación no prueba por sí misma que el producto pueda venderse. Los informes deben conservar ubicación, producto, UOM y fecha de corte.
 
-**Límite adicional del corte histórico upstream:** `InventoryReport` usa `onHandA(l,p,dt)` para la existencia física al corte y aplica `dt` a los detalles de `InvLedger`/`ResLedger`; sin embargo, las columnas agregadas `expected`, `reserved` y `available` se enlazan a propiedades de ResLedger sin parámetro temporal. Al seleccionar una fecha, la vista puede mezclar existencia física histórica con reservas/disponibilidad actuales. Hasta construir y aceptar agregados temporales equivalentes —respetando `skipAvailable`, la fecha programada y la jerarquía de ubicación— no se debe interpretar `available` como “disponible al corte”.
+**Límite y protección del corte histórico:** `InventoryReport` calcula `onHandA(l,p,dt)` para la existencia física al corte y filtra los detalles de `InvLedger`/`ResLedger` por fecha; en cambio, `expected`, `reserved` y `available` son agregados actuales de ResLedger, sin parámetro temporal. Rubrova aplica un guard al informe nativo: oculta esos tres agregados tanto en la grilla como en el pivot cuando `dt` está informado, y hace neutrales (`TRUE`) las opciones de filtro Expected/Reserved/Available durante ese corte. Al quitar la fecha, las métricas y filtros vuelven a funcionar normalmente. Se conserva `onHandA` y el detalle de movimientos. Esta protección evita mezclar cifras actuales con una existencia pasada; **no reconstruye** reservas históricas ni permite llamar “disponible al corte” a un valor que aún no existe.
 
 ### Corrección controlada del filtro histórico de reservas
 
@@ -98,7 +98,7 @@ La versión fijada de MyCompany 6.2 (`d21ca6978717b98b6300d90267f9767db7414008`)
 
 Rubrova incorpora esta corrección como backport acotado en `scripts/platform/apply-rubrova-source-patches.py`; no modifica el snapshot upstream ni crea otro informe. La aplicación se ejecuta antes de compilar y falla cerrada ante una fuente distinta, incompleta o ambigua. Las pruebas del patcher cubren fuente limpia, idempotencia, estado parcial y drift.
 
-**Límite de evidencia:** la corrección está verificada a nivel de fuente y pruebas del patcher. La selección de fecha histórica en la pantalla nativa todavía requiere aceptación runtime con reservas anteriores y posteriores al corte; no se declara aceptada sólo por compilar.
+**Límite de evidencia:** la corrección del filtro y la protección de agregados se verifican en el patcher y en los tests estáticos. La selección de fecha histórica en la pantalla nativa todavía requiere aceptación runtime con reservas anteriores y posteriores al corte, comprobando que desaparezcan las métricas actuales y se mantengan `onHandA` y los detalles correctos; no se declara aceptada sólo por compilar.
 
 ## 6. Procedencia del costo de ventas: bloqueo antes de publicar rentabilidad
 

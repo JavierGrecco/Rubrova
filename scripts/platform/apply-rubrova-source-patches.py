@@ -200,6 +200,34 @@ INVENTORY_REPORT_REQUIRED_MARKERS = (
     INVENTORY_REPORT_FILTER_AFTER,
 )
 
+# In a historical cut, these three properties still return current ResLedger
+# aggregates. Hide them in both native views and make their filter choices neutral.
+INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS = (
+    (
+        "PROPERTIES(l, p) READONLY expected, reserved, available",
+        "PROPERTIES(l, p) SHOWIF NOT dt IS DATETIME READONLY expected, reserved, available",
+    ),
+    (
+        "PROPERTIES READONLY MEASURE expected(ll, rp), reserved(ll, rp), available(ll, rp), onHand 'On hand' = IF dt IS DATETIME THEN onHandA(ll, rp, dt) ELSE onHand(ll, rp)",
+        "PROPERTIES SHOWIF NOT dt IS DATETIME READONLY MEASURE expected(ll, rp), reserved(ll, rp), available(ll, rp)\n    PROPERTIES READONLY MEASURE onHand 'On hand' = IF dt IS DATETIME THEN onHandA(ll, rp, dt) ELSE onHand(ll, rp)",
+    ),
+    (
+        "FILTER 'Expected' expected(l, p)",
+        "FILTER 'Expected' IF dt IS DATETIME THEN TRUE ELSE expected(l, p)",
+    ),
+    (
+        "FILTER 'Reserved' reserved(l, p)",
+        "FILTER 'Reserved' IF dt IS DATETIME THEN TRUE ELSE reserved(l, p)",
+    ),
+    (
+        "FILTER 'Available' available(l, p)",
+        "FILTER 'Available' IF dt IS DATETIME THEN TRUE ELSE available(l, p)",
+    ),
+)
+INVENTORY_REPORT_HISTORICAL_AGGREGATE_REQUIRED_MARKERS = tuple(
+    after for _, after in INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS
+)
+
 
 # Pending reservations must carry their scheduled date. executionDateTime is
 # only populated when a document is marked Done, while these ledgers exist
@@ -687,6 +715,56 @@ def apply_inventory_report_reservation_date_filter() -> bool:
     return True
 
 
+def apply_inventory_report_historical_aggregate_guard() -> bool:
+    """Do not present current reservation aggregates as values at a historical cut."""
+    target = INVENTORY_REPORT_TARGET
+    if not target.is_file():
+        print(f"No se encontró InventoryReport del snapshot MyCompany: {target}", file=sys.stderr)
+        return False
+
+    source = target.read_text(encoding="utf-8")
+    states = [
+        (source.count(before), source.count(after))
+        for before, after in INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS
+    ]
+
+    if all(before == 1 and after == 0 for before, after in states):
+        updated = source
+        for before, after in INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS:
+            updated = updated.replace(before, after, 1)
+
+        missing = [
+            marker for marker in INVENTORY_REPORT_HISTORICAL_AGGREGATE_REQUIRED_MARKERS
+            if updated.count(marker) != 1
+        ]
+        if missing or any(before in updated for before, _ in INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS):
+            print(
+                "La protección histórica de InventoryReport quedó incompleta: "
+                + ", ".join(missing or ["persisten anclas upstream"]),
+                file=sys.stderr,
+            )
+            return False
+
+        target.write_text(updated, encoding="utf-8")
+        print(
+            "InventoryReport oculta expected/reserved/available en cortes históricos "
+            "y neutraliza sus filtros actuales."
+        )
+        return True
+
+    if all(before == 0 and after == 1 for before, after in states):
+        print("InventoryReport ya protege los agregados actuales en cortes históricos.")
+        return True
+
+    print(
+        "No se aplicó la protección de agregados históricos de InventoryReport. "
+        "El módulo está parcialmente modificado o difiere del snapshot esperado "
+        f"(estados={states}).",
+        file=sys.stderr,
+    )
+    return False
+
+
 def apply_reservation_ledger_scheduled_dates() -> bool:
     """Use planned document dates for pending Receipt/Shipment reservation rows."""
     targets = (
@@ -1004,6 +1082,9 @@ def main() -> int:
         return 1
 
     if not apply_inventory_report_reservation_date_filter():
+        return 1
+
+    if not apply_inventory_report_historical_aggregate_guard():
         return 1
 
     if not apply_cumulative_refund_guard():

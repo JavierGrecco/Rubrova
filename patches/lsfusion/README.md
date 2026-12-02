@@ -62,4 +62,15 @@ Archivos protegidos: `vendor/mycompany/src/main/lsfusion/inventory/receipts/Rece
 - **Regresión runtime añadida:** los fixtures efímeros de CI consultan la fecha efectiva de `ReceiptResLedger` y `ShipmentResLedger` después de crear reservas mediante flujos nativos. El inspector exige que ambas coincidan con `scheduledDateTime`; no inserta ni modifica filas de ledger directamente.
 - **Límite de aceptación:** el código y las aserciones están integrados en `main`, pero la nueva punta aún necesita ejecutar el workflow de plataforma y completar el smoke nativo. La selección histórica visual de `InventoryReport` sigue siendo una aceptación separada.
 
+### MyCompany 6.2 — Guard de agregados actuales en InventoryReport
+
+Archivo protegido: `vendor/mycompany/src/main/lsfusion/inventory/reporting/InventoryReport.lsf`.
+
+- **Riesgo:** con `dt` informado, el stock físico y los movimientos son históricos, pero `expected`, `reserved` y `available` siguen consultando agregados actuales de `ResLedger`. Mostrarlos en el mismo corte atribuye al pasado compromisos que pueden haber cambiado después.
+- **Cambio mínimo:** el patcher oculta esos tres valores en la grilla y el pivot cuando se selecciona una fecha. Las opciones de filtro Expected/Reserved/Available permanecen disponibles en la interfaz, pero sus expresiones devuelven `TRUE` en modo histórico para que no filtren por cifras actuales; al quitar `dt`, recuperan su comportamiento nativo.
+- **Qué permanece:** `onHandA` sigue mostrando la existencia física al corte y los ledgers de movimiento/reserva conservan sus detalles filtrados por fecha.
+- **Qué no resuelve:** no calcula `expected`, `reserved` o `available` históricos. Para eso hacen falta snapshots o datos comprobables del ciclo de vida de las reservas. No interpretar el filtro de fecha como una reconstrucción histórica completa.
+- **Protección:** `apply_inventory_report_historical_aggregate_guard()` acepta sólo el archivo upstream intacto o el estado ya parcheado; falla ante mezcla, drift o anclas ausentes. Las pruebas cubren aplicación, idempotencia, estado parcial, drift y archivo faltante.
+- **Aceptación pendiente:** la compilación y el smoke general no reemplazan la prueba visual específica del informe con reservas a ambos lados del corte.
+
 Este backport está limitado al snapshot MyCompany 6.2 fijado en `platform/source-lock.json`. En una actualización upstream deben repetirse la comparación de fuente, el patcher, las pruebas unitarias, la compilación y las pruebas nativas.

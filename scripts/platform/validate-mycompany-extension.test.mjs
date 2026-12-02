@@ -564,8 +564,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(sourcePatcherSource, /INVENTORY_REPORT_FILTER_AFTER/);
   assert.ok(sourcePatcherSource.includes("dateTime(rl) <= dt OR NOT dt"));
   assert.ok(sourcePatcherSource.includes("apply_inventory_report_reservation_date_filter()"));
+  assert.ok(sourcePatcherSource.includes("apply_inventory_report_historical_aggregate_guard()"));
   assert.match(sourcePatcherTestsSource, /class InventoryReportReservationDatePatchTests/);
-  assert.match(sourcePatcherTestsSource, /test_inventory_report_partial_patch_fails_without_mutating_source/);
+  assert.match(sourcePatcherTestsSource, /class InventoryReportHistoricalAggregateGuardTests/);
+  assert.match(sourcePatcherTestsSource, /test_partial_historical_guard_patch_fails_without_mutating_source/);
   assert.ok(sourcePatcherSource.includes("RECEIPT_RESERVATION_DATE_AFTER"));
   assert.ok(sourcePatcherSource.includes("SHIPMENT_RESERVATION_DATE_AFTER"));
   assert.ok(sourcePatcherSource.includes("apply_reservation_ledger_scheduled_dates()"));
@@ -1140,8 +1142,13 @@ test("los reportes Retail separan venta, devolución, cobro, gasto, existencia y
   assert.ok(shipmentCostSourceForReporting.includes("NOT costLocation(location(shipment(line))) = costLocation(toLocation(shipment(line)))"));
 
   // La valoración y el stock físico usan ledgers diferentes.
-  assert.ok(inventoryReportSourceForReporting.includes("PROPERTIES(l, p) READONLY expected, reserved, available"));
+  assert.ok(inventoryReportSourceForReporting.includes("PROPERTIES(l, p) SHOWIF NOT dt IS DATETIME READONLY expected, reserved, available"));
+  assert.ok(inventoryReportSourceForReporting.includes("PROPERTIES SHOWIF NOT dt IS DATETIME READONLY MEASURE expected(ll, rp), reserved(ll, rp), available(ll, rp)"));
+  assert.ok(inventoryReportSourceForReporting.includes("IF dt IS DATETIME THEN TRUE ELSE expected(l, p)"));
+  assert.ok(inventoryReportSourceForReporting.includes("IF dt IS DATETIME THEN TRUE ELSE reserved(l, p)"));
+  assert.ok(inventoryReportSourceForReporting.includes("IF dt IS DATETIME THEN TRUE ELSE available(l, p)"));
   assert.ok(inventoryReportSourceForReporting.includes("onHand, onHandRec"));
+  assert.ok(inventoryReportSourceForReporting.includes("onHand 'On hand' = IF dt IS DATETIME THEN onHandA(ll, rp, dt)"));
   assert.ok(inventoryValuationSourceForReporting.includes("costQuantity, costPrice, costAmount, lastCostPrice"));
   assert.ok(costLedgerReportSourceForReporting.includes("signedQuantity, signedAmount"));
   assert.ok(costProductSourceForReporting.includes("CostingMethod.fifo"));
