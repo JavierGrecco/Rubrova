@@ -28,6 +28,8 @@ ResLedger registra **reservas, entradas esperadas y cantidades planificadas** y 
 
 La clase ResLedger declara propiedades abstractas materializadas: dateTime, number, type, location, product, reserved, partner y skipAvailable.
 
+`dateTime` debe representar el horizonte temporal del compromiso. En reservas de documentos pendientes, corresponde a `scheduledDateTime`, no a `executionDateTime`: este último sólo se completa al marcar el documento como Done. En el snapshot upstream fijado, ReceiptRes y ShipmentRes tenían esa asignación inconsistente; Rubrova la corrige mediante un backport acotado.
+
 - reserved > 0 representa cantidad reservada.
 - reserved < 0 representa cantidad esperada; expected suma su valor absoluto.
 - reserved(Location, Product) agrega sólo valores positivos.
