@@ -2430,6 +2430,33 @@ def verify_cash_transfer_workflow(
     session_tabs[0].click(no_wait_after=True)
     page.wait_for_timeout(500)
 
+    def activate_cash_transfer_grid(grid_id: str, tab_label: str) -> None:
+        tabs = visible_tab_bar_items(page, tab_label)
+        if len(tabs) != 1:
+            visible_snapshot(page, f"UI_CASH_TRANSFER_TAB_{grid_id.upper()}_NOT_UNIQUE")
+            raise RuntimeError(
+                f"Se esperaba una única subpestaña visible {tab_label!r}; "
+                f"se encontraron {len(tabs)}."
+            )
+        tabs[0].click(no_wait_after=True)
+        grid = page.locator(f'[lsfusion-container="GRID({grid_id})"]')
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            visible_grids = [
+                grid.nth(index)
+                for index in range(grid.count())
+                if grid.nth(index).is_visible()
+            ]
+            if len(visible_grids) == 1:
+                visible_grids[0].wait_for(state="visible", timeout=5_000)
+                print(f"UI_CASH_TRANSFER_GRID_{grid_id.upper()}_ACTIVATED=true")
+                return
+            page.wait_for_timeout(250)
+        visible_snapshot(page, f"UI_CASH_TRANSFER_GRID_{grid_id.upper()}_NOT_VISIBLE")
+        raise RuntimeError(
+            f"La subpestaña {tab_label!r} no dejó exactamente una grilla GRID({grid_id}) visible."
+        )
+
     def complete_native_cash_amount(action_property: str, action_label: str, amount: str) -> None:
         if not click_lsfusion_property_action(page, action_property, action_label):
             visible_snapshot(page, f"UI_CASH_TRANSFER_{action_label.upper().replace(' ', '_')}_ACTION_FAILED")
@@ -2503,6 +2530,7 @@ def verify_cash_transfer_workflow(
                 )
         return state
 
+    activate_cash_transfer_grid("ip", "Ingreso de efectivo")
     complete_native_cash_amount("deposit(p)", "Ingreso de efectivo", "5000")
     deposited = wait_for_transfer_state("after_deposit", {
         "depositCount": 1,
@@ -2525,6 +2553,7 @@ def verify_cash_transfer_workflow(
     print("UI_CASH_DEPOSIT_COMPLETED=true")
     print("UI_CASH_DEPOSIT_MIRROR_RECONCILED=true")
 
+    activate_cash_transfer_grid("op", "Retiro de efectivo")
     complete_native_cash_amount("withdraw(p)", "Retiro de efectivo", "2000")
     withdrawn = wait_for_transfer_state("after_withdrawal", {
         "depositCount": 1,
