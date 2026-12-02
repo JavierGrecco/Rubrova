@@ -1318,17 +1318,18 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
         body = page.locator("body").inner_text(timeout=5_000)
         if expected_text in body:
             observed = expected_text
-            raise RuntimeError(
-                "El mensaje del hook beforeClose apareció en la página, pero no se pudo "
-                "identificar un botón neutral visible y con hit-test válido. Diagnóstico DOM: "
-                + json.dumps(modal_state, ensure_ascii=False)
-            )
+            # The native MESSAGE text can enter the DOM before its fade-in transition
+            # makes the button visible and hit-testable. Treat opacity: 0 as transient:
+            # keep polling rather than failing on the first animation frame.
+            page.wait_for_timeout(100)
+            continue
         page.wait_for_timeout(250)
 
     visible_snapshot(page, "UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_NOT_VISIBLE")
     raise RuntimeError(
-        "No apareció el mensaje del hook beforeClose al intentar cerrar con un gasto pendiente. "
-        f"Último texto observado: {observed!r}"
+        "No se pudo identificar el MESSAGE beforeClose y su botón neutral dentro del plazo. "
+        f"Último texto observado: {observed!r}; último diagnóstico DOM: "
+        + json.dumps(modal_state, ensure_ascii=False)
     )
 
 

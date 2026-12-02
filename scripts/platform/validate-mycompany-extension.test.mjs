@@ -864,6 +864,30 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(uiSmokeSource.includes('UI_CASH_EXPENSE_GRID_ACTION_NO_EFFECT=true'));
   assert.ok(uiSmokeSource.includes('UI_CASH_EXPENSE_FORM_ACTION_CLICKED=true'));
   assert.ok(uiSmokeSource.includes('UI_CASH_EXPENSE_GRID_ACTION_RECONCILED=true'));
+  const closeMessageInspectorStart = uiSmokeSource.indexOf(
+    "def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:"
+  );
+  const closeMessageInspectorEnd = uiSmokeSource.indexOf(
+    "def activate_open_form_tab(page: Any, label: str) -> None:"
+  );
+  assert.ok(closeMessageInspectorStart >= 0 && closeMessageInspectorEnd > closeMessageInspectorStart,
+    "Debe aislarse el helper completo que inspecciona el MESSAGE beforeClose.");
+  const closeMessageInspector = uiSmokeSource.slice(
+    closeMessageInspectorStart, closeMessageInspectorEnd
+  );
+  const closeMessageTextFallbackStart = closeMessageInspector.indexOf("if expected_text in body:");
+  const closeMessageTextFallbackEnd = closeMessageInspector.indexOf(
+    "page.wait_for_timeout(250)", closeMessageTextFallbackStart
+  );
+  assert.ok(closeMessageTextFallbackStart >= 0 && closeMessageTextFallbackEnd > closeMessageTextFallbackStart,
+    "El fallback debe volver a evaluar el MESSAGE mientras aparece.");
+  const closeMessageTextFallback = closeMessageInspector.slice(
+    closeMessageTextFallbackStart, closeMessageTextFallbackEnd
+  );
+  assert.match(closeMessageTextFallback, /page[.]wait_for_timeout\\(100\\)\\s+continue/,
+    "El inspector debe reintentar durante el fade-in en vez de abortar cuando el texto aparece antes del botón.");
+  assert.doesNotMatch(closeMessageTextFallback, /raise RuntimeError/,
+    "Un frame inicial con opacity: 0 no debe transformarse en un fallo definitivo.");
   assert.ok(uiSmokeSource.includes('document.elementFromPoint(x, y)'));
   assert.ok(uiSmokeSource.includes('_PHYSICAL_CLICKED=true'));
   assert.match(uiSmokeSource, /UI_RESTART_PERSISTENCE_CASH_EXPENSE=true/);
