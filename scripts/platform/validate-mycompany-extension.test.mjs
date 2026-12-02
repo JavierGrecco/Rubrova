@@ -200,8 +200,9 @@ function parseProperties(source) {
 
 test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y limpia con acciones nativas", () => {
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi ()"));
-  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixturePrepared() <- FALSE"));
-  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixtureCleaned() <- FALSE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixturePrepared() <- NULL"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixtureCleaned() <- NULL"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalPrecheckPrepared() <- NULL"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.fillTheoreticalQuantity(historicalAdjustmentLine)"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi ()"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.confirmed(historicalPastPurchase) <- TRUE"));

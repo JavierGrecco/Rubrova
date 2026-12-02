@@ -59,9 +59,9 @@ loadDefaultData () + {
             Purchase.confirmed(purchaseOrderCI) <- TRUE;
         }
 
-        rubrovaCIHistoricalFixturePrepared() <- FALSE;
-        rubrovaCIHistoricalPrecheckPrepared() <- FALSE;
-        rubrovaCIHistoricalFixtureCleaned() <- FALSE;
+        rubrovaCIHistoricalFixturePrepared() <- NULL;
+        rubrovaCIHistoricalPrecheckPrepared() <- NULL;
+        rubrovaCIHistoricalFixtureCleaned() <- NULL;
         rubrovaCIReplenishmentFixtureSeeded() <- TRUE;
     }
 }
