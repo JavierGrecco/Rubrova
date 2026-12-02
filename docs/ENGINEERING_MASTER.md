@@ -293,3 +293,27 @@
 - **Regresión:** `validate-mycompany-extension.test.mjs` protege la ruta de caption, su marcador de diagnóstico y el clic real. Commits: `f7a360b5ba1bc82fb04cd3736a5af3f936bdbf99` y `7673d942635c269c239442644317862e7d9b6d62`.
 - **Validación actual:** en CI #827, Windows y prevalidación compartida pasaron; el build lsFusion/GWT/MyCompany está en cola. Los smokes nativos posteriores aún deben demostrar que el caption abre el calendario, que el corte oculta/restaura los agregados en grilla y pivot y que `onHandA` permanece correcto.
 - **Pendiente R2:** aunque se acepte la UI, falta una fixture determinista con reservas ResLedger anteriores y posteriores al mismo corte, y conciliar las filas del ledger. No declarar `InventoryReport`, R2 ni la disponibilidad histórica aceptados hasta completar esa prueba.
+
+### 2026-12-02 — REP-133 — diseño de conciliación temporal de ResLedger (R2, previo a implementación)
+
+**Estado: diseño de prueba preparado; no implementado ni aceptado.** Esta iteración se ejecutará sólo después de que el smoke nativo pueda abrir el selector de fecha y validar el corte visual de grilla/pivot en #827 o una corrida posterior. El objetivo es separar la verificación de presentación (REP-130) de la semántica de filas del ledger (REP-128/129).
+
+#### Diseño de iteraciones
+
+| ID | Estado inicial y acción | Mecanismo | Datos fijados | Resultado esperado e invariantes |
+|---|---|---|---|---|
+| R2-H01 — preparar fixture | Después de los recorridos POS/RCE, crear un ajuste temporal de existencia en la ubicación/producto CI y cuatro pedidos nativos aún pendientes. | Acción lsFusion de fixture en la misma instancia; el endpoint @@api sólo la dispara y devuelve números/fechas para inspección. No escribir tablas ni ledgers directamente. | Ajuste físico +10 a currentDateTime() - 432000 segundos; compra esperada pasada 3 a currentDateTime() - 172800; compra esperada futura 4 a currentDateTime() + 172800; reserva de salida pasada 1 a currentDateTime() - 172800; reserva de salida futura 1 a currentDateTime() + 172800. Producto rubrova-ci-product, ubicación rubrova-ci-location. | onHandA al corte de ayer debe ser 10. Deben existir cuatro documentos distintos y cuatro filas ResLedger relacionadas: dos ReceiptResLedger negativas (-3/-4) y dos ShipmentResLedger positivas (+1/+1). Las fechas de ledger deben coincidir con scheduledDateTime de cada documento. |
+| R2-H02 — corte y detalle | Abrir InventoryReport y seleccionar el preset nativo «Ayer». Inspeccionar primero GRID(lp) y luego la pestaña «Reservation ledger». | UI nativa con Playwright. El endpoint de fixture no consulta ni modifica el filtro del informe. | El mismo producto/ubicación y los cuatro números documentales devueltos por R2-H01. | Con el corte, el stock físico debe mostrar 10 y el detalle incluir el documento de compra pasado (-3) y el despacho pasado (+1), excluyendo compra futura (-4) y despacho futuro (+1). Las métricas actuales expected/reserved/available deben permanecer ocultas según REP-130. |
+| R2-H03 — limpieza y persistencia | En un bloque finally, cancelar mediante acciones nativas los dos pedidos de compra, los dos pedidos de venta y el ajuste temporal; consultar después el estado. | Acciones nativas Purchase.cancel, Sales.cancel e Inventory.cancel; API sólo para leer el resultado de conciliación. | Identidades exactas registradas en R2-H01. | El ajuste temporal deja de contribuir a InvLedger; los cuatro compromisos dejan de contribuir a ResLedger; onHand vuelve a 10 y no quedan filas activas de la fixture. Registrar cualquier rechazo/cancelación parcial como fallo, sin esconderlo. |
+
+#### Razón técnica y límites
+
+- PurchaseOrderReceipt crea la Receipt Ready del pedido confirmado y copia scheduledDateTime; ReceiptRes convierte initialDemand en una fila negativa de ResLedger. SalesOrderShipment propaga la fecha programada al Shipment; ShipmentRes registra la reserva positiva.
+- El productor de inventario físico del ajuste usa su propia fecha dateTime(Adjustment). El ajuste temporal sólo da un saldo histórico visible para no depender del movimiento físico creado hoy por el fixture POS.
+- El test evita tocar la cantidad inicial del producto de POS de forma permanente: el ajuste adicional es temporal y se cancela en la limpieza. El stock debe volver al valor de referencia antes de los tests de persistencia tras reinicio.
+- La fecha del corte es la seleccionada por la UI nativa; las fechas relativas se fijan con unidades de segundos para DATETIME. La frontera temporal observada debe registrarse en el log y contrastarse con la fecha efectiva devuelta por el control, no inferirse por el nombre del preset.
+- No se declara que «disponible histórico» esté calculado. Este test valida qué filas del ResLedger se muestran al corte y que onHandA corresponde a InvLedger; REP-130 sigue ocultando agregados actuales y no los reconstruye históricamente.
+
+#### Gate previo a implementación
+
+No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime que el fallback de Select date abre el selector real, permite seleccionar «Ayer» y restaura las métricas al borrar el corte. Si el runtime no expone el preset o la fecha seleccionada no se puede leer con certeza, adaptar el diseño de prueba al control real antes de implementar; no fijar un valor por HTTP ni reemplazar la interacción nativa.
