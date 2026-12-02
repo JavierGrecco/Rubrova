@@ -571,8 +571,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(sourcePatcherSource.includes("apply_reservation_ledger_scheduled_dates()"));
   assert.match(sourcePatcherTestsSource, /class ReservationLedgerScheduledDatePatchTests/);
   assert.match(sourcePatcherTestsSource, /test_mixed_receipt_shipment_patch_state_fails_without_mutating_either_file/);
-  assert.ok(receiptReservationSource.includes("executionDateTime(receipt(line(r)))"));
-  assert.ok(shipmentReservationSource.includes("executionDateTime(shipment(line(r)))"));
+  assert.ok(receiptReservationSource.includes("scheduledDateTime(receipt(line(r)))"));
+  assert.ok(!receiptReservationSource.includes("executionDateTime(receipt(line(r)))"));
+  assert.ok(shipmentReservationSource.includes("scheduledDateTime(shipment(line(r)))"));
+  assert.ok(!shipmentReservationSource.includes("executionDateTime(shipment(line(r)))"));
   assert.ok(patchDocumentationSource.includes("Fechas programadas de ResLedger"));
   assert.match(nativeReplenishmentFixtureSource, /rubrova-ci-incoming/);
   const outgoingOrderGrouping = nativeReplenishmentFixtureSource
