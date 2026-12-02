@@ -201,6 +201,18 @@ INVENTORY_REPORT_REQUIRED_MARKERS = (
 )
 
 
+# Pending reservations must carry their scheduled date. executionDateTime is
+# only populated when a document is marked Done, while these ledgers exist
+# specifically for not-yet-completed documents.
+RECEIPT_RESERVATION_DATE_TARGET = ROOT / "vendor/mycompany/src/main/lsfusion/inventory/receipts/ReceiptRes.lsf"
+RECEIPT_RESERVATION_DATE_BEFORE = "dateTime(ReceiptResLedger r) += executionDateTime(receipt(line(r)));"
+RECEIPT_RESERVATION_DATE_AFTER = "dateTime(ReceiptResLedger r) += scheduledDateTime(receipt(line(r)));"
+
+SHIPMENT_RESERVATION_DATE_TARGET = ROOT / "vendor/mycompany/src/main/lsfusion/inventory/shipments/ShipmentRes.lsf"
+SHIPMENT_RESERVATION_DATE_BEFORE = "dateTime(ShipmentResLedger r) += executionDateTime(shipment(line(r)));"
+SHIPMENT_RESERVATION_DATE_AFTER = "dateTime(ShipmentResLedger r) += scheduledDateTime(shipment(line(r)));"
+
+
 # MyCompany's refund dialog compares each payment method only with the original
 # invoice payment. Rubrova adds a global cumulative cap over active native outgoings
 # and requests serializable isolation for the native payment confirmation.
@@ -675,6 +687,65 @@ def apply_inventory_report_reservation_date_filter() -> bool:
     return True
 
 
+def apply_reservation_ledger_scheduled_dates() -> bool:
+    """Use planned document dates for pending Receipt/Shipment reservation rows."""
+    targets = (
+        (
+            RECEIPT_RESERVATION_DATE_TARGET,
+            RECEIPT_RESERVATION_DATE_BEFORE,
+            RECEIPT_RESERVATION_DATE_AFTER,
+            "ReceiptRes",
+        ),
+        (
+            SHIPMENT_RESERVATION_DATE_TARGET,
+            SHIPMENT_RESERVATION_DATE_BEFORE,
+            SHIPMENT_RESERVATION_DATE_AFTER,
+            "ShipmentRes",
+        ),
+    )
+
+    # Read and validate both files before writing either one. A mixed/partial
+    # state is treated as drift rather than silently repaired.
+    pending_writes: list[tuple[Path, str]] = []
+    already_applied = 0
+    for target, before, after, label in targets:
+        if not target.is_file():
+            print(f"No se encontró el productor nativo de reservas {label}: {target}", file=sys.stderr)
+            return False
+
+        source = target.read_text(encoding="utf-8")
+        before_count = source.count(before)
+        after_count = source.count(after)
+        if before_count == 1 and after_count == 0:
+            pending_writes.append((target, source.replace(before, after, 1)))
+        elif before_count == 0 and after_count == 1:
+            already_applied += 1
+        else:
+            print(
+                f"No se aplicaron las fechas programadas de ResLedger. {label} "
+                f"difiere del snapshot esperado (original={before_count}, corregido={after_count}).",
+                file=sys.stderr,
+            )
+            return False
+
+    if already_applied and pending_writes:
+        print(
+            "Los productores ReceiptRes y ShipmentRes tienen un estado mixto; "
+            "se detiene para evitar una migración parcial.",
+            file=sys.stderr,
+        )
+        return False
+
+    if pending_writes:
+        for target, updated in pending_writes:
+            target.write_text(updated, encoding="utf-8")
+        print("ReceiptRes y ShipmentRes usan scheduledDateTime para sus reservas pendientes.")
+    else:
+        print("ReceiptRes y ShipmentRes ya usan scheduledDateTime para sus reservas pendientes.")
+
+    return True
+
+
 
 def apply_cumulative_refund_guard() -> bool:
     target = RETURN_PAYMENT_TARGET
@@ -927,6 +998,9 @@ def main() -> int:
         return 1
 
     if not apply_receipt_cancellation_reservation_guard():
+        return 1
+
+    if not apply_reservation_ledger_scheduled_dates():
         return 1
 
     if not apply_inventory_report_reservation_date_filter():
