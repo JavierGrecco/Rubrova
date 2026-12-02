@@ -221,7 +221,7 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_ROWS_ACCEPTANCE=passed"));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_CLEANUP=passed"));
   assert.ok(uiSmokeSource.includes('visible_tab_bar_items(form, "Reservation ledger")'));
-  assert.ok(uiSmokeSource.includes('visible_tab_bar_items(page, "Informe de inventario")'));
+  assert.ok(uiSmokeSource.includes('visible_tab_bar_items(form, "Informe de inventario")'));
   assert.ok(uiSmokeSource.includes("visible_cells[-3]"));
   assert.ok(uiSmokeSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi"));
   assert.ok(uiSmokeSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi"));
