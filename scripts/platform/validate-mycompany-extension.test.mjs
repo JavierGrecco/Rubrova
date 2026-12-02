@@ -2814,10 +2814,10 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture;'));
   assert.ok(runtimeSmokeSource.includes('RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf'));
   assert.doesNotMatch(runtimeSmokeSource,
-    /cat >> "\\$COMPOSE_DIR\\/docker-server\\/RubrovaPOSLocalization[.]lsf"/,
+    /cat >> "\$COMPOSE_DIR\/docker-server\/RubrovaPOSLocalization[.]lsf"/,
     "Docker no debe sembrar un POS paralelo antes de la fixture Retail canónica.");
   assert.doesNotMatch(runtimeSmokeSource,
-    /id\\(cashRegisterCI\\) <- 'rubrova-ci';/,
+    /id\(cashRegisterCI\) <- 'rubrova-ci';/,
     "El POS principal se crea exclusivamente desde RubrovaCIRetailFixture.");
   assert.ok(nativeRetailFixtureSource.includes("id(cashRegisterCI) <- 'rubrova-ci';"));
   assert.ok(nativeRetailFixtureSource.includes("id(refundCashRegisterCI) <- 'rubrova-ci-refund';"),
@@ -2827,6 +2827,10 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_RETAIL_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_SALES_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
+  assert.ok(runtimeWorkflowSource.includes("El smoke funcional Docker/Linux terminó con fallo"));
+  assert.doesNotMatch(runtimeWorkflowSource, /El cliente web no respondió durante el smoke Docker\\/Linux/,
+    "El diagnóstico debe describir el fallo funcional real, no atribuirlo a conectividad sin evidencia.");
+  assert.ok(runtimeWorkflowSource.includes("no se contabiliza como aceptación Docker"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodeZeroApi"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodeNullApi"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodePositiveApi"));
