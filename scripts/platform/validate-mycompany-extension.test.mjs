@@ -857,6 +857,13 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_CLOSE_BLOCKED=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true/);
+  assert.ok(uiSmokeSource.includes('rubrovaMarkCashExpensePaid(rce)'));
+  assert.ok(uiSmokeSource.includes('rubrovaMarkCashExpensePaid(p)'));
+  assert.ok(uiSmokeSource.includes('UI_CASH_EXPENSE_GRID_ACTION_NO_EFFECT=true'));
+  assert.ok(uiSmokeSource.includes('UI_CASH_EXPENSE_FORM_ACTION_CLICKED=true'));
+  assert.ok(uiSmokeSource.includes('UI_CASH_EXPENSE_GRID_ACTION_RECONCILED=true'));
+  assert.ok(uiSmokeSource.includes('document.elementFromPoint(x, y)'));
+  assert.ok(uiSmokeSource.includes('_PHYSICAL_CLICKED=true'));
   assert.match(uiSmokeSource, /UI_RESTART_PERSISTENCE_CASH_EXPENSE=true/);
   for (const marker of [
     "UI_CASH_EXPENSE_OPENING_BALANCE_RECONCILED=true",
@@ -1292,6 +1299,11 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   const closeMessageHelper = uiSmokeSource.slice(closeMessageHelperStart, closeMessageHelperEnd);
   assert.ok(closeMessageHelper.includes("def inspect_matching_modals() -> dict[str, Any]:"));
   assert.ok(closeMessageHelper.includes('document.querySelectorAll(".modal.show")'));
+  assert.ok(closeMessageHelper.includes('document.querySelectorAll("body *")'));
+  assert.ok(closeMessageHelper.includes("const deepestTextElements ="));
+  assert.ok(closeMessageHelper.includes("const genericMessageMatches = []"));
+  assert.ok(closeMessageHelper.includes('kind: "generic"'));
+  assert.ok(closeMessageHelper.includes("buttonHit(button)"));
   assert.ok(closeMessageHelper.includes('modal.querySelectorAll(".modal-body")'));
   assert.ok(closeMessageHelper.includes('modal.querySelectorAll(".modal-footer button")'));
   assert.ok(closeMessageHelper.includes("const cssVisible = element =>"));
@@ -2100,6 +2112,9 @@ test("la configuración de terminales se despliega en todas las rutas de ejecuci
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture.lsf"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture"));
+  assert.ok(runtimeSmokeSource.includes("rubrovaReturnSafetyApi () {"));
+  assert.ok(runtimeSmokeSource.includes("retailReturnQuantityGuardEnabled = Invoicing.checkReturnedQuantity"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestPurchaseReceiptCancellationReservationApi"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestPurchaseReceiptCancellationReservationApi"));
   assert.ok(deploySmokeSource.includes("RubrovaPaymentTerminals.lsf"));
   assert.ok(deploySmokeSource.includes("RubrovaReplenishmentExport.lsf"));

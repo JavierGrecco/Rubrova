@@ -879,7 +879,60 @@ def click_lsfusion_property_action(
         if len(actions) == 1 and actions[0].is_enabled():
             action = actions[0]
             action.scroll_into_view_if_needed()
-            action.click(no_wait_after=True)
+            page.wait_for_timeout(100)
+            pointer = action.evaluate(
+                """element => {
+                    const rect = element.getBoundingClientRect();
+                    const x = rect.left + rect.width / 2;
+                    const y = rect.top + rect.height / 2;
+                    const hit = rect.width > 0 && rect.height > 0
+                        ? document.elementFromPoint(x, y) : null;
+                    return {
+                        x, y, width: rect.width, height: rect.height,
+                        receivesPointer: !!hit && (hit === element || element.contains(hit)),
+                        hitTag: hit ? hit.tagName.toLowerCase() : "",
+                        hitClass: hit && typeof hit.className === "string" ? hit.className : "",
+                        outerHTML: element.outerHTML.slice(0, 900)
+                    };
+                }"""
+            )
+            print(
+                f"UI_ACTION_{label.upper().replace(' ', '_')}_POINTER_HIT_TEST="
+                + json.dumps(pointer, ensure_ascii=False)
+            )
+            if not pointer["receivesPointer"]:
+                page.wait_for_timeout(250)
+                continue
+            x, y = float(pointer["x"]), float(pointer["y"])
+            page.mouse.move(x, y)
+            page.wait_for_timeout(75)
+            confirmed_pointer = action.evaluate(
+                """element => {
+                    const rect = element.getBoundingClientRect();
+                    const x = rect.left + rect.width / 2;
+                    const y = rect.top + rect.height / 2;
+                    const hit = rect.width > 0 && rect.height > 0
+                        ? document.elementFromPoint(x, y) : null;
+                    return {
+                        x, y,
+                        receivesPointer: !!hit && (hit === element || element.contains(hit)),
+                        hitTag: hit ? hit.tagName.toLowerCase() : "",
+                        hitClass: hit && typeof hit.className === "string" ? hit.className : ""
+                    };
+                }"""
+            )
+            if not confirmed_pointer["receivesPointer"]:
+                print(
+                    f"UI_ACTION_{label.upper().replace(' ', '_')}_POINTER_CHANGED="
+                    + json.dumps(confirmed_pointer, ensure_ascii=False)
+                )
+                page.wait_for_timeout(250)
+                continue
+            page.mouse.click(
+                float(confirmed_pointer["x"]),
+                float(confirmed_pointer["y"]),
+            )
+            print(f"UI_ACTION_{label.upper().replace(' ', '_')}_PHYSICAL_CLICKED=true")
             print(f"UI_ACTION_{label.upper().replace(' ', '_')}_PROPERTY_CLICKED=true")
             return True
         page.wait_for_timeout(250)
@@ -1031,6 +1084,95 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
                         bodies, buttons
                     };
                 });
+                if (matches.length === 0) {
+                    const visibleText = element => {
+                        const style = getComputedStyle(element);
+                        const rect = element.getBoundingClientRect();
+                        return style.display !== "none" &&
+                            style.visibility !== "hidden" &&
+                            style.contentVisibility !== "hidden" &&
+                            rect.width > 0 && rect.height > 0;
+                    };
+                    const textElements = [...document.querySelectorAll("body *")].filter(
+                        element => visibleText(element) &&
+                            (element.innerText || element.textContent || "")
+                                .trim().includes(expectedText)
+                    );
+                    const deepestTextElements = textElements.filter(element =>
+                        ![...element.children].some(child =>
+                            visibleText(child) &&
+                            (child.innerText || child.textContent || "")
+                                .trim().includes(expectedText)
+                        )
+                    );
+                    const genericMessageMatches = [];
+                    const seenRoots = new Set();
+                    for (const body of deepestTextElements) {
+                        for (let root = body; root && root !== document.body;
+                             root = root.parentElement) {
+                            const controls = [...root.querySelectorAll(
+                                'button, input[type="button"], input[type="submit"], [role="button"]'
+                            )].filter(visibleText);
+                            const closeButtons = controls.filter(button =>
+                                (button.innerText || button.value || button.textContent || "").trim()
+                                    === "Cerrar"
+                            );
+                            if (closeButtons.length === 1 && controls.length === 1) {
+                                const button = closeButtons[0];
+                                const pointer = buttonHit(button);
+                                if (pointer.receivesPointer && !button.disabled &&
+                                    button.getAttribute("aria-disabled") !== "true" &&
+                                    !seenRoots.has(root)) {
+                                    seenRoots.add(root);
+                                    genericMessageMatches.push({
+                                        body, root, button, pointer,
+                                        messageText: (body.innerText || body.textContent || "")
+                                            .trim().slice(0, 1200)
+                                    });
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    if (genericMessageMatches.length) {
+                        genericMessageMatches.forEach(candidate => {
+                            const modalIndex = diagnostics.length;
+                            matches.push({
+                                modalIndex, bodyIndex: 0, kind: "generic",
+                                text: candidate.messageText
+                            });
+                            diagnostics.push({
+                                modalIndex,
+                                cssVisible: true,
+                                className: typeof candidate.root.className === "string"
+                                    ? candidate.root.className : "",
+                                rootTag: candidate.root.tagName.toLowerCase(),
+                                kind: "generic",
+                                bodies: [{
+                                    bodyIndex: 0,
+                                    cssVisible: true,
+                                    ownBoxVisible: true,
+                                    matching: true,
+                                    text: candidate.messageText.slice(0, 500)
+                                }],
+                                buttons: [{
+                                    buttonIndex: 0,
+                                    cssVisible: true,
+                                    ownBoxVisible: true,
+                                    receivesPointer: candidate.pointer.receivesPointer,
+                                    hitTag: candidate.pointer.hitTag,
+                                    hitClass: candidate.pointer.hitClass,
+                                    box: candidate.pointer.box,
+                                    text: "Cerrar",
+                                    disabled: !!candidate.button.disabled,
+                                    ariaDisabled: candidate.button.getAttribute("aria-disabled") || "",
+                                    className: typeof candidate.button.className === "string"
+                                        ? candidate.button.className : ""
+                                }]
+                            });
+                        });
+                    }
+                }
                 return { modalCount: modals.length, matches, diagnostics };
             }""",
             expected_text,
@@ -1113,6 +1255,32 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
 
             button_box = confirmed_buttons[0]["box"]
             x, y = float(button_box["centerX"]), float(button_box["centerY"])
+            if confirmed_match.get("kind") == "generic":
+                print(
+                    "UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_ROOT="
+                    + json.dumps(
+                        {
+                            "tag": confirmed_details.get("rootTag", ""),
+                            "className": confirmed_details.get("className", ""),
+                            "button": "Cerrar",
+                            "hitTest": confirmed_buttons[0]["receivesPointer"]
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+                print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_BUTTON=Cerrar")
+                page.mouse.click(x, y)
+                dismiss_deadline = time.monotonic() + 10
+                while time.monotonic() < dismiss_deadline:
+                    after_click = inspect_matching_modals()
+                    if not after_click.get("matches"):
+                        print("UI_CASH_EXPENSE_CLOSE_BLOCK_MESSAGE_DISMISSED=true")
+                        return match["text"]
+                    page.wait_for_timeout(100)
+                raise RuntimeError(
+                    "El MESSAGE neutral recibió el clic físico, pero siguió visible: "
+                    + json.dumps(inspect_matching_modals(), ensure_ascii=False)
+                )
             modal_candidates = page.locator(".modal.show")
             if modal_index >= modal_candidates.count():
                 raise RuntimeError("El modal GWT desapareció antes de poder cerrarlo.")
@@ -2153,25 +2321,49 @@ def verify_cash_expense_workflow(
     paid_action_clicked = click_lsfusion_property_action(
         page, "rubrovaMarkCashExpensePaid(rce)", "Marcar como pagado"
     )
-    if not paid_action_clicked:
-        row.dblclick(no_wait_after=True)
-        if not click_lsfusion_property_action(
-            page, "rubrovaMarkCashExpensePaid(p)", "Marcar como pagado"
-        ):
-            print("UI_CASH_EXPENSE_PAID_ACTION_NOT_AVAILABLE=true")
-            raise RuntimeError(
-                "No se encontró la acción nativa Marcar como pagado en la grilla ni en el formulario."
-            )
 
+    # A browser click is not evidence that GWT dispatched the server event.
+    # First wait for the persisted state transition; only if the document is
+    # still Draft do we open it and invoke the same native action from its form.
     paid: dict[str, Any] = {}
-    paid_deadline = time.monotonic() + 30
+    paid_deadline = time.monotonic() + 8
     while time.monotonic() < paid_deadline:
         paid = fetch_sales_fixture_payload(
-            context, url, "rubrovaTestCashExpenseStateApi", "paid"
+            context, url, "rubrovaTestCashExpenseStateApi", "paid_grid_action"
         )
         if int(paid.get("paidCount") or 0) == 1:
             break
         page.wait_for_timeout(500)
+
+    if int(paid.get("paidCount") or 0) != 1:
+        if int(paid.get("draftCount") or 0) != 1:
+            raise RuntimeError(
+                "La acción de pago no produjo una transición válida desde Draft: "
+                + json.dumps(paid, ensure_ascii=False)
+            )
+        print("UI_CASH_EXPENSE_GRID_ACTION_NO_EFFECT=true")
+        visible_snapshot(page, "UI_CASH_EXPENSE_GRID_ACTION_NO_EFFECT")
+        row.dblclick(no_wait_after=True)
+        if not click_lsfusion_property_action(
+            page, "rubrovaMarkCashExpensePaid(p)", "Marcar como pagado (formulario)"
+        ):
+            print("UI_CASH_EXPENSE_PAID_FORM_ACTION_NOT_AVAILABLE=true")
+            raise RuntimeError(
+                "La acción de pago de la grilla no produjo efecto y el formulario no expuso "
+                "la acción nativa Marcar como pagado."
+            )
+        print("UI_CASH_EXPENSE_FORM_ACTION_CLICKED=true")
+
+        paid_deadline = time.monotonic() + 25
+        while time.monotonic() < paid_deadline:
+            paid = fetch_sales_fixture_payload(
+                context, url, "rubrovaTestCashExpenseStateApi", "paid_form_action"
+            )
+            if int(paid.get("paidCount") or 0) == 1:
+                break
+            page.wait_for_timeout(500)
+    else:
+        print("UI_CASH_EXPENSE_GRID_ACTION_RECONCILED=true")
 
     expected_paid = {
         "expenseCount": 1,

@@ -383,6 +383,13 @@ rubrovaTestInventoryApi () {
         onHand = Inventory.onHand(rubrovaCITestLocation(), rubrovaCITestProduct());
 } @@api;
 
+// Mantener en Docker el mismo contrato de protección contra sobredevolución
+// que se prueba con la fixture nativa de CI.
+rubrovaReturnSafetyApi () {
+    EXPORT JSON FROM
+        retailReturnQuantityGuardEnabled = Invoicing.checkReturnedQuantity(Invoicing.invoiceType('retail'));
+} @@api;
+
 rubrovaCISaleCount() = GROUP SUM 1
     IF Retail.session(Invoicing.Invoice i)
        AND Retail.pos(Retail.session(i)) = Retail.pos('rubrova-ci')
