@@ -40,6 +40,8 @@ En los despachos, las reservas se generan para estados de espera/listo y se libe
 
 Al comparar `vendor/mycompany/src/main/lsfusion/inventory/reporting/InventoryReport.lsf` con el archivo upstream exacto del snapshot `d21ca6978717b98b6300d90267f9767db7414008`, se confirmó que el filtro del objeto `rl = ResLedger` usa por error `dateTime(il)`, la fecha del ledger físico. La condición de reserva debe usar `dateTime(rl)`. Esto evita que el detalle de reservas quede ligado a la fila física seleccionada al consultar un corte histórico.
 
+La revisión de los productores encontró un segundo requisito: `ReceiptResLedger` y `ShipmentResLedger` son reservas de documentos todavía no completados, pero upstream les asignaba `executionDateTime`, que se completa al marcar Done. Para que `dateTime(rl)` represente una fecha disponible y útil en esos documentos, el backport también cambia ambos productores a `scheduledDateTime`. `ManufacturingOrderRes` ya usa su fecha programada; la exportación nativa de reposición de Rubrova identifica asimismo `Receipt.scheduledDateTime` como fecha del esperado.
+
 El backport se mantiene fuera del snapshot upstream: `scripts/platform/apply-rubrova-source-patches.py` corrige únicamente ese filtro antes de compilar. El patcher falla cerrado ante drift y tiene pruebas de fuente limpia, aplicación repetida, estado parcial y destino ausente.
 
 **Evidencia pendiente:** el fix es de fuente, no de aceptación visual. Falta ejecutar `InventoryReport` en runtime con una reserva anterior y otra posterior a la fecha seleccionada y comprobar que la grilla de `ResLedger` conserva sólo los movimientos correspondientes al corte. También falta conciliar el resultado con `expected`, `reserved` y `available` nativos.
