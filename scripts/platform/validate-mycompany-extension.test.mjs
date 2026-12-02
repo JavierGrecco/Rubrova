@@ -460,6 +460,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.equal(runtimeWorkflowSource.split("PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/rubrova-playwright-browsers").length - 1, 2, "El smoke Docker debe compartir la caché de Chromium entre instalación y ejecución.");
   assert.equal((runtimeWorkflowSource.match(/RUBROVA_PLAYWRIGHT_BROWSER_READY=true/g) || []).length, 3, "Cada job que instala Chromium debe comprobar que el navegador realmente puede arrancar.");
   assert.match(runtimeWorkflowSource, /RUBROVA_UI_TEST_LOGIN: "true"/);
+  assert.match(runtimeWorkflowSource, /RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT: "true"/,
+    "Docker debe preparar la reserva nativa de salida antes de comparar expected/planned, igual que el smoke nativo.");
   assert.match(runtimeWorkflowSource, /RUBROVA_UI_READY_TIMEOUT_SECONDS: 180/);
   assert.ok(runtimeWorkflowSource.includes("group: rubrova-runtime-smoke-${{ github.ref }}"));
   assert.match(runtimeWorkflowSource, /build-fork:/);

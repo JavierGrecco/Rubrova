@@ -337,6 +337,7 @@ jobs:
           RUBROVA_UI_SCREENSHOT: ${{ runner.temp }}/rubrova-mycompany-ui.png
           RUBROVA_UI_TEST_LOGIN: "true"
           RUBROVA_UI_TEST_USERNAME: "admin"
+          RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT: "true"
           RUBROVA_RMI_TIMEOUT_SECONDS: 180
           RUBROVA_ONSTARTED_TIMEOUT_SECONDS: 180
           RUBROVA_UI_READY_TIMEOUT_SECONDS: 180
