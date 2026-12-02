@@ -218,6 +218,9 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(nativeReplenishmentFixtureSource.includes("Sales.cancel(rubrovaCIHistoricalFutureSalesOrder())"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.cancel(rubrovaCIHistoricalAdjustment())"));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
+  assert.equal((nativeSmokeSource.match(/UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE=/g) || []).length, 2);
+  const restartMarkers = nativeSmokeSource.split("RESTART_REQUIRED_MARKERS=(")[1]?.split("\\n)")[0] || "";
+  assert.ok(restartMarkers.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_ROWS_ACCEPTANCE=passed"));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_CLEANUP=passed"));
   assert.ok(uiSmokeSource.includes('visible_tab_bar_items(form, "Reservation ledger")'));
