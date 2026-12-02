@@ -28,10 +28,15 @@ test("el smoke nativo Linux es el gate funcional automático y bloqueante", () =
   assert.match(linux, /Conservar evidencia del runtime nativo/);
 });
 
-test("el smoke macOS ARM64 se ejecuta automáticamente en la matriz de plataforma", () => {
+test("el smoke macOS ARM64 queda disponible como aceptación manual optativa", () => {
+  assert.match(
+    workflow,
+    /workflow_dispatch:\s*\n\s*inputs:\s*\n\s*run_macos_smoke:[\s\S]*?type: boolean[\s\S]*?default: false/
+  );
   const mac = jobBlock("native-runtime-smoke-macos-arm64", null);
-  assert.doesNotMatch(mac, /^    if:/m);
+  assert.match(mac, /^    if: github\.event_name == 'workflow_dispatch' && inputs\.run_macos_smoke == true$/m);
   assert.match(mac, /runs-on: macos-26/);
+  assert.match(mac, /needs: \[validate, build-fork\]/);
   assert.match(mac, /uname -m/);
   assert.match(mac, /arm64/);
   assert.match(mac, /run: bash scripts\/platform\/test-runtime-native-smoke\.sh/);
