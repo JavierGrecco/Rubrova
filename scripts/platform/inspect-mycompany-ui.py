@@ -2023,6 +2023,25 @@ def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
     print("UI_CASH_EXPENSE_REPORT_POS_SESSION_READY=true")
     print("UI_CASH_EXPENSE_REPORT_RETURNED_TO_POS=true")
 
+def _cash_transfer_document_numbers(
+    state: dict[str, Any], stage: str, fields: tuple[str, ...]
+) -> dict[str, str]:
+    """Require stable, distinct native numbers for each side of cash transfers."""
+    numbers = {field: str(state.get(field) or "").strip() for field in fields}
+    missing = [field for field, value in numbers.items() if not value]
+    if missing:
+        raise RuntimeError(
+            f"Las transferencias no recibieron numerador nativo en {stage}: {missing}. "
+            + json.dumps(state, ensure_ascii=False)
+        )
+    if len(set(numbers.values())) != len(numbers):
+        raise RuntimeError(
+            f"Dos documentos de transferencia comparten número en {stage}: "
+            + json.dumps(numbers, ensure_ascii=False)
+        )
+    return numbers
+
+
 def verify_cash_expense_workflow(
     context: Any, url: str, page: Any, screenshot_path: Path
 ) -> None:
@@ -2550,6 +2569,10 @@ def verify_cash_transfer_workflow(
     })
     if deposited.get("sessionStatus") != "OPEN":
         raise RuntimeError("El depósito dejó de estar vinculado al turno abierto.")
+    deposit_numbers = _cash_transfer_document_numbers(
+        deposited, "deposit", ("depositNumber", "depositMirrorNumber")
+    )
+    print("UI_CASH_DEPOSIT_DOCUMENTS=" + json.dumps(deposit_numbers, ensure_ascii=False))
     print("UI_CASH_DEPOSIT_COMPLETED=true")
     print("UI_CASH_DEPOSIT_MIRROR_RECONCILED=true")
 
@@ -2579,6 +2602,12 @@ def verify_cash_transfer_workflow(
     })
     if withdrawn.get("sessionStatus") != "OPEN":
         raise RuntimeError("El retiro dejó de estar vinculado al turno abierto.")
+    transfer_numbers = _cash_transfer_document_numbers(
+        withdrawn,
+        "deposit and withdrawal",
+        ("depositNumber", "depositMirrorNumber", "withdrawNumber", "withdrawMirrorNumber"),
+    )
+    print("UI_CASH_TRANSFER_DOCUMENTS=" + json.dumps(transfer_numbers, ensure_ascii=False))
     print("UI_CASH_WITHDRAWAL_COMPLETED=true")
     print("UI_CASH_WITHDRAWAL_MIRROR_RECONCILED=true")
     print("UI_CASH_TRANSFERS_RECONCILED=true")
@@ -4299,6 +4328,13 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
             )
     if cash_transfers.get("sessionStatus") != "CLOSED":
         raise RuntimeError("Las transferencias no conservaron el turno cerrado tras el reinicio.")
+    persisted_transfer_numbers = _cash_transfer_document_numbers(
+        cash_transfers,
+        "cash transfers restart",
+        ("depositNumber", "depositMirrorNumber", "withdrawNumber", "withdrawMirrorNumber"),
+    )
+    print("UI_RESTART_PERSISTENCE_CASH_TRANSFER_DOCUMENTS="
+          + json.dumps(persisted_transfer_numbers, ensure_ascii=False))
     print("UI_RESTART_PERSISTENCE_CASH_TRANSFERS=true")
     print("UI_RESTART_PERSISTENCE_CASH_TRANSFERS_LEDGER_RECONCILED=true")
 
