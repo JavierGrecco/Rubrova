@@ -884,7 +884,7 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   const closeMessageTextFallback = closeMessageInspector.slice(
     closeMessageTextFallbackStart, closeMessageTextFallbackEnd
   );
-  assert.match(closeMessageTextFallback, /page[.]wait_for_timeout\\(100\\)\\s+continue/,
+  assert.match(closeMessageTextFallback, /page[.]wait_for_timeout\(100\)\s+continue/,
     "El inspector debe reintentar durante el fade-in en vez de abortar cuando el texto aparece antes del botón.");
   assert.doesNotMatch(closeMessageTextFallback, /raise RuntimeError/,
     "Un frame inicial con opacity: 0 no debe transformarse en un fallo definitivo.");
