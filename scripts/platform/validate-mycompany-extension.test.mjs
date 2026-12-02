@@ -677,6 +677,12 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(uiSmokeSource.includes('print(f"{marker}_COLUMN_STATE="'));
   assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_CURRENT_GRID",'));
   assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_HISTORICAL_GRID",'));
+  assert.ok(uiSmokeSource.includes('{"onHandA": ("existencia",)}'));
+  assert.ok(uiSmokeSource.includes('{"onHandRec": ("on hand (including nesting)",)}'));
+  assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_GRID",'));
+  assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_HISTORICAL_NESTED_ON_HAND_GRID",'));
+  assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_HISTORICAL_PIVOT_ON_HAND",'));
+  assert.ok(uiSmokeSource.includes('UI_INVENTORY_REPORT_PIVOT_HISTORICAL_ON_HAND_VISIBLE=true'));
   assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_HISTORICAL_PIVOT",'));
   assert.match(uiSmokeSource, /rubrovaPrepareOutgoingReservation/);
   assert.match(uiSmokeSource, /UI_REPLENISHMENT_CI_RESERVATION_PREPARED=/);
