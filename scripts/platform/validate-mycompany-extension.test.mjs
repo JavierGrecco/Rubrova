@@ -706,6 +706,14 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeSmokeSource, /RUBROVA_RESILIENCE_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /RubrovaIntegrationResilience\|RubrovaPaymentTerminals\|RubrovaReplenishmentExport\|RubrovaRetailReturns\|RubrovaRetailRefundLimits\|RubrovaRetailCashExpenses\|RubrovaCIRetailFixture\|RubrovaCISalesFixture\|RubrovaCIReplenishmentFixture\|topModule/);
+  assert.match(runtimeSmokeSource, /RUBROVA_UI_INSPECTION_LOG=.*mycompany-ui-inspection[.]log/);
+  assert.ok(runtimeSmokeSource.includes('2>&1 | tee "$RUBROVA_UI_INSPECTION_LOG"'));
+  const retailReturnsRuntimeEvidence = runtimeSmokeSource
+    .split("RUBROVA_RETAIL_RETURNS_RUNTIME_EVIDENCE=false")[1]
+    ?.split('if [[ "$RUBROVA_CUSTOM_LOG_EVIDENCE"')[0] ?? "";
+  assert.ok(retailReturnsRuntimeEvidence.includes("RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE"));
+  assert.ok(retailReturnsRuntimeEvidence.includes("UI_NATIVE_RETURN_COMPLETED_END_TO_END=true"));
+  assert.ok(retailReturnsRuntimeEvidence.includes("UI_CUMULATIVE_REFUNDS_FINAL="));
   assert.match(runtimeSmokeSource, /MODULE_PROGRESS_CHANGED_AT/);
   assert.match(runtimeSmokeSource, /Exception while starting logics instance/);
   assert.match(runtimeSmokeSource, /missing \.\+ at/);

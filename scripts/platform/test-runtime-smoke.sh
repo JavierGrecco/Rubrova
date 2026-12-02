@@ -974,6 +974,7 @@ echo "METRIC_COLD_SERVER_STARTUP_MS=$COLD_SERVER_STARTUP_MS"
 echo "METRIC_COLD_SQL_TIMEOUTS=$COLD_SQL_TIMEOUTS"
 echo "METRIC_COLD_MATERIALIZATION_TIMEOUTS=$COLD_MATERIALIZATION_TIMEOUTS"
 
+RUBROVA_UI_INSPECTION_LOG="$WORK_DIR/mycompany-ui-inspection.log"
 if [[ -n "${RUBROVA_PLAYWRIGHT_PYTHON:-}" ]]; then
   [[ -x "$RUBROVA_PLAYWRIGHT_PYTHON" ]] || {
     echo "No se encuentra el intérprete Playwright configurado: $RUBROVA_PLAYWRIGHT_PYTHON" >&2
@@ -984,7 +985,7 @@ if [[ -n "${RUBROVA_PLAYWRIGHT_PYTHON:-}" ]]; then
     RUBROVA_UI_TEST_LOGIN="${RUBROVA_UI_TEST_LOGIN:-false}" \
     RUBROVA_UI_TEST_USERNAME="${RUBROVA_UI_TEST_USERNAME:-admin}" \
     RUBROVA_UI_TEST_PASSWORD="${RUBROVA_UI_TEST_PASSWORD:-}" \
-    "$RUBROVA_PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL"
+    "$RUBROVA_PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$RUBROVA_UI_INSPECTION_LOG"
 
   if [[ "${RUBROVA_UI_TEST_LOGIN:-false}" == "true" ]]; then
     echo "9/10 Reiniciando servidor y cliente, sin tocar PostgreSQL ni la lógica."
@@ -1236,6 +1237,23 @@ if [[ -n "$SERVER_MATCHES" ]]; then
 else
   echo "Últimas líneas del servicio server:"
   printf '%s\n' "$SERVER_LOGS" | tail -n 60
+fi
+
+# RubrovaRetailReturns only extends CreditNote.fill; it has no standalone
+# main-logic element, so lsFusion does not necessarily list it at startup.
+# Accept the extension only when its configured consumer is loaded and the
+# native UI run proves both a completed return and cumulative refund behavior.
+RUBROVA_RETAIL_RETURNS_RUNTIME_EVIDENCE=false
+if [[ "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" == "true" \
+  && -f "$RUBROVA_UI_INSPECTION_LOG" \
+  && grep -Fq 'UI_NATIVE_RETURN_COMPLETED_END_TO_END=true' "$RUBROVA_UI_INSPECTION_LOG" \
+  && grep -Fq 'UI_CUMULATIVE_REFUNDS_FINAL=' "$RUBROVA_UI_INSPECTION_LOG" ]]; then
+  RUBROVA_RETAIL_RETURNS_RUNTIME_EVIDENCE=true
+fi
+if [[ "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" \
+  && "$RUBROVA_RETAIL_RETURNS_RUNTIME_EVIDENCE" == "true" ]]; then
+  RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE=true
+  echo "RubrovaRetailReturns validado por el consumidor RefundLimits y la inspección nativa completa de devoluciones."
 fi
 
 if [[ "$RUBROVA_CUSTOM_LOG_EVIDENCE" != "true" || "$RUBROVA_LOCALIZATION_LOG_EVIDENCE" != "true" || "$RUBROVA_RESILIENCE_LOG_EVIDENCE" != "true" || "$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_RETAIL_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_SALES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE" != "true" ]]; then
