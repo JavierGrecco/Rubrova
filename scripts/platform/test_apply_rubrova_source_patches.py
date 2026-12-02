@@ -403,6 +403,137 @@ class InventoryReportReservationDatePatchTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
 
+def upstream_reservation_date_sources() -> dict[str, str]:
+    """Return the exact MyCompany 6.2 date assignments for pending reservations."""
+    return {
+        "receipt": "\n".join(
+            (
+                "MODULE ReceiptRes;",
+                PATCHER.RECEIPT_RESERVATION_DATE_BEFORE,
+                "",
+            )
+        ),
+        "shipment": "\n".join(
+            (
+                "MODULE ShipmentRes;",
+                PATCHER.SHIPMENT_RESERVATION_DATE_BEFORE,
+                "",
+            )
+        ),
+    }
+
+
+class ReservationLedgerScheduledDatePatchTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="rubrova-res-ledger-date-patch-")
+        root = Path(self.temp_dir.name)
+        self.receipt_target = root / "ReceiptRes.lsf"
+        self.shipment_target = root / "ShipmentRes.lsf"
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def write_upstream_sources(self) -> dict[str, str]:
+        originals = upstream_reservation_date_sources()
+        self.receipt_target.write_text(originals["receipt"], encoding="utf-8")
+        self.shipment_target.write_text(originals["shipment"], encoding="utf-8")
+        return originals
+
+    def apply_patch(self) -> tuple[bool, str, str]:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            patch.object(PATCHER, "RECEIPT_RESERVATION_DATE_TARGET", self.receipt_target),
+            patch.object(PATCHER, "SHIPMENT_RESERVATION_DATE_TARGET", self.shipment_target),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            result = PATCHER.apply_reservation_ledger_scheduled_dates()
+        return result, stdout.getvalue(), stderr.getvalue()
+
+    def test_clean_upstream_sources_use_scheduled_dates_for_pending_reservations(self) -> None:
+        originals = self.write_upstream_sources()
+
+        result, output, error = self.apply_patch()
+
+        self.assertTrue(result, error)
+        receipt = self.receipt_target.read_text(encoding="utf-8")
+        shipment = self.shipment_target.read_text(encoding="utf-8")
+        self.assertIn(PATCHER.RECEIPT_RESERVATION_DATE_AFTER, receipt)
+        self.assertNotIn(PATCHER.RECEIPT_RESERVATION_DATE_BEFORE, receipt)
+        self.assertIn(PATCHER.SHIPMENT_RESERVATION_DATE_AFTER, shipment)
+        self.assertNotIn(PATCHER.SHIPMENT_RESERVATION_DATE_BEFORE, shipment)
+        self.assertIn("ReceiptRes y ShipmentRes usan scheduledDateTime", output)
+        self.assertEqual(
+            receipt.replace(PATCHER.RECEIPT_RESERVATION_DATE_AFTER, PATCHER.RECEIPT_RESERVATION_DATE_BEFORE, 1),
+            originals["receipt"],
+        )
+        self.assertEqual(
+            shipment.replace(PATCHER.SHIPMENT_RESERVATION_DATE_AFTER, PATCHER.SHIPMENT_RESERVATION_DATE_BEFORE, 1),
+            originals["shipment"],
+        )
+
+    def test_scheduled_reservation_date_patch_is_idempotent(self) -> None:
+        self.write_upstream_sources()
+        first_result, _, first_error = self.apply_patch()
+        self.assertTrue(first_result, first_error)
+        first_receipt = self.receipt_target.read_text(encoding="utf-8")
+        first_shipment = self.shipment_target.read_text(encoding="utf-8")
+
+        second_result, output, second_error = self.apply_patch()
+
+        self.assertTrue(second_result, second_error)
+        self.assertEqual(self.receipt_target.read_text(encoding="utf-8"), first_receipt)
+        self.assertEqual(self.shipment_target.read_text(encoding="utf-8"), first_shipment)
+        self.assertIn("ya usan scheduledDateTime", output)
+
+    def test_mixed_receipt_shipment_patch_state_fails_without_mutating_either_file(self) -> None:
+        originals = self.write_upstream_sources()
+        self.receipt_target.write_text(
+            originals["receipt"].replace(
+                PATCHER.RECEIPT_RESERVATION_DATE_BEFORE,
+                PATCHER.RECEIPT_RESERVATION_DATE_AFTER,
+                1,
+            ),
+            encoding="utf-8",
+        )
+        mixed_receipt = self.receipt_target.read_text(encoding="utf-8")
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("estado mixto", error)
+        self.assertEqual(self.receipt_target.read_text(encoding="utf-8"), mixed_receipt)
+        self.assertEqual(self.shipment_target.read_text(encoding="utf-8"), originals["shipment"])
+
+    def test_upstream_drift_fails_closed_without_mutating_either_file(self) -> None:
+        originals = self.write_upstream_sources()
+        drifted = originals["shipment"].replace(
+            PATCHER.SHIPMENT_RESERVATION_DATE_BEFORE,
+            "dateTime(ShipmentResLedger r) += currentDateTime();",
+            1,
+        )
+        self.shipment_target.write_text(drifted, encoding="utf-8")
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("ShipmentRes difiere del snapshot esperado", error)
+        self.assertEqual(self.receipt_target.read_text(encoding="utf-8"), originals["receipt"])
+        self.assertEqual(self.shipment_target.read_text(encoding="utf-8"), drifted)
+
+    def test_missing_target_fails_without_modifying_the_other_file(self) -> None:
+        originals = self.write_upstream_sources()
+        self.shipment_target.unlink()
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("No se encontró el productor nativo", error)
+        self.assertEqual(self.receipt_target.read_text(encoding="utf-8"), originals["receipt"])
+        self.assertFalse(self.shipment_target.exists())
+
+
 class ShadedSourcesPackagingGuardTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory(prefix="rubrova-shaded-sources-")
