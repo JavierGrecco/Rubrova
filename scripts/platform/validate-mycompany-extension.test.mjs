@@ -1469,6 +1469,13 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(uiSmokeSource.includes("UI_RETURN_ACTION_CLICKED=true"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_GRID_RENDERED=true"));
   assert.ok(uiSmokeSource.includes("UI_RETURN_DRAFT_PAYMENT_ACTION_PRESENT=true"));
+  assert.ok(uiSmokeSource.includes('page, "posPayment(s,b)", "Pago devolución"'));
+  assert.ok(uiSmokeSource.includes('payment_grid_candidates = page.locator(\'[lsfusion-container="GRID(pm)"]\')'));
+  assert.ok(uiSmokeSource.includes("UI_RETURN_PAYMENT_DIALOG_ROWS="));
+  assert.ok(uiSmokeSource.includes("UI_RETURN_PAYMENT_DIALOG_OPENED=true"));
+  assert.ok(uiSmokeSource.includes('page, "formClose()", "Cerrar diálogo devolución"'));
+  assert.ok(uiSmokeSource.includes("UI_RETURN_PAYMENT_DIALOG_CLOSED=true"));
+  assert.ok(uiSmokeSource.includes('"-return-payment-dialog"'));
   const restoredReceiptBlock = uiSmokeSource
     .split('print("UI_RETURN_DRAFT_DISCARD_CONFIRMATION_ACCEPTED=true")')[1]
     ?.split('after = read_session_state("after")')[0] ?? "";
