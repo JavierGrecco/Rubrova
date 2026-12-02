@@ -1051,6 +1051,14 @@ rubrovaPrepareHistoricalInventoryLedgerApi () {
         futureShipmentResQuantity = rubrovaCIHistoricalShipmentResQuantity(rubrovaCIHistoricalFutureShipment()),
         pastShipmentResDateTime = rubrovaCIHistoricalShipmentResDateTime(rubrovaCIHistoricalPastShipment()),
         futureShipmentResDateTime = rubrovaCIHistoricalShipmentResDateTime(rubrovaCIHistoricalFutureShipment()),
+        pastPurchaseBeforeCutoff = Purchase.scheduledDateTime(rubrovaCIHistoricalPastPurchaseOrder()) < rubrovaCIHistoricalCutoff(),
+        futurePurchaseAfterCutoff = Purchase.scheduledDateTime(rubrovaCIHistoricalFuturePurchaseOrder()) > rubrovaCIHistoricalCutoff(),
+        pastSalesBeforeCutoff = Sales.scheduledDateTime(rubrovaCIHistoricalPastSalesOrder()) < rubrovaCIHistoricalCutoff(),
+        futureSalesAfterCutoff = Sales.scheduledDateTime(rubrovaCIHistoricalFutureSalesOrder()) > rubrovaCIHistoricalCutoff(),
+        pastReceiptBeforeCutoff = Inventory.scheduledDateTime(rubrovaCIHistoricalPastReceipt()) < rubrovaCIHistoricalCutoff(),
+        futureReceiptAfterCutoff = Inventory.scheduledDateTime(rubrovaCIHistoricalFutureReceipt()) > rubrovaCIHistoricalCutoff(),
+        pastShipmentBeforeCutoff = Inventory.scheduledDateTime(rubrovaCIHistoricalPastShipment()) < rubrovaCIHistoricalCutoff(),
+        futureShipmentAfterCutoff = Inventory.scheduledDateTime(rubrovaCIHistoricalFutureShipment()) > rubrovaCIHistoricalCutoff(),
         pastReceiptReservationDateMatchesSchedule =
             Inventory.scheduledDateTime(rubrovaCIHistoricalPastReceipt()) =
             rubrovaCIHistoricalReceiptResDateTime(rubrovaCIHistoricalPastReceipt()),
