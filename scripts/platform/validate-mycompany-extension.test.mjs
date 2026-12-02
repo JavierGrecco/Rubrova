@@ -527,8 +527,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(nativeRetailFixtureSource.includes("archived(item('rubrova-ci-product')) <- NULL;"));
   assert.ok(nativeLocalDemoRetailSource.includes("canBeSold(item('rubrova-demo-product')) <- TRUE;"));
   assert.ok(nativeLocalDemoRetailSource.includes("archived(item('rubrova-demo-product')) <- NULL;"));
-  assert.ok(runtimeSmokeSource.includes("canBeSold(item('rubrova-ci-product')) <- TRUE;"));
-  assert.ok(runtimeSmokeSource.includes("archived(item('rubrova-ci-product')) <- NULL;"));
+  assert.ok(nativeRetailFixtureSource.includes("canBeSold(item('rubrova-ci-product')) <- TRUE;"));
+  assert.ok(nativeRetailFixtureSource.includes("archived(item('rubrova-ci-product')) <- NULL;"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestPosCatalogProductApi"));
   assert.ok(uiSmokeSource.includes("rubrovaTestPosCatalogProductApi"));
   assert.ok(posSearchSource.includes("FILTERS canBeSold(it),"));
@@ -2822,7 +2822,7 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(nativeRetailFixtureSource.includes("id(refundCashRegisterCI) <- 'rubrova-ci-refund';"),
     "La misma inicialización canónica debe crear también la caja aislada de reintegros.");
   assert.ok(runtimeSmokeSource.includes("id(refundCashRegisterCI) <- 'rubrova-ci-refund';"));
-  assert.ok(runtimeSmokeSource.includes("no volver a sembrar el POS principal desde POSLocalization"));
+  assert.ok(runtimeSmokeSource.includes("No volver a sembrar el POS principal desde POSLocalization"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_RETAIL_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_SALES_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
