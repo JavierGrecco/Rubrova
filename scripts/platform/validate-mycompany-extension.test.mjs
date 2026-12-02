@@ -64,6 +64,9 @@ const purchaseOrderBillSource = read("vendor/mycompany/src/main/lsfusion/purchas
 const billCanceledSource = read("vendor/mycompany/src/main/lsfusion/invoicing/bills/BillCanceled.lsf");
 const billReceiptSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceipt.lsf");
 const receiptCostSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/ReceiptCost.lsf");
+const receiptReservationSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/ReceiptRes.lsf");
+const shipmentReservationSource = read("vendor/mycompany/src/main/lsfusion/inventory/shipments/ShipmentRes.lsf");
+const patchDocumentationSource = read("patches/lsfusion/README.md");
 const billReceiptCostSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceiptCost.lsf");
 const billReceiptCostServiceSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/BillReceiptCostService.lsf");
 const costLedgerSource = read("vendor/mycompany/src/main/lsfusion/inventory/ledgers/cost/CostLedger.lsf");
@@ -563,6 +566,14 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(sourcePatcherSource.includes("apply_inventory_report_reservation_date_filter()"));
   assert.match(sourcePatcherTestsSource, /class InventoryReportReservationDatePatchTests/);
   assert.match(sourcePatcherTestsSource, /test_inventory_report_partial_patch_fails_without_mutating_source/);
+  assert.ok(sourcePatcherSource.includes("RECEIPT_RESERVATION_DATE_AFTER"));
+  assert.ok(sourcePatcherSource.includes("SHIPMENT_RESERVATION_DATE_AFTER"));
+  assert.ok(sourcePatcherSource.includes("apply_reservation_ledger_scheduled_dates()"));
+  assert.match(sourcePatcherTestsSource, /class ReservationLedgerScheduledDatePatchTests/);
+  assert.match(sourcePatcherTestsSource, /test_mixed_receipt_shipment_patch_state_fails_without_mutating_either_file/);
+  assert.ok(receiptReservationSource.includes("executionDateTime(receipt(line(r)))"));
+  assert.ok(shipmentReservationSource.includes("executionDateTime(shipment(line(r)))"));
+  assert.ok(patchDocumentationSource.includes("Fechas programadas de ResLedger"));
   assert.match(nativeReplenishmentFixtureSource, /rubrova-ci-incoming/);
   const outgoingOrderGrouping = nativeReplenishmentFixtureSource
     .split("rubrovaCIOutgoingOrder() = ")[1]
