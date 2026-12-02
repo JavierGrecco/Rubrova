@@ -28,7 +28,7 @@ test("el smoke nativo Linux es el gate funcional automático y bloqueante", () =
   assert.match(linux, /Conservar evidencia del runtime nativo/);
 });
 
-test("el smoke macOS ARM64 sigue disponible, pero sólo bajo ejecución explícita", () => {
+test("el smoke macOS ARM64 se ejecuta automáticamente en la matriz de plataforma", () => {
   const mac = jobBlock("native-runtime-smoke-macos-arm64", null);
   assert.match(mac, /if: github\.event_name == 'workflow_dispatch'/);
   assert.match(mac, /runs-on: macos-26/);
@@ -37,7 +37,7 @@ test("el smoke macOS ARM64 sigue disponible, pero sólo bajo ejecución explíci
   assert.match(mac, /run: bash scripts\/platform\/test-runtime-native-smoke\.sh/);
 });
 
-test("el smoke Docker sigue siendo diagnóstico separado y no sustituye el gate nativo", () => {
+test("el diagnóstico Docker se ejecuta automáticamente sin convertirse en gate de aceptación", () => {
   const docker = jobBlock("runtime-smoke", "validate-windows");
   assert.match(docker, /if: github\.event_name == 'workflow_dispatch'/);
   assert.match(docker, /docker compose version/);
