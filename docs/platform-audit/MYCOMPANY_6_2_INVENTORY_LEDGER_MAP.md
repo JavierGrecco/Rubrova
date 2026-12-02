@@ -44,7 +44,9 @@ La revisión de los productores encontró un segundo requisito: `ReceiptResLedge
 
 El backport se mantiene fuera del snapshot upstream: `scripts/platform/apply-rubrova-source-patches.py` corrige únicamente ese filtro antes de compilar. El patcher falla cerrado ante drift y tiene pruebas de fuente limpia, aplicación repetida, estado parcial y destino ausente.
 
-**Evidencia pendiente:** el fix es de fuente, no de aceptación visual. Falta ejecutar `InventoryReport` en runtime con una reserva anterior y otra posterior a la fecha seleccionada y comprobar que la grilla de `ResLedger` conserva sólo los movimientos correspondientes al corte. También falta conciliar el resultado con `expected`, `reserved` y `available` nativos.
+**Evidencia pendiente:** los patchers y sus pruebas de fuente verifican el filtro propio de `ResLedger` y las fechas programadas de las reservas pendientes de recepción/despacho. Se añadieron aserciones al fixture efímero de CI para exigir que `ReceiptResLedger` y `ShipmentResLedger` coincidan con `scheduledDateTime`. Falta ejecutar la nueva punta en el workflow y aceptar visualmente `InventoryReport` con una reserva anterior y otra posterior al corte.
+
+**Límite adicional del informe histórico:** aunque el detalle de movimientos y `onHandA` aceptan un corte `dt`, las columnas agregadas `expected`, `reserved` y `available` del formulario están enlazadas a agregados actuales de `ResLedger`, sin parámetro temporal. El formulario mezcla por tanto existencia física al corte con compromisos actuales. No se debe etiquetar esa disponibilidad como histórica. Una reconstrucción fiel de reservas históricas necesita evidencia de cuándo se crearon, modificaron, cancelaron o completaron los documentos; filtrar el conjunto actual por fecha programada no basta para reconstruir estados pasados.
 
 ### 1.3 Ledger de costos — CostLedger
 
