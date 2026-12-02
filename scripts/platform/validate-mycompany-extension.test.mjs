@@ -638,6 +638,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_CURRENT_METRICS_RESTORED=true"));
   assert.ok(uiSmokeSource.includes("verify_inventory_report_historical_cut_ui(page, screenshot_path)"));
   assert.ok(uiSmokeSource.includes('lsfusion_property_editor(page, "dateTime(dt)")'));
+  assert.ok(uiSmokeSource.includes('form.get_by_text("Select date", exact=True)'));
+  assert.ok(uiSmokeSource.includes('UI_INVENTORY_REPORT_DATE_SELECTOR_SOURCE=visible-caption'));
+  assert.ok(uiSmokeSource.includes('target.click(no_wait_after=True)'));
+  assert.ok(uiSmokeSource.includes('UI_INVENTORY_REPORT_DATE_CAPTION_DIAGNOSTIC='));
   assert.ok(uiSmokeSource.includes('inventory_grid_id = "GRID(lp)"'));
   assert.ok(uiSmokeSource.includes('("expected", "esperado", "esperada")'));
   assert.ok(uiSmokeSource.includes('("reserved", "reservado", "reservada")'));
