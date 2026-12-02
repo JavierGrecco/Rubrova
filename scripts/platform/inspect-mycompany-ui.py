@@ -2322,6 +2322,15 @@ def _verify_inventory_report_historical_cut_ui(
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true")
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_ON_HAND_VISIBLE=true")
 
+    inventory_tabs_before_ledger = visible_tab_bar_items(page, "Informe de inventario")
+    if len(inventory_tabs_before_ledger) != 1:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_MAIN_TAB_NOT_UNIQUE_BEFORE_LEDGER")
+        raise RuntimeError(
+            "No se pudo volver a la vista principal de Informe de inventario antes de abrir Reservation ledger."
+        )
+    inventory_tabs_before_ledger[0].click(no_wait_after=True)
+    page.wait_for_timeout(750)
+
     reservation_tabs = visible_tab_bar_items(page, "Reservation ledger")
     if len(reservation_tabs) != 1:
         visible_snapshot(page, "UI_INVENTORY_REPORT_RESERVATION_LEDGER_TAB_NOT_UNIQUE")

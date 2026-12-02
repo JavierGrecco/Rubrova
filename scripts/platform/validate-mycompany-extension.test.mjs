@@ -200,6 +200,9 @@ function parseProperties(source) {
 
 test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y limpia con acciones nativas", () => {
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi ()"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixturePrepared() <- FALSE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixtureCleaned() <- FALSE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.fillTheoreticalQuantity(historicalAdjustmentLine)"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi ()"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.confirmed(historicalPastPurchase) <- TRUE"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.confirmed(historicalFuturePurchase) <- TRUE"));
@@ -218,6 +221,7 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_ROWS_ACCEPTANCE=passed"));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_CLEANUP=passed"));
   assert.ok(uiSmokeSource.includes('visible_tab_bar_items(page, "Reservation ledger")'));
+  assert.ok(uiSmokeSource.includes('visible_tab_bar_items(page, "Informe de inventario")'));
   assert.ok(uiSmokeSource.includes("visible_cells[-3]"));
   assert.ok(uiSmokeSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi"));
   assert.ok(uiSmokeSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi"));

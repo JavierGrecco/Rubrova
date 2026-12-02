@@ -8,7 +8,6 @@ NAMESPACE Rubrova;
 // reservas de despacho y recepciones previstas. No se instala en producción.
 rubrovaCIReplenishmentFixtureSeeded = DATA BOOLEAN ();
 rubrovaCIReplenishmentPartner = DATA MasterData.Individual ();
-
 loadDefaultData () + {
     IF NOT rubrovaCIReplenishmentFixtureSeeded() THEN {
         NEW partnerCI = MasterData.Individual {
@@ -60,6 +59,9 @@ loadDefaultData () + {
             Purchase.confirmed(purchaseOrderCI) <- TRUE;
         }
 
+        rubrovaCIHistoricalFixturePrepared() <- FALSE;
+        rubrovaCIHistoricalPrecheckPrepared() <- FALSE;
+        rubrovaCIHistoricalFixtureCleaned() <- FALSE;
         rubrovaCIReplenishmentFixtureSeeded() <- TRUE;
     }
 }
@@ -914,9 +916,9 @@ rubrovaPrepareHistoricalInventoryLedgerApi () {
                 Inventory.adjustment(historicalAdjustmentLine) <- historicalAdjustment;
                 Inventory.product(historicalAdjustmentLine) <- Sales.rubrovaCITestProduct();
                 Inventory.location(historicalAdjustmentLine) <- Sales.rubrovaCITestLocation();
-                // Store the native count baseline and create an exact +10 delta.
-                Inventory.theoreticalQuantity(historicalAdjustmentLine) <- rubrovaCIHistoricalBaselineOnHandA();
-                Inventory.realQuantity(historicalAdjustmentLine) <- rubrovaCIHistoricalBaselineOnHandA() + 10;
+                // Use the native theoretical count at the adjustment's own timestamp.
+                Inventory.fillTheoreticalQuantity(historicalAdjustmentLine);
+                Inventory.realQuantity(historicalAdjustmentLine) <- Inventory.theoreticalQuantity(historicalAdjustmentLine) + 10;
             }
             Inventory.done(historicalAdjustment) <- TRUE;
         }
