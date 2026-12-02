@@ -90,6 +90,14 @@ Las tres vistas filtran el tipo `rubrova-cash`, pagos `Done` y documentos no can
 
 El stock físico no debe calcularse a partir de costo; el disponible no equivale al stock físico; y la valuación no prueba por sí misma que el producto pueda venderse. Los informes deben conservar ubicación, producto, UOM y fecha de corte.
 
+### Corrección controlada del filtro histórico de reservas
+
+La versión fijada de MyCompany 6.2 (`d21ca6978717b98b6300d90267f9767db7414008`) contiene una referencia cruzada en `InventoryReport.lsf`: el bloque de `rl = ResLedger` filtra usando `dateTime(il)`, aunque `il` es el objeto del ledger físico. La condición correcta para el detalle de reservas es `dateTime(rl) <= dt OR NOT dt`, usando la fecha del propio movimiento reservado.
+
+Rubrova incorpora esta corrección como backport acotado en `scripts/platform/apply-rubrova-source-patches.py`; no modifica el snapshot upstream ni crea otro informe. La aplicación se ejecuta antes de compilar y falla cerrada ante una fuente distinta, incompleta o ambigua. Las pruebas del patcher cubren fuente limpia, idempotencia, estado parcial y drift.
+
+**Límite de evidencia:** la corrección está verificada a nivel de fuente y pruebas del patcher. La selección de fecha histórica en la pantalla nativa todavía requiere aceptación runtime con reservas anteriores y posteriores al corte; no se declara aceptada sólo por compilar.
+
 ## 6. Procedencia del costo de ventas: bloqueo antes de publicar rentabilidad
 
 La fuente presenta dos rutas que deben conciliarse:
