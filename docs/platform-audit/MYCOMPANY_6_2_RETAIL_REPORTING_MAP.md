@@ -1,0 +1,156 @@
+# MyCompany 6.2 — mapa de reportes y métricas Retail
+
+**Fuente fijada:** MyCompany 6.2 · `d21ca6978717b98b6300d90267f9767db7414008`  
+**Composición:** los módulos `Sales` e `Inventory` forman parte de la composición base revisada. `RubrovaRetailCashExpenses` es una extensión propia incluida en el cierre actual.  
+**Estado:** fuentes y fórmulas inspeccionadas; aceptación funcional de los informes todavía parcial. Este mapa no convierte la existencia de un formulario en una conciliación de negocio.
+
+## 1. Decisión de diseño
+
+Rubrova debe reutilizar los informes nativos y agregar una capa de gestión de solo lectura. Las autoridades siguen siendo los documentos y ledgers de MyCompany:
+
+- venta y devolución: `SalesLedger`;
+- cobro y pago aplicado a documentos: `IncomingPayment`, `OutgoingPayment`, deuda y `SessionPayment`;
+- movimientos de caja/banco: `Payment`;
+- gastos propios del POS: `OutgoingPayment` con tipo `rubrova-cash`;
+- existencia física: `InvLedger`;
+- reservas y disponible: `ResLedger`;
+- costo y valuación: `CostLedger`.
+
+No se crea una segunda venta, un segundo libro de caja, una tabla editable de inventario ni un ledger paralelo de gastos. Los informes son consultas de lectura; cualquier corrección permanece en el documento nativo y en su flujo autorizado.
+
+## 2. Ventas y devoluciones: un ledger comercial, no dos conteos aislados
+
+### Fuentes revisadas
+
+| Fuente | Responsabilidad demostrada |
+|---|---|
+| `sales/ledgers/SalesLedger.lsf` | Base común con fecha, número, artículo, cliente, ubicación, cantidad, precio, costo, base imponible, impuestos e importe |
+| `sales/invoicing/invoices/ledgers/SalesLedgerInvoice.lsf` | Agrega líneas de facturas activas al ledger |
+| `sales/invoicing/bills/ledgers/SalesLedgerBill.lsf` | Agrega notas de crédito activas como movimientos negativos |
+| `sales/reports/SalesSummary.lsf` | Resumen semanal, por cliente, ubicación y categoría |
+| `sales/reports/SalesLedgerReport.lsf` | Detalle de ledger con cantidad, costo, margen calculado, base, impuesto e importe |
+| `sales/reports/SalesLedgerAccountReport.lsf` | Desglose adicional por cuenta comercial |
+
+`InvoiceSalesLedger` sólo agrega líneas de facturas activas. `BillSalesLedger` se crea para notas de crédito activas y asigna signo negativo a cantidad, base sin impuestos, impuestos e importe. La suma del ledger permite observar ventas y devoluciones sin duplicar ventas ni tratar cada nota como una nueva venta positiva.
+
+### Métricas que sí se pueden presentar
+
+| Indicador | Fuente/lectura | Etiqueta recomendada |
+|---|---|---|
+| Importe documental total | `SalesLedger.amount`; factura positiva y nota de crédito negativa | **Ventas y devoluciones (importe con impuestos)** |
+| Base sin impuestos | `SalesLedger.untaxedAmount` con los mismos signos | **Base comercial sin impuestos** |
+| Impuestos | `SalesLedger.taxAmount` | **Impuestos documentados** |
+| Cantidad | `SalesLedger.quantity` | **Unidades netas registradas** sólo después de validar UOM, variantes y devoluciones |
+| Evolución y distribución | `SalesSummary` / `SalesLedgerReport` | Semana, cliente, ubicación, categoría y detalle |
+
+El importe de factura no es por sí solo el cobro recibido. El cobro puede ser parcial, mixto o imputado a otra deuda. Las notas de crédito afectan al ledger comercial y también deben conciliarse con reintegros y reingreso de mercadería.
+
+### Precaución sobre el gráfico «Income»
+
+`SalesSummary` muestra `markupAmount` en gráficos titulados `Income`. En `SalesLedger`, el cálculo base de `markupAmount` es `untaxedAmount - costAmount`; el porcentaje `markup` se calcula como `100 * markupAmount / costAmount`, es decir, sobre costo. No equivale automáticamente a margen porcentual sobre ventas, utilidad neta ni resultado operativo.
+
+Hasta aceptar la procedencia del costo y la definición económica, Rubrova debe mostrarlo como **margen calculado por SalesLedger**, con la advertencia de cobertura, no como ganancia neta.
+
+## 3. Cobros por medio de pago y saldo de caja
+
+`SessionPayment` calcula lo pagado por medio de pago en un turno como:
+
+`paidInvoice(Session, PaymentMethod) - paidBill(Session, PaymentMethod)`
+
+Esto describe importes imputados a facturas/notas de crédito dentro del turno. No es un resumen de todos los movimientos de caja y no incluye automáticamente gastos operativos ni transferencias internas de depósito/retiro.
+
+`Payment.balance(Account)` suma movimientos firmados activos en cada cuenta. Por tanto, hay que presentar por separado:
+
+1. **Ventas y devoluciones:** ledger comercial.
+2. **Cobros y reintegros aplicados:** pagos por medio de pago y documentos.
+3. **Efectivo esperado:** saldo de la cuenta de efectivo, que incluye cobros, reintegros, depósitos, retiros y gastos pagados.
+4. **Transferencias internas:** pares de pagos espejo entre caja POS y cuenta central. Cambian la distribución del efectivo, no el gasto ni el resultado económico.
+
+No sumar una transferencia como gasto ni volver a descontar el vuelto si `IncomingPayment` ya registra el efectivo neto que permanece en caja.
+
+## 4. Gastos operativos del POS
+
+La extensión `RubrovaRetailCashExpenses.lsf` ya reutiliza `OutgoingPayment`, `Retail.session(OutgoingPayment)` y `AnalyticAccount`. Su informe `rubrovaRetailCashExpenseReport` tiene tres vistas:
+
+- evolución semanal;
+- importe por categoría analítica;
+- detalle de sólo lectura con fecha, número, turno, caja, categoría, descripción, estado e importe.
+
+Las tres vistas filtran el tipo `rubrova-cash`, pagos `Done` y documentos no cancelados. Los borradores no forman parte de los totales; las transferencias de `PosDashboardCash` tampoco, porque usan tipos internos distintos.
+
+**Aceptación observada:** en #795, Linux x86_64 y macOS ARM64 completaron el circuito UI `RCE/000001` por ARS 300, el informe Categorías/Detalle, el cierre y la persistencia tras reinicio. Esta evidencia acepta ese escenario sintético; no demuestra prorrateo de gastos compartidos, impuestos, comisiones de tarjeta ni resultado operativo completo.
+
+## 5. Inventario físico y valoración: dos vistas distintas
+
+| Informe nativo | Ledger | Qué muestra |
+|---|---|---|
+| `InventoryReport` | `InvLedger` + `ResLedger` | On hand, esperado, reservado, disponible, movimientos físicos y reservas |
+| `InventoryValuation` | `CostLedger` | Cantidad valorizada, costo unitario, importe de costo, último costo y detalle de entradas/salidas |
+| `CostLedgerReport` | `CostLedger` | Movimientos de entrada/salida de costo con cantidad e importe firmado |
+
+El stock físico no debe calcularse a partir de costo; el disponible no equivale al stock físico; y la valuación no prueba por sí misma que el producto pueda venderse. Los informes deben conservar ubicación, producto, UOM y fecha de corte.
+
+## 6. Procedencia del costo de ventas: bloqueo antes de publicar rentabilidad
+
+La fuente presenta dos rutas que deben conciliarse:
+
+1. `SalesLedger.costAmount` tiene un cálculo base de cantidad por costo planificado del artículo a la fecha (`ItemCost`).
+2. `InvoiceShipmentInitial` asigna un tipo de despacho y activa `autoCreateShipment` para el tipo de factura `retail`.
+3. `InvoiceShipment.newShipment` crea un despacho inmediato cuando no es planificado, marca el despacho y las líneas como Done, y enlaza cada `ShipmentLine` con su `InvoiceLine`.
+4. `SalesLedgerInvoiceShipment` extiende el costo de la línea comercial usando los `OutCostLedger` de las líneas de despacho asociadas.
+5. `ShipmentCost` crea `OutCostLedger` para líneas Done y despachos activos cuando la `CostLocation` del origen difiere de la `CostLocation` del destino. La extensión compara además la ubicación/cuenta de costo; no basta con que el documento de venta esté Done.
+
+La aceptación del costo de una venta debe guardar y conciliar la cadena completa:
+
+`InvoiceLine → ShipmentLine → Shipment → OutCostLedger → CostLedger`
+
+Como mínimo registrar en la evidencia: invoice y línea, shipment y estado, línea Done y cantidad, origen/destino, ambos `CostLocation`, producto, método de valuación, importe de `OutCostLedger` y `costAmount` que llega al `SalesLedger`. También hay que demostrar que el costo planificado base y el costo de despacho no se suman ni se sustituyen incorrectamente.
+
+### Riesgo FIFO pendiente
+
+En `CostLedger.lsf`, las dos ramas de asignación FIFO tienen comentada la condición temporal `dateTime(InCostLedger) <= dateTime(OutCostLedger)`. La fuente ordena entradas por fecha, pero no se observa activa esa barrera en esas expresiones. Es un riesgo de código, no un defecto confirmado.
+
+La reproducción mínima debe registrar una recepción el 10 de abril, una salida el 12 de abril y otra recepción el 15 de abril; la salida del 12 no debería consumir la entrada del 15. Repetir con movimientos fuera de orden y recálculo desde diferentes fechas. Hasta aprobar estas pruebas, no declarar aceptada la valuación FIFO ni publicar GMROI o ganancia bruta realizada como métrica cerrada.
+
+### Costo de devoluciones
+
+`BillSalesLedger` revierte cantidad e importes de la nota de crédito. `SalesLedgerBillReceipt` agrega costo negativo a partir de `ReceiptCost` ligado a la línea de devolución. Debe probarse que la recepción de devolución y su costo estén enlazados a la línea original y que el costo se revierta una sola vez. No suponer que cancelar una nota, reintegrar dinero y reingresar stock son un único evento.
+
+## 7. Orden recomendado de implementación
+
+| Etapa | Alcance | Criterio de salida |
+|---|---|---|
+| R1 — Operación básica | Ventas/devoluciones por importe y base, cobros por medio, gastos RCE y saldos de caja en vistas separadas | Conciliar factura, nota de crédito, cobro/reintegro, pago RCE y cuentas por turno |
+| R2 — Inventario | On hand, reservado, esperado, disponible y movimientos con corte/ubicación | Conciliar `InvLedger` y `ResLedger` con entradas/salidas del POS y compras |
+| R3 — Valuación | CostLedger, entradas, salidas, método de costo y recálculo | Aceptar standardPrice, AVCO y FIFO con pruebas de fecha/ubicación |
+| R4 — Rentabilidad | Costo vendido, margen bruto y resultado operativo separados | Conciliar costos de despacho/devolución, RCE, descuentos y todos los pagos variables |
+| R5 — Inteligencia | Rotación, GMROI, previsiones, marcas, contribución por canal y exportación analítica | Historial suficiente, calidad declarada, seguridad de lectura y resultado posterior medido |
+
+**Prioridad actual:** cerrar R1 con las transferencias de caja y el detalle de reintegros; preparar R2 reutilizando los informes nativos. No construir aún un panel de rentabilidad que dependa de un COGS no conciliado.
+
+## 8. Fuentes exactas revisadas
+
+Los SHAs siguientes corresponden a los archivos del snapshot fijado en el HEAD auditado:
+
+| Fuente | SHA |
+|---|---|
+| `sales/reports/SalesSummary.lsf` | `466bc9bc1499ee92132f00fe7111312e68245d29` |
+| `sales/reports/SalesLedgerReport.lsf` | `103567b098350fcd7fc60ea7bb8473aa4ef4875a` |
+| `sales/ledgers/SalesLedger.lsf` | `f4aca902d20881b3733967b14cfa4a6fb1d12b8b` |
+| `sales/invoicing/invoices/ledgers/SalesLedgerInvoice.lsf` | `55f2a5479ec4a6e7f3474b68e516619676d0276d` |
+| `sales/invoicing/bills/ledgers/SalesLedgerBill.lsf` | `804f7e2f01d3e1df6f98ec03b1b89d6b2f952b55` |
+| `sales/invoicing/bills/ledgers/SalesLedgerBillReceipt.lsf` | `24dd5e931a967c7245710bdc32277a47ef539bfd` |
+| `sales/invoicing/inventory/shipments/SalesLedgerInvoiceShipment.lsf` | `f0094b55b5e59a3070f5a9398fbe876836e816d3` |
+| `invoicing/inventory/shipments/InvoiceShipment.lsf` | `9483974413f4f2061e3bb3f14edd1e8418b01d8c` |
+| `invoicing/inventory/shipments/InvoiceShipmentInitial.lsf` | `b7f03a2c1a9dfef373c9af5dfe517dda3afe920c` |
+| `inventory/shipments/ShipmentCost.lsf` | `c6a1eb93ba194811d2eed644b266d86326a1d92b` |
+| `inventory/ledgers/cost/CostLedger.lsf` | `a43fdc7faba64455cb7a36cab8a5eb9942faa98d` |
+| `inventory/ledgers/cost/CostProduct.lsf` | `b233f23cbc1c8c9f8ea008fc9322889a1f3c0288` |
+| `inventory/ledgers/cost/CostLocation.lsf` | `2145541e43dfa7ddd200cf09de1765f5c0a6c064` |
+| `inventory/reporting/InventoryReport.lsf` | `b0399f474b7790ed2d07d1724b9a2ddf0f7ebf40` |
+| `inventory/reporting/InventoryValuation.lsf` | `4faf9d9d52f9c52e1e81e50759ad5e5919fee7db` |
+| `inventory/reporting/CostLedgerReport.lsf` | `dfb36c7b14732d8f50ffb3b0a9f88de72d40cf4c` |
+| `retail/sessions/SessionPayment.lsf` | `c7bf7d5bdbd1a83e06ed4bc96b7ecee4fe5e90e6` |
+| `extensions/lsfusion/RubrovaRetailCashExpenses.lsf` | `336729657c7c9063eb39180a6033ffeeb6610ccc` |
+
+**Estado:** inventario de fuentes y semántica estática confirmados. La aceptación de reportes, conciliación íntegra de COGS y rentabilidad sigue abierta. Este mapa es una guía de reutilización y prueba, no un reporte operativo nuevo ni una certificación contable.

@@ -89,6 +89,20 @@ const outgoingPaymentLedgerSource = read("vendor/mycompany/src/main/lsfusion/inv
 const outgoingPaymentAnalyticSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentAnalyticAccount.lsf");
 const analyticAccountSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/analyticaccounts/AnalyticAccount.lsf");
 const sessionPaymentSource = read("vendor/mycompany/src/main/lsfusion/retail/sessions/SessionPayment.lsf");
+const salesSummaryReportSource = read("vendor/mycompany/src/main/lsfusion/sales/reports/SalesSummary.lsf");
+const salesLedgerReportSource = read("vendor/mycompany/src/main/lsfusion/sales/reports/SalesLedgerReport.lsf");
+const salesLedgerCoreSource = read("vendor/mycompany/src/main/lsfusion/sales/ledgers/SalesLedger.lsf");
+const salesLedgerInvoiceSource = read("vendor/mycompany/src/main/lsfusion/sales/invoicing/invoices/ledgers/SalesLedgerInvoice.lsf");
+const salesLedgerBillSource = read("vendor/mycompany/src/main/lsfusion/sales/invoicing/bills/ledgers/SalesLedgerBill.lsf");
+const salesLedgerBillReceiptSource = read("vendor/mycompany/src/main/lsfusion/sales/invoicing/bills/ledgers/SalesLedgerBillReceipt.lsf");
+const salesLedgerInvoiceShipmentSource = read("vendor/mycompany/src/main/lsfusion/sales/invoicing/inventory/shipments/SalesLedgerInvoiceShipment.lsf");
+const invoiceShipmentSourceForReporting = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/shipments/InvoiceShipment.lsf");
+const invoiceShipmentInitialSourceForReporting = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/shipments/InvoiceShipmentInitial.lsf");
+const shipmentCostSourceForReporting = read("vendor/mycompany/src/main/lsfusion/inventory/shipments/ShipmentCost.lsf");
+const costProductSourceForReporting = read("vendor/mycompany/src/main/lsfusion/inventory/ledgers/cost/CostProduct.lsf");
+const inventoryReportSourceForReporting = read("vendor/mycompany/src/main/lsfusion/inventory/reporting/InventoryReport.lsf");
+const inventoryValuationSourceForReporting = read("vendor/mycompany/src/main/lsfusion/inventory/reporting/InventoryValuation.lsf");
+const costLedgerReportSourceForReporting = read("vendor/mycompany/src/main/lsfusion/inventory/reporting/CostLedgerReport.lsf");
 const cashManagementPassportSource = read("docs/platform-audit/modules/PosDashboardCash.md");
 const itemAttributeSource = read("vendor/mycompany/src/main/lsfusion/masterdata/items/attributes/ItemAttribute.lsf");
 const adjustmentListSource = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf");
@@ -1068,6 +1082,51 @@ test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos 
   assert.ok(uiSmokeSource.includes("UI_CASH_TRANSFERS_RECONCILED=true"));
   assert.ok(uiSmokeSource.includes("UI_RESTART_PERSISTENCE_CASH_TRANSFERS=true"));
   assert.ok(uiSmokeSource.includes("verify_cash_transfer_workflow(context, url, page, screenshot_path)"));
+});
+
+test("los reportes Retail separan venta, devolución, cobro, gasto, existencia y valoración", () => {
+  // Ventas y notas de crédito comparten el ledger comercial. La nota de crédito usa signo negativo.
+  assert.match(salesLedgerInvoiceSource, /WHERE active\(invoice\(InvoiceLine line\)\)/);
+  assert.ok(salesLedgerInvoiceSource.includes("quantity(InvoiceSalesLedger l) += quantity(line(l));"));
+  assert.match(salesLedgerBillSource, /WHERE active\(bill\(BillLine line\)\) AND isCreditNote\(bill\(line\)\)/);
+  assert.ok(salesLedgerBillSource.includes("quantity(BillSalesLedger l) += -quantity(line(l));"));
+  assert.ok(salesLedgerBillSource.includes("amount(BillSalesLedger l) += -amount(line(l));"));
+
+  // El resumen gráfico y el detalle usan SalesLedger; su markup no se certifica como utilidad neta.
+  assert.ok(salesSummaryReportSource.includes("OBJECTS sw 'Sales by week' = SalesLedger PIVOT 'Line Chart'"));
+  assert.ok(salesSummaryReportSource.includes("markupAmount MEASURE, amount MEASURE"));
+  assert.ok(salesSummaryReportSource.includes("PROPERTIES(sls) READONLY year, week, nameLocation COLUMN, amount MEASURE"));
+  assert.ok(salesSummaryReportSource.includes("@defineDateFilterForm(salesSummary, sw);"));
+  assert.match(salesLedgerReportSource, /quantity, costAmount, markupAmount, untaxedAmount, taxAmount, amount/);
+  assert.ok(salesLedgerReportSource.includes("@defineDateFilterForm(salesLedgerReport, l);"));
+  assert.ok(salesLedgerCoreSource.includes("costAmount(SalesLedger l) += NUMERIC[14,2](quantity(l) * cost(item(l), date(l)));"));
+  assert.ok(salesLedgerCoreSource.includes("markupAmount(SalesLedger l) = untaxedAmount(l) (-) costAmount(l);"));
+  assert.ok(salesLedgerCoreSource.includes("100.0 * markupAmount(l) / costAmount(l)"));
+
+  // El costo de ventas debe venir de las líneas de despacho enlazadas; no suponerlo por la factura.
+  assert.ok(invoiceShipmentInitialSourceForReporting.includes("autoCreateShipment(InvoiceType t) <- TRUE WHERE id(t) = 'retail';"));
+  assert.ok(invoiceShipmentSourceForReporting.includes("location(r) <- location(i);"));
+  assert.ok(invoiceShipmentSourceForReporting.includes("immediate(r) <- TRUE;"));
+  assert.ok(invoiceShipmentSourceForReporting.includes("done(r) <- TRUE;"));
+  assert.ok(invoiceShipmentSourceForReporting.includes("invoiceLine(rl) <- l;"));
+  assert.ok(salesLedgerInvoiceShipmentSource.includes("REQUIRE SalesLedgerInvoice, InvoiceShipment, ShipmentCost;"));
+  assert.ok(salesLedgerInvoiceShipmentSource.includes("GROUP SUM amount(outCostLedger(ShipmentLine sl)) IF invoiceLine(sl) = line(l);"));
+  assert.ok(shipmentCostSourceForReporting.includes("WHERE done(ShipmentLine line) AND active(shipment(line))"));
+  assert.ok(shipmentCostSourceForReporting.includes("NOT costLocation(location(shipment(line))) = costLocation(toLocation(shipment(line)))"));
+
+  // La valoración y el stock físico usan ledgers diferentes.
+  assert.ok(inventoryReportSourceForReporting.includes("PROPERTIES(l, p) READONLY expected, reserved, available"));
+  assert.ok(inventoryReportSourceForReporting.includes("onHand, onHandRec"));
+  assert.ok(inventoryValuationSourceForReporting.includes("costQuantity, costPrice, costAmount, lastCostPrice"));
+  assert.ok(costLedgerReportSourceForReporting.includes("signedQuantity, signedAmount"));
+  assert.ok(costProductSourceForReporting.includes("CostingMethod.fifo"));
+
+  // Pagos de turno y gastos RCE tienen poblaciones distintas.
+  assert.ok(sessionPaymentSource.includes("paid(Session s, PaymentMethod pm)"));
+  assert.ok(sessionPaymentSource.includes("paidInvoice(s, pm) (-) paidBill(s, pm);"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.type(ew) = rubrovaRetailCashExpenseType()"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.done(ew), NOT Invoicing.canceled(ew)"));
+  assert.ok(retailCashExpensesSource.includes("Invoicing.type(ec) = rubrovaRetailCashExpenseType()"));
 });
 
 test("el glosario inicial tiene claves únicas, no vacías y necesarias para el POS", () => {

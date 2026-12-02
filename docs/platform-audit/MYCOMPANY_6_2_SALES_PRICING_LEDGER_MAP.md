@@ -268,6 +268,8 @@ Los 6 módulos de \`sales/reports\` incluyen informes de:
 
 También hay reportes específicos de inventario y despachos en subcarpetas. Cada uno debe quedar vinculado a sus fuentes, filtros, agrupaciones, fórmula y población de documentos.
 
+El [mapa de reportes Retail](MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md) sigue las fuentes exactas de `SalesSummary`, `SalesLedgerReport`, `SessionPayment`, `RubrovaRetailCashExpenses`, `InventoryReport`, `InventoryValuation` y `CostLedgerReport`. Define qué importes/unidades pueden mostrarse desde los ledgers y bloquea llamar ganancia realizada al `markupAmount` hasta conciliar despacho, `OutCostLedger`, notas de crédito, recepciones de devolución y método de costo.
+
 ## 7. API, móvil y conectores
 
 - \`SalesOrderAPI.newOrders(FILE json)\` importa cabeceras y líneas a las clases nativas \`Order\` / \`OrderLine\`. En la fuente se observan los campos de cabecera \`number\`, \`type\`, \`time\`, \`company\`, \`customer\`, \`note\`; y de línea \`item\`, \`description\`, \`quantity\`, \`price\`, \`discount\`, \`discountPrice\`, \`amount\`. Resuelve socios/artículos mediante las claves internas y aplica la importación.
@@ -297,5 +299,7 @@ Los archivos están dentro del módulo \`Sales\`, que forma parte de la composic
 ## 9. Estado
 
 La lectura de fuente ya identifica cómo se conectan pedidos, despachos, facturas, compras, fabricación, listas de precios, descuentos, API y ledger de ventas. Aún falta la prueba en runtime de esos recorridos y la conciliación de importes con inventario, facturación, costos y cuentas.
+
+La semántica de los reportes transaccionales principales ya tiene un dossier específico en `MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md`. La disponibilidad de `SalesSummary`/`SalesLedgerReport` no equivale a aceptación de rentabilidad: el origen del costo de despacho y el costo de devoluciones todavía deben conciliarse en runtime; el riesgo de fechas FIFO permanece abierto.
 
 **El dominio de ventas no está cerrado:** la ficha de los módulos restantes, reportes y excepciones debe completarse antes de declarar cubiertos los 92 archivos.
