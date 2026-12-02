@@ -1035,6 +1035,24 @@ test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos 
   assert.ok(nativeSalesFixtureSource.includes("depositMirrorNumber = Invoicing.number(rubrovaCITestDepositMirror())"));
   assert.ok(nativeSalesFixtureSource.includes("withdrawNumber = Invoicing.number(rubrovaCITestWithdraw())"));
   assert.ok(nativeSalesFixtureSource.includes("withdrawMirrorNumber = Invoicing.number(rubrovaCITestWithdrawMirror())"));
+  assert.ok(uiSmokeSource.includes("if len(set(numbers.values())) != len(numbers):"));
+  assert.ok(uiSmokeSource.includes("if missing:"));
+  assert.ok(uiSmokeSource.includes("Dos documentos de transferencia comparten número"));
+  assert.ok(uiSmokeSource.includes("Las transferencias no recibieron numerador nativo"));
+  const restartTransferBlock = uiSmokeSource
+    .split("cash_transfers = fetch_restart_api_payload(")[1]
+    ?.split("verify_cumulative_refunds_persistence(context, url)")[0] ?? "";
+  for (const expected of [
+    '"centralBalance": 97000',
+    '"cashBalance": 3200',
+    '"combinedBalance": 100200',
+    '"depositMirrorCount": 1',
+    '"depositMirrorActiveCount": 1',
+    '"withdrawMirrorCount": 1',
+    '"withdrawMirrorActiveCount": 1',
+    '"withdrawSessionMatches": 1',
+    '"sessionStatus") != "CLOSED"'
+  ]) assert.ok(restartTransferBlock.includes(expected), "Falta reconciliación después del reinicio: " + expected);
   assert.match(uiSmokeSource, /def _cash_transfer_document_numbers\(/);
   assert.ok(uiSmokeSource.includes("UI_CASH_TRANSFER_DOCUMENTS="));
   assert.ok(uiSmokeSource.includes("UI_RESTART_PERSISTENCE_CASH_TRANSFER_DOCUMENTS="));
