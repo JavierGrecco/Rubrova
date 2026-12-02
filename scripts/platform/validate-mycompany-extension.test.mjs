@@ -595,6 +595,12 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeReplenishmentFixtureSource, /rubrovaPrepareOutgoingReservation/);
   assert.match(nativeReplenishmentFixtureSource, /Inventory[.]precheckAvailability\(rubrovaCIOutgoingShipment\(\)\)/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaTestPurchaseReceiptCancellationReservationApi/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaCIReceiptReservationDateTime/);
+  assert.match(nativeReplenishmentFixtureSource, /originalReservationDateMatchesSchedule/);
+  assert.match(nativeReplenishmentFixtureSource, /replacementReservationDateMatchesSchedule/);
+  assert.match(nativeReplenishmentFixtureSource, /outgoingReservationDateMatchesSchedule/);
+  assert.match(uiSmokeSource, /UI_REPLENISHMENT_RECEIPT_SCHEDULED_DATE_VERIFIED/);
+  assert.match(uiSmokeSource, /UI_REPLENISHMENT_SHIPMENT_SCHEDULED_DATE_VERIFIED/);
   assert.match(nativeReplenishmentFixtureSource, /Inventory[.]cancel\(rubrovaCIReceiptOriginal\(\)\)/);
   assert.match(nativeReplenishmentFixtureSource, /Purchase[.]quantity\(rubrovaCIIncomingOrderLine\(\)\) <- 4/);
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCIReceiptExpectedAfterCancel/);
