@@ -104,6 +104,7 @@ const inventoryReportSourceForReporting = read("vendor/mycompany/src/main/lsfusi
 const inventoryValuationSourceForReporting = read("vendor/mycompany/src/main/lsfusion/inventory/reporting/InventoryValuation.lsf");
 const costLedgerReportSourceForReporting = read("vendor/mycompany/src/main/lsfusion/inventory/reporting/CostLedgerReport.lsf");
 const cashManagementPassportSource = read("docs/platform-audit/modules/PosDashboardCash.md");
+const retailReportingMapSource = read("docs/platform-audit/MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md");
 const itemAttributeSource = read("vendor/mycompany/src/main/lsfusion/masterdata/items/attributes/ItemAttribute.lsf");
 const adjustmentListSource = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf");
 const markdownViewerSource = read("vendor/mycompany/src/main/lsfusion/utils/MarkdownViewer.lsf");
@@ -1127,6 +1128,16 @@ test("los reportes Retail separan venta, devolución, cobro, gasto, existencia y
   assert.ok(retailCashExpensesSource.includes("Invoicing.type(ew) = rubrovaRetailCashExpenseType()"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.done(ew), NOT Invoicing.canceled(ew)"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.type(ec) = rubrovaRetailCashExpenseType()"));
+});
+
+test("la documentación mantiene la aceptación runtime de transferencias y sus límites", () => {
+  assert.ok(cashManagementPassportSource.includes("CASH-01, CASH-02 y CASH-06"));
+  assert.ok(cashManagementPassportSource.includes("VNV/000001"));
+  assert.ok(cashManagementPassportSource.includes("CDI/000001"));
+  assert.ok(cashManagementPassportSource.includes("UI_RESTART_PERSISTENCE_CASH_TRANSFERS_LEDGER_RECONCILED=true"));
+  assert.ok(retailReportingMapSource.includes("R1: primera aceptación operativa en #795 y #801"));
+  assert.ok(retailReportingMapSource.includes("CASH-01/CASH-02/CASH-06"));
+  assert.ok(retailReportingMapSource.includes("No construir aún un panel de rentabilidad"));
 });
 
 test("el glosario inicial tiene claves únicas, no vacías y necesarias para el POS", () => {

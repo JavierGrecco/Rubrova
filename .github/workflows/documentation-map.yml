@@ -62,7 +62,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Validar los 91 recursos bajo docs y el catálogo de 1.125 documentos
+      - name: Validar los 110 recursos bajo docs y el catálogo de 1.144 documentos
         run: node --test scripts/platform/test-platform-map-entry.mjs
 
       - name: Probar la resolución de integración por módulo exacto
