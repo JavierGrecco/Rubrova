@@ -1032,7 +1032,9 @@ test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos 
 
   assert.ok(nativeSalesFixtureSource.includes("depositMirrorActiveCount"));
   assert.ok(nativeSalesFixtureSource.includes("depositNumber = Invoicing.number(rubrovaCITestDeposit())"));
-  assert.ok(nativeSalesFixtureSource.includes("withdrawMirrorNumber = Invoicing.number(Invoicing.incomingPayment(rubrovaCITestWithdraw()))"));
+  assert.ok(nativeSalesFixtureSource.includes("depositMirrorNumber = Invoicing.number(rubrovaCITestDepositMirror())"));
+  assert.ok(nativeSalesFixtureSource.includes("withdrawNumber = Invoicing.number(rubrovaCITestWithdraw())"));
+  assert.ok(nativeSalesFixtureSource.includes("withdrawMirrorNumber = Invoicing.number(rubrovaCITestWithdrawMirror())"));
   assert.match(uiSmokeSource, /def _cash_transfer_document_numbers\(/);
   assert.ok(uiSmokeSource.includes("UI_CASH_TRANSFER_DOCUMENTS="));
   assert.ok(uiSmokeSource.includes("UI_RESTART_PERSISTENCE_CASH_TRANSFER_DOCUMENTS="));
