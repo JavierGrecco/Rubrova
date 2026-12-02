@@ -973,6 +973,169 @@ def fetch_sales_fixture_payload(
     return payload
 
 
+
+def fetch_rubrova_fixture_payload(
+    context: Any, url: str, api_name: str, label: str, timeout_ms: int = 60_000
+) -> dict[str, Any]:
+    """Call a Rubrova fixture action and require JSON object output."""
+    endpoint = application_endpoint_url(url, "exec/Rubrova.") + api_name
+    response = context.request.get(endpoint, timeout=timeout_ms)
+    print(f"UI_INVENTORY_REPORT_{label.upper()}_HTTP={response.status}")
+    if response.status != 200:
+        raise RuntimeError(
+            f"La fixture histórica de inventario ({label}) respondió HTTP {response.status}: "
+            f"{response.text()[:1800]}"
+        )
+    try:
+        payload = response.json()
+    except ValueError as error:
+        raise RuntimeError(
+            f"La fixture histórica de inventario ({label}) no devolvió JSON válido: "
+            f"{response.text()[:1800]!r}"
+        ) from error
+    if isinstance(payload, list):
+        payload = payload[0] if payload else {}
+    if not isinstance(payload, dict):
+        raise RuntimeError(
+            f"La fixture histórica de inventario ({label}) devolvió "
+            f"{type(payload).__name__}, no un objeto JSON."
+        )
+    print(
+        f"UI_INVENTORY_REPORT_{label.upper()}_PAYLOAD="
+        + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    )
+    return payload
+
+
+def _historical_fixture_number(payload: dict[str, Any], field: str, label: str) -> float:
+    value = payload.get(field)
+    if isinstance(value, bool):
+        raise RuntimeError(f"{label}: {field} devolvió un booleano, no un número.")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as error:
+        raise RuntimeError(f"{label}: {field} no es numérico: {value!r}") from error
+    if not math.isfinite(number):
+        raise RuntimeError(f"{label}: {field} no es finito: {value!r}")
+    return number
+
+
+def _validate_historical_inventory_fixture(payload: dict[str, Any]) -> None:
+    label = "preparación"
+    for field in ("prepared", "precheckPrepared"):
+        if payload.get(field) is not True:
+            raise RuntimeError(
+                f"La fixture histórica no completó {field}: "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+    if payload.get("cleaned") is True:
+        raise RuntimeError("La fixture histórica ya estaba cancelada antes de inspeccionar InventoryReport.")
+
+    expected = {
+        "pastReceiptResCount": 1,
+        "futureReceiptResCount": 1,
+        "pastShipmentResCount": 1,
+        "futureShipmentResCount": 1,
+        "pastReceiptResQuantity": -3,
+        "futureReceiptResQuantity": -4,
+        "pastShipmentResQuantity": 1,
+        "futureShipmentResQuantity": 1,
+    }
+    for field, wanted in expected.items():
+        actual = _historical_fixture_number(payload, field, label)
+        if abs(actual - wanted) > 0.001:
+            raise RuntimeError(
+                f"Fixture ResLedger incorrecta en {field}: esperado {wanted}, recibido {actual}. "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+
+    date_flags = (
+        "pastPurchaseBeforeCutoff",
+        "futurePurchaseAfterCutoff",
+        "pastSalesBeforeCutoff",
+        "futureSalesAfterCutoff",
+        "pastReceiptBeforeCutoff",
+        "futureReceiptAfterCutoff",
+        "pastShipmentBeforeCutoff",
+        "futureShipmentAfterCutoff",
+        "pastReceiptReservationDateMatchesSchedule",
+        "futureReceiptReservationDateMatchesSchedule",
+        "pastShipmentReservationDateMatchesSchedule",
+        "futureShipmentReservationDateMatchesSchedule",
+    )
+    for field in date_flags:
+        if payload.get(field) is not True:
+            raise RuntimeError(
+                f"La fixture no demuestra la frontera temporal en {field}: "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+
+    for field in ("pastReceiptNumber", "futureReceiptNumber", "pastShipmentNumber", "futureShipmentNumber"):
+        value = payload.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise RuntimeError(f"La fixture no devolvió un número documental válido en {field}.")
+
+    expected_on_hand = _historical_fixture_number(payload, "historicalOnHandExpected", label)
+    actual_on_hand = _historical_fixture_number(payload, "historicalOnHandActual", label)
+    if abs(actual_on_hand - expected_on_hand) > 0.001:
+        raise RuntimeError(
+            "onHandA no refleja el ajuste histórico temporal de +10: "
+            + json.dumps(payload, ensure_ascii=False)
+        )
+    print("UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_RECONCILED=true")
+
+
+def _validate_historical_inventory_fixture_cleanup(
+    payload: dict[str, Any], prepared: dict[str, Any]
+) -> None:
+    if payload.get("cleaned") is not True:
+        raise RuntimeError(
+            "La limpieza de la fixture histórica no quedó confirmada: "
+            + json.dumps(payload, ensure_ascii=False)
+        )
+    for field in (
+        "pastReceiptResCountAfterCleanup",
+        "futureReceiptResCountAfterCleanup",
+        "pastShipmentResCountAfterCleanup",
+        "futureShipmentResCountAfterCleanup",
+    ):
+        if abs(_historical_fixture_number(payload, field, "limpieza")) > 0.001:
+            raise RuntimeError(
+                f"Quedó una fila ResLedger activa después de limpiar ({field}): "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+    for field in (
+        "pastReceiptCanceled",
+        "futureReceiptCanceled",
+        "pastShipmentCanceled",
+        "futureShipmentCanceled",
+        "pastPurchaseOrderCanceled",
+        "futurePurchaseOrderCanceled",
+        "pastSalesOrderCanceled",
+        "futureSalesOrderCanceled",
+        "adjustmentCanceled",
+    ):
+        if payload.get(field) is not True:
+            raise RuntimeError(
+                f"La acción nativa de cancelación no confirmó {field}: "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+
+    for actual_field, baseline_field in (
+        ("currentOnHand", "baselineOnHand"),
+        ("historicalOnHandAfterCleanup", "baselineOnHandA"),
+    ):
+        actual = _historical_fixture_number(payload, actual_field, "limpieza")
+        baseline = _historical_fixture_number(prepared, baseline_field, "baseline")
+        if abs(actual - baseline) > 0.001:
+            raise RuntimeError(
+                f"La existencia no volvió al baseline después de limpiar ({actual_field}): "
+                f"esperado {baseline}, recibido {actual}. "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+    print("UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_CLEANUP=passed")
+
+
 def _cash_expense_number(payload: dict[str, Any], field: str, label: str) -> float:
     value = payload.get(field)
     try:
@@ -1709,7 +1872,9 @@ def wait_until_cash_expense_report_ready(page: Any, timeout_seconds: int = 60) -
     )
 
 
-def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) -> None:
+def _verify_inventory_report_historical_cut_ui(
+    page: Any, screenshot_path: Path, fixture: dict[str, Any]
+) -> None:
     """Prove that InventoryReport hides current ResLedger totals only while dt is set."""
     if not click_exact_link(
         page,
@@ -1978,6 +2143,79 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
         False,
         "UI_INVENTORY_REPORT_HISTORICAL_GRID",
     )
+
+    # Read the real onHandA cell, rather than asserting only that its caption
+    # remains visible. The two final columns are last receipt/shipment dates.
+    expected_historical_on_hand = Decimal(
+        str(_historical_fixture_number(fixture, "historicalOnHandExpected", "grilla histórica"))
+    )
+    historical_grid = form.locator(f'[lsfusion-container="{inventory_grid_id}"]')
+    data_rows = historical_grid.locator("tbody tr.data-grid-row")
+    row_diagnostics: list[dict[str, Any]] = []
+    matched_on_hand: Decimal | None = None
+    for row_index in range(data_rows.count()):
+        candidate_row = data_rows.nth(row_index)
+        if not candidate_row.is_visible():
+            continue
+        cell_locator = candidate_row.locator("td.data-grid-cell")
+        visible_cells: list[str] = []
+        for cell_index in range(cell_locator.count()):
+            cell = cell_locator.nth(cell_index)
+            try:
+                if cell.is_visible():
+                    visible_cells.append(cell.inner_text(timeout=1_000).strip())
+            except PlaywrightError:
+                continue
+        row_diagnostics.append({"row": row_index, "cells": visible_cells})
+        if not any(
+            "rubrova-ci-product" in cell or "7790000000013" in cell
+            for cell in visible_cells
+        ):
+            continue
+        if len(visible_cells) < 3:
+            raise RuntimeError(
+                "La fila del producto CI no expuso las columnas esperadas: "
+                + json.dumps(row_diagnostics, ensure_ascii=False)
+            )
+        raw_on_hand = visible_cells[-3].strip().replace("\u00a0", "").replace(" ", "")
+        try:
+            if "," in raw_on_hand and "." in raw_on_hand:
+                if raw_on_hand.rfind(",") > raw_on_hand.rfind("."):
+                    raw_on_hand = raw_on_hand.replace(".", "").replace(",", ".")
+                else:
+                    raw_on_hand = raw_on_hand.replace(",", "")
+            elif "," in raw_on_hand:
+                raw_on_hand = raw_on_hand.replace(",", ".")
+            numeric_tokens = re.findall(r"-?\d+(?:\.\d+)?", raw_on_hand)
+            if len(numeric_tokens) != 1:
+                raise InvalidOperation("La celda no contiene un único valor numérico.")
+            matched_on_hand = Decimal(numeric_tokens[0])
+        except (InvalidOperation, ValueError) as error:
+            raise RuntimeError(
+                "No se pudo interpretar la celda histórica Existencia: "
+                + json.dumps(
+                    {"raw": visible_cells[-3], "row": visible_cells},
+                    ensure_ascii=False,
+                )
+            ) from error
+        break
+
+    print(
+        "UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_ROW_CELLS="
+        + json.dumps(row_diagnostics, ensure_ascii=False)
+    )
+    if matched_on_hand is None:
+        raise RuntimeError(
+            "No se encontró la fila del producto CI para comprobar onHandA: "
+            + json.dumps(row_diagnostics, ensure_ascii=False)
+        )
+    if abs(matched_on_hand - expected_historical_on_hand) > Decimal("0.001"):
+        raise RuntimeError(
+            "El valor histórico de Existencia no coincide con onHandA: "
+            f"esperado={expected_historical_on_hand}, recibido={matched_on_hand}; "
+            + json.dumps(row_diagnostics, ensure_ascii=False)
+        )
+    print("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE=" + str(matched_on_hand))
     # On hand must be the historical onHandA value. The current nested
     # onHandRec aggregate is hidden at the cutoff and must not leak through.
     require_metric_columns(
@@ -2084,6 +2322,63 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true")
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_ON_HAND_VISIBLE=true")
 
+    reservation_tabs = visible_tab_bar_items(page, "Reservation ledger")
+    if len(reservation_tabs) != 1:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_RESERVATION_LEDGER_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            "Se esperaba una única pestaña Reservation ledger; "
+            f"encontradas={len(reservation_tabs)}."
+        )
+    reservation_tabs[0].click(no_wait_after=True)
+    page.wait_for_timeout(750)
+    reservation_grid = form.locator('[lsfusion-container="GRID(rl)"]')
+    if reservation_grid.count() != 1 or not reservation_grid.is_visible():
+        visible_snapshot(page, "UI_INVENTORY_REPORT_RESERVATION_LEDGER_GRID_NOT_VISIBLE")
+        raise RuntimeError("La pestaña Reservation ledger no expuso un único GRID(rl) visible.")
+    reservation_text = " ".join(reservation_grid.inner_text(timeout=3_000).split())
+    past_numbers = (
+        str(fixture.get("pastReceiptNumber") or ""),
+        str(fixture.get("pastShipmentNumber") or ""),
+    )
+    future_numbers = (
+        str(fixture.get("futureReceiptNumber") or ""),
+        str(fixture.get("futureShipmentNumber") or ""),
+    )
+    missing_past = [number for number in past_numbers if not number or number not in reservation_text]
+    leaked_future = [number for number in future_numbers if number and number in reservation_text]
+    print(
+        "UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_GRID_TEXT="
+        + json.dumps(
+            {
+                "pastReceipt": past_numbers[0],
+                "pastShipment": past_numbers[1],
+                "futureReceipt": future_numbers[0],
+                "futureShipment": future_numbers[1],
+                "visibleText": reservation_text[:5000],
+            },
+            ensure_ascii=False,
+        )
+    )
+    if missing_past or leaked_future:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_ROWS_FAILED")
+        raise RuntimeError(
+            "Reservation ledger no respetó el corte temporal: "
+            + json.dumps(
+                {"missingPast": missing_past, "leakedFuture": leaked_future},
+                ensure_ascii=False,
+            )
+        )
+    print("UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_ROWS_ACCEPTANCE=passed")
+
+    pivot_tabs = visible_tab_bar_items(page, "Pivot")
+    if len(pivot_tabs) != 1:
+        visible_snapshot(page, "UI_INVENTORY_REPORT_PIVOT_TAB_NOT_UNIQUE_AFTER_LEDGER")
+        raise RuntimeError(
+            "No se pudo volver a la pestaña Pivot después del detalle ResLedger."
+        )
+    pivot_tabs[0].click(no_wait_after=True)
+    page.wait_for_timeout(750)
+
     if date_editor is not None:
         clear_state = date_editor.evaluate("element => ({type: element.type || '', value: element.value || ''})")
     else:
@@ -2126,6 +2421,58 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
     page.screenshot(path=str(pivot_current_screenshot), full_page=True)
     print(f"UI_INVENTORY_REPORT_CURRENT_RESTORED_SCREENSHOT={pivot_current_screenshot}")
     print("UI_INVENTORY_REPORT_HISTORICAL_CUT_UI_ACCEPTANCE=passed")
+
+
+def verify_inventory_report_historical_cut_ui(
+    context: Any, url: str, page: Any, screenshot_path: Path
+) -> None:
+    """Prepare dated native documents, inspect the cut and clean after restart."""
+    persisted_only = os.environ.get(
+        "RUBROVA_UI_VERIFY_PERSISTED_ONLY", "false"
+    ).lower() == "true"
+    fixture: dict[str, Any] | None = None
+    try:
+        fixture = fetch_rubrova_fixture_payload(
+            context,
+            url,
+            "rubrovaPrepareHistoricalInventoryLedgerApi",
+            "historical_fixture_prepare",
+        )
+        _validate_historical_inventory_fixture(fixture)
+        _verify_inventory_report_historical_cut_ui(page, screenshot_path, fixture)
+    except Exception:
+        # A failed first pass must not leave temporary commitments behind. On a
+        # successful first pass they remain through PostgreSQL restart; the second
+        # persisted-only pass performs the final native cancellation.
+        try:
+            cleanup = fetch_rubrova_fixture_payload(
+                context,
+                url,
+                "rubrovaCleanupHistoricalInventoryLedgerApi",
+                "historical_fixture_cleanup_on_failure",
+                timeout_ms=60_000,
+            )
+            if fixture is not None:
+                _validate_historical_inventory_fixture_cleanup(cleanup, fixture)
+        except Exception as cleanup_error:
+            print(
+                "UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_CLEANUP_ON_FAILURE_ERROR="
+                + f"{type(cleanup_error).__name__}: {str(cleanup_error)[:1600]}"
+            )
+        raise
+
+    if persisted_only:
+        cleanup = fetch_rubrova_fixture_payload(
+            context,
+            url,
+            "rubrovaCleanupHistoricalInventoryLedgerApi",
+            "historical_fixture_cleanup",
+            timeout_ms=60_000,
+        )
+        assert fixture is not None
+        _validate_historical_inventory_fixture_cleanup(cleanup, fixture)
+    else:
+        print("UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_RETAINED_FOR_RESTART=true")
 
 
 def verify_cash_expense_report_ui(page: Any, screenshot_path: Path) -> None:
@@ -7211,7 +7558,7 @@ def inspect_page(url: str) -> int:
                 page.screenshot(path=str(item_screenshot), full_page=True)
                 print(f"UI_ITEM_SCREENSHOT={item_screenshot}")
 
-                verify_inventory_report_historical_cut_ui(page, screenshot_path)
+                verify_inventory_report_historical_cut_ui(context, url, page, screenshot_path)
 
             elif not initial_text.strip():
                 raise RuntimeError(

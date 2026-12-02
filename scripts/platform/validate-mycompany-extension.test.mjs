@@ -198,6 +198,31 @@ function parseProperties(source) {
   return entries;
 }
 
+test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y limpia con acciones nativas", () => {
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi ()"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi ()"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.confirmed(historicalPastPurchase) <- TRUE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.confirmed(historicalFuturePurchase) <- TRUE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Sales.confirmed(historicalPastSales) <- TRUE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Sales.confirmed(historicalFutureSales) <- TRUE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.precheckAvailability(rubrovaCIHistoricalPastShipment())"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.precheckAvailability(rubrovaCIHistoricalFutureShipment())"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("pastReceiptResQuantity = rubrovaCIHistoricalReceiptResQuantity"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("futureShipmentResQuantity = rubrovaCIHistoricalShipmentResQuantity"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.cancel(rubrovaCIHistoricalPastReceipt())"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.cancel(rubrovaCIHistoricalFutureShipment())"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.cancel(rubrovaCIHistoricalPastPurchaseOrder())"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Sales.cancel(rubrovaCIHistoricalFutureSalesOrder())"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.cancel(rubrovaCIHistoricalAdjustment())"));
+  assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
+  assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_ROWS_ACCEPTANCE=passed"));
+  assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_CLEANUP=passed"));
+  assert.ok(uiSmokeSource.includes('visible_tab_bar_items(page, "Reservation ledger")'));
+  assert.ok(uiSmokeSource.includes("visible_cells[-3]"));
+  assert.ok(uiSmokeSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi"));
+});
+
 test("InventoryReport tiene pasaporte propio y declara sus límites temporales", () => {
   assert.match(inventoryReportSourceForReporting, /MODULE InventoryReport/);
   assert.match(inventoryReportPassportSource, /dateTime\(rl\) <= dt OR NOT dt/);
