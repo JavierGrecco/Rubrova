@@ -1287,23 +1287,27 @@ def activate_open_form_tab(page: Any, label: str) -> None:
         {"x": x, "y": y, "label": label},
     )
     print(f"UI_FORM_TAB_{marker}_HIT_TARGET=" + json.dumps(hit, ensure_ascii=False))
-    if not hit.get("belongsToTarget"):
-        visible_snapshot(page, f"UI_FORM_TAB_HIT_TARGET_MISMATCH_{marker}")
-        raise RuntimeError(
-            f"El hit-test no identificó exactamente la pestaña {label!r}; se cancela la interacción."
-        )
-
-    # FlexTabBar selects on ONMOUSEDOWN.
-    page.mouse.click(x, y)
-    print(f"UI_FORM_TAB_{marker}_MOUSE_CLICKED=true")
-    deadline = time.monotonic() + 2
-    state = selected_state()
-    while time.monotonic() < deadline and not state.get("selected"):
-        page.wait_for_timeout(100)
+    # Use pointer input only when the real hit target is this exact tab. In some
+    # GWT layouts an editor/readonly cell can overlay the tab's text rectangle:
+    # the tab remains uniquely visible and focusable, but elementFromPoint returns
+    # the overlay. Do not click through it; use FlexTabBar's native Space handler.
+    if hit.get("belongsToTarget"):
+        # FlexTabBar selects on ONMOUSEDOWN.
+        page.mouse.click(x, y)
+        print(f"UI_FORM_TAB_{marker}_MOUSE_CLICKED=true")
+        deadline = time.monotonic() + 2
         state = selected_state()
+        while time.monotonic() < deadline and not state.get("selected"):
+            page.wait_for_timeout(100)
+            state = selected_state()
+    else:
+        print(f"UI_FORM_TAB_{marker}_POINTER_CLICK_SKIPPED=true")
+        print(f"UI_FORM_TAB_{marker}_POINTER_INTERCEPTED=true")
 
     if not state.get("selected"):
-        # FlexTabBar also handles Space on ONKEYDOWN.
+        # FlexTabBar also handles Space on ONKEYDOWN. This path is safe only
+        # because the exact, unique tab was resolved above and keyboard focus
+        # is verified against that same DOM element before sending the key.
         target_tab.focus()
         focus_state = target_tab.evaluate(
             """item => ({
