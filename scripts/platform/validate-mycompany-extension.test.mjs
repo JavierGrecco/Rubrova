@@ -762,7 +762,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.doesNotMatch(runtimeWorkflowSource, /actions\/setup-java@v4/);
   assert.doesNotMatch(runtimeWorkflowSource, /actions\/(upload|download)-artifact@v4/);
   assert.match(runtimeWorkflowSource, /rubrova-runtime-application/);
-  assert.match(runtimeWorkflowSource, /cancel-in-progress: true/);
+  assert.match(runtimeWorkflowSource, /cancel-in-progress: false/);
   assert.match(runtimeWorkflowSource, /after-login[.]png/);
   assert.match(runtimeWorkflowSource, /rubrova-mycompany-ui-retail[.]png/);
   assert.match(runtimeWorkflowSource, /rubrova-mycompany-ui-pos[.]png/);
