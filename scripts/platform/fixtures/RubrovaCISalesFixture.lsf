@@ -316,18 +316,19 @@ rubrovaCITestDepositActiveCount() = OVERRIDE (GROUP SUM 1
        AND Invoicing.type(ip) = Retail.depositPaymentType()
        AND Invoicing.active(ip)), 0;
 
+// For an incoming deposit, the mirror outgoing payment points back through
+// IncomingPayment(OutgoingPayment), not OutgoingPayment(IncomingPayment).
+rubrovaCITestDepositMirror() = GROUP MAX Invoicing.OutgoingPayment op
+    IF Invoicing.incomingPayment(op) = rubrovaCITestDeposit();
+
 rubrovaCITestDepositMirrorCount() = OVERRIDE (GROUP SUM 1
-    IF Invoicing.IncomingPayment ip
-       AND Retail.session(ip) = rubrovaCITestSession()
-       AND Invoicing.type(ip) = Retail.depositPaymentType()
-       AND Invoicing.outgoingPayment(ip)), 0;
+    IF Invoicing.OutgoingPayment op
+       AND Invoicing.incomingPayment(op) = rubrovaCITestDeposit()), 0;
 
 rubrovaCITestDepositMirrorActiveCount() = OVERRIDE (GROUP SUM 1
-    IF Invoicing.IncomingPayment ip
-       AND Retail.session(ip) = rubrovaCITestSession()
-       AND Invoicing.type(ip) = Retail.depositPaymentType()
-       AND Invoicing.outgoingPayment(ip)
-       AND Invoicing.active(Invoicing.outgoingPayment(ip))), 0;
+    IF Invoicing.OutgoingPayment op
+       AND Invoicing.incomingPayment(op) = rubrovaCITestDeposit()
+       AND Invoicing.active(op)), 0;
 
 rubrovaCITestWithdrawCount() = OVERRIDE (GROUP SUM 1
     IF Invoicing.OutgoingPayment op
@@ -344,18 +345,19 @@ rubrovaCITestWithdrawActiveCount() = OVERRIDE (GROUP SUM 1
        AND Invoicing.type(op) = Retail.withdrawPaymentType()
        AND Invoicing.active(op)), 0;
 
+// For an outgoing withdrawal, the mirror incoming payment points back through
+// OutgoingPayment(IncomingPayment), not IncomingPayment(OutgoingPayment).
+rubrovaCITestWithdrawMirror() = GROUP MAX Invoicing.IncomingPayment ip
+    IF Invoicing.outgoingPayment(ip) = rubrovaCITestWithdraw();
+
 rubrovaCITestWithdrawMirrorCount() = OVERRIDE (GROUP SUM 1
-    IF Invoicing.OutgoingPayment op
-       AND Retail.session(op) = rubrovaCITestSession()
-       AND Invoicing.type(op) = Retail.withdrawPaymentType()
-       AND Invoicing.incomingPayment(op)), 0;
+    IF Invoicing.IncomingPayment ip
+       AND Invoicing.outgoingPayment(ip) = rubrovaCITestWithdraw()), 0;
 
 rubrovaCITestWithdrawMirrorActiveCount() = OVERRIDE (GROUP SUM 1
-    IF Invoicing.OutgoingPayment op
-       AND Retail.session(op) = rubrovaCITestSession()
-       AND Invoicing.type(op) = Retail.withdrawPaymentType()
-       AND Invoicing.incomingPayment(op)
-       AND Invoicing.active(Invoicing.incomingPayment(op))), 0;
+    IF Invoicing.IncomingPayment ip
+       AND Invoicing.outgoingPayment(ip) = rubrovaCITestWithdraw()
+       AND Invoicing.active(ip)), 0;
 
 rubrovaPrepareCITestCashTransfersApi () {
     IF NOT rubrovaCITestCentralOpeningPayment() THEN
@@ -396,36 +398,36 @@ rubrovaTestCashTransferStateApi () {
         depositCount = rubrovaCITestDepositCount(),
         depositAmount = rubrovaCITestDepositAmount(),
         depositNumber = Invoicing.number(rubrovaCITestDeposit()),
-        depositMirrorNumber = Invoicing.number(Invoicing.outgoingPayment(rubrovaCITestDeposit())),
+        depositMirrorNumber = Invoicing.number(rubrovaCITestDepositMirror()),
         depositActiveCount = rubrovaCITestDepositActiveCount(),
         depositMirrorCount = rubrovaCITestDepositMirrorCount(),
         depositMirrorActiveCount = rubrovaCITestDepositMirrorActiveCount(),
-        depositMirrorAmount = Invoicing.amount(Invoicing.outgoingPayment(rubrovaCITestDeposit())),
+        depositMirrorAmount = Invoicing.amount(rubrovaCITestDepositMirror()),
         depositSessionMatches = CASE WHEN Retail.session(rubrovaCITestDeposit()) = rubrovaCITestSession() THEN 1 ELSE 0,
         depositCashAccountMatches = CASE WHEN Invoicing.companyAccount(rubrovaCITestDeposit())
             = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
         depositCentralPartnerAccountMatches = CASE WHEN Invoicing.partnerAccount(rubrovaCITestDeposit())
             = Retail.account(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
-        depositMirrorCentralAccountMatches = CASE WHEN Invoicing.companyAccount(Invoicing.outgoingPayment(rubrovaCITestDeposit()))
+        depositMirrorCentralAccountMatches = CASE WHEN Invoicing.companyAccount(rubrovaCITestDepositMirror())
             = Retail.account(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
-        depositMirrorCashAccountMatches = CASE WHEN Invoicing.partnerAccount(Invoicing.outgoingPayment(rubrovaCITestDeposit()))
+        depositMirrorCashAccountMatches = CASE WHEN Invoicing.partnerAccount(rubrovaCITestDepositMirror())
             = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
         withdrawCount = rubrovaCITestWithdrawCount(),
         withdrawAmount = rubrovaCITestWithdrawAmount(),
         withdrawNumber = Invoicing.number(rubrovaCITestWithdraw()),
-        withdrawMirrorNumber = Invoicing.number(Invoicing.incomingPayment(rubrovaCITestWithdraw())),
+        withdrawMirrorNumber = Invoicing.number(rubrovaCITestWithdrawMirror()),
         withdrawActiveCount = rubrovaCITestWithdrawActiveCount(),
         withdrawMirrorCount = rubrovaCITestWithdrawMirrorCount(),
         withdrawMirrorActiveCount = rubrovaCITestWithdrawMirrorActiveCount(),
-        withdrawMirrorAmount = Invoicing.amount(Invoicing.incomingPayment(rubrovaCITestWithdraw())),
+        withdrawMirrorAmount = Invoicing.amount(rubrovaCITestWithdrawMirror()),
         withdrawSessionMatches = CASE WHEN Retail.session(rubrovaCITestWithdraw()) = rubrovaCITestSession() THEN 1 ELSE 0,
         withdrawCashAccountMatches = CASE WHEN Invoicing.companyAccount(rubrovaCITestWithdraw())
             = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
         withdrawCentralPartnerAccountMatches = CASE WHEN Invoicing.partnerAccount(rubrovaCITestWithdraw())
             = Retail.account(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
-        withdrawMirrorCentralAccountMatches = CASE WHEN Invoicing.companyAccount(Invoicing.incomingPayment(rubrovaCITestWithdraw()))
+        withdrawMirrorCentralAccountMatches = CASE WHEN Invoicing.companyAccount(rubrovaCITestWithdrawMirror())
             = Retail.account(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
-        withdrawMirrorCashAccountMatches = CASE WHEN Invoicing.partnerAccount(Invoicing.incomingPayment(rubrovaCITestWithdraw()))
+        withdrawMirrorCashAccountMatches = CASE WHEN Invoicing.partnerAccount(rubrovaCITestWithdrawMirror())
             = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0;
 } @@api;
 

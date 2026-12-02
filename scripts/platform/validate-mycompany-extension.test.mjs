@@ -495,6 +495,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeWorkflowSource, /RUBROVA_POSTGRES_BIN: \/usr\/lib\/postgresql\/18\/bin/);
   assert.doesNotMatch(runtimeWorkflowSource, /if: github[.]event_name == 'workflow_dispatch' && inputs[.]run_docker_smoke/);
   assert.match(runtimeWorkflowSource, /continue-on-error: true/);
+  assert.ok(runtimeWorkflowSource.includes("echo '- El job puede terminar `success` por `continue-on-error: true`;"));
+  assert.ok(runtimeWorkflowSource.includes("echo '- Revisar el paso `Levantar runtime Rubrova, inspeccionar POS y limpiar datos efímeros`"));
   assert.match(runtimeWorkflowSource, /Diagnóstico POS sobre runtime Docker\/Linux \(no bloqueante\)/);
   assert.match(nativeSmokeSource, /run-local-native-preview[.]py/);
   assert.match(nativeSmokeSource, /inspect-mycompany-ui[.]py/);
@@ -1021,8 +1023,13 @@ test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos 
   assert.ok(uiSmokeSource.includes('activate_cash_transfer_grid("ip", "Ingresos de efectivo")'));
   assert.ok(uiSmokeSource.includes('activate_cash_transfer_grid("op", "Retiros de efectivo")'));
   assert.ok(uiSmokeSource.includes('GRID({grid_id})'));
-  assert.ok(nativeSalesFixtureSource.includes("Invoicing.outgoingPayment(rubrovaCITestDeposit())"));
-  assert.ok(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(rubrovaCITestWithdraw())"));
+  assert.ok(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(op) = rubrovaCITestDeposit()"));
+  assert.ok(nativeSalesFixtureSource.includes("Invoicing.outgoingPayment(ip) = rubrovaCITestWithdraw()"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestDepositMirror()"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestWithdrawMirror()"));
+  assert.doesNotMatch(nativeSalesFixtureSource, /Invoicing[.]outgoingPayment\\(rubrovaCITestDeposit\\(\\)\\)/);
+  assert.doesNotMatch(nativeSalesFixtureSource, /Invoicing[.]incomingPayment\\(rubrovaCITestWithdraw\\(\\)\\)/);
+
   assert.ok(nativeSalesFixtureSource.includes("depositMirrorActiveCount"));
   assert.ok(nativeSalesFixtureSource.includes("depositNumber = Invoicing.number(rubrovaCITestDeposit())"));
   assert.ok(nativeSalesFixtureSource.includes("withdrawMirrorNumber = Invoicing.number(Invoicing.incomingPayment(rubrovaCITestWithdraw()))"));
