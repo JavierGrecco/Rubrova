@@ -112,6 +112,7 @@ const inventoryValuationSourceForReporting = read("vendor/mycompany/src/main/lsf
 const costLedgerReportSourceForReporting = read("vendor/mycompany/src/main/lsfusion/inventory/reporting/CostLedgerReport.lsf");
 const cashManagementPassportSource = read("docs/platform-audit/modules/PosDashboardCash.md");
 const retailReportingMapSource = read("docs/platform-audit/MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md");
+const inventoryReportPassportSource = read("docs/platform-audit/modules/InventoryReport.md");
 const itemAttributeSource = read("vendor/mycompany/src/main/lsfusion/masterdata/items/attributes/ItemAttribute.lsf");
 const adjustmentListSource = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf");
 const markdownViewerSource = read("vendor/mycompany/src/main/lsfusion/utils/MarkdownViewer.lsf");
@@ -197,6 +198,15 @@ function parseProperties(source) {
   return entries;
 }
 
+test("InventoryReport tiene pasaporte propio y declara sus límites temporales", () => {
+  assert.match(inventoryReportSourceForReporting, /MODULE InventoryReport/);
+  assert.match(inventoryReportPassportSource, /dateTime\(rl\) <= dt OR NOT dt/);
+  assert.match(inventoryReportPassportSource, /No se debe presentar «disponible al corte»/);
+  assert.match(inventoryReportPassportSource, /dateReceived\(l,p\).*dateShipped\(l,p\)/s);
+  assert.match(inventoryReportPassportSource, /no es un snapshot versionado/);
+  assert.ok(read("docs/platform-audit/README.md").includes("modules/InventoryReport.md"));
+  assert.ok(read("docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md").includes("Ficha InventoryReport"));
+});
 test("versión, procedencia, licencias y artefactos están fijados", () => {
   assert.equal(lock.application.version, "6.2");
   assert.equal(lock.application.tag, "6.2");

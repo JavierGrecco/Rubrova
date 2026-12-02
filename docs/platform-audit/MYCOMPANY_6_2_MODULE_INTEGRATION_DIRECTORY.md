@@ -30,7 +30,7 @@ El [registro estructural completo de módulos](../../.github/workflows/documenta
 
 Las **86 entradas manuales** de este directorio son rutas rápidas por módulo con fuente exacta, primera lectura y relaciones. No deben interpretarse como 86 pasaportes individuales completos.
 
-Ya hay **veinticuatro fichas individuales** con análisis específico:
+Ya hay **veinticinco fichas individuales** con análisis específico:
 
 | Módulo | Pasaporte individual | Qué concentra |
 |---|---|---|
@@ -109,6 +109,7 @@ Los enlaces de fuente apuntan al archivo LSF fijado en el snapshot de MyCompany.
 | `Inventory` | [Inventory.lsf](../../vendor/mycompany/src/main/lsfusion/inventory/Inventory.lsf) | Dossier §1 y mapa funcional | Es compositor del dominio. Seguir `Receipt`, `Shipment`, `Adjustment`, `Scrap`, `InvLedger`, `ResLedger`, `CostLedger`, `Location`, reportes y master data. |
 | `InvLedger` | [InvLedger.lsf](../../vendor/mycompany/src/main/lsfusion/inventory/ledgers/inv/InvLedger.lsf) | [Ficha InvLedger](modules/InvLedger.md) → dossier §1.1 | Distinguir ingreso/egreso físico, ubicación origen/destino, activo, `notAccepted`, corte temporal y agregación. Seguir `ReceiptInv`, `ShipmentInv`, `AdjustmentInv`, `ScrapInv` y aceptación. |
 | `ResLedger` | [ResLedger.lsf](../../vendor/mycompany/src/main/lsfusion/inventory/ledgers/res/ResLedger.lsf) | [Ficha ResLedger](modules/ResLedger.md) → dossier §1.2 | Separar reserva positiva, esperado negativo, bruto, planificado, `skipAvailable` y disponible. Seguir `ReceiptRes`, `ShipmentReady`, `ShipmentRes`, ventas y reposición. |
+| `InventoryReport` | [InventoryReport.lsf](../../vendor/mycompany/src/main/lsfusion/inventory/reporting/InventoryReport.lsf) | [Ficha InventoryReport](modules/InventoryReport.md) → mapa de reportes Retail §5 y dossier de inventario §§1–2 | Grilla/pivot de existencia y reservas; respetar `onHandA`, ocultar agregados actuales al corte y comprobar `dateReceived`/`dateShipped`, que no son temporales. |
 | `CostLedger` | [CostLedger.lsf](../../vendor/mycompany/src/main/lsfusion/inventory/ledgers/cost/CostLedger.lsf) | [Ficha CostLedger](modules/CostLedger.md) → dossier §1.3 | No confundir costo planificado, AVCO, FIFO y movimiento físico. Seguir `ReceiptCost`, `ShipmentCost`, `AdjustmentCost`, `CostLocation`, `CostProduct` e informes; atender el riesgo FIFO anotado en el dossier. |
 | `CostLocation` | [CostLocation.lsf](../../vendor/mycompany/src/main/lsfusion/inventory/ledgers/cost/CostLocation.lsf) | Dossier §1.3 | La ubicación de costo puede agrupar ubicaciones físicas; revisar herencia y jerarquía antes de conciliar. |
 | `CostProduct` | [CostProduct.lsf](../../vendor/mycompany/src/main/lsfusion/inventory/ledgers/cost/CostProduct.lsf) | Dossier §1.3 | Seguir categoría, producto y `ItemCost`; costo de maestro no equivale necesariamente a valoración real. |

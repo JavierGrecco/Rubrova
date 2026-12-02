@@ -105,7 +105,7 @@ Los conteos por dominio se solapan. Un mismo módulo puede extender otros domini
 ### 3.4 Cobertura del directorio de integración
 
 - El [directorio de integración por módulo](MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) contiene **86 entradas manuales** (rutas rápidas con fuente exacta, primera lectura y relaciones). No son 86 fichas completas ni equivalen al total de módulos del snapshot.
-- Hay **24 fichas individuales upstream** con análisis específico de módulos MyCompany. Las fichas propias de Rubrova y los pasaportes de proceso se contabilizan por separado.
+- Hay **25 fichas individuales upstream** con análisis específico de módulos MyCompany. Las fichas propias de Rubrova y los pasaportes de proceso se contabilizan por separado.
 - El CLI de integración resuelve los **857 módulos del snapshot** y permite consultar módulos sin ruta manual. La cobertura de navegación no demuestra comprensión funcional ni aceptación de runtime.
 
 ### 3.5 Niveles de evidencia
@@ -131,12 +131,13 @@ Para estos módulos no hay que quedarse sólo con el resumen del dominio: abrir 
 
 El [pasaporte integrado ReceiptLifecycle](modules/ReceiptLifecycle.md) cubre un grupo pequeño de módulos que forman una sola secuencia. No cambia el conteo de 24 fichas individuales ni convierte el grupo en una ficha individual por archivo LSF.
 
-El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md) agrupa 37 módulos de factura/proveedor/deuda/pago. Al igual que ReceiptLifecycle, no aumenta el conteo de 24 fichas individuales.
+El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md) agrupa 37 módulos de factura/proveedor/deuda/pago. Al igual que ReceiptLifecycle, no aumenta el conteo de 25 fichas individuales.
 
 | Módulo exacto | Ficha de integración | Alcance de lectura |
 |---|---|---|
 | InvLedger | [Ficha InvLedger](modules/InvLedger.md) · `docs/platform-audit/modules/InvLedger.md` | Movimiento físico, saldos, ubicación, aceptación y productores |
 | ResLedger | [Ficha ResLedger](modules/ResLedger.md) · `docs/platform-audit/modules/ResLedger.md` | Reservas, esperados, signos, disponible y reglas de ubicación |
+| InventoryReport | [Ficha InventoryReport](modules/InventoryReport.md) · `docs/platform-audit/modules/InventoryReport.md` | Informe nativo, cortes, ledgers físicos/de reserva y límites históricos |
 | CostLedger | [Ficha CostLedger](modules/CostLedger.md) · `docs/platform-audit/modules/CostLedger.md` | Valoración estándar/AVCO/FIFO, recálculo y riesgos |
 | Receipt | [Ficha Receipt](modules/Receipt.md) · `docs/platform-audit/modules/Receipt.md` | Recepción, entidades, validaciones y efectos en ledgers |
 | ReceiptLifecycle (grupo) | [Pasaporte ReceiptLifecycle](modules/ReceiptLifecycle.md) · `docs/platform-audit/modules/ReceiptLifecycle.md` | Secuencia pedido→recepción prevista→Done→put-away/costo→cancelación; responsabilidades de módulos/ledgers y evidencia #609/#613 |
