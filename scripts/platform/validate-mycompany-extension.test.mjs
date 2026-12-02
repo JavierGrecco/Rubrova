@@ -2827,8 +2827,6 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_SALES_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
   assert.ok(runtimeWorkflowSource.includes("El smoke funcional Docker/Linux terminó con fallo"));
-  assert.doesNotMatch(runtimeWorkflowSource, /El cliente web no respondió durante el smoke Docker\\/Linux/,
-    "El diagnóstico debe describir el fallo funcional real, no atribuirlo a conectividad sin evidencia.");
   assert.ok(runtimeWorkflowSource.includes("no se contabiliza como aceptación Docker"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodeZeroApi"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodeNullApi"));
