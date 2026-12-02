@@ -92,7 +92,7 @@ El stock físico no debe calcularse a partir de costo; el disponible no equivale
 
 ### Corrección controlada del filtro histórico de reservas
 
-La versión fijada de MyCompany 6.2 (`d21ca6978717b98b6300d90267f9767db7414008`) contiene una referencia cruzada en `InventoryReport.lsf`: el bloque de `rl = ResLedger` filtra usando `dateTime(il)`, aunque `il` es el objeto del ledger físico. La condición correcta para el detalle de reservas es `dateTime(rl) <= dt OR NOT dt`, usando la fecha del propio movimiento reservado.
+La versión fijada de MyCompany 6.2 (`d21ca6978717b98b6300d90267f9767db7414008`) contiene una referencia cruzada en `InventoryReport.lsf`: el bloque de `rl = ResLedger` filtra usando `dateTime(il)`, aunque `il` es el objeto del ledger físico. La condición correcta para el detalle de reservas es `dateTime(rl) <= dt OR NOT dt`, usando la fecha del propio movimiento reservado. Para que las reservas pendientes tengan fecha, el backport normaliza además `ReceiptResLedger` y `ShipmentResLedger` a `scheduledDateTime`: `executionDateTime` sólo se completa cuando el documento pasa a Done. La fecha programada es la que corresponde a un esperado o compromiso aún no ejecutado.
 
 Rubrova incorpora esta corrección como backport acotado en `scripts/platform/apply-rubrova-source-patches.py`; no modifica el snapshot upstream ni crea otro informe. La aplicación se ejecuta antes de compilar y falla cerrada ante una fuente distinta, incompleta o ambigua. Las pruebas del patcher cubren fuente limpia, idempotencia, estado parcial y drift.
 
