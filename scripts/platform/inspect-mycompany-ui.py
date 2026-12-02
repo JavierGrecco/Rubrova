@@ -1978,6 +1978,20 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
         False,
         "UI_INVENTORY_REPORT_HISTORICAL_GRID",
     )
+    # On hand must be the historical onHandA value. The current nested
+    # onHandRec aggregate is hidden at the cutoff and must not leak through.
+    require_metric_columns(
+        inventory_grid_id,
+        {"onHandA": ("existencia",)},
+        True,
+        "UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_GRID",
+    )
+    require_metric_columns(
+        inventory_grid_id,
+        {"onHandRec": ("on hand (including nesting)",)},
+        False,
+        "UI_INVENTORY_REPORT_HISTORICAL_NESTED_ON_HAND_GRID",
+    )
     print("UI_INVENTORY_REPORT_HISTORICAL_CUTOFF=" + cutoff_description)
     print("UI_INVENTORY_REPORT_HISTORICAL_METRICS_HIDDEN=true")
     print("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VISIBLE=true")
@@ -2061,7 +2075,14 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
         False,
         "UI_INVENTORY_REPORT_HISTORICAL_PIVOT",
     )
+    require_metric_columns(
+        pivot_component_id,
+        {"onHand": ("existencia",)},
+        True,
+        "UI_INVENTORY_REPORT_HISTORICAL_PIVOT_ON_HAND",
+    )
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true")
+    print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_ON_HAND_VISIBLE=true")
 
     if date_editor is not None:
         clear_state = date_editor.evaluate("element => ({type: element.type || '', value: element.value || ''})")
