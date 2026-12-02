@@ -372,7 +372,7 @@ class InventoryReportReservationDatePatchTests(unittest.TestCase):
         self.assertIn("filtra las reservas por la fecha", output)
 
     def test_inventory_report_partial_patch_fails_without_mutating_source(self) -> None:
-        partial = upstream_inventory_report_source() + "\\n" + PATCHER.INVENTORY_REPORT_FILTER_AFTER
+        partial = upstream_inventory_report_source() + "\n" + PATCHER.INVENTORY_REPORT_FILTER_AFTER
         self.target.write_text(partial, encoding="utf-8")
 
         result, _, error = self.apply_patch()
