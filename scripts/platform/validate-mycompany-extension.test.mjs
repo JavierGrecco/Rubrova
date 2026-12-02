@@ -2486,10 +2486,16 @@ test("las devoluciones parciales usan el documento original y sólo permiten el 
   assert.match(nativePosAcceptanceSequence, /verify_native_return_draft\(context, url, page, screenshot_path\)/);
   assert.doesNotMatch(nativePosAcceptanceSequence, /verify_partial_returns\(context, url\)/);
   assert.match(uiSmokeSource, /UI_NATIVE_RETURN_COMPLETED_END_TO_END=true/);
-  assert.match(uiSmokeSource, /UI_PARTIAL_RETURNS_RECONCILED=true/);
-  assert.match(nativeSmokeSource, /UI_PARTIAL_RETURNS_RECONCILED=true/);
-  assert.match(uiSmokeSource, /UI_RESTART_PERSISTENCE_PARTIAL_RETURNS=true/);
-  assert.match(nativeSmokeSource, /UI_RESTART_PERSISTENCE_PARTIAL_RETURNS=true/);
+  assert.match(uiSmokeSource, /"returnBillCount": 1/);
+  assert.match(uiSmokeSource, /"cashRefundPaymentCount": 1/);
+  assert.match(uiSmokeSource, /"incomingQuantity": 11/);
+  assert.match(uiSmokeSource, /"outgoingQuantity": 1/);
+  assert.match(uiSmokeSource, /"returnsCount": 1/);
+  assert.match(uiSmokeSource, /UI_RESTART_PERSISTENCE_NATIVE_RETURN=true/);
+  assert.match(nativeSmokeSource, /UI_NATIVE_RETURN_COMPLETED_END_TO_END=true/);
+  assert.match(nativeSmokeSource, /UI_RESTART_PERSISTENCE_NATIVE_RETURN=true/);
+  assert.doesNotMatch(nativeSmokeSource, /UI_RETURN_DRAFT_DISCARDED=true/);
+  assert.doesNotMatch(nativeSmokeSource, /UI_PARTIAL_RETURNS_RECONCILED=true/);
 });
 
 test("la fixture inicializa todos los booleanos con NULL y el smoke extrae ubicaciones sin confundir timestamps", () => {
