@@ -306,6 +306,103 @@ class ReceiptCancellationReservationPatchTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
 
+def upstream_inventory_report_source() -> str:
+    """Return the exact upstream InventoryReport filter around both ledgers."""
+    return "\n".join(
+        (
+            "MODULE InventoryReport;",
+            "OBJECTS il = InvLedger",
+            "FILTERS product(il) = p,",
+            "            dateTime(il) <= dt OR NOT dt",
+            "OBJECTS rl = ResLedger",
+            PATCHER.INVENTORY_REPORT_FILTER_BEFORE,
+            "",
+        )
+    )
+
+
+class InventoryReportReservationDatePatchTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory(prefix="rubrova-inventory-report-patch-")
+        self.target = Path(self.temp_dir.name) / "InventoryReport.lsf"
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def apply_patch(self) -> tuple[bool, str, str]:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.object(PATCHER, "INVENTORY_REPORT_TARGET", self.target):
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                result = PATCHER.apply_inventory_report_reservation_date_filter()
+        return result, stdout.getvalue(), stderr.getvalue()
+
+    def test_clean_upstream_inventory_report_filters_reservations_by_their_own_date(self) -> None:
+        original = upstream_inventory_report_source()
+        self.target.write_text(original, encoding="utf-8")
+
+        result, output, error = self.apply_patch()
+
+        self.assertTrue(result, error)
+        updated = self.target.read_text(encoding="utf-8")
+        self.assertEqual(updated.count(PATCHER.INVENTORY_REPORT_FILTER_AFTER), 1)
+        self.assertNotIn(PATCHER.INVENTORY_REPORT_FILTER_BEFORE, updated)
+        self.assertIn("dateTime(il) <= dt OR NOT dt", updated)
+        self.assertIn("InventoryReport ahora filtra cada reserva", output)
+        self.assertEqual(
+            updated.replace(
+                PATCHER.INVENTORY_REPORT_FILTER_AFTER,
+                PATCHER.INVENTORY_REPORT_FILTER_BEFORE,
+                1,
+            ),
+            original,
+            "El backport sólo debe cambiar la referencia de fecha del filtro ResLedger.",
+        )
+
+    def test_inventory_report_reservation_date_patch_is_idempotent(self) -> None:
+        self.target.write_text(upstream_inventory_report_source(), encoding="utf-8")
+        first_result, _, first_error = self.apply_patch()
+        self.assertTrue(first_result, first_error)
+        first_content = self.target.read_text(encoding="utf-8")
+
+        second_result, output, second_error = self.apply_patch()
+
+        self.assertTrue(second_result, second_error)
+        self.assertEqual(self.target.read_text(encoding="utf-8"), first_content)
+        self.assertIn("filtra las reservas por la fecha", output)
+
+    def test_inventory_report_partial_patch_fails_without_mutating_source(self) -> None:
+        partial = upstream_inventory_report_source() + "\\n" + PATCHER.INVENTORY_REPORT_FILTER_AFTER
+        self.target.write_text(partial, encoding="utf-8")
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("parcialmente modificado", error)
+        self.assertEqual(self.target.read_text(encoding="utf-8"), partial)
+
+    def test_inventory_report_upstream_drift_fails_closed(self) -> None:
+        drifted = upstream_inventory_report_source().replace(
+            PATCHER.INVENTORY_REPORT_FILTER_BEFORE,
+            "FILTERS product(rl) = p, dateTime(rl) < dt OR NOT dt",
+            1,
+        )
+        self.target.write_text(drifted, encoding="utf-8")
+
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("difiere del snapshot esperado", error)
+        self.assertEqual(self.target.read_text(encoding="utf-8"), drifted)
+
+    def test_missing_inventory_report_target_fails_without_creating_a_file(self) -> None:
+        result, _, error = self.apply_patch()
+
+        self.assertFalse(result)
+        self.assertIn("No se encontró InventoryReport", error)
+        self.assertFalse(self.target.exists())
+
+
 class ShadedSourcesPackagingGuardTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory(prefix="rubrova-shaded-sources-")
