@@ -530,9 +530,9 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(!runtimeWorkflowSource.includes("El cliente web no respondió durante el smoke Docker/Linux"),
     "El diagnóstico debe describir el fallo funcional real, no atribuirlo a conectividad sin evidencia.");
   assert.doesNotMatch(runtimeWorkflowSource, /native-runtime-smoke:\n    if:/);
-  assert.match(runtimeWorkflowSource, /native-runtime-smoke-macos-arm64:\n    name: Smoke de servidor nativo sin Docker \(macOS ARM64\)/);
-  assert.doesNotMatch(runtimeWorkflowSource, /native-runtime-smoke-macos-arm64:\n    if:/,
-    "El smoke macOS ARM64 debe ejecutarse automáticamente en los cambios cubiertos por el workflow.");
+  assert.match(runtimeWorkflowSource, /native-runtime-smoke-macos-arm64:\n    if: github[.]event_name == 'workflow_dispatch' && inputs[.]run_macos_smoke == true\n    name: Smoke de servidor nativo sin Docker \(macOS ARM64\)/);
+  assert.match(runtimeWorkflowSource, /native-runtime-smoke-macos-arm64:\n    if: github[.]event_name == 'workflow_dispatch' && inputs[.]run_macos_smoke == true/,
+    "El smoke macOS ARM64 queda optativo y sólo se ejecuta mediante workflow_dispatch explícito.");
   assert.match(runtimeWorkflowSource, /runtime-smoke:\n    name: Diagnóstico POS sobre runtime Docker\/Linux \(no bloqueante\)/);
   assert.doesNotMatch(runtimeWorkflowSource, /runtime-smoke:\n    if:/,
     "El diagnóstico POS Docker debe ejecutarse automáticamente, aunque siga siendo no bloqueante.");
@@ -2679,8 +2679,8 @@ test("el preflight rápido se comparte entre el equipo y los workflows CI", () =
   const nextJobLine = workflowLines.findIndex((line, index) => index > macosJobLine && /^  [a-z][a-z0-9-]*:$/.test(line));
   const macosJobSource = workflowLines.slice(macosJobLine, nextJobLine < 0 ? undefined : nextJobLine).join(String.fromCharCode(10));
   assert.match(macosJobSource, /runs-on: macos-26/);
-  assert.doesNotMatch(macosJobSource, /^    if:/m,
-    "El smoke macOS ARM64 debe ejecutarse automáticamente y no quedar limitado a dispatch.");
+  assert.match(macosJobSource, /^    if: github[.]event_name == 'workflow_dispatch' && inputs[.]run_macos_smoke == true$/m,
+    "El smoke macOS ARM64 debe ser optativo y requiere confirmación explícita.");
   assert.match(macosJobSource, /test "\$\(uname -m\)" = "arm64"/,
     "La prueba macOS debe verificar que el runner es Apple Silicon.");
 
