@@ -1073,6 +1073,7 @@ test("el glosario inicial tiene claves únicas, no vacías y necesarias para el 
   assert.equal(entries.get("Date"), "Fecha");
   assert.equal(entries.get("Reference"), "Referencia");
   assert.equal(entries.get("Deposit_cash"), "Ingreso de efectivo");
+  assert.equal(entries.get("Withdraw_cash"), "Retiro de efectivo");
   assert.equal(entries.get("rubrova.pos.cash_deposits"), "Ingresos de efectivo");
   assert.equal(entries.get("rubrova.pos.cash_withdrawals"), "Retiros de efectivo");
   assert.equal(entries.get("New_receipt"), "Nueva venta");
