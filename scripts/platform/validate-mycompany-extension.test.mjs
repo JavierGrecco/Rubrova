@@ -695,7 +695,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_METRICS_HIDDEN=true"));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true"));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_CURRENT_METRICS_RESTORED=true"));
-  assert.ok(uiSmokeSource.includes("verify_inventory_report_historical_cut_ui(page, screenshot_path)"));
+  assert.ok(uiSmokeSource.includes("verify_inventory_report_historical_cut_ui(context, url, page, screenshot_path)"));
   assert.ok(uiSmokeSource.includes('lsfusion_property_editor(page, "dateTime(dt)")'));
   assert.ok(uiSmokeSource.includes('form.get_by_text("Select date", exact=True)'));
   assert.ok(uiSmokeSource.includes('UI_INVENTORY_REPORT_DATE_SELECTOR_SOURCE=visible-caption'));
