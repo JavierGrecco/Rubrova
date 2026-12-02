@@ -1136,7 +1136,7 @@ test("la documentación mantiene la aceptación runtime de transferencias y sus 
   assert.ok(cashManagementPassportSource.includes("CDI/000001"));
   assert.ok(cashManagementPassportSource.includes("UI_RESTART_PERSISTENCE_CASH_TRANSFERS_LEDGER_RECONCILED=true"));
   assert.ok(retailReportingMapSource.includes("R1: primera aceptación operativa en #795 y #801"));
-  assert.ok(retailReportingMapSource.includes("CASH-01/CASH-02/CASH-06"));
+  assert.ok(retailReportingMapSource.includes("CASH-01/CASH-02/CASH-06 (depósito ARS 5.000, retiro ARS 2.000"));
   assert.ok(retailReportingMapSource.includes("No construir aún un panel de rentabilidad"));
 });
 
