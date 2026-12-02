@@ -124,6 +124,13 @@ rubrovaPrepareOutgoingReservation 'Preparar reserva sintética de salida' () {
             (GROUP SUM Inventory.ledgerReserved(Inventory.ShipmentLine sl)
                 IF Inventory.shipment(sl) = rubrovaCIOutgoingShipment()),
             0),
+        outgoingScheduledDateTime = Inventory.scheduledDateTime(rubrovaCIOutgoingShipment()),
+        outgoingReservationDateTime = (GROUP MAX Inventory.dateTime(Inventory.ShipmentResLedger rr)
+            IF Inventory.shipment(Inventory.line(rr)) = rubrovaCIOutgoingShipment()),
+        outgoingReservationDateMatchesSchedule =
+            Inventory.scheduledDateTime(rubrovaCIOutgoingShipment()) =
+            (GROUP MAX Inventory.dateTime(Inventory.ShipmentResLedger rr)
+                IF Inventory.shipment(Inventory.line(rr)) = rubrovaCIOutgoingShipment()),
         outgoingShipmentLines = (JSON FROM
             shipmentLineIndex = Inventory.index(Inventory.ShipmentLine sl),
             orderLineIndex = Sales.index(Sales.orderLine(sl)),
@@ -148,7 +155,13 @@ rubrovaCIIncomingReceipt() = Purchase.reserveReceipt(rubrovaCIIncomingOrder());
 rubrovaCIIncomingReceiptLine() = GROUP MAX Inventory.ReceiptLine rl
     IF Inventory.receipt(rl) = rubrovaCIIncomingReceipt();
 
+rubrovaCIReceiptReservationDateTime(Inventory.Receipt receipt) =
+    GROUP MAX Inventory.dateTime(Inventory.ReceiptResLedger rr)
+        IF Inventory.receipt(Inventory.line(rr)) = receipt;
+
 rubrovaCIReceiptCancellationRun = DATA BOOLEAN ();
+rubrovaCIReceiptOriginalReservationDateMatches = DATA BOOLEAN ();
+rubrovaCIReceiptReplacementReservationDateMatches = DATA BOOLEAN ();
 rubrovaCIReceiptOriginal = DATA Inventory.Receipt ();
 rubrovaCIReceiptReplacement = DATA Inventory.Receipt ();
 
@@ -182,6 +195,9 @@ rubrovaCIReceiptReplacementDemand = DATA NUMERIC[16,3] ();
 rubrovaTestPurchaseReceiptCancellationReservationApi () {
     IF NOT rubrovaCIReceiptCancellationRun() THEN {
         rubrovaCIReceiptOriginal() <- rubrovaCIIncomingReceipt();
+        rubrovaCIReceiptOriginalReservationDateMatches() <-
+            Inventory.scheduledDateTime(rubrovaCIReceiptOriginal()) =
+            rubrovaCIReceiptReservationDateTime(rubrovaCIReceiptOriginal());
 
         // Baseline: incoming receipt is ready/not done; its type skips available.
         rubrovaCIReceiptExpectedBefore() <- (OVERRIDE Inventory.expected(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0);
@@ -227,6 +243,9 @@ rubrovaTestPurchaseReceiptCancellationReservationApi () {
         rubrovaCIReceiptReplacementReady() <- Inventory.ready(rubrovaCIReceiptReplacement());
         rubrovaCIReceiptReplacementCanceled() <- Inventory.canceled(rubrovaCIReceiptReplacement());
         rubrovaCIReceiptReplacementDemand() <- (OVERRIDE Inventory.initialDemand(rubrovaCIIncomingReceiptLine()), 0);
+        rubrovaCIReceiptReplacementReservationDateMatches() <-
+            Inventory.scheduledDateTime(rubrovaCIReceiptReplacement()) =
+            rubrovaCIReceiptReservationDateTime(rubrovaCIReceiptReplacement());
 
         // Restore the original availability policy after capturing its effect.
         Inventory.increaseAvailableStock(Inventory.receiptType('receipt')) <- NULL;
@@ -263,7 +282,9 @@ rubrovaTestPurchaseReceiptCancellationReservationApi () {
         replacementDistinct = rubrovaCIReceiptReplacementDistinct(),
         replacementReady = rubrovaCIReceiptReplacementReady(),
         replacementCanceled = rubrovaCIReceiptReplacementCanceled(),
-        replacementExpectedQuantity = rubrovaCIReceiptReplacementDemand();
+        replacementExpectedQuantity = rubrovaCIReceiptReplacementDemand(),
+        originalReservationDateMatchesSchedule = rubrovaCIReceiptOriginalReservationDateMatches(),
+        replacementReservationDateMatchesSchedule = rubrovaCIReceiptReplacementReservationDateMatches();
 } @@api;
 
 
