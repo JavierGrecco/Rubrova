@@ -4463,7 +4463,7 @@ def verify_cumulative_refunds_persistence(context: Any, url: str) -> None:
 def verify_native_return_draft(
     context: Any, url: str, page: Any, screenshot_path: Path
 ) -> None:
-    """Click the native return action, inspect the credit-note panel, then discard the draft safely."""
+    """Create and pay a full cash return through the native POS UI, then reconcile ledger and stock."""
     api_base = application_endpoint_url(url, "exec/Sales.")
 
     def read_session_state(stage: str) -> dict[str, Any]:
@@ -4644,11 +4644,10 @@ def verify_native_return_draft(
         screenshot_path.stem + "-return-draft" + screenshot_path.suffix
     )
     page.screenshot(path=str(draft_screenshot), full_page=True)
-    print(f"UI_RETURN_DRAFT_SCREENSHOT={draft_screenshot}")
+    print(f"UI_NATIVE_RETURN_DRAFT_SCREENSHOT={draft_screenshot}")
 
-    # Abrir el diálogo de pago real para inspeccionar el contrato de medios de devolución.
-    # En esta primera pasada no se confirma ningún egreso: sólo se comprueba el modal y
-    # se conserva la evidencia de sus filas/editores antes de cerrar el formulario.
+    # El reintegro se confirma desde la UI nativa: el teclado decimal de MyCompany
+    # actualiza amount(pm) mediante acciones posPaymentReturnPressN(pm), no inputs HTML.
     if not click_lsfusion_property_action(
         page, "posPayment(s,b)", "Pago devolución"
     ):
@@ -4703,6 +4702,7 @@ def verify_native_return_draft(
         """element => Array.from(
             element.querySelectorAll("tr.data-grid-row:not(.data-grid-column-row)")
         ).map(row => ({
+            className: row.className || "",
             text: (row.innerText || "").replace(/\\s+/g, " ").trim(),
             cells: Array.from(row.cells || []).map(cell => ({
                 text: (cell.innerText || "").replace(/\\s+/g, " ").trim(),
@@ -4748,21 +4748,129 @@ def verify_native_return_draft(
             ensure_ascii=False,
         )
     )
-    visible_snapshot(page, "UI_RETURN_PAYMENT_DIALOG")
-    payment_dialog_screenshot = screenshot_path.with_name(
-        screenshot_path.stem + "-return-payment-dialog" + screenshot_path.suffix
-    )
-    page.screenshot(path=str(payment_dialog_screenshot), full_page=True)
-    print(f"UI_RETURN_PAYMENT_DIALOG_SCREENSHOT={payment_dialog_screenshot}")
-    print("UI_RETURN_PAYMENT_DIALOG_OPENED=true")
 
-    # No confirmar el egreso durante la inspección: cerrar el diálogo nativo sin guardar.
-    close_payment_dialog_clicked = click_lsfusion_property_action(
-        page, "formClose()", "Cerrar diálogo devolución"
+    cash_rows = payment_grid.locator(
+        "tr.data-grid-row:not(.data-grid-column-row)"
+    ).filter(has_text="Efectivo")
+    if cash_rows.count() != 1:
+        visible_snapshot(page, "UI_RETURN_PAYMENT_CASH_ROW_NOT_UNIQUE")
+        raise RuntimeError(
+            "El diálogo debe mostrar una única fila Efectivo para reintegrar el cobro original; "
+            f"filas={cash_rows.count()}, diagnóstico={json.dumps(payment_grid_rows, ensure_ascii=False)}"
+        )
+    cash_row = cash_rows
+    cash_row_class = cash_row.get_attribute("class") or ""
+    if "table-active" not in cash_row_class:
+        cash_row.click(no_wait_after=True)
+        cash_selection_deadline = time.monotonic() + 8
+        while time.monotonic() < cash_selection_deadline:
+            cash_row_class = cash_row.get_attribute("class") or ""
+            if "table-active" in cash_row_class:
+                break
+            page.wait_for_timeout(100)
+    if "table-active" not in cash_row_class:
+        visible_snapshot(page, "UI_RETURN_PAYMENT_CASH_ROW_NOT_SELECTED")
+        raise RuntimeError(
+            "No se pudo seleccionar la fila Efectivo en el diálogo de reintegro: "
+            + cash_row_class
+        )
+
+    def cash_payment_cells() -> list[str]:
+        return [
+            value.strip()
+            for value in cash_row.locator("td").all_inner_texts()
+        ]
+
+    initial_cash_cells = cash_payment_cells()
+    print("UI_RETURN_PAYMENT_CASH_CELLS_INITIAL=" + json.dumps(initial_cash_cells, ensure_ascii=False))
+    if len(initial_cash_cells) < 4:
+        visible_snapshot(page, "UI_RETURN_PAYMENT_CASH_COLUMNS_MISSING")
+        raise RuntimeError(
+            "La fila Efectivo no expuso las columnas Nombre, Importe abonado, Saldo reintegrable e Importe a reintegrar: "
+            + json.dumps(initial_cash_cells, ensure_ascii=False)
+        )
+
+    def parse_localized_amount(raw: str, field: str) -> float:
+        normalized = raw.strip().replace("$", "").replace(" ", "")
+        if "," in normalized:
+            normalized = normalized.replace(".", "").replace(",", ".")
+        else:
+            normalized = normalized.replace(".", "")
+        try:
+            return float(normalized)
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                f"El importe de devolución {field} no es numérico: {raw!r}"
+            ) from error
+
+    original_paid = parse_localized_amount(initial_cash_cells[1], "abonado")
+    refund_remaining = parse_localized_amount(initial_cash_cells[2], "saldo reintegrable")
+    if abs(original_paid - 1250) > 0.001 or abs(refund_remaining - 1250) > 0.001:
+        visible_snapshot(page, "UI_RETURN_PAYMENT_CASH_BALANCE_UNEXPECTED")
+        raise RuntimeError(
+            "La fila Efectivo debe permitir reintegrar los ARS 1.250 originalmente cobrados: "
+            + json.dumps(initial_cash_cells, ensure_ascii=False)
+        )
+
+    # Limpiar el buffer y capturar el importe completo usando el teclado numérico visible.
+    if not click_lsfusion_property_action(
+        page, "posPaymentReturnPressC(pm)", "Limpiar importe de reintegro"
+    ):
+        visible_snapshot(page, "UI_RETURN_PAYMENT_CLEAR_ACTION_FAILED")
+        raise RuntimeError("No se pudo limpiar el importe del medio de pago seleccionado.")
+    for digit in "1250":
+        if not click_lsfusion_property_action(
+            page, f"posPaymentReturnPress{digit}(pm)", f"Tecla {digit} de reintegro"
+        ):
+            visible_snapshot(page, f"UI_RETURN_PAYMENT_KEY_{digit}_FAILED")
+            raise RuntimeError(
+                f"El teclado nativo no pudo ingresar el dígito {digit} del reintegro."
+            )
+        page.wait_for_timeout(100)
+
+    entered_cash_cells = cash_payment_cells()
+    print("UI_RETURN_PAYMENT_CASH_CELLS_ENTERED=" + json.dumps(entered_cash_cells, ensure_ascii=False))
+    if len(entered_cash_cells) < 4:
+        raise RuntimeError("La fila Efectivo perdió columnas después de ingresar el reintegro.")
+    entered_amount = parse_localized_amount(entered_cash_cells[3], "a reintegrar")
+    if abs(entered_amount - 1250) > 0.001:
+        visible_snapshot(page, "UI_RETURN_PAYMENT_AMOUNT_NOT_ENTERED")
+        raise RuntimeError(
+            "El teclado nativo no dejó ARS 1.250 en Importe a reintegrar: "
+            + json.dumps(entered_cash_cells, ensure_ascii=False)
+        )
+    print("UI_RETURN_PAYMENT_KEYPAD_AMOUNT_ENTERED=true")
+
+    visible_snapshot(page, "UI_RETURN_PAYMENT_BEFORE_CONFIRM")
+    payment_filled_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-return-payment-filled" + screenshot_path.suffix
     )
-    if not close_payment_dialog_clicked:
-        page.keyboard.press("Escape")
-    payment_dialog_close_deadline = time.monotonic() + 12
+    page.screenshot(path=str(payment_filled_screenshot), full_page=True)
+    print(f"UI_RETURN_PAYMENT_FILLED_SCREENSHOT={payment_filled_screenshot}")
+
+    confirm_button = page.locator('[lsfusion-container="PROPERTY(overFormOk)"]')
+    visible_confirm_buttons = [
+        confirm_button.nth(index)
+        for index in range(confirm_button.count())
+        if confirm_button.nth(index).is_visible()
+    ]
+    if (
+        len(visible_confirm_buttons) != 1
+        or not visible_confirm_buttons[0].is_enabled()
+    ):
+        visible_snapshot(page, "UI_RETURN_PAYMENT_CONFIRM_NOT_ENABLED")
+        raise RuntimeError(
+            "Confirmar reintegro debe estar habilitado tras ingresar el importe exacto; "
+            f"coincidencias={len(visible_confirm_buttons)}."
+        )
+    if not click_lsfusion_property_action(
+        page, "overFormOk", "Confirmar reintegro"
+    ):
+        visible_snapshot(page, "UI_RETURN_PAYMENT_CONFIRM_ACTION_FAILED")
+        raise RuntimeError("No se pudo ejecutar la acción nativa Confirmar reintegro.")
+    print("UI_RETURN_PAYMENT_CONFIRM_ACTION_CLICKED=true")
+
+    payment_dialog_close_deadline = time.monotonic() + 20
     payment_dialog_closed = False
     while time.monotonic() < payment_dialog_close_deadline:
         visible_grid_count = sum(
@@ -4775,31 +4883,75 @@ def verify_native_return_draft(
             break
         page.wait_for_timeout(250)
     if not payment_dialog_closed:
-        visible_snapshot(page, "UI_RETURN_PAYMENT_DIALOG_DID_NOT_CLOSE")
-        raise RuntimeError("El diálogo de pago de devolución no se cerró sin confirmar.")
-    print("UI_RETURN_PAYMENT_DIALOG_CLOSED=true")
+        visible_snapshot(page, "UI_RETURN_PAYMENT_DIALOG_DID_NOT_CLOSE_AFTER_CONFIRM")
+        raise RuntimeError(
+            "Confirmar reintegro no cerró el diálogo nativo; se conserva la captura para diagnóstico."
+        )
+    print("UI_RETURN_PAYMENT_DIALOG_CLOSED_AFTER_CONFIRM=true")
 
-    # Resolve by the native property, but require its visible caption to be Spanish.
-    # This action begins with CANCEL and safely abandons the unconfirmed credit-note draft.
-    if not click_exact_action(page, "Nueva venta", require_spanish=True):
-        visible_snapshot(page, "UI_RETURN_DRAFT_NEW_RECEIPT_ACTION_NOT_FOUND")
-        raise RuntimeError(
-            "No se pudo descartar la nota en borrador mediante la acción nativa 'Nueva venta' en español."
+    # La lectura autoritativa del ledger confirma que la operación UI creó el Bill,
+    # el OutgoingPayment Done y el movimiento de stock; el clic por sí solo no alcanza.
+    return_reconciliation: dict[str, Any] = {}
+    return_deadline = time.monotonic() + 35
+    expected_return = {
+        "returnBillCount": 1,
+        "returnAmount": 1250,
+        "returnedQuantity": 1,
+        "cashRefundPaymentCount": 1,
+        "cashRefundPaymentAmount": 1250,
+        "sessionCashNet": 0,
+        "cashBalance": 0,
+        "onHand": 10,
+    }
+    while time.monotonic() < return_deadline:
+        return_reconciliation = fetch_sales_fixture_payload(
+            context,
+            url,
+            "rubrovaPartialReturnsReconciliationApi",
+            "native_ui_return",
         )
-    print("UI_RETURN_DRAFT_DISCARD_ACTION_SPANISH=true")
-    # Nueva venta is a native lsFusion CONFIRM action. The first click only opens
-    # the GWT modal; accept its affirmative option before expecting the new receipt.
-    discard_confirmation = accept_ls_fusion_confirmation(page, "Nueva venta")
-    if (
-        not discard_confirmation.startswith("¿Confirma que desea ejecutar la acción")
-        or '"Nueva venta"' not in discard_confirmation
-    ):
-        visible_snapshot(page, "UI_RETURN_DRAFT_DISCARD_CONFIRMATION_UNEXPECTED")
-        raise RuntimeError(
-            "La acción nativa 'Nueva venta' no presentó su confirmación esperada: "
-            + discard_confirmation
-        )
-    print("UI_RETURN_DRAFT_DISCARD_CONFIRMATION_ACCEPTED=true")
+        if int(return_reconciliation.get("returnBillCount") or 0) == 1:
+            try:
+                settled = all(
+                    abs(float(return_reconciliation.get(field) or 0) - expected) <= 0.001
+                    for field, expected in expected_return.items()
+                )
+            except (TypeError, ValueError):
+                settled = False
+            if settled:
+                break
+        page.wait_for_timeout(500)
+
+    print(
+        "UI_NATIVE_RETURN_PAYMENT_RECONCILIATION="
+        + json.dumps(return_reconciliation, ensure_ascii=False)
+    )
+    for field, expected in expected_return.items():
+        try:
+            actual = float(return_reconciliation.get(field) or 0)
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                f"La conciliación del reintegro UI devolvió un valor no numérico en {field}: "
+                f"{return_reconciliation.get(field)!r}"
+            ) from error
+        if abs(actual - expected) > 0.001:
+            raise RuntimeError(
+                f"El reintegro nativo no quedó conciliado en {field}: esperado {expected}, "
+                f"recibido {actual}. "
+                + json.dumps(return_reconciliation, ensure_ascii=False)
+            )
+
+    print("UI_NATIVE_RETURN_PAYMENT_RECONCILED=true")
+    print("UI_NATIVE_RETURN_LEDGER_RECONCILED=true")
+    print("UI_NATIVE_RETURN_STOCK_REENTERED=true")
+    print("UI_NATIVE_RETURN_COMPLETED_END_TO_END=true")
+
+    payment_confirmed_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-return-payment-confirmed" + screenshot_path.suffix
+    )
+    visible_snapshot(page, "UI_NATIVE_RETURN_PAYMENT_CONFIRMED")
+    page.screenshot(path=str(payment_confirmed_screenshot), full_page=True)
+    print(f"UI_NATIVE_RETURN_PAYMENT_CONFIRMED_SCREENSHOT={payment_confirmed_screenshot}")
 
     # Varias pestañas/formularios de MyCompany conservan GRID(l) montadas al mismo
     # tiempo. Resolver el recibo del POS por su firma de columnas, no por un selector
@@ -4908,24 +5060,24 @@ def verify_native_return_draft(
             break
         page.wait_for_timeout(300)
 
-    print(f"UI_RETURN_DRAFT_RESTORED_GRID_MATCHES={len(matching_receipt_grids)}")
-    print(f"UI_RETURN_DRAFT_RESTORED_GRID_CANDIDATES={receipt_grid_candidates.count()}")
+    print(f"UI_NATIVE_RETURN_RECEIPT_GRID_MATCHES={len(matching_receipt_grids)}")
+    print(f"UI_NATIVE_RETURN_RECEIPT_GRID_CANDIDATES={receipt_grid_candidates.count()}")
     if receipt_grid is None:
         print(
-            "UI_RETURN_DRAFT_RESTORED_GRID_DIAGNOSTICS="
+            "UI_NATIVE_RETURN_RECEIPT_GRID_DIAGNOSTICS="
             + json.dumps(grid_diagnostics, ensure_ascii=False)
         )
-        visible_snapshot(page, "UI_RETURN_DRAFT_RECEIPT_NOT_RESTORED")
+        visible_snapshot(page, "UI_NATIVE_RETURN_RECEIPT_NOT_RESTORED")
         raise RuntimeError(
-            "La acción 'Nueva venta' no restauró una grilla POS única con las columnas "
+            "El pago nativo no restauró una grilla POS única con las columnas "
             "Artículo, Cantidad y Precio. No se seleccionará una grilla por índice DOM: "
             + json.dumps(grid_diagnostics, ensure_ascii=False)
         )
 
-    print("UI_RETURN_DRAFT_RESTORED_GRID_SELECTED_BY_COLUMNS=true")
-    print(f"UI_RETURN_DRAFT_RESTORED_GRID_HEADER={receipt_grid_header}")
+    print("UI_NATIVE_RETURN_RECEIPT_GRID_SELECTED_BY_COLUMNS=true")
+    print(f"UI_NATIVE_RETURN_RECEIPT_GRID_HEADER={receipt_grid_header}")
     print(
-        "UI_RETURN_DRAFT_RESTORED_GRID_ROWS="
+        "UI_NATIVE_RETURN_RECEIPT_GRID_ROWS="
         + json.dumps(receipt_grid_rows, ensure_ascii=False)
     )
 
@@ -4934,9 +5086,11 @@ def verify_native_return_draft(
         "sessionStatus": "OPEN",
         "salesCount": 1,
         "salesAmount": 1250,
-        "returnsCount": 0,
-        "returnsAmount": 0,
-        "cashBalance": 1250,
+        "returnsCount": 1,
+        "returnsAmount": 1250,
+        "netAmount": 0,
+        "cashPaid": 0,
+        "cashBalance": 0,
     }.items():
         actual = after.get(field)
         if isinstance(expected, str):
@@ -4948,7 +5102,7 @@ def verify_native_return_draft(
                 valid = False
         if not valid:
             raise RuntimeError(
-                "Descartar el borrador modificó el turno o creó un documento de devolución "
+                "El pago del reintegro desde la UI no quedó conciliado en el turno "
                 f"en {field}: esperado {expected!r}, recibido {actual!r}. "
                 + json.dumps(after, ensure_ascii=False)
             )
@@ -4959,27 +5113,29 @@ def verify_native_return_draft(
     )
     if inventory_response.status != 200:
         raise RuntimeError(
-            "La consulta de inventario tras descartar el borrador respondió "
+            "La consulta de inventario después del reintegro UI respondió "
             f"HTTP {inventory_response.status}: {inventory_response.text()[:1200]}"
         )
     inventory = inventory_response.json()
     if isinstance(inventory, list):
         inventory = inventory[0] if inventory else {}
-    for field, expected in {"incomingQuantity": 10, "outgoingQuantity": 1, "onHand": 9}.items():
+    for field, expected in {
+        "incomingQuantity": 11,
+        "outgoingQuantity": 1,
+        "onHand": 10,
+    }.items():
         try:
             actual = float(inventory.get(field) or 0)
         except (TypeError, ValueError):
             actual = float("nan")
         if abs(actual - expected) > 0.001:
             raise RuntimeError(
-                "Descartar la nota en borrador cambió el ledger de inventario en "
+                "El reintegro UI no reingresó el stock esperado en "
                 f"{field}: esperado {expected}, recibido {inventory.get(field)!r}. "
                 + json.dumps(inventory, ensure_ascii=False)
             )
-    print("UI_RETURN_DRAFT_DISCARDED=true")
-    print("UI_RETURN_DRAFT_NO_LEDGER_EFFECT=true")
-    print("UI_RETURN_DRAFT_RECONCILED=" + json.dumps(after, ensure_ascii=False))
-    print("UI_RETURN_DRAFT_INVENTORY=" + json.dumps(inventory, ensure_ascii=False))
+    print("UI_NATIVE_RETURN_RECONCILED=" + json.dumps(after, ensure_ascii=False))
+    print("UI_NATIVE_RETURN_INVENTORY=" + json.dumps(inventory, ensure_ascii=False))
 
 
 def verify_partial_returns(context: Any, url: str) -> None:
@@ -5831,7 +5987,6 @@ def inspect_page(url: str) -> int:
                 verify_native_return_draft(context, url, page, screenshot_path)
 
                 # Ejecuta el circuito de crédito nativo y comprueba reintegro y reingreso de stock.
-                verify_partial_returns(context, url)
                 verify_cumulative_refunds(context, url, browser)
                 verify_cash_expense_workflow(context, url, page, screenshot_path)
 
@@ -6077,7 +6232,7 @@ def inspect_page(url: str) -> int:
                 expected_close = {
                     "salesCount": 1,
                     "salesAmount": 1250,
-                    "returnsCount": 2,
+                    "returnsCount": 1,
                     "returnsAmount": 1250,
                     "netAmount": 0,
                     "cashPaid": 0,
