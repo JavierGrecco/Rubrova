@@ -49,3 +49,17 @@ Archivo protegido: `vendor/mycompany/src/main/lsfusion/inventory/receipts/Receip
 - **Evidencia:** [run #609](https://github.com/JavierGrecco/Rubrova/actions/runs/46113654320) terminó en `success` e informó valores conciliados iguales antes y después del reinicio. La prueba cubre recepción prevista Ready/no Done y generación de otra recepción; no cubre todavía cancelar una recepción Done, su stock por ubicación, put-away ni costo.
 
 Este parche es de alcance MyCompany 6.2 fijado en `platform/source-lock.json`. Toda actualización upstream debe volver a aplicar la comparación, ejecutar el patcher y superar los smokes nativos antes de conservarlo.
+
+### MyCompany 6.2 — Fechas programadas de ResLedger
+
+Archivos protegidos: `vendor/mycompany/src/main/lsfusion/inventory/receipts/ReceiptRes.lsf` y `vendor/mycompany/src/main/lsfusion/inventory/shipments/ShipmentRes.lsf`.
+
+- **Defecto:** las dos clases de reserva pendientes (`ReceiptResLedger` y `ShipmentResLedger`) asignaban `dateTime` desde `executionDateTime`. En MyCompany 6.2, ese valor se completa al marcar el documento como Done; sin embargo, ambos ledgers representan documentos todavía no completados. Sus filas podían quedar sin fecha y desaparecer del detalle del `InventoryReport` al elegir un corte.
+- **Semántica correcta:** para las reservas futuras, `dateTime(ResLedger)` debe reflejar `scheduledDateTime` del documento. `ManufacturingOrderRes` ya utiliza la fecha programada; la exportación nativa de reposición de Rubrova también expone `Receipt.scheduledDateTime` como `incomingScheduledDateTime`.
+- **Cambio mínimo:** ReceiptRes y ShipmentRes sustituyen sólo la asignación de fecha; no se alteran signos, cantidades, estados, filtros, productores ni cálculos de disponibilidad. `InventoryReport` filtra después cada fila de reserva por `dateTime(rl)`, no por la fecha de una fila `InvLedger`.
+- **Aplicación:** el patcher valida ambos archivos antes de escribir cualquiera. Acepta únicamente el estado upstream limpio o ambos cambios ya aplicados; falla ante drift, ausencia o estado mixto para evitar una instalación parcial. Es idempotente.
+- **Regresión de fuente:** `test_apply_rubrova_source_patches.py` cubre aplicación limpia, preservación del resto del archivo, segunda ejecución, estado mixto, drift y destino faltante.
+- **Regresión runtime añadida:** los fixtures efímeros de CI consultan la fecha efectiva de `ReceiptResLedger` y `ShipmentResLedger` después de crear reservas mediante flujos nativos. El inspector exige que ambas coincidan con `scheduledDateTime`; no inserta ni modifica filas de ledger directamente.
+- **Límite de aceptación:** el código y las aserciones están integrados en `main`, pero la nueva punta aún necesita ejecutar el workflow de plataforma y completar el smoke nativo. La selección histórica visual de `InventoryReport` sigue siendo una aceptación separada.
+
+Este backport está limitado al snapshot MyCompany 6.2 fijado en `platform/source-lock.json`. En una actualización upstream deben repetirse la comparación de fuente, el patcher, las pruebas unitarias, la compilación y las pruebas nativas.
