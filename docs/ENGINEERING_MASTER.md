@@ -222,6 +222,7 @@
 - **Alcance de la aceptación:** CASH-01, CASH-02 y CASH-06 quedan aceptados para el escenario sintético y los documentos nativos de MyCompany. El diagnóstico Docker es específico de esta matriz y continúa siendo job no bloqueante por política; no equivale a una certificación general de producción, seguridad ni backup/restore Docker.
 - **Pendiente:** CASH-04 egreso superior al saldo, CASH-05 cancelación coordinada de los documentos espejo, CASH-09 permisos negativos por rol/empresa, concurrencia y compensaciones de operaciones ya pagadas. El arqueo físico por denominaciones, diferencias, motivo, reconteo y aprobación sigue siendo una capacidad separada no implementada.
 - **Reporting:** el mapa `MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md` diferencia venta/devolución, cobros aplicados, saldo de caja, gastos, existencia y valuación. El siguiente paso funcional es terminar el corte R1 de reporting y R2 de inventario; no publicar rentabilidad realizada hasta demostrar el coste de despacho/devolución y la valuación FIFO.
+
 ### 2026-12-02 — REP-128 — filtro histórico independiente para reservas del inventario
 
 - **Hallazgo confirmado en upstream:** el archivo `src/main/lsfusion/inventory/reporting/InventoryReport.lsf` del commit fijado de MyCompany 6.2 (`d21ca6978717b98b6300d90267f9767db7414008`) usa `dateTime(il)` dentro del filtro de `rl = ResLedger`. `il` es la fila del ledger físico; el detalle de reservas debe filtrar por `dateTime(rl)`. La misma referencia errónea está en el snapshot incluido en Rubrova.
