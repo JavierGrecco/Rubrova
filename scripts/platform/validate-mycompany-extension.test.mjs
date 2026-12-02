@@ -646,9 +646,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(uiSmokeSource.includes('candidate_id in ("GRID(rlp)", "PIVOT(rlp)")'));
   assert.ok(uiSmokeSource.includes('table_select_matches[0].select_option(label="Table")'));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_PIVOT_TABLE_VIEW_SELECTED=true"));
-  assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_CURRENT_GRID_COLUMN_STATE"));
-  assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_GRID_COLUMN_STATE"));
-  assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_PIVOT_COLUMN_STATE"));
+  assert.ok(uiSmokeSource.includes('print(f"{marker}_COLUMN_STATE="'));
+  assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_CURRENT_GRID",'));
+  assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_HISTORICAL_GRID",'));
+  assert.ok(uiSmokeSource.includes('"UI_INVENTORY_REPORT_HISTORICAL_PIVOT",'));
   assert.match(uiSmokeSource, /rubrovaPrepareOutgoingReservation/);
   assert.match(uiSmokeSource, /UI_REPLENISHMENT_CI_RESERVATION_PREPARED=/);
   assert.match(nativeReplenishmentFixtureSource, /Inventory[.]increaseAvailableStock\(Inventory[.]receiptType\('receipt'\)\) <- NULL/);
