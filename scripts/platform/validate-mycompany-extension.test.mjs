@@ -1099,8 +1099,8 @@ test("los reportes Retail separan venta, devolución, cobro, gasto, existencia y
   assert.ok(salesSummaryReportSource.includes("@defineDateFilterForm(salesSummary, sw);"));
   assert.match(salesLedgerReportSource, /quantity, costAmount, markupAmount, untaxedAmount, taxAmount, amount/);
   assert.ok(salesLedgerReportSource.includes("@defineDateFilterForm(salesLedgerReport, l);"));
-  assert.ok(salesLedgerCoreSource.includes("costAmount(SalesLedger l) += NUMERIC[14,2](quantity(l) * cost(item(l), date(l)));"));
-  assert.ok(salesLedgerCoreSource.includes("markupAmount(SalesLedger l) = untaxedAmount(l) (-) costAmount(l);"));
+  assert.match(salesLedgerCoreSource, /costAmount\s+\(SalesLedger l\)\s*\+=\s*NUMERIC\[14,2\]\s*\(quantity\(l\) \* cost\(item\(l\), date\(l\)\)\);/);
+  assert.match(salesLedgerCoreSource, /markupAmount 'Markup' \(SalesLedger l\) = untaxedAmount\(l\) \(-\) costAmount\(l\);/);
   assert.ok(salesLedgerCoreSource.includes("100.0 * markupAmount(l) / costAmount(l)"));
 
   // El costo de ventas debe venir de las líneas de despacho enlazadas; no suponerlo por la factura.
@@ -1122,7 +1122,7 @@ test("los reportes Retail separan venta, devolución, cobro, gasto, existencia y
   assert.ok(costProductSourceForReporting.includes("CostingMethod.fifo"));
 
   // Pagos de turno y gastos RCE tienen poblaciones distintas.
-  assert.ok(sessionPaymentSource.includes("paid(Session s, PaymentMethod pm)"));
+  assert.match(sessionPaymentSource, /paid 'Paid' \(Session s, PaymentMethod pm\) =/);
   assert.ok(sessionPaymentSource.includes("paidInvoice(s, pm) (-) paidBill(s, pm);"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.type(ew) = rubrovaRetailCashExpenseType()"));
   assert.ok(retailCashExpensesSource.includes("Invoicing.done(ew), NOT Invoicing.canceled(ew)"));
