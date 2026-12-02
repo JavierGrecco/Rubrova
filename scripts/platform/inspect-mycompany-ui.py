@@ -3943,9 +3943,12 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         base + "Sales.rubrovaTestInventoryApi",
         "inventory",
     )
+    # La segunda caja de reintegros usa el mismo producto/ubicación de CI.
+    # Su venta y devolución agregan un movimiento de entrada y otro de salida;
+    # al reiniciar se concilia el ledger agregado de ambos circuitos.
     for field, expected in {
-        "incomingQuantity": 11,
-        "outgoingQuantity": 1,
+        "incomingQuantity": 12,
+        "outgoingQuantity": 2,
         "onHand": 10,
     }.items():
         try:

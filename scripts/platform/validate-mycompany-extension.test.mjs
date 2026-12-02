@@ -2488,8 +2488,15 @@ test("las devoluciones parciales usan el documento original y sólo permiten el 
   assert.match(uiSmokeSource, /UI_NATIVE_RETURN_COMPLETED_END_TO_END=true/);
   assert.match(uiSmokeSource, /"returnBillCount": 1/);
   assert.match(uiSmokeSource, /"cashRefundPaymentCount": 1/);
+  // El circuito nativo principal se valida antes; tras el segundo POS se concilian ambos ledgers.
   assert.match(uiSmokeSource, /"incomingQuantity": 11/);
   assert.match(uiSmokeSource, /"outgoingQuantity": 1/);
+  const restartedInventoryPersistenceBlock = uiSmokeSource
+    .split("def verify_restarted_persistence(")[1]
+    ?.split('print("UI_RESTART_PERSISTENCE_STOCK_RECONCILED=true")')[0] ?? "";
+  assert.match(restartedInventoryPersistenceBlock, /"incomingQuantity": 12/);
+  assert.match(restartedInventoryPersistenceBlock, /"outgoingQuantity": 2/);
+  assert.match(restartedInventoryPersistenceBlock, /"onHand": 10/);
   assert.match(uiSmokeSource, /"returnsCount": 1/);
   assert.match(uiSmokeSource, /UI_RESTART_PERSISTENCE_NATIVE_RETURN=true/);
   assert.match(nativeSmokeSource, /UI_NATIVE_RETURN_COMPLETED_END_TO_END=true/);
