@@ -475,7 +475,7 @@ class InventoryReportHistoricalAggregateGuardTests(unittest.TestCase):
     def test_historical_guard_upstream_drift_fails_closed(self) -> None:
         original = upstream_inventory_report_historical_aggregate_source()
         before = PATCHER.INVENTORY_REPORT_HISTORICAL_AGGREGATE_REPLACEMENTS[2][0]
-        drifted = original.replace(before, "FILTER 'Expected' expected(l, p) > 0", 1)
+        drifted = original.replace(before, "FILTER 'Expected' hasExpected(l, p)", 1)
         self.target.write_text(drifted, encoding="utf-8")
 
         result, _, error = self.apply_patch()
