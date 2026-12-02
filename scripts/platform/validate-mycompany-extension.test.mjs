@@ -1018,8 +1018,8 @@ test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos 
   assert.ok(nativeSalesFixtureSource.includes("rubrovaPrepareCITestCashTransfersApi"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashTransferStateApi"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestCentralOpeningPayment"));
-  assert.ok(uiSmokeSource.includes('activate_cash_transfer_grid("ip", "Ingreso de efectivo")'));
-  assert.ok(uiSmokeSource.includes('activate_cash_transfer_grid("op", "Retiro de efectivo")'));
+  assert.ok(uiSmokeSource.includes('activate_cash_transfer_grid("ip", "Ingresos de efectivo")'));
+  assert.ok(uiSmokeSource.includes('activate_cash_transfer_grid("op", "Retiros de efectivo")'));
   assert.ok(uiSmokeSource.includes('GRID({grid_id})'));
   assert.ok(nativeSalesFixtureSource.includes("Invoicing.outgoingPayment(rubrovaCITestDeposit())"));
   assert.ok(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(rubrovaCITestWithdraw())"));
@@ -1073,7 +1073,8 @@ test("el glosario inicial tiene claves únicas, no vacías y necesarias para el 
   assert.equal(entries.get("Date"), "Fecha");
   assert.equal(entries.get("Reference"), "Referencia");
   assert.equal(entries.get("Deposit_cash"), "Ingreso de efectivo");
-  assert.equal(entries.get("Withdraw_cash"), "Retiro de efectivo");
+  assert.equal(entries.get("rubrova.pos.cash_deposits"), "Ingresos de efectivo");
+  assert.equal(entries.get("rubrova.pos.cash_withdrawals"), "Retiros de efectivo");
   assert.equal(entries.get("New_receipt"), "Nueva venta");
   const upstreamEntries = parseProperties(upstreamBundle);
   const translatedUpstreamKeys = [...upstreamEntries.keys()].filter((key) => entries.has(key));

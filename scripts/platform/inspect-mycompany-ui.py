@@ -2549,7 +2549,7 @@ def verify_cash_transfer_workflow(
                 )
         return state
 
-    activate_cash_transfer_grid("ip", "Ingreso de efectivo")
+    activate_cash_transfer_grid("ip", "Ingresos de efectivo")
     complete_native_cash_amount("deposit(p)", "Ingreso de efectivo", "5000")
     deposited = wait_for_transfer_state("after_deposit", {
         "depositCount": 1,
@@ -2576,7 +2576,7 @@ def verify_cash_transfer_workflow(
     print("UI_CASH_DEPOSIT_COMPLETED=true")
     print("UI_CASH_DEPOSIT_MIRROR_RECONCILED=true")
 
-    activate_cash_transfer_grid("op", "Retiro de efectivo")
+    activate_cash_transfer_grid("op", "Retiros de efectivo")
     complete_native_cash_amount("withdraw(p)", "Retiro de efectivo", "2000")
     withdrawn = wait_for_transfer_state("after_withdrawal", {
         "depositCount": 1,
