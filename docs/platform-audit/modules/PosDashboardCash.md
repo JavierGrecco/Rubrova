@@ -304,7 +304,7 @@ Fuentes: `SalesLedger.lsf`, `SalesLedgerInvoice.lsf`, `SalesLedgerInvoiceShipmen
 
 **Fuente revisada / composición estática confirmada.** Los depósitos y retiros existen como pagos nativos y se enlazan con la sesión. Los tipos iniciales generan pagos espejo, por lo que el flujo es una transferencia entre cuentas de la empresa.
 
-**No aceptado en runtime:** depósitos/retiros completos con conciliación de ambas cuentas, cancelación de ambos lados, pagos con autorización negativa, reinicio, permisos y concurrencia.
+**No aceptado en runtime:** depósitos/retiros completos con conciliación de ambas cuentas, cancelación de ambos lados, pagos con autorización negativa, permisos y concurrencia. El reinicio y la persistencia del circuito POS de venta, gasto y cierre sí quedaron aceptados en #762; esa evidencia no se extrapola a depósitos/retiros.
 
 **Con evidencia runtime Linux nativa (#762, SHA `085d4f2`):** la UI registró una venta/cobro por ARS 1.250, abrió y descartó un borrador desde `Devolver`, registró el gasto `RCE/000001` por ARS 300 y mostró el informe con categoría/detalle; el turno `SM/000001` se cerró desde la acción nativa y permaneció CLOSED después de reiniciar. Las fixtures/API verificaron devoluciones parciales/acumuladas, rechazo de sobredevolución, reintegros y reingreso de inventario. `RUBROVA_NATIVE_POS_ACCEPTANCE`, backup/restore PostgreSQL y `RUBROVA_NATIVE_RESTART_PERSISTENCE` pasaron. **Todavía no aceptado:** completar y cobrar/reintegrar una devolución enteramente desde el formulario UI; depósitos/retiros completos, arqueo físico y compensaciones autorizadas.
 
