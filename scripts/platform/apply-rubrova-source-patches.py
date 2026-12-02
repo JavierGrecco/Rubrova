@@ -185,6 +185,22 @@ RECEIPT_RES_REQUIRED_MARKERS = (
 )
 
 
+# The upstream InventoryReport accidentally filters ResLedger rows with the
+# selected InvLedger row's timestamp. Reservation history must use its own date.
+INVENTORY_REPORT_TARGET = ROOT / "vendor/mycompany/src/main/lsfusion/inventory/reporting/InventoryReport.lsf"
+INVENTORY_REPORT_FILTER_BEFORE = """FILTERS product(rl) = p,
+            IF singleLocation() THEN (TRUE IF level(location(rl), l))
+                                ELSE location(rl) = l,
+            dateTime(il) <= dt OR NOT dt"""
+INVENTORY_REPORT_FILTER_AFTER = """FILTERS product(rl) = p,
+            IF singleLocation() THEN (TRUE IF level(location(rl), l))
+                                ELSE location(rl) = l,
+            dateTime(rl) <= dt OR NOT dt"""
+INVENTORY_REPORT_REQUIRED_MARKERS = (
+    INVENTORY_REPORT_FILTER_AFTER,
+)
+
+
 # MyCompany's refund dialog compares each payment method only with the original
 # invoice payment. Rubrova adds a global cumulative cap over active native outgoings
 # and requests serializable isolation for the native payment confirmation.
@@ -618,6 +634,47 @@ def apply_receipt_cancellation_reservation_guard() -> bool:
     return True
 
 
+def apply_inventory_report_reservation_date_filter() -> bool:
+    target = INVENTORY_REPORT_TARGET
+    if not target.is_file():
+        print(f"No se encontró InventoryReport del snapshot MyCompany: {target}", file=sys.stderr)
+        return False
+
+    source = target.read_text(encoding="utf-8")
+    before_count = source.count(INVENTORY_REPORT_FILTER_BEFORE)
+    after_count = source.count(INVENTORY_REPORT_FILTER_AFTER)
+
+    if after_count == 1 and before_count == 0:
+        print("InventoryReport filtra las reservas por la fecha de cada movimiento.")
+        return True
+
+    if before_count != 1 or after_count != 0:
+        print(
+            "No se aplicó el filtro histórico de ResLedger en InventoryReport. "
+            "El módulo está parcialmente modificado o difiere del snapshot esperado "
+            f"(filtro original={before_count}, corregido={after_count}).",
+            file=sys.stderr,
+        )
+        return False
+
+    updated = source.replace(INVENTORY_REPORT_FILTER_BEFORE, INVENTORY_REPORT_FILTER_AFTER, 1)
+    missing = [
+        marker for marker in INVENTORY_REPORT_REQUIRED_MARKERS
+        if updated.count(marker) != 1
+    ]
+    if missing or INVENTORY_REPORT_FILTER_BEFORE in updated:
+        print(
+            "El parche del filtro histórico de InventoryReport quedó incompleto: "
+            + ", ".join(missing or ["persiste el filtro original"]),
+            file=sys.stderr,
+        )
+        return False
+
+    target.write_text(updated, encoding="utf-8")
+    print("InventoryReport ahora filtra cada reserva por su propia fecha.")
+    return True
+
+
 
 def apply_cumulative_refund_guard() -> bool:
     target = RETURN_PAYMENT_TARGET
@@ -870,6 +927,9 @@ def main() -> int:
         return 1
 
     if not apply_receipt_cancellation_reservation_guard():
+        return 1
+
+    if not apply_inventory_report_reservation_date_filter():
         return 1
 
     if not apply_cumulative_refund_guard():
