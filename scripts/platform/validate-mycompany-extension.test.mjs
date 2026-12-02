@@ -2093,8 +2093,12 @@ test("la configuración de terminales se despliega en todas las rutas de ejecuci
   assert.ok(runtimeSmokeSource.includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailReturns.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailRefundLimits.lsf"));
-  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 8))"));
-  assert.ok(runtimeSmokeSource.includes("7 módulos propios de Rubrova + 1 fixture temporal de CI"));
+  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 9))"));
+  assert.ok(runtimeSmokeSource.includes("7 módulos propios de Rubrova + 2 fixtures temporales de CI"));
+  assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture.lsf"));
+  assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
+  assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestPurchaseReceiptCancellationReservationApi"));
   assert.ok(deploySmokeSource.includes("RubrovaPaymentTerminals.lsf"));
   assert.ok(deploySmokeSource.includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(deploySmokeSource.includes("replenishment_export_backup_count"));
@@ -2741,4 +2745,24 @@ test("la creación nativa de Bill no debe presumirse SERIALIZABLE", () => {
   assert.ok(passportSourceForReissue.includes("System.formApply"));
   assert.ok(passportSourceForReissue.includes("RI-14e"));
   assert.doesNotMatch(passportSourceForReissue, /interceptar APPLY BEFORE y ejecutar serializable/);
+});
+
+
+test("las pestañas POS distinguen la navegación real de tooltips y paneles retenidos", () => {
+  assert.match(uiSmokeSource, /def visible_tab_bar_items\\(page: Any, label: str\\) -> list\\[Any\\]:/);
+  assert.ok(uiSmokeSource.includes('page.locator(".tab-bar label.nav-item.nav-link")'));
+  assert.ok(uiSmokeSource.includes('candidate.inner_text(timeout=1_000).strip() == label'));
+  assert.equal(
+    (uiSmokeSource.match(/visible_tab_bar_items\\(page, "Turno"\\)/g) || []).length,
+    4,
+    "Todos los flujos que seleccionan la pestaña Turno deben usar el selector de navegación."
+  );
+});
+
+test("el diagnóstico Docker carga la fixture que expone las sondas de cancelación de recepción", () => {
+  assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCIReplenishmentFixture.lsf"'));
+  assert.ok(runtimeSmokeSource.includes('RubrovaCISalesFixture, RubrovaCIReplenishmentFixture;'));
+  assert.ok(runtimeSmokeSource.includes('RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf'));
+  assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestPurchaseReceiptCancellationReservationApi"));
 });

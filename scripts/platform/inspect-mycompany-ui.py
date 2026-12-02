@@ -208,6 +208,20 @@ def has_server_error(text: str) -> bool:
     return any(marker in text for marker in SERVER_ERROR_MARKERS)
 
 
+def visible_tab_bar_items(page: Any, label: str) -> list[Any]:
+    """Return exact visible lsFusion navigation tabs, excluding tooltip text and panel captions."""
+    candidates = page.locator(".tab-bar label.nav-item.nav-link")
+    visible: list[Any] = []
+    for index in range(candidates.count()):
+        candidate = candidates.nth(index)
+        try:
+            if candidate.is_visible() and candidate.inner_text(timeout=1_000).strip() == label:
+                visible.append(candidate)
+        except PlaywrightError:
+            continue
+    return visible
+
+
 def wait_for_application_server(page: Any) -> str:
     timeout_seconds = int(os.environ.get("RUBROVA_UI_READY_TIMEOUT_SECONDS", "180"))
     deadline = time.monotonic() + timeout_seconds
@@ -455,12 +469,7 @@ def wait_until_pos_session_ready(
         # panel (as happened in smoke #742), so use these visible controls.
         # If the panel is not present yet, select only one visible exact tab.
         if not session_panel_ready and not session_tab_activated:
-            session_tabs = page.get_by_text("Turno", exact=True)
-            visible_session_tabs = [
-                session_tabs.nth(index)
-                for index in range(session_tabs.count())
-                if session_tabs.nth(index).is_visible()
-            ]
+            visible_session_tabs = visible_tab_bar_items(page, "Turno")
             last_state["visibleSessionTabs"] = len(visible_session_tabs)
 
             if len(visible_session_tabs) > 1:
@@ -2049,12 +2058,7 @@ def verify_cash_expense_workflow(
         raise RuntimeError("El gasto no quedó asociado a la cuenta de efectivo del POS.")
     print("UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true")
 
-    session_tabs = page.get_by_text("Turno", exact=True)
-    visible_session_tabs = [
-        session_tabs.nth(index)
-        for index in range(session_tabs.count())
-        if session_tabs.nth(index).is_visible()
-    ]
+    visible_session_tabs = visible_tab_bar_items(page, "Turno")
     if len(visible_session_tabs) != 1:
         visible_snapshot(page, "UI_CASH_EXPENSE_SESSION_TAB_NOT_UNIQUE")
         raise RuntimeError(
@@ -4321,12 +4325,7 @@ def verify_native_return_draft(
                 + json.dumps(before, ensure_ascii=False)
             )
 
-    visible_session_tabs = []
-    all_session_tabs = page.get_by_text("Turno", exact=True)
-    for index in range(all_session_tabs.count()):
-        candidate = all_session_tabs.nth(index)
-        if candidate.is_visible():
-            visible_session_tabs.append(candidate)
+    visible_session_tabs = visible_tab_bar_items(page, "Turno")
     if len(visible_session_tabs) != 1:
         visible_snapshot(page, "UI_RETURN_DRAFT_SESSION_TAB_NOT_UNIQUE")
         raise RuntimeError(
@@ -5529,11 +5528,15 @@ def inspect_page(url: str) -> int:
                 # El cierre pertenece al panel "Turno"; volver a esa pestaña hace visible
                 # la acción original sin llamar al cierre por una API auxiliar.
                 session_tab_matches = page.get_by_text("Turno", exact=True)
-                visible_session_tabs: list[Any] = []
+                raw_visible_session_tabs = [
+                    session_tab_matches.nth(index)
+                    for index in range(session_tab_matches.count())
+                    if session_tab_matches.nth(index).is_visible()
+                ]
+                visible_session_tabs = visible_tab_bar_items(page, "Turno")
                 session_tab_diagnostics: list[dict[str, Any]] = []
                 for index in range(session_tab_matches.count()):
                     candidate = session_tab_matches.nth(index)
-                    is_visible = candidate.is_visible()
                     candidate_info = candidate.evaluate(
                         """element => {
                             const ancestors = [];
@@ -5555,11 +5558,13 @@ def inspect_page(url: str) -> int:
                             };
                         }"""
                     )
-                    session_tab_diagnostics.append({**candidate_info, "visible": is_visible})
-                    if is_visible:
-                        visible_session_tabs.append(candidate)
+                    session_tab_diagnostics.append({
+                        **candidate_info,
+                        "visible": candidate.is_visible(),
+                    })
 
                 print("UI_SESSION_TAB_TOTAL_MATCHES=" + str(session_tab_matches.count()))
+                print("UI_SESSION_TAB_RAW_VISIBLE_MATCHES=" + str(len(raw_visible_session_tabs)))
                 print("UI_SESSION_TAB_VISIBLE_MATCHES=" + str(len(visible_session_tabs)))
                 print("UI_SESSION_TAB_CANDIDATES=" + json.dumps(session_tab_diagnostics, ensure_ascii=False))
                 if len(visible_session_tabs) != 1:
