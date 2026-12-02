@@ -43,6 +43,10 @@ const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/Rubrova
 const sourcePatcherSource = read("scripts/platform/apply-rubrova-source-patches.py");
 const sourcePatcherTestsSource = read("scripts/platform/test_apply_rubrova_source_patches.py");
 const uiSmokeSource = read("scripts/platform/inspect-mycompany-ui.py");
+const dateTimeCellEditorSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/property/cell/classes/controller/DateTimeCellEditor.java");
+const dateCellEditorSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/property/cell/classes/controller/DateCellEditor.java");
+const dateRangePickerEditorSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/property/cell/classes/controller/DateRangePickerBasedCellEditor.java");
+const propertyPanelRendererSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/property/panel/view/PropertyPanelRenderer.java");
 const flexTabBarSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/design/view/flex/FlexTabBar.java");
 const flexTabbedPanelSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/design/view/flex/FlexTabbedPanel.java");
 const formsControllerSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/form/controller/FormsController.java");
@@ -642,6 +646,13 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(uiSmokeSource.includes('UI_INVENTORY_REPORT_DATE_SELECTOR_SOURCE=visible-caption'));
   assert.ok(uiSmokeSource.includes('target.click(no_wait_after=True)'));
   assert.ok(uiSmokeSource.includes('UI_INVENTORY_REPORT_DATE_CAPTION_DIAGNOSTIC='));
+  assert.match(dateTimeCellEditorSource, /class DateTimeCellEditor extends DateCellEditor/);
+  assert.match(dateCellEditorSource, /class DateCellEditor extends DateRangePickerBasedCellEditor/);
+  assert.ok(dateRangePickerEditorSource.includes("openPicker(); // date range picker is opened only on click"));
+  assert.ok(dateRangePickerEditorSource.includes("editElement.daterangepicker(options)"));
+  assert.ok(propertyPanelRendererSource.includes('label.getElement().setAttribute("for", globalID)'));
+  assert.ok(propertyPanelRendererSource.includes("GwtClientUtils.fireOnMouseDown(valueElement)"));
+  assert.ok(propertyPanelRendererSource.includes("MouseDownEvent.getType()"));
   assert.ok(uiSmokeSource.includes('inventory_grid_id = "GRID(lp)"'));
   assert.ok(uiSmokeSource.includes('("expected", "esperado", "esperada")'));
   assert.ok(uiSmokeSource.includes('("reserved", "reservado", "reservada")'));
