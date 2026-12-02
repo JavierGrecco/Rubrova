@@ -1027,8 +1027,8 @@ test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos 
   assert.ok(nativeSalesFixtureSource.includes("Invoicing.outgoingPayment(ip) = rubrovaCITestWithdraw()"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestDepositMirror()"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestWithdrawMirror()"));
-  assert.doesNotMatch(nativeSalesFixtureSource, /Invoicing[.]outgoingPayment\\(rubrovaCITestDeposit\\(\\)\\)/);
-  assert.doesNotMatch(nativeSalesFixtureSource, /Invoicing[.]incomingPayment\\(rubrovaCITestWithdraw\\(\\)\\)/);
+  assert.equal(nativeSalesFixtureSource.includes("Invoicing.outgoingPayment(rubrovaCITestDeposit())"), false);
+  assert.equal(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(rubrovaCITestWithdraw())"), false);
 
   assert.ok(nativeSalesFixtureSource.includes("depositMirrorActiveCount"));
   assert.ok(nativeSalesFixtureSource.includes("depositNumber = Invoicing.number(rubrovaCITestDeposit())"));
