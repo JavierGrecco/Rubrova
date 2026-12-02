@@ -1874,24 +1874,100 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
         range_items.nth(candidates[0]).click(no_wait_after=True)
         return selected
 
-    def set_past_cutoff() -> str:
-        editor = lsfusion_property_editor(page, "dateTime(dt)")
-        state = editor.evaluate(
-            """element => ({
-                type: element.type || "",
-                value: element.value || "",
-                placeholder: element.getAttribute("placeholder") || "",
-                pattern: element.getAttribute("pattern") || "",
-                title: element.getAttribute("title") || "",
-                outerHTML: element.outerHTML.slice(0, 700)
-            })"""
+    date_editor: Any | None = None
+    date_caption: Any | None = None
+    date_property_container = form.locator('[lsfusion-container="PROPERTY(dateTime(dt))"]')
+    if date_property_container.count() == 1:
+        date_editor = lsfusion_property_editor(page, "dateTime(dt)")
+        print("UI_INVENTORY_REPORT_DATE_SELECTOR_SOURCE=property-editor")
+    else:
+        # MyCompany 6.2 renders this DATETIME PANEL value with the visible
+        # caption "Select date", not a normal PROPERTY(dateTime(dt)) editor.
+        # The report is still the active form; resolve the exact native caption
+        # and keep the click on the rendered control rather than changing data
+        # through an API or writing a synthetic date into the model.
+        captions = form.get_by_text("Select date", exact=True)
+        visible_captions: list[Any] = []
+        caption_diagnostics: list[dict[str, Any]] = []
+        for caption_index in range(captions.count()):
+            candidate = captions.nth(caption_index)
+            try:
+                if not candidate.is_visible():
+                    continue
+                caption_diagnostics.append(
+                    candidate.evaluate(
+                        """element => {
+                            const ancestors = [];
+                            for (let current = element; current && ancestors.length < 6;
+                                 current = current.parentElement) {
+                                const controls = [...current.querySelectorAll(
+                                    'input, textarea, select, button, [role="button"], .form-control'
+                                )].slice(0, 8).map(control => {
+                                    const rect = control.getBoundingClientRect();
+                                    return {
+                                        tag: control.tagName.toLowerCase(),
+                                        type: control.type || "",
+                                        text: (control.innerText || control.textContent || "").trim(),
+                                        value: "value" in control ? control.value || "" : "",
+                                        visible: !!(rect.width || rect.height),
+                                        className: typeof control.className === "string" ? control.className : "",
+                                        outerHTML: control.outerHTML.slice(0, 500)
+                                    };
+                                });
+                                ancestors.push({
+                                    tag: current.tagName.toLowerCase(),
+                                    className: typeof current.className === "string" ? current.className : "",
+                                    role: current.getAttribute("role") || "",
+                                    outerHTML: current.outerHTML.slice(0, 1400),
+                                    controls
+                                });
+                            }
+                            return {ancestors};
+                        }"""
+                    )
+                )
+                visible_captions.append(candidate)
+            except PlaywrightError:
+                continue
+        print(
+            "UI_INVENTORY_REPORT_DATE_CAPTION_DIAGNOSTIC="
+            + json.dumps(caption_diagnostics, ensure_ascii=False)
         )
-        print("UI_INVENTORY_REPORT_DATE_EDITOR=" + json.dumps(state, ensure_ascii=False))
-        if state.get("type") == "datetime-local":
-            editor.fill("2000-01-01T00:00")
-            editor.press("Tab")
-            return "2000-01-01T00:00"
-        editor.click()
+        if len(visible_captions) != 1:
+            visible_snapshot(page, "UI_INVENTORY_REPORT_DATE_CAPTION_NOT_UNIQUE")
+            raise RuntimeError(
+                "InventoryReport debe exponer un único caption visible 'Select date' "
+                "cuando el selector DATETIME PANEL no tiene editor PROPERTY estándar; "
+                f"encontrados={len(visible_captions)}."
+            )
+        date_caption = visible_captions[0]
+        print("UI_INVENTORY_REPORT_DATE_SELECTOR_SOURCE=visible-caption")
+
+    def open_date_picker() -> None:
+        target = date_editor if date_editor is not None else date_caption
+        if target is None:
+            raise RuntimeError("No se resolvió el control nativo de fecha de InventoryReport.")
+        target.click(no_wait_after=True)
+        page.locator(".daterangepicker").wait_for(state="visible", timeout=5_000)
+
+    def set_past_cutoff() -> str:
+        if date_editor is not None:
+            state = date_editor.evaluate(
+                """element => ({
+                    type: element.type || "",
+                    value: element.value || "",
+                    placeholder: element.getAttribute("placeholder") || "",
+                    pattern: element.getAttribute("pattern") || "",
+                    title: element.getAttribute("title") || "",
+                    outerHTML: element.outerHTML.slice(0, 700)
+                })"""
+            )
+            print("UI_INVENTORY_REPORT_DATE_EDITOR=" + json.dumps(state, ensure_ascii=False))
+            if state.get("type") == "datetime-local":
+                date_editor.fill("2000-01-01T00:00")
+                date_editor.press("Tab")
+                return "2000-01-01T00:00"
+        open_date_picker()
         return choose_picker_range("ayer", "yesterday")
 
     cutoff_description = set_past_cutoff()
@@ -1987,13 +2063,15 @@ def verify_inventory_report_historical_cut_ui(page: Any, screenshot_path: Path) 
     )
     print("UI_INVENTORY_REPORT_PIVOT_HISTORICAL_METRICS_HIDDEN=true")
 
-    date_editor = lsfusion_property_editor(page, "dateTime(dt)")
-    clear_state = date_editor.evaluate("element => ({type: element.type || '', value: element.value || ''})")
-    if clear_state.get("type") == "datetime-local":
+    if date_editor is not None:
+        clear_state = date_editor.evaluate("element => ({type: element.type || '', value: element.value || ''})")
+    else:
+        clear_state = {"type": "caption-backed-datetime-panel", "value": cutoff_description}
+    if date_editor is not None and clear_state.get("type") == "datetime-local":
         date_editor.fill("")
         date_editor.press("Tab")
     else:
-        date_editor.click()
+        open_date_picker()
         choose_picker_range("clear", "limpiar", "borrar")
 
     page.wait_for_timeout(1_000)
