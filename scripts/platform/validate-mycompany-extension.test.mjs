@@ -201,6 +201,14 @@ function parseProperties(source) {
 test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y limpia con acciones nativas", () => {
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi ()"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixturePrepared() <- NULL"));
+  const historicalFlagsDeclaration = nativeReplenishmentFixtureSource.indexOf("rubrovaCIHistoricalFixturePrepared = DATA BOOLEAN ();");
+  const historicalSeedAction = nativeReplenishmentFixtureSource.indexOf("loadDefaultData () + {");
+  assert.ok(
+    historicalFlagsDeclaration >= 0 && historicalFlagsDeclaration < historicalSeedAction,
+    "Las propiedades históricas deben declararse antes del seed que las inicializa."
+  );
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalPrecheckPrepared = DATA BOOLEAN ();"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixtureCleaned = DATA BOOLEAN ();"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixtureCleaned() <- NULL"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalPrecheckPrepared() <- NULL"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.fillTheoreticalQuantity(historicalAdjustmentLine)"));
