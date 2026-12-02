@@ -37,11 +37,11 @@ Rubrova es una plataforma de gestión comercial en desarrollo. Busca reunir la o
 Rubrova es un producto propio bajo dirección de producto y responsabilidad explícita sobre su evolución. Esto comprende la definición de visión y alcance funcional, priorización de módulos y roadmap, reglas de negocio, criterios de aceptación, evaluación de arquitectura y seguridad, y validación de cada entrega. Las capacidades planificadas se presentan como evolución progresiva; el estado técnico y la documentación distinguen qué está implementado, probado, en validación o pendiente.
 
 
-> **Estado del proyecto · 1 de diciembre de 2026**
+> **Estado del proyecto · 2 de diciembre de 2026**
 >
 > Rubrova sigue en etapa de ingeniería y validación; **no es una versión productiva**.
 >
-> > **Último avance POS/Retail (2 de diciembre de 2026):** el [workflow #781](https://github.com/JavierGrecco/Rubrova/actions/runs/46796279783) aprobó prevalidación, Windows, compilación, smoke nativo Linux x86_64 y smoke nativo macOS ARM64. En ambos se creó `RCE/000001` como Draft por ARS 300 con fondo de ARS 500; el cierre quedó correctamente bloqueado por `beforeClose`, el inspector hizo clic físico sobre el único «Cerrar», el Draft permaneció intacto, el pago UI redujo el saldo a ARS 200, el informe concilió categorías/detalle y el turno se cerró. Backup/restore PostgreSQL y persistencia después de reiniciar también pasaron. **Docker no aprobó su smoke interno:** el job quedó verde sólo porque es no bloqueante; faltaba el POS aislado de reintegros por una inicialización duplicada. Esa preparación redundante se eliminó en `main`; falta repetir Docker para aceptar ese entorno.
+> > **Último avance POS/Retail (2 de diciembre de 2026):** el [workflow #786](https://github.com/JavierGrecco/Rubrova/actions/runs/46803396403) aprobó prevalidación, Windows, compilación, smokes nativos Linux/macOS y el paso funcional interno Docker/Linux. En los tres runtimes se verificaron venta/cobro, devoluciones parciales y acumuladas por fixtures/API, gasto de caja, bloqueo `beforeClose`, pago UI, informe, cierre y persistencia tras reinicio. Linux y macOS también aprobaron backup/restore PostgreSQL. En Docker se corrigió el seed duplicado: la fixture canónica crea tanto el POS principal como la caja aislada de reintegros; #786 confirmó `sourceInvoiceFound=1`, conciliación de medios, stock, POS y persistencia. El job Docker continúa siendo no bloqueante por política, pero su paso funcional **sí terminó success** en esta corrida. La devolución completada enteramente desde el formulario UI y el arqueo físico siguen pendientes.
 >
 La última base POS integrada que había completado un smoke end-to-end es el [run #600](https://github.com/JavierGrecco/Rubrova/actions/runs/46108699011), SHA `664aef83fd89a2dd404b3e35ac43e1f2400e825c`: venta sintética en efectivo, documento/pago, stock, turno, devoluciones, stocktake y backup/restauración PostgreSQL aislada. Este resultado es una línea base sintética, no una autorización de uso diario.
 >
@@ -203,15 +203,15 @@ La [postura de seguridad](docs/SECURITY_POSTURE.md) separa expresamente controle
 
 | Área | Estado actual |
 |---|---|
-| Fuentes y compilación propia lsFusion/MyCompany | #779 pasó compilación completa y empaquetado de runtime compartido para los smokes nativos |
-| Runtime nativo Linux/macOS | #781 aprobó ambos smokes. Se verificaron el guard `beforeClose`, pago UI del gasto, saldo ARS 200, informe, cierre normal y persistencia después de reiniciar; backup/restore PostgreSQL también pasó |
-| Diagnóstico POS Docker/Linux | #781 job verde por `continue-on-error`, pero el paso funcional falló al no existir el POS aislado de reintegros; corrección de fixture duplicada en `main`, a la espera de revalidación |
-| POS básico | #781 aceptó en Linux y macOS el circuito venta/cobro, gasto de caja, informe, cierre de turno y persistencia. La devolución completa desde formulario UI y el arqueo físico siguen pendientes |
+| Fuentes y compilación propia lsFusion/MyCompany | #786 pasó prevalidación, validación Windows, compilación del fork lsFusion/GWT/MyCompany 6.2 y empaquetado para smokes |
+| Runtime nativo Linux/macOS | #786 aprobó ambos smokes. Se verificaron venta/cobro, guard `beforeClose`, pago UI del gasto, saldo ARS 200, informe, cierre normal y persistencia después de reiniciar; backup/restore PostgreSQL pasó en ambos |
+| Diagnóstico POS Docker/Linux | #786: el paso funcional terminó `success`, con reintegros mixtos/acumulados, POS, RCE, cierre y persistencia conciliados. El job continúa no bloqueante por `continue-on-error`; el éxito procede del resultado del paso, no del job verde |
+| POS básico | #786 aceptó en Linux/macOS y Docker/Linux la venta/cobro, gasto de caja, informe, cierre y persistencia. La devolución completa desde formulario UI y el arqueo físico siguen pendientes |
 | Exportación de reposición | API autenticada y exportación probadas contra fixtures sintéticas; conciliación con una base comercial real pendiente |
 | Planificador de reposición | Motor y adaptadores con suites aprobadas; no genera órdenes de compra |
 | Backup PostgreSQL | Creación, verificación y restauración a base nueva aprobadas en PostgreSQL 18 real de CI |
 | Backup completo del negocio | Pendiente: adjuntos, documentos externos, retención, copia a disco y asistente guiado |
-| Devoluciones, reintegros y arqueo físico | Devoluciones parciales/acumuladas y límites por medio verificados por fixtures/API; completar una devolución desde el formulario UI y el arqueo físico siguen pendientes |
+| Devoluciones, reintegros y arqueo físico | #786 concilió devoluciones parciales/acumuladas, límites por medio, concurrencia, reintegros y stock por fixtures/API en Linux/macOS/Docker. Completar una devolución desde el formulario UI y el arqueo físico siguen pendientes |
 | Offline macOS y Windows nativo | Pendiente de prueba funcional completa |
 | Terminales de pago y ARCA | Sin adquirente homologado ni conexión fiscal productiva |
 | Uso diario con datos reales | No autorizado todavía |
