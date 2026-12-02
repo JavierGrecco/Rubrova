@@ -2881,7 +2881,7 @@ test("las pestañas POS distinguen la navegación real de tooltips y paneles ret
   assert.ok(uiSmokeSource.includes('candidate.inner_text(timeout=1_000).strip() == label'));
   assert.equal(
     uiSmokeSource.split('visible_tab_bar_items(page, "Turno")').length - 1,
-    4,
+    5,
     "Todos los flujos que seleccionan la pestaña Turno deben usar el selector de navegación."
   );
 });
