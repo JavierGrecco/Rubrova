@@ -23,13 +23,16 @@ on:
       - 'build/rubrova/**'
       - 'Iniciar Rubrova*.command'
   workflow_dispatch:
+    inputs:
+      run_macos_smoke:
+        description: "Ejecutar el smoke nativo en Apple Silicon (macOS ARM64)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: rubrova-platform-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
 
 jobs:
   validate:
@@ -400,10 +403,11 @@ jobs:
             }
           }
 
-  # Gate obligatorio en Apple Silicon: esperar carga de lógica, autenticarse,
-  # validar cuerpo/esquema/conteos de las APIs de dominio y recorrer el flujo POS.
-  # HTTP 200 por sí solo nunca se interpreta como aceptación de contrato.
+  # Aceptación adicional optativa en Apple Silicon. Se ejecuta sólo por
+  # workflow_dispatch con run_macos_smoke=true; una cola macos-26 no bloquea
+  # el build ni el smoke Linux obligatorios de cada push.
   native-runtime-smoke-macos-arm64:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_macos_smoke == true
     name: Smoke de servidor nativo sin Docker (macOS ARM64)
     runs-on: macos-26
     needs: [validate, build-fork]

@@ -239,17 +239,26 @@ test("la inicialización de conexiones RMI serializa las escrituras de locale po
   assert.match(remoteConnectionSource, /clientLanguage[.]change\(userInfo[.]language, session, user\)/);
 });
 
-test("los pushes nuevos no cancelan smokes de runtime ya iniciados", () => {
-  assert.match(
+test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS", () => {
+  assert.doesNotMatch(
     runtimeWorkflowSource,
-    /concurrency:\s*\n\s*group: rubrova-platform-[^\n]+\n\s*cancel-in-progress: false/
+    /^concurrency:\s*\n\s*group:\s*rubrova-platform-/m,
+    "No debe existir una exclusión mutua global: un macos-26 en cola no puede detener Linux ni los pushes posteriores."
   );
   assert.equal(
-    (runtimeWorkflowSource.match(/cancel-in-progress: false/g) || []).length,
-    5,
-    "Workflow, build, smoke nativo Linux, diagnóstico Docker y smoke macOS deben quedar serializados sin cancelación."
+    (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
+    4,
+    "Build, smoke Linux, diagnóstico Docker y smoke macOS conservan concurrencia por job sin cancelar trabajos activos."
   );
   assert.doesNotMatch(runtimeWorkflowSource, /cancel-in-progress:\s*true/);
+  assert.match(
+    runtimeWorkflowSource,
+    /workflow_dispatch:\s*\n\s*inputs:\s*\n\s*run_macos_smoke:[\s\S]*?type: boolean[\s\S]*?default: false/
+  );
+  assert.match(
+    runtimeWorkflowSource,
+    /native-runtime-smoke-macos-arm64:\s*\n\s*if: github[.]event_name == 'workflow_dispatch' && inputs[.]run_macos_smoke == true/
+  );
 });
 
 test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con opt-in", () => {
@@ -511,15 +520,13 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(runtimeWorkflowSource.includes("group: rubrova-runtime-smoke-${{ github.ref }}"));
   assert.match(runtimeWorkflowSource, /build-fork:/);
   assert.ok(runtimeWorkflowSource.includes("group: rubrova-build-fork-${{ github.ref }}"));
-  assert.ok(
-    runtimeWorkflowSource.includes("group: rubrova-platform-${{ github.event.pull_request.number || github.ref }}"),
-    "El workflow completo debe serializar las corridas del mismo PR/rama sin interrumpir una prueba en curso."
-  );
+  assert.doesNotMatch(runtimeWorkflowSource, /group: rubrova-platform-/);
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
     4,
-    "El build, los dos smoke nativos y el diagnóstico Docker deben conservar sus grupos de concurrencia sin cancelar trabajos activos."
+    "Build, Linux, Docker y macOS deben conservar concurrencia por job sin bloquear el workflow completo."
   );
+  assert.match(runtimeWorkflowSource, /inputs[.]run_macos_smoke == true/);
   assert.ok(!runtimeWorkflowSource.includes("El cliente web no respondió durante el smoke Docker/Linux"),
     "El diagnóstico debe describir el fallo funcional real, no atribuirlo a conectividad sin evidencia.");
   assert.doesNotMatch(runtimeWorkflowSource, /native-runtime-smoke:\n    if:/);
