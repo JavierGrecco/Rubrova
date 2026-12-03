@@ -230,7 +230,7 @@ La clase abstracta \`SalesLedger\` normaliza cada movimiento comercial con:
 - importe sin impuestos, impuestos e importe total;
 - marca para excluir el movimiento de ciertos acumulados.
 
-El costo por defecto se calcula como cantidad por costo del artículo a la fecha del movimiento. Los módulos específicos agregan costos de movimientos físicos/despachos cuando corresponde.
+El costo base de `SalesLedger` se calcula como cantidad por costo planificado del artículo (`ItemCost`) a la fecha; `SalesLedgerInvoiceShipment` extiende el costo de la factura con los `OutCostLedger` del despacho enlazado. El importe final requiere medición runtime: no inferir de la sintaxis si el costo planificado se conserva, se sustituye o se suma al costo físico.
 
 El margen se calcula como importe sin impuestos menos costo; el porcentaje se calcula sobre el costo. Esa definición debe validarse contra el criterio de negocio esperado, porque no es lo mismo margen sobre costo que margen sobre venta.
 
@@ -254,7 +254,7 @@ El margen se calcula como importe sin impuestos menos costo; el porcentaje se ca
 
 Estos acumulados se usan en descuentos por ventas históricas, por lo que cambios retroactivos en ledger, notas de crédito o exclusiones pueden repercutir en promociones.
 
-**Pendiente:** comprobar conciliación factura ↔ ledger ↔ costo ↔ cuenta ↔ reporte, correcciones/devoluciones, múltiples monedas, impuestos, costo promedio/FIFO, cambios de fecha, exclusiones y consistencia del porcentaje de margen.
+**Pendiente:** comprobar conciliación factura ↔ ledger ↔ costo ↔ cuenta ↔ reporte, correcciones/devoluciones, múltiples monedas, impuestos, costo promedio/FIFO, cambios de fecha, exclusiones y consistencia del porcentaje de margen. #862 aceptó FIFO/AVCO en `CostLedger`, pero aún no midió la composición del `SalesLedger.costAmount` para una venta real.
 
 ## 6. Reportes identificados
 
@@ -298,7 +298,7 @@ Los archivos están dentro del módulo \`Sales\`, que forma parte de la composic
 
 ## 9. Estado
 
-La lectura de fuente ya identifica cómo se conectan pedidos, despachos, facturas, compras, fabricación, listas de precios, descuentos, API y ledger de ventas. Aún falta la prueba en runtime de esos recorridos y la conciliación de importes con inventario, facturación, costos y cuentas.
+La lectura de fuente ya identifica cómo se conectan pedidos, despachos, facturas, compras, fabricación, listas de precios, descuentos, API y ledger de ventas. El smoke siguiente separa `ItemCost` (ARS 70/u.) del costo FIFO del despacho (ARS 400/u.) y registra el importe que termina en `SalesLedger`; su clasificación es diagnóstica, no una política contable aprobada. Aún falta conciliar devoluciones, facturación y cuentas.
 
 La semántica de los reportes transaccionales principales ya tiene un dossier específico en `MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md`. La disponibilidad de `SalesSummary`/`SalesLedgerReport` no equivale a aceptación de rentabilidad: el origen del costo de despacho y el costo de devoluciones todavía deben conciliarse en runtime; el riesgo de fechas FIFO permanece abierto.
 
