@@ -122,6 +122,27 @@ La aceptación del costo de una venta debe guardar y conciliar la cadena complet
 
 Como mínimo registrar en la evidencia: invoice y línea, shipment y estado, línea Done y cantidad, origen/destino, ambos `CostLocation`, producto, método de valuación, importe de `OutCostLedger` y `costAmount` que llega al `SalesLedger`. También hay que demostrar que el costo planificado base y el costo de despacho no se suman ni se sustituyen incorrectamente.
 
+### Fallback sin `OutCostLedger`: inferencia de fuente, runtime pendiente
+
+El código permite formular una expectativa concreta, pero todavía no aceptarla como comportamiento probado:
+
+1. `SalesLedger.lsf` declara `costAmount(SalesLedger)` como `ABSTRACT VALUE` y aporta una implementación base `quantity(l) * cost(item(l), date(l))` (costo planificado `ItemCost`).
+2. `SalesLedgerInvoiceShipment.lsf` aporta una implementación más específica para `InvoiceSalesLedger`: `GROUP SUM amount(outCostLedger(ShipmentLine sl)) IF invoiceLine(sl) = line(l)`.
+3. En lsFusion 6.x, `VALUE` selecciona implementaciones cuyo resultado no es `NULL`, con precedencia `OVERRIDE`; `GROUP SUM` parte de `NULL`. Si no hay `ShipmentLine` asociadas con `OutCostLedger`, el agregado no tiene filas y queda `NULL`; por contrato, la implementación específica no aporta valor y se espera que se use la implementación base por `ItemCost`.
+4. `InvoiceShipmentInitial.lsf` asigna `shipmentType('shipment')` tanto a `invoice` como a `retail`, pero sólo activa `autoCreateShipment` para `retail`. El tipo `invoice` puede crear el despacho manualmente desde la acción `Create Shipment`; no lo crea automáticamente por esa configuración.
+5. Aunque exista `ShipmentLine`, `ShipmentCost.lsf` sólo genera `ShipmentOutCostLedger` para líneas Done y despachos activos cuya `CostLocation` de origen sea distinta de la de destino. Si no se cumple esa condición, la extensión de costo no encuentra un ledger asociado y la expectativa de fuente vuelve a ser `ItemCost`.
+
+**Conclusión provisional:** cuando no existe `OutCostLedger` asociado, la expectativa derivada del código es costo planificado por `ItemCost`, no costo cero. Es una inferencia de las fuentes y de las reglas del lenguaje, no un resultado de runtime. La aceptación de #864/#872 sólo cubre el camino Retail FIFO con costo físico de despacho presente.
+
+**Matriz runtime obligatoria antes de publicar el fallback:**
+
+- `InvoiceType='invoice'`, sin despacho manual, `ItemCost` conocido y sin `OutCostLedger`: comprobar `SalesLedger.costAmount` antes y después del reinicio.
+- `InvoiceType='retail'` con despacho Done, pero origen/destino en la misma `CostLocation`: confirmar que no se genera `ShipmentOutCostLedger` y observar qué implementación queda seleccionada.
+- Repetir con `CostLocation` distintas y costo FIFO físico presente: conservar el control aceptado de #864/#872.
+- Añadir caso sin costo planificado disponible: el reporte debe conservar la ausencia de costo, no convertirla silenciosamente en cero ni presentar margen realizado.
+
+Referencias del lenguaje fijado en 6.x: [ABSTRACT operator](https://docs.lsfusion.org/v6/ABSTRACT_operator/) y [Set operations](https://docs.lsfusion.org/v6/Set_operations/). Fuentes MyCompany: `SalesLedger.lsf`, `SalesLedgerInvoiceShipment.lsf`, `InvoiceShipmentInitial.lsf`, `InvoiceShipment.lsf` y `ShipmentCost.lsf`.
+
 ### Riesgos pendientes: faltantes, recálculos y procedencia de COGS
 
 En `CostLedger.lsf`, las dos ramas de asignación FIFO tienen comentada la condición temporal `dateTime(InCostLedger) <= dateTime(OutCostLedger)`. Los escenarios #860/#861/#862 muestran el comportamiento de dos secuencias controladas, no cubren todos los órdenes de registro ni el recálculo retroactivo. Es un riesgo de fuente y cobertura que permanece abierto, no una autorización para cambiar el algoritmo sin una matriz adicional.

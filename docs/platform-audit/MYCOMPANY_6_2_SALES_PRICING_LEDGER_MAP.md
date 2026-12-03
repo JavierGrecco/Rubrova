@@ -254,7 +254,7 @@ El margen se calcula como importe sin impuestos menos costo; el porcentaje se ca
 
 Estos acumulados se usan en descuentos por ventas históricas, por lo que cambios retroactivos en ledger, notas de crédito o exclusiones pueden repercutir en promociones.
 
-**Pendiente:** cerrar la conciliación factura ↔ ledger ↔ costo ↔ cuenta ↔ reporte para múltiples monedas, impuestos, costo promedio/FIFO, cambios de fecha, exclusiones y consistencia del porcentaje de margen. #864 midió la venta Retail FIFO con `ItemCost` ARS 70/u., `OutCostLedger` ARS 400 y `SalesLedger.costAmount` ARS 400. #872 midió en Linux nativo la devolución UI de esa unidad: `BillSalesLedger` cantidad -1/costo -ARS 400, `costLedger(ReceiptLine)` +ARS 400 y persistencia tras reinicio. Sigue sin probarse el fallback sin despacho ni la política para otros métodos de valuación.
+**Pendiente:** cerrar la conciliación factura ↔ ledger ↔ costo ↔ cuenta ↔ reporte para múltiples monedas, impuestos, costo promedio/FIFO, cambios de fecha, exclusiones y consistencia del porcentaje de margen. #864 midió la venta Retail FIFO con `ItemCost` ARS 70/u., `OutCostLedger` ARS 400 y `SalesLedger.costAmount` ARS 400. #872 midió en Linux nativo la devolución UI de esa unidad: `BillSalesLedger` cantidad -1/costo -ARS 400, `costLedger(ReceiptLine)` +ARS 400 y persistencia tras reinicio. La lectura estática de `ABSTRACT VALUE` + `GROUP SUM` indica que, cuando no hay `OutCostLedger`, debería quedar activa la implementación base por `ItemCost`; todavía falta demostrarlo en runtime. Tampoco se ha probado la política para otros métodos de valuación.
 
 ## 6. Reportes identificados
 

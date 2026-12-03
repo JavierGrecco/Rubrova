@@ -1305,6 +1305,11 @@ test("los reportes Retail separan venta, devolución, cobro, gasto, existencia y
   assert.match(salesLedgerCoreSource, /costAmount\s+\(SalesLedger l\)\s*\+=\s*NUMERIC\[14,2\]\s*\(quantity\(l\) \* cost\(item\(l\), date\(l\)\)\);/);
   assert.match(salesLedgerCoreSource, /markupAmount 'Markup' \(SalesLedger l\) = untaxedAmount\(l\) \(-\) costAmount\(l\);/);
   assert.ok(salesLedgerCoreSource.includes("100.0 * markupAmount(l) / costAmount(l)"));
+  assert.ok(salesLedgerCoreSource.includes("costAmount 'Cost' (SalesLedger l) = ABSTRACT VALUE NUMERIC[14,2] (SalesLedger) MATERIALIZED;"));
+  assert.ok(invoiceShipmentInitialSourceForReporting.includes("shipmentType(InvoiceType t) <- shipmentType('shipment') WHERE id(t) = 'invoice' OR id(t) = 'retail';"));
+  assert.ok(invoiceShipmentSourceForReporting.includes("createShipment 'Create Shipment' (Invoice b)"));
+  assert.match(invoiceShipmentSourceForReporting, /AND autoCreateShipment\(type\(i\)\) AND countProductLines\(i\) DO\s+newShipment\(i\);/);
+  // La factura normal admite despacho manual; sólo Retail crea despacho automáticamente por defecto.
 
   // El costo de ventas debe venir de las líneas de despacho enlazadas; no suponerlo por la factura.
   assert.ok(invoiceShipmentInitialSourceForReporting.includes("autoCreateShipment(InvoiceType t) <- TRUE WHERE id(t) = 'retail';"));
