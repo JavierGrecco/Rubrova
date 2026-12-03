@@ -893,6 +893,27 @@ rubrovaCIHistoricalShipmentResDateTime(Inventory.Shipment shipment) =
     GROUP MAX Inventory.dateTime(Inventory.ShipmentResLedger sr)
         IF Inventory.shipment(Inventory.line(sr)) = shipment;
 
+rubrovaCIHistoricalAdjustmentLine() = GROUP MAX Inventory.AdjustmentLine al
+    IF Inventory.adjustment(al) = rubrovaCIHistoricalAdjustment();
+rubrovaCIHistoricalAdjustmentLineCount() = (OVERRIDE
+    (GROUP SUM 1 IF Inventory.AdjustmentLine al
+        AND Inventory.adjustment(al) = rubrovaCIHistoricalAdjustment()), 0);
+rubrovaCIHistoricalAdjustmentLedgerCount() = (OVERRIDE
+    (GROUP SUM 1 IF Inventory.InvAdjustment ia
+        AND Inventory.adjustment(ia) = rubrovaCIHistoricalAdjustment()), 0);
+rubrovaCIHistoricalAdjustmentActiveLedgerCount() = (OVERRIDE
+    (GROUP SUM 1 IF Inventory.InvAdjustment ia
+        AND Inventory.adjustment(ia) = rubrovaCIHistoricalAdjustment()
+        AND Inventory.active(ia)), 0);
+rubrovaCIHistoricalAdjustmentLedgerQuantity() = (OVERRIDE
+    (GROUP SUM Inventory.quantity(Inventory.InvAdjustment ia)
+        IF Inventory.adjustment(ia) = rubrovaCIHistoricalAdjustment()
+        AND Inventory.active(ia)), 0);
+rubrovaCIHistoricalAdjustmentLedgerDateTime() =
+    GROUP MAX Inventory.dateTime(Inventory.InvAdjustment ia)
+        IF Inventory.adjustment(ia) = rubrovaCIHistoricalAdjustment()
+        AND Inventory.active(ia);
+
 rubrovaPrepareHistoricalInventoryLedgerApi () {
     IF NOT rubrovaCIHistoricalFixturePrepared() THEN {
         rubrovaCIHistoricalCutoff() <- subtractDay(currentDateTime(), 1);
@@ -916,9 +937,10 @@ rubrovaPrepareHistoricalInventoryLedgerApi () {
                 Inventory.adjustment(historicalAdjustmentLine) <- historicalAdjustment;
                 Inventory.product(historicalAdjustmentLine) <- Sales.rubrovaCITestProduct();
                 Inventory.location(historicalAdjustmentLine) <- Sales.rubrovaCITestLocation();
-                // Use the native theoretical count at the adjustment's own timestamp.
-                Inventory.fillTheoreticalQuantity(historicalAdjustmentLine);
-                Inventory.realQuantity(historicalAdjustmentLine) <- Inventory.theoreticalQuantity(historicalAdjustmentLine) + 10;
+                // This fixture validates the report's historical cut, not count-entry autofill.
+                // Pin the synthetic theoretical count to the independently captured cutoff balance.
+                Inventory.theoreticalQuantity(historicalAdjustmentLine) <- rubrovaCIHistoricalBaselineOnHandA();
+                Inventory.realQuantity(historicalAdjustmentLine) <- rubrovaCIHistoricalBaselineOnHandA() + 10;
             }
             Inventory.done(historicalAdjustment) <- TRUE;
         }
@@ -1023,6 +1045,24 @@ rubrovaPrepareHistoricalInventoryLedgerApi () {
         baselineOnHand = rubrovaCIHistoricalBaselineOnHand(),
         baselineOnHandA = rubrovaCIHistoricalBaselineOnHandA(),
         historicalOnHandExpected = rubrovaCIHistoricalBaselineOnHandA() + 10,
+        historicalAdjustmentDateTimeBeforeCutoff =
+            Inventory.dateTime(rubrovaCIHistoricalAdjustment()) < rubrovaCIHistoricalCutoff(),
+        historicalAdjustmentDone = Inventory.done(rubrovaCIHistoricalAdjustment()),
+        historicalAdjustmentActive = Inventory.active(rubrovaCIHistoricalAdjustment()),
+        historicalAdjustmentLineCount = rubrovaCIHistoricalAdjustmentLineCount(),
+        historicalAdjustmentTheoreticalQuantity =
+            Inventory.theoreticalQuantity(rubrovaCIHistoricalAdjustmentLine()),
+        historicalAdjustmentRealQuantity =
+            Inventory.realQuantity(rubrovaCIHistoricalAdjustmentLine()),
+        historicalAdjustmentDifference =
+            Inventory.difference(rubrovaCIHistoricalAdjustmentLine()),
+        historicalAdjustmentLedgerCount = rubrovaCIHistoricalAdjustmentLedgerCount(),
+        historicalAdjustmentActiveLedgerCount = rubrovaCIHistoricalAdjustmentActiveLedgerCount(),
+        historicalAdjustmentLedgerQuantity = rubrovaCIHistoricalAdjustmentLedgerQuantity(),
+        historicalAdjustmentLedgerDateTimeBeforeCutoff =
+            rubrovaCIHistoricalAdjustmentLedgerDateTime() < rubrovaCIHistoricalCutoff(),
+        historicalOnHandAfterAdjustment = (OVERRIDE
+            Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0),
         historicalOnHandActual = (OVERRIDE
             Inventory.onHandA(
                 Sales.rubrovaCITestLocation(),
@@ -1107,6 +1147,8 @@ rubrovaCleanupHistoricalInventoryLedgerApi () {
         futureReceiptResCountAfterCleanup = rubrovaCIHistoricalReceiptResCount(rubrovaCIHistoricalFutureReceipt()),
         pastShipmentResCountAfterCleanup = rubrovaCIHistoricalShipmentResCount(rubrovaCIHistoricalPastShipment()),
         futureShipmentResCountAfterCleanup = rubrovaCIHistoricalShipmentResCount(rubrovaCIHistoricalFutureShipment()),
+        historicalAdjustmentActiveLedgerCountAfterCleanup =
+            rubrovaCIHistoricalAdjustmentActiveLedgerCount(),
         pastReceiptCanceled = Inventory.canceled(rubrovaCIHistoricalPastReceipt()),
         futureReceiptCanceled = Inventory.canceled(rubrovaCIHistoricalFutureReceipt()),
         pastShipmentCanceled = Inventory.canceled(rubrovaCIHistoricalPastShipment()),

@@ -211,7 +211,11 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixtureCleaned = DATA BOOLEAN ();"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixtureCleaned() <- NULL"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalPrecheckPrepared() <- NULL"));
-  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.fillTheoreticalQuantity(historicalAdjustmentLine)"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.theoreticalQuantity(historicalAdjustmentLine) <- rubrovaCIHistoricalBaselineOnHandA();"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.realQuantity(historicalAdjustmentLine) <- rubrovaCIHistoricalBaselineOnHandA() + 10;"));
+  assert.doesNotMatch(nativeReplenishmentFixtureSource, /Inventory[.]fillTheoreticalQuantity\(historicalAdjustmentLine\)/);
+  assert.ok(nativeReplenishmentFixtureSource.includes("historicalAdjustmentActiveLedgerCount()"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("historicalAdjustmentLedgerQuantity = rubrovaCIHistoricalAdjustmentLedgerQuantity()"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi ()"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.confirmed(historicalPastPurchase) <- TRUE"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.confirmed(historicalFuturePurchase) <- TRUE"));
@@ -226,6 +230,8 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.cancel(rubrovaCIHistoricalPastPurchaseOrder())"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Sales.cancel(rubrovaCIHistoricalFutureSalesOrder())"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.cancel(rubrovaCIHistoricalAdjustment())"));
+  assert.ok(uiSmokeSource.includes("historicalAdjustmentDifference"));
+  assert.ok(uiSmokeSource.includes("historicalAdjustmentActiveLedgerCountAfterCleanup"));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
   assert.equal((nativeSmokeSource.match(/UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE=/g) || []).length, 2);
   const restartMarkers = nativeSmokeSource.split("RESTART_REQUIRED_MARKERS=(")[1]?.split("\\n)")[0] || "";

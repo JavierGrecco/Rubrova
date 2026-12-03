@@ -1075,6 +1075,39 @@ def _validate_historical_inventory_fixture(payload: dict[str, Any]) -> None:
         if not isinstance(value, str) or not value.strip():
             raise RuntimeError(f"La fixture no devolvió un número documental válido en {field}.")
 
+    for field in (
+        "historicalAdjustmentDone",
+        "historicalAdjustmentActive",
+        "historicalAdjustmentDateTimeBeforeCutoff",
+        "historicalAdjustmentLedgerDateTimeBeforeCutoff",
+    ):
+        if payload.get(field) is not True:
+            raise RuntimeError(
+                f"El ajuste histórico no confirma {field}: "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+
+    baseline_on_hand = _historical_fixture_number(payload, "baselineOnHandA", label)
+    adjustment_expectations = {
+        "historicalAdjustmentLineCount": 1,
+        "historicalAdjustmentTheoreticalQuantity": baseline_on_hand,
+        "historicalAdjustmentRealQuantity": baseline_on_hand + 10,
+        "historicalAdjustmentDifference": 10,
+        "historicalAdjustmentLedgerCount": 1,
+        "historicalAdjustmentActiveLedgerCount": 1,
+        "historicalAdjustmentLedgerQuantity": 10,
+        "historicalOnHandAfterAdjustment": _historical_fixture_number(
+            payload, "baselineOnHand", label
+        ) + 10,
+    }
+    for field, wanted in adjustment_expectations.items():
+        actual = _historical_fixture_number(payload, field, label)
+        if abs(actual - wanted) > 0.001:
+            raise RuntimeError(
+                f"El ajuste histórico no concilia en {field}: esperado {wanted}, recibido {actual}. "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+
     expected_on_hand = _historical_fixture_number(payload, "historicalOnHandExpected", label)
     actual_on_hand = _historical_fixture_number(payload, "historicalOnHandActual", label)
     if abs(actual_on_hand - expected_on_hand) > 0.001:
@@ -1098,6 +1131,7 @@ def _validate_historical_inventory_fixture_cleanup(
         "futureReceiptResCountAfterCleanup",
         "pastShipmentResCountAfterCleanup",
         "futureShipmentResCountAfterCleanup",
+        "historicalAdjustmentActiveLedgerCountAfterCleanup",
     ):
         if abs(_historical_fixture_number(payload, field, "limpieza")) > 0.001:
             raise RuntimeError(
