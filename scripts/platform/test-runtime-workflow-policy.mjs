@@ -44,10 +44,9 @@ test("el smoke macOS ARM64 queda disponible como aceptación manual optativa", (
 
 test("el diagnóstico Docker ejecuta el mismo probe de costo sin despacho antes de revisar la persistencia", () => {
   const docker = jobBlock("runtime-smoke", "validate-windows");
-  assert.match(docker, /RUBROVA_UI_TEST_LOGIN:\\s*"true"/);
-  assert.match(docker, /RUBROVA_UI_VERIFY_FIFO_COST:\\s*"true"/);
-  assert.match(docker, /run: bash scripts\\/platform\\/test-runtime-smoke\\.sh/);
-  assert.match(docker, /RUBROVA_UI_VERIFY_FIFO_COST/);
+  assert.ok(docker.includes('RUBROVA_UI_TEST_LOGIN: "true"'));
+  assert.ok(docker.includes('RUBROVA_UI_VERIFY_FIFO_COST: "true"'));
+  assert.ok(docker.includes("run: bash scripts/platform/test-runtime-smoke.sh"));
 });
 
 test("el diagnóstico Docker se ejecuta automáticamente sin convertirse en gate de aceptación", () => {
