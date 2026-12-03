@@ -1929,9 +1929,21 @@ test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes",
   const runtimeValidationCopy = webClientPomSource.slice(runtimeValidationCopyIndex, warPluginIndex);
   assert.ok(runtimeValidationCopy.includes("<phase>prepare-package</phase>"));
   assert.ok(runtimeValidationCopy.includes("<version>1.1.0.Final</version>"));
-  assert.ok(runtimeValidationCopy.includes("<outputDirectory>${war.explodedDir}/WEB-INF/lib</outputDirectory>"));
+  assert.ok(runtimeValidationCopy.includes("<outputDirectory>${project.build.directory}/validation-api-runtime</outputDirectory>"),
+    "La API 1.1 debe copiarse a staging fuera del directorio que el plugin WAR reconstruye.");
+  assert.ok(!runtimeValidationCopy.includes("${war.explodedDir}/WEB-INF/lib"),
+    "La ejecución de copia no debe escribir directamente en el directorio temporal del WAR.");
   assert.ok(webClientPomSource.includes('<artifactId>maven-war-plugin</artifactId>'));
   assert.ok(webClientPomSource.includes('<goal>war</goal>'));
+  const warResourcesStart = webClientPomSource.indexOf("<webResources>", warPluginIndex);
+  const warResourcesEnd = webClientPomSource.indexOf("</webResources>", warResourcesStart);
+  assert.ok(warResourcesStart > warPluginIndex && warResourcesEnd > warResourcesStart,
+    "El plugin WAR debe incorporar explícitamente el staging al artefacto final.");
+  const warResources = webClientPomSource.slice(warResourcesStart, warResourcesEnd);
+  assert.ok(warResources.includes("<directory>${project.build.directory}/validation-api-runtime</directory>"));
+  assert.ok(warResources.includes("<targetPath>WEB-INF/lib</targetPath>"));
+  assert.ok(warResources.includes("<filtering>false</filtering>"));
+  assert.ok(warResources.includes("<include>validation-api-1.1.0.Final.jar</include>"));
 });
 test("el cliente GWT compila la variante española y expone Sí/No", () => {
   assert.ok(gwtModuleSource.includes('<extend-property name="locale" values="ru,en,be,uk,es"/>'));
