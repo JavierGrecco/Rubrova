@@ -401,3 +401,10 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - La limpieza cancela los seis documentos nativos y exige ledgers activos, cantidad física, cantidad de costo e importe de costo en cero para ambos productos.
 - **Límite:** el resultado de #860 demostró que MyCompany usa una recepción posterior para completar la valuación de una salida histórica que generó stock negativo. Se registra como comportamiento observado y decisión contable pendiente; no se modifica `CostLedger.lsf` sin definir esa política.
 - **Estado:** la nueva prueba del caso FIFO normal y su limpieza deben pasar en el siguiente smoke nativo. StandardPrice, AVCO, recálculo por fecha y retroactividad siguen pendientes para cerrar R3.
+
+
+### 2026-12-03 — REP-144 — precisión de evidencia FIFO en documentación
+
+- Se corrige la atribución de resultados en CostLedger y el mapa de reporting: #860 ejecutó sólo el escenario con faltante histórico (5 unidades antiguas, salida de 10, entrada posterior de 10; 5 unidades de cada capa y costo $1.500).
+- El control normal con stock histórico positivo (entrada antigua de 10, salida de 5, entrada posterior de 10; esperado 5/0 y costo $500) fue agregado después, en `2b209b7`. Su ejecución real corresponde al smoke #861 y no se presenta como resultado obtenido hasta que ese job termine.
+- Esta corrección no cambia lógica ni pruebas; alinea la documentación con la revisión exacta que ejecutó cada escenario.

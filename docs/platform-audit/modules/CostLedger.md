@@ -72,7 +72,7 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 6. Recepción parcial, despacho parcial, ajuste, merma y fabricación.
 7. Conciliación entre cantidad/importe de ledger y valuación/reportes.
 
-**Estado de aceptación:** diagnóstico runtime incorporado en REP-141 y control FIFO con stock histórico positivo incorporado en REP-143. El método FIFO queda aceptado sólo para el caso normal con saldo histórico suficiente; la política de recuperación de faltantes históricos y la valuación completa siguen abiertas. No se modifica la fórmula upstream.
+**Estado de aceptación:** REP-141 aporta un diagnóstico runtime del caso con faltante histórico. REP-143 incorpora un segundo escenario de control con stock histórico suficiente, pero su aceptación runtime sigue pendiente de la ejecución #861. No se modifica la fórmula upstream ni se declara cerrada toda la valuación.
 
 ## 7. Lecturas siguientes
 
@@ -84,19 +84,21 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 **Definición de terminado:** margen, rentabilidad, valuación y recomendaciones no sustituyen este costo transaccional ni escriben sobre el ledger desde analítica.
 
 
-## 8. Evidencia runtime R3 — FIFO normal y faltante histórico
+## 8. Evidencia runtime R3 — diagnóstico de faltante histórico
 
-**CI #860** ([run](https://github.com/JavierGrecco/Rubrova/actions/runs/47156924339), SHA `8740ef329a752edfc43dae341ffadd4f593a7cde`) ejecutó la fixture nativa y guardó el siguiente resultado:
+**CI #860** ([run](https://github.com/JavierGrecco/Rubrova/actions/runs/47156924339), SHA `8740ef329a752edfc43dae341ffadd4f593a7cde`) ejecutó el escenario con faltante histórico y registró:
 
-| Escenario | Stock al momento de la salida | Capas consumidas | Costo de salida | Resultado |
-|---|---:|---|---:|---|
-| Saldo histórico suficiente: 10 unidades antiguas a $100, salida de 5 y entrada posterior de 10 a $200 | +5 | 5 antiguas, 0 posteriores | $500 | FIFO normal conciliado |
-| Faltante histórico: 5 unidades antiguas a $100, salida de 10 y entrada posterior de 10 a $200 | -5 | 5 antiguas, 5 posteriores | $1.500 | Diagnóstico de cobertura retroactiva |
+| Stock al momento de la salida | Capas consumidas | Costo de salida | Resultado |
+|---:|---|---:|---|
+| -5 | 5 unidades antiguas a $100 + 5 unidades posteriores a $200 | $1.500 | Diagnóstico de cobertura retroactiva |
 
-- Ambos productos usan una CostLocation propia y ajustes nativos `Adjustment → AdjustmentDone → AdjustmentInv → AdjustmentCost`; el test lee la asignación real `quantity(OutCostLedger, InCostLedger)`, no fabrica filas de ledger.
-- En el escenario de saldo suficiente, el motor consume la capa antigua antes que la posterior y concilia cantidad e importe.
-- En el escenario con faltante, MyCompany asigna cinco unidades de la recepción posterior a la salida histórica. El saldo actual permanece +5. Esto coincide con la ausencia de la barrera temporal activa en la fuente, pero **no se declara defecto**: el faltante histórico puede requerir una política de valuación retroactiva para que el inventario actual conserve su costo. La decisión de negocio sigue pendiente.
-- La limpieza cancela los seis ajustes y exige cero ledgers activos, cero existencia física y cero cantidad/importe de costo para ambos productos.
+La salida histórica fue de 10 unidades, con una capa antigua de 5 unidades a $100 y una entrada posterior de 10 unidades a $200. El saldo físico actual terminó en +5. MyCompany asignó cinco unidades de la recepción posterior a la salida pasada. Esto coincide con la ausencia de la barrera temporal activa en la fuente, pero **no se declara defecto**: el faltante histórico puede requerir una política de valuación retroactiva para que el inventario actual conserve su costo. La decisión de negocio sigue pendiente.
+
+### Control FIFO con stock histórico suficiente — incorporado, runtime pendiente
+
+REP-143 agrega un segundo producto y tres ajustes independientes a la misma CostLocation. La entrada antigua es de 10 unidades a $100, la salida intermedia es de 5 y la entrada posterior es de 10 unidades a $200. El esperado del test es: stock histórico +5, asignación de 5 unidades antiguas y 0 posteriores, salida costeada 5 y costo $500. **Ese resultado es todavía una expectativa del test, no evidencia de #860.** La ejecución #861 debe confirmarlo y verificar la limpieza de ambos productos.
+
+Ambos escenarios leen la asignación real `quantity(OutCostLedger, InCostLedger)`; no crean filas de ledger manualmente. La limpieza cancela los seis ajustes y exige cero ledgers activos, cero existencia física y cero cantidad/importe de costo para cada producto.
 
 ## 9. Próximos casos obligatorios antes de aceptar toda la valuación
 
