@@ -2,7 +2,7 @@
 
 **Fuente fijada:** MyCompany 6.2 · `d21ca6978717b98b6300d90267f9767db7414008`  
 **Composición:** los módulos `Sales` e `Inventory` forman parte de la composición base revisada. `RubrovaRetailCashExpenses` es una extensión propia incluida en el cierre actual.  
-**Estado:** fuentes y fórmulas inspeccionadas; aceptación funcional de los informes todavía parcial. Este mapa no convierte la existencia de un formulario en una conciliación de negocio.
+**Estado:** fuentes y fórmulas inspeccionadas; InventoryReport y varias secuencias de CostLedger cuentan con aceptación runtime en Linux/Docker (#862). La procedencia del costo de venta y las devoluciones todavía no está conciliada; este mapa no convierte la existencia de un formulario en una conciliación de negocio.
 
 ## 1. Decisión de diseño
 
@@ -122,17 +122,23 @@ La aceptación del costo de una venta debe guardar y conciliar la cadena complet
 
 Como mínimo registrar en la evidencia: invoice y línea, shipment y estado, línea Done y cantidad, origen/destino, ambos `CostLocation`, producto, método de valuación, importe de `OutCostLedger` y `costAmount` que llega al `SalesLedger`. También hay que demostrar que el costo planificado base y el costo de despacho no se suman ni se sustituyen incorrectamente.
 
-### Riesgo FIFO pendiente
+### Riesgos pendientes: faltantes, recálculos y procedencia de COGS
 
-En `CostLedger.lsf`, las dos ramas de asignación FIFO tienen comentada la condición temporal `dateTime(InCostLedger) <= dateTime(OutCostLedger)`. La fuente ordena entradas por fecha, pero no se observa activa esa barrera en esas expresiones. Es un riesgo de código, no un defecto confirmado.
+En `CostLedger.lsf`, las dos ramas de asignación FIFO tienen comentada la condición temporal `dateTime(InCostLedger) <= dateTime(OutCostLedger)`. Los escenarios #860/#861/#862 muestran el comportamiento de dos secuencias controladas, no cubren todos los órdenes de registro ni el recálculo retroactivo. Es un riesgo de fuente y cobertura que permanece abierto, no una autorización para cambiar el algoritmo sin una matriz adicional.
 
 La reproducción diagnóstica de faltante histórico sí fue ejecutada en #860: con una entrada antigua de 5 unidades a $100, salida de 10 y entrada posterior de 10 a $200, el motor asignó 5 unidades de cada capa e importe $1.500, con saldo histórico -5 y actual +5. La limpieza dejó los ledgers sin residuos. El escenario muestra cómo MyCompany cubre un faltante con una entrada posterior, pero no define automáticamente la política contable deseada.
 
-REP-143 agrega un control separado con stock histórico suficiente: entrada antigua de 10 unidades a $100, salida intermedia de 5 y entrada posterior de 10 a $200. El esperado es consumir 5 unidades antiguas, 0 posteriores y registrar costo $500. **Este segundo resultado todavía no está aceptado por runtime; está pendiente del smoke #861.** Faltan recálculos desde distintas fechas, movimientos retroactivos y conciliación completa con InventoryValuation/SalesLedger. Hasta cerrar esos escenarios, no publicar GMROI ni ganancia bruta realizada como métricas aceptadas.
+REP-143 quedó aceptado en #861 y repetido en #862: con stock histórico positivo, la salida de 5 unidades consumió 5 antiguas y 0 posteriores, por ARS 500. #862 también aceptó la secuencia AVCO y su limpieza (salida ARS 750, stock final 25, costo neto ARS 5.250). El diagnóstico de faltante FIFO sigue separado y no decide la política contable ante stock histórico negativo. Faltan `standardPrice`, recálculos desde distintas fechas, movimientos retroactivos y conciliación completa con InventoryValuation/SalesLedger. Hasta cerrar esos escenarios, no publicar GMROI ni ganancia bruta realizada como métricas aceptadas.
 
 ### Costo de devoluciones
 
 `BillSalesLedger` revierte cantidad e importes de la nota de crédito. `SalesLedgerBillReceipt` agrega costo negativo a partir de `ReceiptCost` ligado a la línea de devolución. Debe probarse que la recepción de devolución y su costo estén enlazados a la línea original y que el costo se revierta una sola vez. No suponer que cancelar una nota, reintegrar dinero y reingresar stock son un único evento.
+
+### Probe siguiente: costo planificado frente a costo físico en SalesLedger
+
+La fuente fija un costo planificado base desde `ItemCost` y la extensión `SalesLedgerInvoiceShipment` agrega el importe del `OutCostLedger` de las líneas de despacho enlazadas a la factura. Antes de adoptar `SalesLedger.costAmount` como COGS, el smoke mide ambas fuentes con valores deliberadamente distintos: `ItemCost` ARS 70/u. y costo FIFO físico ARS 400/u. para una venta sintética de una unidad. El probe registra cantidad de líneas, costo planificado, `ShipmentOutCostLedger`, importe final de `SalesLedger` y clasificación observada (planificado, despacho o suma). La clasificación es evidencia diagnóstica; no aprueba por sí sola una política contable.
+
+La aceptación funcional requiere además comprobar devoluciones: `BillSalesLedger` invierte cantidad/base/impuesto y `SalesLedgerBillReceipt` añade costo negativo de `ReceiptCost`. No sumar ni revertir dos veces el mismo costo.
 
 ## 7. Orden recomendado de implementación
 
