@@ -5428,6 +5428,76 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     print("UI_SALES_LEDGER_COST_SOURCE_COMPONENTS=" + json.dumps(cost_probe, ensure_ascii=False, sort_keys=True))
     print("UI_SALES_LEDGER_COST_SOURCE_DIAGNOSTIC_CAPTURED=true")
 
+    return_cost_fields = (
+        "returnSalesLedgerRowCount",
+        "returnSalesLedgerQuantity",
+        "returnSalesLedgerCostAmount",
+        "returnSalesLedgerPlannedCostAmount",
+    )
+    return_cost_probe: dict[str, float] = {}
+    for field in return_cost_fields:
+        try:
+            value = float(sales.get(field))
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                f"El probe de costo de devolución devolvió un valor inválido en {field}: "
+                f"{sales.get(field)!r}"
+            ) from error
+        if not math.isfinite(value):
+            raise RuntimeError(f"El probe de costo de devolución no es finito en {field}.")
+        return_cost_probe[field] = value
+
+    return_exact_components = {
+        "returnSalesLedgerRowCount": 1,
+        "returnSalesLedgerQuantity": -1,
+        "returnSalesLedgerPlannedCostAmount": -70,
+    }
+    for field, expected in return_exact_components.items():
+        if abs(return_cost_probe[field] - expected) > 0.02:
+            raise RuntimeError(
+                f"La nota de crédito no está conciliada en {field}: "
+                f"esperado {expected}, recibido {return_cost_probe[field]}."
+            )
+
+    return_cost_candidates = {
+        "physical_cost_reversed": -cost_probe["shipmentOutCostAmount"],
+        "planned_cost_reversed": -cost_probe["salesLedgerPlannedCostAmount"],
+        "no_cost_reversal": 0.0,
+    }
+    observed_return_cost = return_cost_probe["returnSalesLedgerCostAmount"]
+    return_matches = [
+        name for name, amount in return_cost_candidates.items()
+        if abs(observed_return_cost - amount) <= 0.02
+    ]
+    if len(return_matches) != 1:
+        raise RuntimeError(
+            "El costo final del BillSalesLedger no coincide con una única fuente candidata: "
+            + json.dumps(
+                {
+                    "observed": observed_return_cost,
+                    "candidates": return_cost_candidates,
+                    "returnComponents": return_cost_probe,
+                    "saleComponents": cost_probe,
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            )
+        )
+    print("UI_SALES_LEDGER_RETURN_COST_SOURCE_SEMANTICS=" + return_matches[0])
+    print(
+        "UI_SALES_LEDGER_RETURN_COST_SOURCE_COMPONENTS="
+        + json.dumps(
+            {
+                **return_cost_probe,
+                "originalPhysicalShipmentCost": cost_probe["shipmentOutCostAmount"],
+                "originalPlannedCost": cost_probe["salesLedgerPlannedCostAmount"],
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+    )
+    print("UI_SALES_LEDGER_RETURN_COST_DIAGNOSTIC_CAPTURED=true")
+
     print("UI_RESTART_PERSISTENCE_SALE_RECONCILED=true")
 
     inventory = fetch_restart_api_payload(
