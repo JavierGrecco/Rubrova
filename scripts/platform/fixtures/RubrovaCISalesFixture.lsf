@@ -193,6 +193,33 @@ rubrovaCIReturnSalesLedgerPlannedCostAmount() = (OVERRIDE (GROUP SUM
     IF Retail.session(bill(line(sl))) = rubrovaCITestSession()
        AND item(sl) = rubrovaCITestProduct()), 0);
 
+rubrovaCIReturnReceiptLineCount() = (OVERRIDE (GROUP SUM 1
+    IF BillSalesLedger sl
+       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND item(sl) = rubrovaCITestProduct()
+       AND ReceiptLine rl
+       AND billLine(rl) = line(sl)), 0);
+
+rubrovaCIReturnReceiptLineQuantity() = (OVERRIDE (GROUP SUM done(ReceiptLine rl)
+    IF BillSalesLedger sl
+       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND item(sl) = rubrovaCITestProduct()
+       AND billLine(rl) = line(sl)), 0);
+
+rubrovaCIReturnReceiptCostLedgerCount() = (OVERRIDE (GROUP SUM 1
+    IF BillSalesLedger sl
+       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND item(sl) = rubrovaCITestProduct()
+       AND ReceiptLine rl
+       AND billLine(rl) = line(sl)
+       AND costLedger(rl)), 0);
+
+rubrovaCIReturnReceiptCostLedgerAmount() = (OVERRIDE (GROUP SUM amount(costLedger(ReceiptLine rl))
+    IF BillSalesLedger sl
+       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND item(sl) = rubrovaCITestProduct()
+       AND billLine(rl) = line(sl)), 0);
+
 rubrovaCIMainOpenSessionCount() = OVERRIDE (GROUP SUM 1
     IF Retail.Session s
        AND Retail.pos(s) = Retail.pos('rubrova-ci')
@@ -241,6 +268,10 @@ rubrovaTestSalesReconciliationApi () {
         returnSalesLedgerQuantity = rubrovaCIReturnSalesLedgerQuantity(),
         returnSalesLedgerCostAmount = rubrovaCIReturnSalesLedgerCostAmount(),
         returnSalesLedgerPlannedCostAmount = rubrovaCIReturnSalesLedgerPlannedCostAmount(),
+        returnReceiptLineCount = rubrovaCIReturnReceiptLineCount(),
+        returnReceiptLineQuantity = rubrovaCIReturnReceiptLineQuantity(),
+        returnReceiptCostLedgerCount = rubrovaCIReturnReceiptCostLedgerCount(),
+        returnReceiptCostLedgerAmount = rubrovaCIReturnReceiptCostLedgerAmount(),
         costingMethodIsFifo = MasterData.costingMethod(rubrovaCITestProduct()) = MasterData.CostingMethod.fifo,
         sessionCashPaid = Retail.paid(Retail.openedSession(Retail.pos('rubrova-ci')), Retail.cashPaymentMethod()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
@@ -615,6 +646,14 @@ rubrovaTestPartialReturnsApi () {
         returnBillCount = rubrovaCIReturnCount(),
         returnAmount = rubrovaCIReturnAmount(),
         returnedQuantity = rubrovaCIReturnedQuantity(),
+        returnSalesLedgerRowCount = rubrovaCIReturnSalesLedgerRowCount(),
+        returnSalesLedgerQuantity = rubrovaCIReturnSalesLedgerQuantity(),
+        returnSalesLedgerCostAmount = rubrovaCIReturnSalesLedgerCostAmount(),
+        returnSalesLedgerPlannedCostAmount = rubrovaCIReturnSalesLedgerPlannedCostAmount(),
+        returnReceiptLineCount = rubrovaCIReturnReceiptLineCount(),
+        returnReceiptLineQuantity = rubrovaCIReturnReceiptLineQuantity(),
+        returnReceiptCostLedgerCount = rubrovaCIReturnReceiptCostLedgerCount(),
+        returnReceiptCostLedgerAmount = rubrovaCIReturnReceiptCostLedgerAmount(),
         cashRefundPaymentCount = rubrovaCIReturnCashPaymentCount(),
         cashRefundPaymentAmount = rubrovaCIReturnCashPaymentAmount(),
         sessionCashNet = Retail.paid(rubrovaCITestSession(), Retail.cashPaymentMethod()),

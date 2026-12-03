@@ -5433,6 +5433,10 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "returnSalesLedgerQuantity",
         "returnSalesLedgerCostAmount",
         "returnSalesLedgerPlannedCostAmount",
+        "returnReceiptLineCount",
+        "returnReceiptLineQuantity",
+        "returnReceiptCostLedgerCount",
+        "returnReceiptCostLedgerAmount",
     )
     return_cost_probe: dict[str, float] = {}
     for field in return_cost_fields:
@@ -5451,6 +5455,8 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "returnSalesLedgerRowCount": 1,
         "returnSalesLedgerQuantity": -1,
         "returnSalesLedgerPlannedCostAmount": -70,
+        "returnReceiptLineCount": 1,
+        "returnReceiptLineQuantity": 1,
     }
     for field, expected in return_exact_components.items():
         if abs(return_cost_probe[field] - expected) > 0.02:
@@ -5462,6 +5468,9 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     return_cost_candidates = {
         "physical_cost_reversed": -cost_probe["shipmentOutCostAmount"],
         "planned_cost_reversed": -cost_probe["salesLedgerPlannedCostAmount"],
+        "double_cost_reversal": -(
+            cost_probe["shipmentOutCostAmount"] + cost_probe["salesLedgerPlannedCostAmount"]
+        ),
         "no_cost_reversal": 0.0,
     }
     observed_return_cost = return_cost_probe["returnSalesLedgerCostAmount"]
