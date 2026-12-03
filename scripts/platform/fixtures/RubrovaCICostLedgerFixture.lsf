@@ -13,6 +13,10 @@ rubrovaCIFifoOutboundAdjustment = DATA Inventory.Adjustment ();
 rubrovaCIFifoControlOldAdjustment = DATA Inventory.Adjustment ();
 rubrovaCIFifoControlFutureAdjustment = DATA Inventory.Adjustment ();
 rubrovaCIFifoControlOutboundAdjustment = DATA Inventory.Adjustment ();
+rubrovaCIFifoAvcoOldAdjustment = DATA Inventory.Adjustment ();
+rubrovaCIFifoAvcoMiddleAdjustment = DATA Inventory.Adjustment ();
+rubrovaCIFifoAvcoOutboundAdjustment = DATA Inventory.Adjustment ();
+rubrovaCIFifoAvcoFutureAdjustment = DATA Inventory.Adjustment ();
 
 rubrovaCIFifoLocation() = GROUP MAX Inventory.Location l
     IF Inventory.id(l) = 'rubrova-ci-fifo-location';
@@ -20,6 +24,10 @@ rubrovaCIFifoProduct() = GROUP MAX MasterData.Product p
     IF MasterData.id(p) = 'rubrova-ci-fifo-product';
 rubrovaCIFifoControlProduct() = GROUP MAX MasterData.Product p
     IF MasterData.id(p) = 'rubrova-ci-fifo-control-product';
+rubrovaCIFifoAvcoCategory() = GROUP MAX MasterData.Category c
+    IF MasterData.id(c) = 'rubrova-ci-avco-category';
+rubrovaCIFifoAvcoProduct() = GROUP MAX MasterData.Product p
+    IF MasterData.id(p) = 'rubrova-ci-avco-product';
 
 rubrovaCIFifoInvAdjustment(Inventory.Adjustment a) = GROUP MAX Inventory.InvAdjustment ia
     IF Inventory.adjustment(ia) = a;
@@ -38,6 +46,14 @@ rubrovaCIFifoControlFutureInCostLedger() =
     Inventory.adjustmentInLedger(rubrovaCIFifoControlInvAdjustment(rubrovaCIFifoControlFutureAdjustment()));
 rubrovaCIFifoControlOutboundOutCostLedger() =
     Inventory.adjustmentLedger(rubrovaCIFifoControlInvAdjustment(rubrovaCIFifoControlOutboundAdjustment()));
+rubrovaCIFifoAvcoOldInCostLedger() =
+    Inventory.adjustmentInLedger(rubrovaCIFifoInvAdjustment(rubrovaCIFifoAvcoOldAdjustment()));
+rubrovaCIFifoAvcoMiddleInCostLedger() =
+    Inventory.adjustmentInLedger(rubrovaCIFifoInvAdjustment(rubrovaCIFifoAvcoMiddleAdjustment()));
+rubrovaCIFifoAvcoOutboundOutCostLedger() =
+    Inventory.adjustmentLedger(rubrovaCIFifoInvAdjustment(rubrovaCIFifoAvcoOutboundAdjustment()));
+rubrovaCIFifoAvcoFutureInCostLedger() =
+    Inventory.adjustmentInLedger(rubrovaCIFifoInvAdjustment(rubrovaCIFifoAvcoFutureAdjustment()));
 
 rubrovaCIFifoControlOldLayerApplied() = (OVERRIDE
     Inventory.quantity(rubrovaCIFifoControlOutboundOutCostLedger(), rubrovaCIFifoControlOldInCostLedger()), 0);
@@ -82,6 +98,25 @@ rubrovaPrepareFifoCostLedgerApi () {
                 MasterData.uom(fifoControlProduct) <- MasterData.uom('1');
                 MasterData.canBeSold(fifoControlProduct) <- TRUE;
                 MasterData.archived(fifoControlProduct) <- NULL;
+            }
+
+        // Categoría y producto aislados para comprobar el método AVCO nativo.
+        IF NOT rubrovaCIFifoAvcoCategory() THEN
+            NEW avcoCategory = MasterData.Category {
+                MasterData.id(avcoCategory) <- 'rubrova-ci-avco-category';
+                MasterData.name(avcoCategory) <- 'Categoría de prueba AVCO Rubrova';
+                MasterData.parent(avcoCategory) <- MasterData.rootCategory();
+            }
+        MasterData.dataCostingMethod(rubrovaCIFifoAvcoCategory()) <- MasterData.CostingMethod.avco;
+
+        IF NOT rubrovaCIFifoAvcoProduct() THEN
+            NEW avcoProduct = MasterData.Product {
+                MasterData.id(avcoProduct) <- 'rubrova-ci-avco-product';
+                MasterData.dataName(avcoProduct) <- 'Producto de prueba AVCO Rubrova';
+                MasterData.category(avcoProduct) <- rubrovaCIFifoAvcoCategory();
+                MasterData.uom(avcoProduct) <- MasterData.uom('1');
+                MasterData.canBeSold(avcoProduct) <- TRUE;
+                MasterData.archived(avcoProduct) <- NULL;
             }
 
         Inventory.calcCost(rubrovaCIFifoLocation()) <- TRUE;
@@ -195,6 +230,77 @@ rubrovaPrepareFifoCostLedgerApi () {
             Inventory.done(fifoControlOutbound) <- TRUE;
         }
 
+
+        // AVCO: dos entradas anteriores forman un promedio de ARS 150 por unidad.
+        // La salida de 5 debe costearse en ARS 750; la entrada posterior no participa
+        // del promedio histórico al momento de la salida.
+        NEW avcoOld = Inventory.Adjustment {
+            Inventory.type(avcoOld) <- Inventory.AdjustmentType.all;
+            Inventory.location(avcoOld) <- rubrovaCIFifoLocation();
+            Inventory.dateTime(avcoOld) <- subtractDay(currentDateTime(), 6);
+            Inventory.showPrice(avcoOld) <- TRUE;
+            Inventory.inProgress(avcoOld) <- TRUE;
+            rubrovaCIFifoAvcoOldAdjustment() <- avcoOld;
+            NEW avcoOldLine = Inventory.AdjustmentLine {
+                Inventory.adjustment(avcoOldLine) <- avcoOld;
+                Inventory.product(avcoOldLine) <- rubrovaCIFifoAvcoProduct();
+                Inventory.location(avcoOldLine) <- rubrovaCIFifoLocation();
+                Inventory.theoreticalQuantity(avcoOldLine) <- 0;
+                Inventory.realQuantity(avcoOldLine) <- 10;
+                Inventory.price(avcoOldLine) <- 100;
+            }
+            Inventory.done(avcoOld) <- TRUE;
+        }
+        NEW avcoMiddle = Inventory.Adjustment {
+            Inventory.type(avcoMiddle) <- Inventory.AdjustmentType.all;
+            Inventory.location(avcoMiddle) <- rubrovaCIFifoLocation();
+            Inventory.dateTime(avcoMiddle) <- subtractDay(currentDateTime(), 4);
+            Inventory.showPrice(avcoMiddle) <- TRUE;
+            Inventory.inProgress(avcoMiddle) <- TRUE;
+            rubrovaCIFifoAvcoMiddleAdjustment() <- avcoMiddle;
+            NEW avcoMiddleLine = Inventory.AdjustmentLine {
+                Inventory.adjustment(avcoMiddleLine) <- avcoMiddle;
+                Inventory.product(avcoMiddleLine) <- rubrovaCIFifoAvcoProduct();
+                Inventory.location(avcoMiddleLine) <- rubrovaCIFifoLocation();
+                Inventory.theoreticalQuantity(avcoMiddleLine) <- 0;
+                Inventory.realQuantity(avcoMiddleLine) <- 10;
+                Inventory.price(avcoMiddleLine) <- 200;
+            }
+            Inventory.done(avcoMiddle) <- TRUE;
+        }
+        NEW avcoOutbound = Inventory.Adjustment {
+            Inventory.type(avcoOutbound) <- Inventory.AdjustmentType.all;
+            Inventory.location(avcoOutbound) <- rubrovaCIFifoLocation();
+            Inventory.dateTime(avcoOutbound) <- subtractDay(currentDateTime(), 3);
+            Inventory.inProgress(avcoOutbound) <- TRUE;
+            rubrovaCIFifoAvcoOutboundAdjustment() <- avcoOutbound;
+            NEW avcoOutboundLine = Inventory.AdjustmentLine {
+                Inventory.adjustment(avcoOutboundLine) <- avcoOutbound;
+                Inventory.product(avcoOutboundLine) <- rubrovaCIFifoAvcoProduct();
+                Inventory.location(avcoOutboundLine) <- rubrovaCIFifoLocation();
+                Inventory.theoreticalQuantity(avcoOutboundLine) <- 20;
+                Inventory.realQuantity(avcoOutboundLine) <- 15;
+            }
+            Inventory.done(avcoOutbound) <- TRUE;
+        }
+        NEW avcoFuture = Inventory.Adjustment {
+            Inventory.type(avcoFuture) <- Inventory.AdjustmentType.all;
+            Inventory.location(avcoFuture) <- rubrovaCIFifoLocation();
+            Inventory.dateTime(avcoFuture) <- subtractDay(currentDateTime(), 1);
+            Inventory.showPrice(avcoFuture) <- TRUE;
+            Inventory.inProgress(avcoFuture) <- TRUE;
+            rubrovaCIFifoAvcoFutureAdjustment() <- avcoFuture;
+            NEW avcoFutureLine = Inventory.AdjustmentLine {
+                Inventory.adjustment(avcoFutureLine) <- avcoFuture;
+                Inventory.product(avcoFutureLine) <- rubrovaCIFifoAvcoProduct();
+                Inventory.location(avcoFutureLine) <- rubrovaCIFifoLocation();
+                Inventory.theoreticalQuantity(avcoFutureLine) <- 0;
+                Inventory.realQuantity(avcoFutureLine) <- 10;
+                Inventory.price(avcoFutureLine) <- 300;
+            }
+            Inventory.done(avcoFuture) <- TRUE;
+        }
+
         rubrovaCIFifoFixturePrepared() <- TRUE;
         rubrovaCIFifoFixtureCleaned() <- NULL;
         APPLY;
@@ -253,7 +359,36 @@ rubrovaPrepareFifoCostLedgerApi () {
         controlCurrentOnHand = (OVERRIDE Inventory.onHand(rubrovaCIFifoLocation(), rubrovaCIFifoControlProduct()), 0),
         controlOldAdjustmentNumber = Inventory.number(rubrovaCIFifoControlOldAdjustment()),
         controlFutureAdjustmentNumber = Inventory.number(rubrovaCIFifoControlFutureAdjustment()),
-        controlOutboundAdjustmentNumber = Inventory.number(rubrovaCIFifoControlOutboundAdjustment());
+        controlOutboundAdjustmentNumber = Inventory.number(rubrovaCIFifoControlOutboundAdjustment()),
+        avcoCostingMethodAvco = MasterData.costingMethod(rubrovaCIFifoAvcoProduct()) = MasterData.CostingMethod.avco,
+        avcoCostLocationIsIsolated = Inventory.costLocation(rubrovaCIFifoLocation()) = rubrovaCIFifoLocation(),
+        avcoOldAdjustmentActive = Inventory.active(rubrovaCIFifoAvcoOldAdjustment()),
+        avcoMiddleAdjustmentActive = Inventory.active(rubrovaCIFifoAvcoMiddleAdjustment()),
+        avcoOutboundAdjustmentActive = Inventory.active(rubrovaCIFifoAvcoOutboundAdjustment()),
+        avcoFutureAdjustmentActive = Inventory.active(rubrovaCIFifoAvcoFutureAdjustment()),
+        avcoOldLayerDateBeforeMiddle = Inventory.dateTime(rubrovaCIFifoAvcoOldAdjustment()) < Inventory.dateTime(rubrovaCIFifoAvcoMiddleAdjustment()),
+        avcoMiddleLayerDateBeforeOutbound = Inventory.dateTime(rubrovaCIFifoAvcoMiddleAdjustment()) < Inventory.dateTime(rubrovaCIFifoAvcoOutboundAdjustment()),
+        avcoFutureLayerDateAfterOutbound = Inventory.dateTime(rubrovaCIFifoAvcoFutureAdjustment()) > Inventory.dateTime(rubrovaCIFifoAvcoOutboundAdjustment()),
+        avcoOldLayerUnits = Inventory.quantity(rubrovaCIFifoAvcoOldInCostLedger()),
+        avcoMiddleLayerUnits = Inventory.quantity(rubrovaCIFifoAvcoMiddleInCostLedger()),
+        avcoFutureLayerUnits = Inventory.quantity(rubrovaCIFifoAvcoFutureInCostLedger()),
+        avcoOldLayerAmount = Inventory.amount(rubrovaCIFifoAvcoOldInCostLedger()),
+        avcoMiddleLayerAmount = Inventory.amount(rubrovaCIFifoAvcoMiddleInCostLedger()),
+        avcoFutureLayerAmount = Inventory.amount(rubrovaCIFifoAvcoFutureInCostLedger()),
+        avcoOutboundQuantity = Inventory.negSignedQuantity(rubrovaCIFifoAvcoOutboundOutCostLedger()),
+        avcoOutboundCostedQuantity = Inventory.costed(rubrovaCIFifoAvcoOutboundOutCostLedger()),
+        avcoOutboundCostAmount = Inventory.amount(rubrovaCIFifoAvcoOutboundOutCostLedger()),
+        avcoHistoricalOnHandAtOutbound = (OVERRIDE Inventory.onHandA(
+            rubrovaCIFifoLocation(), rubrovaCIFifoAvcoProduct(),
+            Inventory.dateTime(rubrovaCIFifoAvcoOutboundAdjustment())
+        ), 0),
+        avcoCurrentOnHand = (OVERRIDE Inventory.onHand(rubrovaCIFifoLocation(), rubrovaCIFifoAvcoProduct()), 0),
+        avcoFinalCostQuantity = (OVERRIDE Inventory.costQuantity(rubrovaCIFifoLocation(), rubrovaCIFifoAvcoProduct()), 0),
+        avcoFinalCostAmount = (OVERRIDE Inventory.costAmount(rubrovaCIFifoLocation(), rubrovaCIFifoAvcoProduct()), 0),
+        avcoOldAdjustmentNumber = Inventory.number(rubrovaCIFifoAvcoOldAdjustment()),
+        avcoMiddleAdjustmentNumber = Inventory.number(rubrovaCIFifoAvcoMiddleAdjustment()),
+        avcoOutboundAdjustmentNumber = Inventory.number(rubrovaCIFifoAvcoOutboundAdjustment()),
+        avcoFutureAdjustmentNumber = Inventory.number(rubrovaCIFifoAvcoFutureAdjustment());
 } @@api;
 
 rubrovaCleanupFifoCostLedgerApi () {
@@ -265,6 +400,10 @@ rubrovaCleanupFifoCostLedgerApi () {
         IF rubrovaCIFifoControlOutboundAdjustment() THEN Inventory.cancel(rubrovaCIFifoControlOutboundAdjustment());
         IF rubrovaCIFifoControlFutureAdjustment() THEN Inventory.cancel(rubrovaCIFifoControlFutureAdjustment());
         IF rubrovaCIFifoControlOldAdjustment() THEN Inventory.cancel(rubrovaCIFifoControlOldAdjustment());
+        IF rubrovaCIFifoAvcoOutboundAdjustment() THEN Inventory.cancel(rubrovaCIFifoAvcoOutboundAdjustment());
+        IF rubrovaCIFifoAvcoFutureAdjustment() THEN Inventory.cancel(rubrovaCIFifoAvcoFutureAdjustment());
+        IF rubrovaCIFifoAvcoMiddleAdjustment() THEN Inventory.cancel(rubrovaCIFifoAvcoMiddleAdjustment());
+        IF rubrovaCIFifoAvcoOldAdjustment() THEN Inventory.cancel(rubrovaCIFifoAvcoOldAdjustment());
         rubrovaCIFifoFixtureCleaned() <- TRUE;
         APPLY;
     }
@@ -283,5 +422,12 @@ rubrovaCleanupFifoCostLedgerApi () {
         controlActiveFutureAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoControlFutureAdjustment()),
         controlActiveOutboundAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoControlOutboundAdjustment()),
         controlRemainingCostQuantity = (OVERRIDE Inventory.costQuantity(rubrovaCIFifoLocation(), rubrovaCIFifoControlProduct()), 0),
-        controlRemainingCostAmount = (OVERRIDE Inventory.costAmount(rubrovaCIFifoLocation(), rubrovaCIFifoControlProduct()), 0);
+        controlRemainingCostAmount = (OVERRIDE Inventory.costAmount(rubrovaCIFifoLocation(), rubrovaCIFifoControlProduct()), 0),
+        avcoCurrentOnHand = (OVERRIDE Inventory.onHand(rubrovaCIFifoLocation(), rubrovaCIFifoAvcoProduct()), 0),
+        avcoActiveOldAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoAvcoOldAdjustment()),
+        avcoActiveMiddleAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoAvcoMiddleAdjustment()),
+        avcoActiveOutboundAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoAvcoOutboundAdjustment()),
+        avcoActiveFutureAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoAvcoFutureAdjustment()),
+        avcoRemainingCostQuantity = (OVERRIDE Inventory.costQuantity(rubrovaCIFifoLocation(), rubrovaCIFifoAvcoProduct()), 0),
+        avcoRemainingCostAmount = (OVERRIDE Inventory.costAmount(rubrovaCIFifoLocation(), rubrovaCIFifoAvcoProduct()), 0);
 } @@api;

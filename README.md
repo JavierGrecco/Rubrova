@@ -37,11 +37,11 @@ Rubrova es una plataforma de gestión comercial en desarrollo. Busca reunir la o
 Rubrova es un producto propio bajo dirección de producto y responsabilidad explícita sobre su evolución. Esto comprende la definición de visión y alcance funcional, priorización de módulos y roadmap, reglas de negocio, criterios de aceptación, evaluación de arquitectura y seguridad, y validación de cada entrega. Las capacidades planificadas se presentan como evolución progresiva; el estado técnico y la documentación distinguen qué está implementado, probado, en validación o pendiente.
 
 
-> **Estado del proyecto · 2 de diciembre de 2026**
+> **Estado del proyecto · 3 de diciembre de 2026**
 >
 > Rubrova sigue en etapa de ingeniería y validación; **no es una versión productiva**.
 >
-> > **Último avance POS/Retail (2 de diciembre de 2026):** el [workflow #786](https://github.com/JavierGrecco/Rubrova/actions/runs/46803396403) aprobó prevalidación, Windows, compilación, smokes nativos Linux/macOS y el paso funcional interno Docker/Linux. En los tres runtimes se verificaron venta/cobro, devoluciones parciales y acumuladas por fixtures/API, gasto de caja, bloqueo `beforeClose`, pago UI, informe, cierre y persistencia tras reinicio. Linux y macOS también aprobaron backup/restore PostgreSQL. En Docker se corrigió el seed duplicado: la fixture canónica crea tanto el POS principal como la caja aislada de reintegros; #786 confirmó `sourceInvoiceFound=1`, conciliación de medios, stock, POS y persistencia. El job Docker continúa siendo no bloqueante por política, pero su paso funcional **sí terminó success** en esta corrida. La devolución completada enteramente desde el formulario UI y el arqueo físico siguen pendientes.
+> **Último avance POS/Retail e inventario (3 de diciembre de 2026):** el [workflow #861](https://github.com/JavierGrecco/Rubrova/actions/runs/47163784921) pasó prevalidación, Windows, compilación del fork y smoke funcional nativo Linux x86_64. La corrida llegó a `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`; incluye venta/cobro, devoluciones, gasto operativo, sesión/caja, corte histórico de InventoryReport y las dos pruebas FIFO. El caso FIFO con stock histórico positivo consumió 5 unidades de la capa antigua y 0 de la posterior, con costo ARS 500; el diagnóstico separado de faltante histórico registró 5 + 5 unidades y ARS 1.500. Ambas fixtures se limpiaron sin residuos de ledgers. **No extender esta aceptación a macOS:** ese job fue omitido en #861. **Docker/Linux no quedó aceptado:** aunque el job externo no bloqueante figura `success`, el paso funcional interno terminó con exit code 1. La devolución íntegramente desde el formulario UI y el arqueo físico siguen pendientes. Se incorpora una prueba AVCO al próximo smoke; su resultado aún no está validado.
 >
 La última base POS integrada que había completado un smoke end-to-end es el [run #600](https://github.com/JavierGrecco/Rubrova/actions/runs/46108699011), SHA `664aef83fd89a2dd404b3e35ac43e1f2400e825c`: venta sintética en efectivo, documento/pago, stock, turno, devoluciones, stocktake y backup/restauración PostgreSQL aislada. Este resultado es una línea base sintética, no una autorización de uso diario.
 >
@@ -66,7 +66,7 @@ La última base POS integrada que había completado un smoke end-to-end es el [r
 >
 > **Dirección inicial del producto:** Rubrova Retail para kioscos, almacenes y minimercados, comenzando por una sucursal, una caja y un depósito. Después de aceptar el circuito comercial y realizar un piloto, ampliar a rotisería y luego panadería sobre el mismo núcleo. La estrategia queda desarrollada en el [brief ejecutivo](docs/EXECUTIVE_PRODUCT_BRIEF.md) y el [roadmap canónico](docs/ENGINEERING_MASTER.md#roadmap-técnico-único-y-definición-de-terminado).
 >
-> **Límites vigentes:** los escenarios usan datos sintéticos. #781 aceptó el circuito de gasto/cierre/persistencia en runtimes nativos Linux x86_64 y macOS ARM64; el diagnóstico Docker/Linux tuvo un fallo funcional aunque el job global terminara `success` por `continue-on-error`. La corrección para usar una única fixture canónica está en `main` y requiere revalidación Docker. Windows sólo tiene validación sintáctica. `RUBROVA_NATIVE_OFFLINE_ACCEPTANCE=not_tested`: no afirmar operación offline aceptada. El bloqueo de egreso se observó en el smoke Linux; no se extrapola a macOS ni a una instalación de producción. No hay homologación con terminales de pago, ARCA ni jornada comercial real. El backup aceptado cubre PostgreSQL, pero no acredita adjuntos ni recuperación integral en otra PC.
+> **Límites vigentes:** los escenarios usan datos sintéticos. El smoke nativo Linux x86_64 de #861 está aceptado para su suite; no se extrapola a macOS ARM64, cuyo job fue omitido, ni a una instalación productiva. Docker/Linux sigue sin aceptación funcional y su job puede figurar `success` por `continue-on-error`; Windows sólo tiene validación sintáctica. `RUBROVA_NATIVE_OFFLINE_ACCEPTANCE=not_tested`: no afirmar operación offline aceptada. No hay homologación con terminales de pago, ARCA ni jornada comercial real. El backup/restauración PostgreSQL de corridas previas no acredita adjuntos ni recuperación integral en otra PC.
 >
 > **Mapeo y mantenimiento:** la puerta de relevamiento funcional de MyCompany/lsFusion sigue abierta en el [índice obligatorio](docs/platform-audit/README.md) y el [issue #18](https://github.com/JavierGrecco/Rubrova/issues/18); siguen abiertos también los warnings del build [#9](https://github.com/JavierGrecco/Rubrova/issues/9). La especificación alimentaria continúa siendo diseño: metadata de lotes, retención, vencimiento, FEFO y guardas de producción no están aceptados en runtime.
 >
@@ -203,15 +203,17 @@ La [postura de seguridad](docs/SECURITY_POSTURE.md) separa expresamente controle
 
 | Área | Estado actual |
 |---|---|
-| Fuentes y compilación propia lsFusion/MyCompany | #786 pasó prevalidación, validación Windows, compilación del fork lsFusion/GWT/MyCompany 6.2 y empaquetado para smokes |
-| Runtime nativo Linux/macOS | #786 aprobó ambos smokes. Se verificaron venta/cobro, guard `beforeClose`, pago UI del gasto, saldo ARS 200, informe, cierre normal y persistencia después de reiniciar; backup/restore PostgreSQL pasó en ambos |
-| Diagnóstico POS Docker/Linux | #786: el paso funcional terminó `success`, con reintegros mixtos/acumulados, POS, RCE, cierre y persistencia conciliados. El job continúa no bloqueante por `continue-on-error`; el éxito procede del resultado del paso, no del job verde |
-| POS básico | #786 aceptó en Linux/macOS y Docker/Linux la venta/cobro, gasto de caja, informe, cierre y persistencia. La devolución completa desde formulario UI y el arqueo físico siguen pendientes |
-| Exportación de reposición | API autenticada y exportación probadas contra fixtures sintéticas; conciliación con una base comercial real pendiente |
+| Fuentes y compilación propia lsFusion/MyCompany | #861 pasó prevalidación, Windows y compilación completa del fork lsFusion/GWT/MyCompany 6.2 |
+| Runtime nativo Linux/macOS | #861 aceptó Linux x86_64; macOS ARM64 fue omitido. #786 sigue siendo la evidencia macOS previa, no una aceptación del HEAD actual |
+| Diagnóstico POS Docker/Linux | #861: el paso funcional interno terminó exit code 1; el job externo aparece success por continue-on-error. No aceptado |
+| POS básico | #861 aceptó en Linux venta/cobro, devoluciones, gasto de caja, sesión/cierre, informe histórico y persistencia del smoke; devolución íntegra desde formulario UI y arqueo físico siguen pendientes |
+| InventoryReport / R2 | #858 aceptó el corte histórico de existencia y filas ResLedger antes/después; #861 ejecutó nuevamente la ruta y la limpieza |
+| CostLedger / R3 | #861 aceptó FIFO normal y diagnóstico de faltante histórico; fixture AVCO incorporada en main, runtime pendiente |
+| Exportación de reposición |
 | Planificador de reposición | Motor y adaptadores con suites aprobadas; no genera órdenes de compra |
 | Backup PostgreSQL | Creación, verificación y restauración a base nueva aprobadas en PostgreSQL 18 real de CI |
 | Backup completo del negocio | Pendiente: adjuntos, documentos externos, retención, copia a disco y asistente guiado |
-| Devoluciones, reintegros y arqueo físico | #786 concilió devoluciones parciales/acumuladas, límites por medio, concurrencia, reintegros y stock por fixtures/API en Linux/macOS/Docker. Completar una devolución desde el formulario UI y el arqueo físico siguen pendientes |
+| Devoluciones, reintegros y arqueo físico | #861 verificó devoluciones parciales/acumuladas y conciliación nativa Linux; completar una devolución desde formulario UI y el arqueo físico siguen pendientes |
 | Offline macOS y Windows nativo | Pendiente de prueba funcional completa |
 | Terminales de pago y ARCA | Sin adquirente homologado ni conexión fiscal productiva |
 | Uso diario con datos reales | No autorizado todavía |

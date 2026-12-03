@@ -1037,6 +1037,11 @@ def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:
             "controlCostingMethodFifo", "controlOldAdjustmentActive",
             "controlFutureAdjustmentActive", "controlOutboundAdjustmentActive",
             "controlOldLayerDateBeforeOutbound", "controlFutureLayerDateAfterOutbound",
+            "avcoCostingMethodAvco", "avcoCostLocationIsIsolated",
+            "avcoOldAdjustmentActive", "avcoMiddleAdjustmentActive",
+            "avcoOutboundAdjustmentActive", "avcoFutureAdjustmentActive",
+            "avcoOldLayerDateBeforeMiddle", "avcoMiddleLayerDateBeforeOutbound",
+            "avcoFutureLayerDateAfterOutbound",
         ):
             if payload.get(field) is not True:
                 raise RuntimeError(f"La fixture FIFO no confirmó {field}=true: {payload!r}")
@@ -1137,6 +1142,29 @@ def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:
             raise RuntimeError("El importe de control no concilia con las capas FIFO.")
         print("UI_COST_LEDGER_FIFO_NONNEGATIVE_STOCK_RECONCILED=true")
         print("UI_COST_LEDGER_FIFO_ALLOCATION_RECONCILED=true")
+
+        avco_expectations = (
+            ("avcoOldLayerUnits", 10),
+            ("avcoMiddleLayerUnits", 10),
+            ("avcoFutureLayerUnits", 10),
+            ("avcoOldLayerAmount", 1000),
+            ("avcoMiddleLayerAmount", 2000),
+            ("avcoFutureLayerAmount", 3000),
+            ("avcoOutboundQuantity", 5),
+            ("avcoOutboundCostedQuantity", 5),
+            ("avcoOutboundCostAmount", 750),
+            ("avcoHistoricalOnHandAtOutbound", 15),
+            ("avcoCurrentOnHand", 25),
+            ("avcoFinalCostQuantity", 25),
+            ("avcoFinalCostAmount", 5250),
+        )
+        for field, wanted in avco_expectations:
+            actual = quantity(field)
+            if abs(actual - wanted) > 0.02:
+                raise RuntimeError(
+                    f"Valuación AVCO no concilia en {field}: esperado {wanted}, recibido {actual}."
+                )
+        print("UI_COST_LEDGER_AVCO_RECONCILED=true")
         print("UI_COST_LEDGER_FIFO_DIAGNOSTIC_CAPTURED=true")
     finally:
         if prepare_attempted:
@@ -1168,6 +1196,10 @@ def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:
                 "controlCurrentOnHand", "controlActiveOldAdjustmentLedgerCount",
                 "controlActiveFutureAdjustmentLedgerCount", "controlActiveOutboundAdjustmentLedgerCount",
                 "controlRemainingCostQuantity", "controlRemainingCostAmount",
+                "avcoCurrentOnHand", "avcoActiveOldAdjustmentLedgerCount",
+                "avcoActiveMiddleAdjustmentLedgerCount", "avcoActiveOutboundAdjustmentLedgerCount",
+                "avcoActiveFutureAdjustmentLedgerCount", "avcoRemainingCostQuantity",
+                "avcoRemainingCostAmount",
             ):
                 try:
                     actual = float(cleanup_payload.get(field))
@@ -1178,6 +1210,7 @@ def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:
                         f"La limpieza FIFO dejó residuo en {field}: {cleanup_payload.get(field)!r}."
                     )
             print("UI_COST_LEDGER_FIFO_FIXTURE_CLEANUP=passed")
+            print("UI_COST_LEDGER_AVCO_FIXTURE_CLEANUP=passed")
 
 
 def _historical_fixture_number(payload: dict[str, Any], field: str, label: str) -> float:

@@ -72,7 +72,7 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 6. Recepción parcial, despacho parcial, ajuste, merma y fabricación.
 7. Conciliación entre cantidad/importe de ledger y valuación/reportes.
 
-**Estado de aceptación:** REP-141 aporta un diagnóstico runtime del caso con faltante histórico. REP-143 incorpora un segundo escenario de control con stock histórico suficiente, pero su aceptación runtime sigue pendiente de la ejecución #861. No se modifica la fórmula upstream ni se declara cerrada toda la valuación.
+**Estado de aceptación:** CI #861 (run [#47163784921](https://github.com/JavierGrecco/Rubrova/actions/runs/47163784921), SHA `2b209b7ad192dd36ca7e7fa32126b9014aae797b`) aceptó en Linux el diagnóstico de faltante histórico y el control FIFO con stock suficiente. El caso normal usó 5 unidades de la capa antigua, 0 de la posterior y costeó ARS 500; la fixture se canceló sin residuos de ledgers. El diagnóstico de faltante conserva la observación de uso de la capa posterior (5 antiguas + 5 posteriores, ARS 1.500), sin convertirla en una decisión contable. AVCO entra ahora como prueba aislada; su resultado queda pendiente de CI.
 
 ## 7. Lecturas siguientes
 
@@ -96,7 +96,7 @@ La salida histórica fue de 10 unidades, con una capa antigua de 5 unidades a $1
 
 ### Control FIFO con stock histórico suficiente — incorporado, runtime pendiente
 
-REP-143 agrega un segundo producto y tres ajustes independientes a la misma CostLocation. La entrada antigua es de 10 unidades a $100, la salida intermedia es de 5 y la entrada posterior es de 10 unidades a $200. El esperado del test es: stock histórico +5, asignación de 5 unidades antiguas y 0 posteriores, salida costeada 5 y costo $500. **Ese resultado es todavía una expectativa del test, no evidencia de #860.** La ejecución #861 debe confirmarlo y verificar la limpieza de ambos productos.
+REP-143 agrega un segundo producto y tres ajustes independientes a la misma CostLocation. La entrada antigua es de 10 unidades a $100, la salida intermedia es de 5 y la entrada posterior es de 10 unidades a $200. El esperado del test es: stock histórico +5, asignación de 5 unidades antiguas y 0 posteriores, salida costeada 5 y costo $500. El run #861 confirmó el resultado: stock histórico +5, asignación de 5 unidades antiguas y 0 posteriores, salida costeada 5 y costo ARS 500. La limpieza de ambos productos dejó existencia, cantidad e importe de costo en cero.
 
 Ambos escenarios leen la asignación real `quantity(OutCostLedger, InCostLedger)`; no crean filas de ledger manualmente. La limpieza cancela los seis ajustes y exige cero ledgers activos, cero existencia física y cero cantidad/importe de costo para cada producto.
 
@@ -105,6 +105,22 @@ Ambos escenarios leen la asignación real `quantity(OutCostLedger, InCostLedger)
 1. Recalcular desde la fecha de la primera entrada, desde la salida y desde la entrada posterior; comparar asignaciones e importes.
 2. Ingresar/cancelar movimientos retroactivos y comprobar que el recálculo no deje importes huérfanos.
 3. Confirmar la conciliación entre CostLedger, InventoryValuation y SalesLedger para ventas y devoluciones.
-4. Completar pruebas equivalentes de standardPrice y AVCO, incluida recepción/ despacho parcial.
+4. Completar pruebas de standardPrice y ampliar AVCO con recepción/despacho parcial, movimientos retroactivos y conciliación del recálculo.
 
 **Resultado parcial:** FIFO normal con stock histórico suficiente queda cubierto por runtime #860. FIFO con faltante histórico está reproducido y documentado, pero queda pendiente definir y aceptar su política contable antes de cerrar R3 o publicar métricas de rentabilidad.
+
+
+## 10. Matriz previa — AVCO con dos entradas, una salida y una recepción posterior
+
+**Decisión de reutilización:** no se crea un algoritmo Rubrova ni un ledger paralelo. La prueba configura una categoría nativa con `MasterData.dataCostingMethod = CostingMethod.avco`, crea documentos `Inventory.Adjustment` y deja que `AdjustmentCost` y `CostLedger` produzcan/valúen los movimientos.
+
+| Etapa | Preparación y acción | Resultado esperado |
+|---|---|---|
+| Preparar maestro | Categoría aislada hija de la categoría raíz, método AVCO; producto dedicado y CostLocation aislada de CI | El producto resuelve AVCO por herencia de categoría y la ubicación de costo no comparte movimientos con otras fixtures |
+| Capas previas | Entrada -6 días: 10 u. × ARS 100; entrada -4 días: 10 u. × ARS 200 | Dos entradas nativas de costo: ARS 1.000 y ARS 2.000 |
+| Salida | Ajuste -3 días: egreso de 5 u. | Existencia histórica al corte: 15 u.; costo promedio previo: ARS 150/u.; importe del egreso: ARS 750 |
+| Capa posterior | Entrada -1 día: 10 u. × ARS 300 | La capa posterior no altera el costo histórico de la salida; saldo físico actual 25 u. |
+| Conciliar | Leer `InCostLedger`, `OutCostLedger`, `onHandA`, `costQuantity` y `costAmount` producidos por MyCompany | Cantidad final 25 u.; importe neto del ledger ARS 5.250; salida 5 u. por ARS 750 |
+| Limpiar | Cancelar nativamente los cuatro ajustes AVCO y volver a consultar ledgers/saldo | Cero ajustes activos, cero existencia y cero cantidad/importe de costo para el producto AVCO |
+
+**Estado:** diseño y fixture incorporados; compilación, ejecución y limpieza de runtime pendientes. La aserción del costo de salida usa la fecha del egreso y excluye la capa de -1 día; no se usa una media de existencias actuales.
