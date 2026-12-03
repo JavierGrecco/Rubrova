@@ -177,38 +177,38 @@ rubrovaCIMainShipmentOutCostAmount() = (OVERRIDE (GROUP SUM amount(outCostLedger
 
 rubrovaCIReturnSalesLedgerRowCount() = (OVERRIDE (GROUP SUM 1
     IF BillSalesLedger sl
-       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND Retail.pos(Retail.session(bill(line(sl)))) = Retail.pos('rubrova-ci')
        AND item(sl) = rubrovaCITestProduct()), 0);
 
 rubrovaCIReturnSalesLedgerQuantity() = (OVERRIDE (GROUP SUM quantity(BillSalesLedger sl)
-    IF Retail.session(bill(line(sl))) = rubrovaCITestSession()
+    IF Retail.pos(Retail.session(bill(line(sl)))) = Retail.pos('rubrova-ci')
        AND item(sl) = rubrovaCITestProduct()), 0);
 
 rubrovaCIReturnSalesLedgerCostAmount() = (OVERRIDE (GROUP SUM costAmount(BillSalesLedger sl)
-    IF Retail.session(bill(line(sl))) = rubrovaCITestSession()
+    IF Retail.pos(Retail.session(bill(line(sl)))) = Retail.pos('rubrova-ci')
        AND item(sl) = rubrovaCITestProduct()), 0);
 
 rubrovaCIReturnSalesLedgerPlannedCostAmount() = (OVERRIDE (GROUP SUM
     quantity(BillSalesLedger sl) * MasterData.cost(item(sl), date(sl))
-    IF Retail.session(bill(line(sl))) = rubrovaCITestSession()
+    IF Retail.pos(Retail.session(bill(line(sl)))) = Retail.pos('rubrova-ci')
        AND item(sl) = rubrovaCITestProduct()), 0);
 
 rubrovaCIReturnReceiptLineCount() = (OVERRIDE (GROUP SUM 1
     IF BillSalesLedger sl
-       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND Retail.pos(Retail.session(bill(line(sl)))) = Retail.pos('rubrova-ci')
        AND item(sl) = rubrovaCITestProduct()
        AND ReceiptLine rl
        AND billLine(rl) = line(sl)), 0);
 
 rubrovaCIReturnReceiptLineQuantity() = (OVERRIDE (GROUP SUM done(ReceiptLine rl)
     IF BillSalesLedger sl
-       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND Retail.pos(Retail.session(bill(line(sl)))) = Retail.pos('rubrova-ci')
        AND item(sl) = rubrovaCITestProduct()
        AND billLine(rl) = line(sl)), 0);
 
 rubrovaCIReturnReceiptCostLedgerCount() = (OVERRIDE (GROUP SUM 1
     IF BillSalesLedger sl
-       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND Retail.pos(Retail.session(bill(line(sl)))) = Retail.pos('rubrova-ci')
        AND item(sl) = rubrovaCITestProduct()
        AND ReceiptLine rl
        AND billLine(rl) = line(sl)
@@ -216,7 +216,7 @@ rubrovaCIReturnReceiptCostLedgerCount() = (OVERRIDE (GROUP SUM 1
 
 rubrovaCIReturnReceiptCostLedgerAmount() = (OVERRIDE (GROUP SUM amount(costLedger(ReceiptLine rl))
     IF BillSalesLedger sl
-       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND Retail.pos(Retail.session(bill(line(sl)))) = Retail.pos('rubrova-ci')
        AND item(sl) = rubrovaCITestProduct()
        AND billLine(rl) = line(sl)), 0);
 
