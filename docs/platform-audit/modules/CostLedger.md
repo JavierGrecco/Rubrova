@@ -72,7 +72,7 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 6. Recepción parcial, despacho parcial, ajuste, merma y fabricación.
 7. Conciliación entre cantidad/importe de ledger y valuación/reportes.
 
-**Estado de aceptación:** diagnóstico runtime incorporado en REP-141; FIFO sigue abierto. La fixture temporal usa tres ajustes nativos: capa antigua de 5 unidades a $100, salida histórica de 10 unidades y capa posterior de 10 unidades a $200. El smoke registra la cantidad asignada a cada capa y concilia el importe con los movimientos observados. No modifica la fórmula upstream ni convierte el resultado observado en política contable. Para aceptar FIFO faltan el caso con stock histórico no negativo, recálculos desde fechas distintas y el comportamiento ante movimientos retroactivos.
+**Estado de aceptación:** diagnóstico runtime incorporado en REP-141 y control FIFO con stock histórico positivo incorporado en REP-143. El método FIFO queda aceptado sólo para el caso normal con saldo histórico suficiente; la política de recuperación de faltantes históricos y la valuación completa siguen abiertas. No se modifica la fórmula upstream.
 
 ## 7. Lecturas siguientes
 
@@ -84,18 +84,25 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 **Definición de terminado:** margen, rentabilidad, valuación y recomendaciones no sustituyen este costo transaccional ni escriben sobre el ledger desde analítica.
 
 
-## 8. Diagnóstico runtime R3 — FIFO fuera de secuencia
+## 8. Evidencia runtime R3 — FIFO normal y faltante histórico
 
-- La fixture efímera `RubrovaCICostLedgerFixture.lsf` usa `Adjustment → AdjustmentDone → AdjustmentInv → AdjustmentCost` para crear tres movimientos nativos y un producto/CostLocation aislados.
-- La salida se fecha entre las dos entradas: en el instante de esa salida el stock físico histórico es -5, mientras que el saldo actual luego de la entrada posterior es +5. Esto permite observar cómo se resuelve un faltante histórico sin dejar el saldo físico actual negativo.
-- El test lee la asignación `quantity(OutCostLedger, InCostLedger)` para las dos capas, comprueba que la cantidad costeada sea la suma de ambas y que el importe sea unidades consumidas × costo unitario. También registra expresamente si la capa posterior se aplicó a la salida pasada.
-- Los tres ajustes se cancelan con acciones nativas. La limpieza exige saldo físico, cantidad de costo, importe de costo y ledgers activos en cero.
-- **Límite:** el escenario es diagnóstico, no una definición de la política FIFO. MyCompany 6.2 tiene comentada la condición de fecha; no se modifica porque primero hay que resolver la semántica deseada para salidas históricas que generan stock negativo.
+**CI #860** ([run](https://github.com/JavierGrecco/Rubrova/actions/runs/47156924339), SHA `8740ef329a752edfc43dae341ffadd4f593a7cde`) ejecutó la fixture nativa y guardó el siguiente resultado:
 
-## 9. Próximos casos obligatorios antes de aceptar FIFO
+| Escenario | Stock al momento de la salida | Capas consumidas | Costo de salida | Resultado |
+|---|---:|---|---:|---|
+| Saldo histórico suficiente: 10 unidades antiguas a $100, salida de 5 y entrada posterior de 10 a $200 | +5 | 5 antiguas, 0 posteriores | $500 | FIFO normal conciliado |
+| Faltante histórico: 5 unidades antiguas a $100, salida de 10 y entrada posterior de 10 a $200 | -5 | 5 antiguas, 5 posteriores | $1.500 | Diagnóstico de cobertura retroactiva |
 
-1. Salida histórica con stock no negativo usando sólo capas anteriores.
-2. Salida histórica con faltante al corte y recepción posterior: determinar la política contable explícita.
-3. Recalcular desde la fecha de la primera entrada, desde la salida y desde la entrada posterior; comparar asignaciones e importes.
-4. Ingresar/cancelar movimientos retroactivos y comprobar que el recálculo no deje importes huérfanos.
-5. Confirmar la conciliación entre CostLedger, InventoryValuation y SalesLedger para ventas y devoluciones.
+- Ambos productos usan una CostLocation propia y ajustes nativos `Adjustment → AdjustmentDone → AdjustmentInv → AdjustmentCost`; el test lee la asignación real `quantity(OutCostLedger, InCostLedger)`, no fabrica filas de ledger.
+- En el escenario de saldo suficiente, el motor consume la capa antigua antes que la posterior y concilia cantidad e importe.
+- En el escenario con faltante, MyCompany asigna cinco unidades de la recepción posterior a la salida histórica. El saldo actual permanece +5. Esto coincide con la ausencia de la barrera temporal activa en la fuente, pero **no se declara defecto**: el faltante histórico puede requerir una política de valuación retroactiva para que el inventario actual conserve su costo. La decisión de negocio sigue pendiente.
+- La limpieza cancela los seis ajustes y exige cero ledgers activos, cero existencia física y cero cantidad/importe de costo para ambos productos.
+
+## 9. Próximos casos obligatorios antes de aceptar toda la valuación
+
+1. Recalcular desde la fecha de la primera entrada, desde la salida y desde la entrada posterior; comparar asignaciones e importes.
+2. Ingresar/cancelar movimientos retroactivos y comprobar que el recálculo no deje importes huérfanos.
+3. Confirmar la conciliación entre CostLedger, InventoryValuation y SalesLedger para ventas y devoluciones.
+4. Completar pruebas equivalentes de standardPrice y AVCO, incluida recepción/ despacho parcial.
+
+**Resultado parcial:** FIFO normal con stock histórico suficiente queda cubierto por runtime #860. FIFO con faltante histórico está reproducido y documentado, pero queda pendiente definir y aceptar su política contable antes de cerrar R3 o publicar métricas de rentabilidad.

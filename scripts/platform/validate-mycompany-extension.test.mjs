@@ -211,7 +211,16 @@ test("CostLedger captura FIFO fuera de secuencia con ajustes nativos y limpia su
   assert.doesNotMatch(nativeCostLedgerFixtureSource, /NEW Inventory[.](?:InCostLedger|OutCostLedger|CostLedger)/);
   assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.dateTime(fifoOutbound) <- subtractDay(currentDateTime(), 3)"));
   assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.dateTime(fifoFuture) <- subtractDay(currentDateTime(), 1)"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("rubrova-ci-fifo-control-product"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.realQuantity(fifoControlOldLine) <- 10;"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.realQuantity(fifoControlOutboundLine) <- 5;"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.quantity(rubrovaCIFifoControlOutboundOutCostLedger(), rubrovaCIFifoControlFutureInCostLedger())"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.cancel(rubrovaCIFifoControlOutboundAdjustment())"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.cancel(rubrovaCIFifoControlFutureAdjustment())"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.cancel(rubrovaCIFifoControlOldAdjustment())"));
   assert.ok(uiSmokeSource.includes("def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:"));
+  assert.ok(uiSmokeSource.includes("UI_COST_LEDGER_FIFO_NONNEGATIVE_STOCK_RECONCILED=true"));
+  assert.ok(uiSmokeSource.includes("UI_COST_LEDGER_FIFO_NEGATIVE_HISTORY_DIAGNOSTIC=true"));
   assert.ok(uiSmokeSource.includes("UI_COST_LEDGER_FIFO_ALLOCATION_RECONCILED=true"));
   assert.ok(uiSmokeSource.includes("UI_COST_LEDGER_FIFO_FIXTURE_CLEANUP=passed"));
   assert.ok(nativeSmokeSource.includes("RUBROVA_UI_VERIFY_FIFO_COST=true"));

@@ -1034,6 +1034,9 @@ def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:
             "prepared", "costingMethodFifo", "costLocationIsIsolated",
             "oldAdjustmentActive", "futureAdjustmentActive", "outboundAdjustmentActive",
             "oldLayerDateBeforeOutbound", "futureLayerDateAfterOutbound",
+            "controlCostingMethodFifo", "controlOldAdjustmentActive",
+            "controlFutureAdjustmentActive", "controlOutboundAdjustmentActive",
+            "controlOldLayerDateBeforeOutbound", "controlFutureLayerDateAfterOutbound",
         ):
             if payload.get(field) is not True:
                 raise RuntimeError(f"La fixture FIFO no confirmó {field}=true: {payload!r}")
@@ -1094,7 +1097,45 @@ def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:
             )
 
         future_used = future_applied > 0.001
-        print("UI_COST_LEDGER_FIFO_FUTURE_LAYER_USED=" + str(future_used).lower())
+        print("UI_COST_LEDGER_FIFO_NEGATIVE_HISTORY_FUTURE_LAYER_USED=" + str(future_used).lower())
+        print("UI_COST_LEDGER_FIFO_NEGATIVE_HISTORY_DIAGNOSTIC=true")
+
+        control_old = quantity("controlOldLayerUnits")
+        control_future = quantity("controlFutureLayerUnits")
+        control_outbound = quantity("controlOutboundQuantity")
+        control_costed = quantity("controlOutboundCostedQuantity")
+        control_old_applied = quantity("controlOutboundOldLayerApplied")
+        control_future_applied = quantity("controlOutboundFutureLayerApplied")
+        control_amount = quantity("controlOutboundCostAmount")
+        control_old_amount = quantity("controlOldLayerAmount")
+        control_future_amount = quantity("controlFutureLayerAmount")
+        control_historical_on_hand = quantity("controlHistoricalOnHandAtOutbound")
+        control_current_on_hand = quantity("controlCurrentOnHand")
+
+        for field, actual, wanted in (
+            ("controlOldLayerUnits", control_old, 10),
+            ("controlFutureLayerUnits", control_future, 10),
+            ("controlOutboundQuantity", control_outbound, 5),
+            ("controlHistoricalOnHandAtOutbound", control_historical_on_hand, 5),
+            ("controlCurrentOnHand", control_current_on_hand, 15),
+            ("controlOldLayerAmount", control_old_amount, 1000),
+            ("controlFutureLayerAmount", control_future_amount, 2000),
+            ("controlOutboundCostedQuantity", control_costed, 5),
+            ("controlOutboundOldLayerApplied", control_old_applied, 5),
+            ("controlOutboundFutureLayerApplied", control_future_applied, 0),
+            ("controlOutboundCostAmount", control_amount, 500),
+        ):
+            if abs(actual - wanted) > 0.02:
+                raise RuntimeError(
+                    f"FIFO con stock histórico positivo no respeta la capa más antigua en {field}: "
+                    f"esperado {wanted}, recibido {actual}."
+                )
+        if control_old_applied + control_future_applied != control_costed:
+            if abs(control_old_applied + control_future_applied - control_costed) > 0.01:
+                raise RuntimeError("La salida de control no concilia sus cantidades por capa.")
+        if abs(control_amount - (control_old_applied * 100 + control_future_applied * 200)) > 0.02:
+            raise RuntimeError("El importe de control no concilia con las capas FIFO.")
+        print("UI_COST_LEDGER_FIFO_NONNEGATIVE_STOCK_RECONCILED=true")
         print("UI_COST_LEDGER_FIFO_ALLOCATION_RECONCILED=true")
         print("UI_COST_LEDGER_FIFO_DIAGNOSTIC_CAPTURED=true")
     finally:
@@ -1124,6 +1165,9 @@ def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:
                 "currentOnHand", "activeOldAdjustmentLedgerCount",
                 "activeFutureAdjustmentLedgerCount", "activeOutboundAdjustmentLedgerCount",
                 "remainingCostQuantity", "remainingCostAmount",
+                "controlCurrentOnHand", "controlActiveOldAdjustmentLedgerCount",
+                "controlActiveFutureAdjustmentLedgerCount", "controlActiveOutboundAdjustmentLedgerCount",
+                "controlRemainingCostQuantity", "controlRemainingCostAmount",
             ):
                 try:
                     actual = float(cleanup_payload.get(field))

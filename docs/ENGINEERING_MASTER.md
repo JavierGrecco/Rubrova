@@ -392,3 +392,12 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Corrección:** el selector limita la búsqueda a `GRID(TREE locations)`, inspecciona sólo filas de ese árbol y exige una única celda exacta con el nombre de la ubicación. La verificación posterior de la fila de producto en `GRID(lp)` y sus dos lecturas estables sigue intacta. No se relaja el esperado ni se altera el saldo ni la lógica InventoryReport.
 - **Regresión:** la suite estática exige el alcance al árbol y prohíbe volver a utilizar el selector global del formulario.
 - **Estado:** el fallo es del arnés UI compartido, no una falla del ledger. El smoke nativo Linux #859 todavía está ejecutándose; la nueva versión del selector se validará en la siguiente corrida.
+
+
+### 2026-12-03 — REP-143 — control FIFO normal con stock histórico suficiente
+
+- Se amplía `RubrovaCICostLedgerFixture.lsf` con un segundo producto aislado y tres ajustes nativos: entrada antigua de 10 unidades a $100, salida de 5 entre ambas entradas y entrada posterior de 10 a $200.
+- La prueba exige que la salida consuma cinco unidades de la capa antigua y cero de la posterior, con costo de $500 y stock histórico +5. El diagnóstico previo de faltante histórico se mantiene separado: registra 5 unidades de cada capa, costo $1.500, stock histórico -5 y actual +5.
+- La limpieza cancela los seis documentos nativos y exige ledgers activos, cantidad física, cantidad de costo e importe de costo en cero para ambos productos.
+- **Límite:** el resultado de #860 demostró que MyCompany usa una recepción posterior para completar la valuación de una salida histórica que generó stock negativo. Se registra como comportamiento observado y decisión contable pendiente; no se modifica `CostLedger.lsf` sin definir esa política.
+- **Estado:** la nueva prueba del caso FIFO normal y su limpieza deben pasar en el siguiente smoke nativo. StandardPrice, AVCO, recálculo por fecha y retroactividad siguen pendientes para cerrar R3.
