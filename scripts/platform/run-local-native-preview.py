@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import importlib.util
 import os
 import platform
@@ -292,6 +293,39 @@ def download_tomcat(
     return validate_tomcat_home(target)
 
 
+def validate_client_validation_api(client_war: Path) -> None:
+    """Fail before Tomcat startup unless the WAR carries the Bean Validation API required by Spring."""
+    api_prefix = "WEB-INF/lib/validation-api-"
+    try:
+        with zipfile.ZipFile(client_war) as war:
+            api_jars = sorted(
+                name for name in war.namelist()
+                if name.startswith(api_prefix) and name.endswith(".jar")
+            )
+            if len(api_jars) != 1:
+                raise RuntimeErrorRubrova(
+                    "El WAR debe contener exactamente un JAR validation-api en WEB-INF/lib; "
+                    f"se encontraron {len(api_jars)}."
+                )
+            with zipfile.ZipFile(io.BytesIO(war.read(api_jars[0]))) as validation_api:
+                api_classes = set(validation_api.namelist())
+    except (OSError, zipfile.BadZipFile, KeyError) as exc:
+        raise RuntimeErrorRubrova(
+            f"No se pudo inspeccionar validation-api dentro del WAR {client_war}: {exc}"
+        ) from exc
+
+    required_classes = (
+        "javax/validation/Path.class",
+        "javax/validation/ParameterNameProvider.class",
+    )
+    missing_classes = [name for name in required_classes if name not in api_classes]
+    if missing_classes:
+        raise RuntimeErrorRubrova(
+            "El WAR contiene validation-api, pero no la API Bean Validation 1.1 requerida por Spring: "
+            + ", ".join(missing_classes)
+        )
+
+
 def check_artifacts() -> dict[str, Path]:
     build_artifacts = os.environ.get("RUBROVA_BUILD_ARTIFACTS_DIR")
     if build_artifacts:
@@ -316,6 +350,7 @@ def check_artifacts() -> dict[str, Path]:
             + "  mvn -B -ntp -f build/rubrova/pom.xml -Passemble -DskipTests package\n"
             + "  mvn -B -ntp -f vendor/platform/pom.xml -pl server,web-client -am -DskipTests package"
         )
+    validate_client_validation_api(artifacts["client"])
     return artifacts
 
 

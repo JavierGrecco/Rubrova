@@ -27,6 +27,47 @@ class FakeProcess:
 
 
 class NativePreviewTests(unittest.TestCase):
+    def _write_validation_api_war(self, war_path: Path, api_classes: tuple[str, ...]) -> None:
+        api_bytes = io.BytesIO()
+        with zipfile.ZipFile(api_bytes, "w") as validation_api:
+            for class_name in api_classes:
+                validation_api.writestr(class_name, b"test-class")
+        with zipfile.ZipFile(war_path, "w") as war:
+            war.writestr(
+                "WEB-INF/lib/validation-api-1.1.0.Final.jar",
+                api_bytes.getvalue(),
+            )
+
+    def test_client_war_accepts_bean_validation_1_1_api(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            war = Path(temporary) / "client.war"
+            self._write_validation_api_war(
+                war,
+                (
+                    "javax/validation/Path.class",
+                    "javax/validation/ParameterNameProvider.class",
+                ),
+            )
+            native.validate_client_validation_api(war)
+
+    def test_client_war_rejects_validation_api_1_0_without_parameter_name_provider(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            war = Path(temporary) / "client.war"
+            self._write_validation_api_war(war, ("javax/validation/Path.class",))
+            with self.assertRaisesRegex(
+                native.RuntimeErrorRubrova,
+                "javax/validation/ParameterNameProvider[.]class",
+            ):
+                native.validate_client_validation_api(war)
+
+    def test_client_war_requires_exactly_one_validation_api_jar(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            war = Path(temporary) / "client.war"
+            with zipfile.ZipFile(war, "w") as archive:
+                archive.writestr("WEB-INF/web.xml", "<web-app/>")
+            with self.assertRaisesRegex(native.RuntimeErrorRubrova, "exactamente un JAR validation-api"):
+                native.validate_client_validation_api(war)
+
     def test_server_readiness_requires_rmi_and_onstarted(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             log_dir = Path(temporary)

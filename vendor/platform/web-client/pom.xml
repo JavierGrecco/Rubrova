@@ -19,6 +19,8 @@
         <war.finalName>lsfusion-client-${project.version}</war.finalName>
         <war.explodedDir>${project.build.directory}/${war.finalName}</war.explodedDir>
         <war.packed>${project.build.directory}/${war.finalName}.war</war.packed>
+        <!-- Spring 5.2 web adapter references Bean Validation 1.1's ParameterNameProvider. -->
+        <validation.api.version>1.1.0.Final</validation.api.version>
     </properties>
 
     <build>

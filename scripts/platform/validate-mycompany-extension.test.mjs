@@ -823,6 +823,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeWorkflowSource, /rubrova-native-smoke\/native-diagnostics[.]log/);
   assert.doesNotMatch(nativeSmokeSource, /(^|[ \\t])docker([ \\t]|$)|docker-compose/);
   assert.match(nativePreviewSource, /RUBROVA_BUILD_ARTIFACTS_DIR/);
+  assert.match(nativePreviewSource, /def validate_client_validation_api\(client_war: Path\)/);
+  assert.match(nativePreviewSource, /javax\/validation\/ParameterNameProvider[.]class/);
+  assert.match(nativeRuntimeTestsSource, /test_client_war_accepts_bean_validation_1_1_api/);
+  assert.match(nativeRuntimeTestsSource, /test_client_war_rejects_validation_api_1_0_without_parameter_name_provider/);
   assert.match(nativePreviewSource, /-Dlsfusion[.]rmi[.]bindAddress=127[.]0[.]0[.]1/);
   assert.match(nativePreviewSource, /def tomcat_startup_diagnostics/);
   assert.match(nativePreviewSource, /ports\['web'\]\}\/login/);
@@ -1915,6 +1919,8 @@ test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes",
       && dependency.includes("<artifactId>validation-api</artifactId>"));
   assert.equal(validationDependencies.length, 2, "GWT debe recibir el JAR binario y el JAR de fuentes.");
   assert.ok(validationDependencies.every(dependency => dependency.includes("<version>${validation.api.version}</version>")));
+  assert.ok(webClientPomSource.includes("<validation.api.version>1.1.0.Final</validation.api.version>"),
+    "El cliente web necesita Bean Validation 1.1; lsFusion conserva la versión heredada en los demás módulos.");
   const binaryValidationApi = validationDependencies.find(dependency => !dependency.includes("<classifier>"));
   const validationApiSources = validationDependencies.find(dependency => dependency.includes("<classifier>sources</classifier>"));
   assert.ok(binaryValidationApi?.includes("<scope>compile</scope>"),
