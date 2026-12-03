@@ -2085,54 +2085,69 @@ def _verify_inventory_report_historical_cut_ui(
         if not location_name:
             raise RuntimeError("La fixture no identifica el depósito del informe histórico.")
 
-        candidates = form.get_by_text(location_name, exact=True)
-        visible_candidates: list[Any] = []
-        candidate_diagnostics: list[dict[str, Any]] = []
-        for index in range(candidates.count()):
-            candidate = candidates.nth(index)
+        # Limitar la búsqueda al árbol de ubicaciones. Buscar en todo el formulario
+        # también encuentra el mismo nombre en la grilla, pivot y paneles auxiliares.
+        tree_components = form.locator('[lsfusion-container="GRID(TREE locations)"]')
+        matching_nodes: list[tuple[Any, Any, dict[str, Any]]] = []
+        tree_diagnostics: list[dict[str, Any]] = []
+        for tree_index in range(tree_components.count()):
+            tree = tree_components.nth(tree_index)
             try:
-                if not candidate.is_visible():
+                if not tree.is_visible():
                     continue
-                candidate_diagnostics.append(
-                    candidate.evaluate(
-                        """element => {
-                            const ancestors = [];
-                            for (let current = element; current && ancestors.length < 6;
-                                 current = current.parentElement) {
-                                ancestors.push({
-                                    tag: current.tagName.toLowerCase(),
-                                    className: typeof current.className === "string" ? current.className : "",
-                                    container: current.getAttribute("lsfusion-container") || "",
-                                    text: (current.innerText || current.textContent || "").trim().slice(0, 260),
-                                    outerHTML: current.outerHTML.slice(0, 900)
-                                });
-                            }
-                            const rect = element.getBoundingClientRect();
-                            return {
-                                text: (element.innerText || element.textContent || "").trim(),
-                                rect: {x: rect.x, y: rect.y, width: rect.width, height: rect.height},
-                                ancestors
-                            };
-                        }"""
-                    )
-                )
-                visible_candidates.append(candidate)
             except PlaywrightError:
                 continue
 
+            rows = tree.locator("tbody tr.data-grid-row")
+            for row_index in range(rows.count()):
+                row = rows.nth(row_index)
+                try:
+                    if not row.is_visible():
+                        continue
+                    row_text = " ".join(row.inner_text(timeout=1_000).split())
+                    cells = row.locator("td")
+                    exact_cells: list[Any] = []
+                    cell_texts: list[str] = []
+                    for cell_index in range(cells.count()):
+                        cell = cells.nth(cell_index)
+                        cell_text = " ".join(cell.inner_text(timeout=1_000).split())
+                        cell_texts.append(cell_text)
+                        if cell_text == location_name:
+                            exact_cells.append(cell)
+
+                    if exact_cells:
+                        diagnostic = {
+                            "treeIndex": tree_index,
+                            "rowIndex": row_index,
+                            "rowText": row_text,
+                            "cellTexts": cell_texts,
+                            "exactCellCount": len(exact_cells),
+                            "rowClass": row.get_attribute("class") or "",
+                        }
+                        tree_diagnostics.append(diagnostic)
+                        for cell in exact_cells:
+                            matching_nodes.append((row, cell, diagnostic))
+                except PlaywrightError:
+                    continue
+
         print(
-            "UI_INVENTORY_REPORT_HISTORICAL_LOCATION_CANDIDATES="
-            + json.dumps(candidate_diagnostics, ensure_ascii=False)
+            "UI_INVENTORY_REPORT_HISTORICAL_LOCATION_TREE_CANDIDATES="
+            + json.dumps(tree_diagnostics, ensure_ascii=False)
         )
-        if len(visible_candidates) != 1:
+        if len(matching_nodes) != 1:
             visible_snapshot(page, "UI_INVENTORY_REPORT_HISTORICAL_LOCATION_NOT_UNIQUE")
             raise RuntimeError(
-                "El árbol de ubicaciones debe mostrar una única coincidencia visible para "
-                f"{location_name!r}; encontrados={len(visible_candidates)}."
+                "El árbol GRID(TREE locations) debe mostrar una única celda para "
+                f"{location_name!r}; encontrados={len(matching_nodes)}."
             )
 
-        visible_candidates[0].click(no_wait_after=True)
+        row, location_cell, diagnostic = matching_nodes[0]
+        location_cell.click(no_wait_after=True)
         print("UI_INVENTORY_REPORT_HISTORICAL_LOCATION_CLICKED=true")
+        print(
+            "UI_INVENTORY_REPORT_HISTORICAL_LOCATION_TREE_ROW="
+            + json.dumps(diagnostic, ensure_ascii=False)
+        )
 
         deadline = time.monotonic() + 20.0
         stable_reads = 0
@@ -2142,18 +2157,18 @@ def _verify_inventory_report_historical_cut_ui(
             rows = inventory_grid.locator("tbody tr.data-grid-row")
             current_rows: list[str] = []
             for row_index in range(rows.count()):
-                row = rows.nth(row_index)
+                inventory_row = rows.nth(row_index)
                 try:
-                    if row.is_visible():
-                        current_rows.append(" ".join(row.inner_text(timeout=1_000).split()))
+                    if inventory_row.is_visible():
+                        current_rows.append(" ".join(inventory_row.inner_text(timeout=1_000).split()))
                 except PlaywrightError:
                     continue
 
             last_rows = current_rows
             matching_rows = [
-                row for row in current_rows
-                if location_name in row
-                and ("rubrova-ci-product" in row or "7790000000013" in row)
+                inventory_row for inventory_row in current_rows
+                if location_name in inventory_row
+                and ("rubrova-ci-product" in inventory_row or "7790000000013" in inventory_row)
             ]
             if len(matching_rows) == 1:
                 stable_reads += 1

@@ -256,7 +256,10 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(uiSmokeSource.includes("historicalAdjustmentDifference"));
   assert.ok(uiSmokeSource.includes("historicalAdjustmentActiveLedgerCountAfterCleanup"));
   assert.ok(uiSmokeSource.includes("def select_historical_inventory_location()"));
-  assert.ok(uiSmokeSource.includes('form.get_by_text(location_name, exact=True)'));
+  assert.ok(uiSmokeSource.includes('form.locator(\'[lsfusion-container="GRID(TREE locations)"]\')'));
+  assert.ok(uiSmokeSource.includes('tree.locator("tbody tr.data-grid-row")'));
+  assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_LOCATION_TREE_CANDIDATES="));
+  assert.doesNotMatch(uiSmokeSource, /form[.]get_by_text\(location_name, exact=True\)/);
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_LOCATION_SELECTED=true"));
   assert.ok(uiSmokeSource.includes("testLocationId") && uiSmokeSource.includes('"rubrova-ci-location"'));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
