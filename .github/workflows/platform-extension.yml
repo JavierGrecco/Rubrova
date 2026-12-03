@@ -166,9 +166,10 @@ jobs:
           unzip -Z1 "$CLIENT_WAR" | grep -E '\.cache\.js$' >/dev/null
           unzip -p "$CLIENT_WAR" WEB-INF/lib/api-6.2.jar > "$RUNNER_TEMP/rubrova-client-api.jar"
           unzip -Z1 "$RUNNER_TEMP/rubrova-client-api.jar" | grep -F -x 'lsfusion/base/DaemonThreadFactory.class' >/dev/null
-          mapfile -t VALIDATION_API_JARS < <(unzip -Z1 "$CLIENT_WAR" | grep -E '^WEB-INF/lib/validation-api-[^/]+\.jar$' || true)
-          test "${#VALIDATION_API_JARS[@]}" -eq 1
-          unzip -p "$CLIENT_WAR" "${VALIDATION_API_JARS[0]}" > "$RUNNER_TEMP/rubrova-validation-api.jar"
+          VALIDATION_API_COUNT="$(unzip -Z1 "$CLIENT_WAR" | grep -cE '^WEB-INF/lib/validation-api-[^/]+\.jar$' || true)"
+          test "$VALIDATION_API_COUNT" -eq 1
+          VALIDATION_API_PATH="$(unzip -Z1 "$CLIENT_WAR" | grep -E '^WEB-INF/lib/validation-api-[^/]+\.jar$')"
+          unzip -p "$CLIENT_WAR" "$VALIDATION_API_PATH" > "$RUNNER_TEMP/rubrova-validation-api.jar"
           unzip -Z1 "$RUNNER_TEMP/rubrova-validation-api.jar" | grep -F -x 'javax/validation/Path.class' >/dev/null
           unzip -Z1 "$RUNNER_TEMP/rubrova-validation-api.jar" | grep -F -x 'javax/validation/ParameterNameProvider.class' >/dev/null
           mkdir -p "$RUNNER_TEMP/rubrova-runtime-artifacts"
@@ -538,15 +539,6 @@ jobs:
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/*.png
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/ui-smoke.log
           if-no-files-found: warn
-      - name: Publicar artefactos del runtime para el smoke funcional
-        uses: actions/upload-artifact@v7
-        with:
-          name: rubrova-runtime-application
-          path: ${{ runner.temp }}/rubrova-runtime-artifacts/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
-
   native-runtime-smoke:
     name: Smoke de servidor nativo sin Docker (Linux x86_64)
     runs-on: ubuntu-24.04
