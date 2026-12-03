@@ -126,7 +126,7 @@ Como mínimo registrar en la evidencia: invoice y línea, shipment y estado, lí
 
 En `CostLedger.lsf`, las dos ramas de asignación FIFO tienen comentada la condición temporal `dateTime(InCostLedger) <= dateTime(OutCostLedger)`. La fuente ordena entradas por fecha, pero no se observa activa esa barrera en esas expresiones. Es un riesgo de código, no un defecto confirmado.
 
-La reproducción mínima debe registrar una recepción el 10 de abril, una salida el 12 de abril y otra recepción el 15 de abril; la salida del 12 no debería consumir la entrada del 15. Repetir con movimientos fuera de orden y recálculo desde diferentes fechas. Hasta aprobar estas pruebas, no declarar aceptada la valuación FIFO ni publicar GMROI o ganancia bruta realizada como métrica cerrada.
+La reproducción diagnóstica ya está incorporada al smoke nativo: una entrada antigua de 5 unidades a $100, una salida histórica de 10 unidades y una entrada posterior de 10 unidades a $200, en producto y CostLocation aislados. Registra la cantidad que la salida toma de cada capa y concilia el importe. El escenario deja stock histórico -5 y stock actual +5: demuestra el comportamiento de MyCompany cuando existía un faltante en la fecha del movimiento, pero no define por sí solo la política contable deseada. Faltan el caso de stock histórico no negativo, recálculos desde distintas fechas y movimientos retroactivos. Hasta cerrar esos escenarios, no declarar aceptada la valuación FIFO ni publicar GMROI o ganancia bruta realizada como métrica cerrada.
 
 ### Costo de devoluciones
 

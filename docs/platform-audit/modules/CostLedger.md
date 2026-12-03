@@ -72,7 +72,7 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 6. Recepción parcial, despacho parcial, ajuste, merma y fabricación.
 7. Conciliación entre cantidad/importe de ledger y valuación/reportes.
 
-**Estado de aceptación:** pendiente. La prueba FIFO es un riesgo abierto que bloquea declarar la valuación aceptada.
+**Estado de aceptación:** diagnóstico runtime incorporado en REP-141; FIFO sigue abierto. La fixture temporal usa tres ajustes nativos: capa antigua de 5 unidades a $100, salida histórica de 10 unidades y capa posterior de 10 unidades a $200. El smoke registra la cantidad asignada a cada capa y concilia el importe con los movimientos observados. No modifica la fórmula upstream ni convierte el resultado observado en política contable. Para aceptar FIFO faltan el caso con stock histórico no negativo, recálculos desde fechas distintas y el comportamiento ante movimientos retroactivos.
 
 ## 7. Lecturas siguientes
 
@@ -82,3 +82,20 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 - [Seguridad](../../SECURITY_AND_AUDIT.md) y [continuidad operativa](../../OPERATIONAL_RESILIENCE_AND_RECOVERY.md).
 
 **Definición de terminado:** margen, rentabilidad, valuación y recomendaciones no sustituyen este costo transaccional ni escriben sobre el ledger desde analítica.
+
+
+## 8. Diagnóstico runtime R3 — FIFO fuera de secuencia
+
+- La fixture efímera `RubrovaCICostLedgerFixture.lsf` usa `Adjustment → AdjustmentDone → AdjustmentInv → AdjustmentCost` para crear tres movimientos nativos y un producto/CostLocation aislados.
+- La salida se fecha entre las dos entradas: en el instante de esa salida el stock físico histórico es -5, mientras que el saldo actual luego de la entrada posterior es +5. Esto permite observar cómo se resuelve un faltante histórico sin dejar el saldo físico actual negativo.
+- El test lee la asignación `quantity(OutCostLedger, InCostLedger)` para las dos capas, comprueba que la cantidad costeada sea la suma de ambas y que el importe sea unidades consumidas × costo unitario. También registra expresamente si la capa posterior se aplicó a la salida pasada.
+- Los tres ajustes se cancelan con acciones nativas. La limpieza exige saldo físico, cantidad de costo, importe de costo y ledgers activos en cero.
+- **Límite:** el escenario es diagnóstico, no una definición de la política FIFO. MyCompany 6.2 tiene comentada la condición de fecha; no se modifica porque primero hay que resolver la semántica deseada para salidas históricas que generan stock negativo.
+
+## 9. Próximos casos obligatorios antes de aceptar FIFO
+
+1. Salida histórica con stock no negativo usando sólo capas anteriores.
+2. Salida histórica con faltante al corte y recepción posterior: determinar la política contable explícita.
+3. Recalcular desde la fecha de la primera entrada, desde la salida y desde la entrada posterior; comparar asignaciones e importes.
+4. Ingresar/cancelar movimientos retroactivos y comprobar que el recálculo no deje importes huérfanos.
+5. Confirmar la conciliación entre CostLedger, InventoryValuation y SalesLedger para ventas y devoluciones.

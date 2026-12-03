@@ -40,6 +40,7 @@ const incomingPaymentInitialSource = read("vendor/mycompany/src/main/lsfusion/in
 const outgoingPaymentInitialSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentInitial.lsf");
 const nativeIntegrationFixtureSource = read("scripts/platform/fixtures/RubrovaCIIntegrationFixture.lsf");
 const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/RubrovaCIReplenishmentFixture.lsf");
+const nativeCostLedgerFixtureSource = read("scripts/platform/fixtures/RubrovaCICostLedgerFixture.lsf");
 const sourcePatcherSource = read("scripts/platform/apply-rubrova-source-patches.py");
 const sourcePatcherTestsSource = read("scripts/platform/test_apply_rubrova_source_patches.py");
 const uiSmokeSource = read("scripts/platform/inspect-mycompany-ui.py");
@@ -197,6 +198,26 @@ function parseProperties(source) {
   });
   return entries;
 }
+
+test("CostLedger captura FIFO fuera de secuencia con ajustes nativos y limpia sus capas", () => {
+  assert.ok(nativeCostLedgerFixtureSource.includes("MODULE RubrovaCICostLedgerFixture;"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("REQUIRE MyCompany, RubrovaCISalesFixture;"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.adjustmentInLedger("));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.adjustmentLedger("));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.quantity(rubrovaCIFifoOutboundOutCostLedger(), rubrovaCIFifoFutureInCostLedger())"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.cancel(rubrovaCIFifoOutboundAdjustment())"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.cancel(rubrovaCIFifoFutureAdjustment())"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.cancel(rubrovaCIFifoOldAdjustment())"));
+  assert.doesNotMatch(nativeCostLedgerFixtureSource, /NEW Inventory[.](?:InCostLedger|OutCostLedger|CostLedger)/);
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.dateTime(fifoOutbound) <- subtractDay(currentDateTime(), 3)"));
+  assert.ok(nativeCostLedgerFixtureSource.includes("Inventory.dateTime(fifoFuture) <- subtractDay(currentDateTime(), 1)"));
+  assert.ok(uiSmokeSource.includes("def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:"));
+  assert.ok(uiSmokeSource.includes("UI_COST_LEDGER_FIFO_ALLOCATION_RECONCILED=true"));
+  assert.ok(uiSmokeSource.includes("UI_COST_LEDGER_FIFO_FIXTURE_CLEANUP=passed"));
+  assert.ok(nativeSmokeSource.includes("RUBROVA_UI_VERIFY_FIFO_COST=true"));
+  assert.ok(nativeSmokeSource.includes("UI_COST_LEDGER_FIFO_DIAGNOSTIC_CAPTURED=true"));
+  assert.ok(costLedgerSource.includes("dateTime(il) <= dateTime(ol)"));
+});
 
 test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y limpia con acciones nativas", () => {
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi ()"));

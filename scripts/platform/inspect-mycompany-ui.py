@@ -1007,6 +1007,135 @@ def fetch_rubrova_fixture_payload(
     return payload
 
 
+def verify_fifo_cost_ledger_fixture(context: Any, url: str) -> None:
+    """Capture FIFO allocation across a historical output and a later native cost layer."""
+    endpoint = application_endpoint_url(url, "exec/Rubrova.")
+    prepare_attempted = False
+    try:
+        prepare_attempted = True
+        response = context.request.get(endpoint + "rubrovaPrepareFifoCostLedgerApi", timeout=90_000)
+        print(f"UI_COST_LEDGER_FIFO_PREPARE_HTTP={response.status}")
+        if response.status != 200:
+            raise RuntimeError(
+                "La fixture FIFO respondió HTTP "
+                f"{response.status}: {response.text()[:1800]}"
+            )
+        try:
+            payload = response.json()
+        except ValueError as error:
+            raise RuntimeError("La fixture FIFO no devolvió JSON válido.") from error
+        if isinstance(payload, list):
+            payload = payload[0] if payload else {}
+        if not isinstance(payload, dict):
+            raise RuntimeError("La fixture FIFO no devolvió un objeto JSON.")
+        print("UI_COST_LEDGER_FIFO_PAYLOAD=" + json.dumps(payload, ensure_ascii=False, sort_keys=True))
+
+        for field in (
+            "prepared", "costingMethodFifo", "costLocationIsIsolated",
+            "oldAdjustmentActive", "futureAdjustmentActive", "outboundAdjustmentActive",
+            "oldLayerDateBeforeOutbound", "futureLayerDateAfterOutbound",
+        ):
+            if payload.get(field) is not True:
+                raise RuntimeError(f"La fixture FIFO no confirmó {field}=true: {payload!r}")
+
+        def quantity(field: str) -> float:
+            value = payload.get(field)
+            if isinstance(value, bool):
+                raise RuntimeError(f"{field} no puede ser booleano.")
+            try:
+                result = float(value)
+            except (TypeError, ValueError) as error:
+                raise RuntimeError(f"{field} no es numérico: {value!r}") from error
+            if not math.isfinite(result):
+                raise RuntimeError(f"{field} no es finito.")
+            return result
+
+        old_layer = quantity("oldLayerUnits")
+        future_layer = quantity("futureLayerUnits")
+        outbound = quantity("outboundQuantity")
+        costed = quantity("outboundCostedQuantity")
+        old_applied = quantity("outboundOldLayerApplied")
+        future_applied = quantity("outboundFutureLayerApplied")
+        amount = quantity("outboundCostAmount")
+        old_amount = quantity("oldLayerAmount")
+        future_amount = quantity("futureLayerAmount")
+        historical_on_hand = quantity("historicalOnHandAtOutbound")
+        current_on_hand = quantity("currentOnHand")
+
+        for field, actual, wanted in (
+            ("oldLayerUnits", old_layer, 5),
+            ("futureLayerUnits", future_layer, 10),
+            ("outboundQuantity", outbound, 10),
+            ("historicalOnHandAtOutbound", historical_on_hand, -5),
+            ("currentOnHand", current_on_hand, 5),
+            ("oldLayerAmount", old_amount, 500),
+            ("futureLayerAmount", future_amount, 2000),
+        ):
+            if abs(actual - wanted) > 0.01:
+                raise RuntimeError(
+                    f"Escenario FIFO mal construido en {field}: esperado {wanted}, recibido {actual}."
+                )
+        if old_applied < -0.001 or old_applied > old_layer + 0.001:
+            raise RuntimeError(f"Asignación inválida a la capa antigua: {old_applied}.")
+        if future_applied < -0.001 or future_applied > future_layer + 0.001:
+            raise RuntimeError(f"Asignación inválida a la capa posterior: {future_applied}.")
+        if costed < -0.001 or costed > outbound + 0.001:
+            raise RuntimeError(f"Cantidad costeada fuera del rango de salida: {costed}.")
+        if abs(old_applied + future_applied - costed) > 0.01:
+            raise RuntimeError(
+                "Las asignaciones por capa no concilian con la cantidad costeada: "
+                f"old={old_applied}, future={future_applied}, costed={costed}."
+            )
+        expected_amount = old_applied * 100 + future_applied * 200
+        if abs(amount - expected_amount) > 0.02:
+            raise RuntimeError(
+                "El importe de la salida no concilia con las capas consumidas: "
+                f"esperado={expected_amount}, recibido={amount}."
+            )
+
+        future_used = future_applied > 0.001
+        print("UI_COST_LEDGER_FIFO_FUTURE_LAYER_USED=" + str(future_used).lower())
+        print("UI_COST_LEDGER_FIFO_ALLOCATION_RECONCILED=true")
+        print("UI_COST_LEDGER_FIFO_DIAGNOSTIC_CAPTURED=true")
+    finally:
+        if prepare_attempted:
+            cleanup = context.request.get(
+                endpoint + "rubrovaCleanupFifoCostLedgerApi", timeout=90_000
+            )
+            print(f"UI_COST_LEDGER_FIFO_CLEANUP_HTTP={cleanup.status}")
+            if cleanup.status != 200:
+                raise RuntimeError(
+                    "No se pudo cancelar la fixture FIFO: "
+                    f"HTTP {cleanup.status}: {cleanup.text()[:1800]}"
+                )
+            try:
+                cleanup_payload = cleanup.json()
+            except ValueError as error:
+                raise RuntimeError("La limpieza FIFO no devolvió JSON válido.") from error
+            if isinstance(cleanup_payload, list):
+                cleanup_payload = cleanup_payload[0] if cleanup_payload else {}
+            if not isinstance(cleanup_payload, dict):
+                raise RuntimeError("La limpieza FIFO no devolvió un objeto JSON.")
+            print("UI_COST_LEDGER_FIFO_CLEANUP_PAYLOAD="
+                  + json.dumps(cleanup_payload, ensure_ascii=False, sort_keys=True))
+            if cleanup_payload.get("cleaned") is not True:
+                raise RuntimeError("La fixture FIFO no confirmó su limpieza nativa.")
+            for field in (
+                "currentOnHand", "activeOldAdjustmentLedgerCount",
+                "activeFutureAdjustmentLedgerCount", "activeOutboundAdjustmentLedgerCount",
+                "remainingCostQuantity", "remainingCostAmount",
+            ):
+                try:
+                    actual = float(cleanup_payload.get(field))
+                except (TypeError, ValueError) as error:
+                    raise RuntimeError(f"La limpieza FIFO devolvió {field} inválido.") from error
+                if not math.isfinite(actual) or abs(actual) > 0.01:
+                    raise RuntimeError(
+                        f"La limpieza FIFO dejó residuo en {field}: {cleanup_payload.get(field)!r}."
+                    )
+            print("UI_COST_LEDGER_FIFO_FIXTURE_CLEANUP=passed")
+
+
 def _historical_fixture_number(payload: dict[str, Any], field: str, label: str) -> float:
     value = payload.get(field)
     if isinstance(value, bool):
@@ -6738,6 +6867,8 @@ def inspect_page(url: str) -> int:
                     return 0
 
                 verify_replenishment_source_export(context, url)
+                if os.environ.get("RUBROVA_UI_VERIFY_FIFO_COST", "false").lower() == "true":
+                    verify_fifo_cost_ledger_fixture(context, url)
                 if os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() != "true":
                     verify_purchase_receipt_cancellation_reservation(context, url)
                     verify_purchase_receipt_done_cancellation(context, url)

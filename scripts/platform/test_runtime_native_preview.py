@@ -132,6 +132,8 @@ class NativePreviewTests(unittest.TestCase):
             self.assertEqual(updated_entrypoint.count("RubrovaRetailReturns"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaRetailRefundLimits"), 1)
             self.assertIn("RubrovaCIIntegrationFixture", updated_entrypoint)
+            self.assertIn("RubrovaCICostLedgerFixture", updated_entrypoint)
+            cost_fixture = (logics_dir / "RubrovaCICostLedgerFixture.lsf").read_text(encoding="utf-8")
             sales_fixture = (logics_dir / "RubrovaCISalesFixture.lsf").read_text(encoding="utf-8")
             retail_fixture = (logics_dir / "RubrovaCIRetailFixture.lsf").read_text(encoding="utf-8")
             integration_fixture = (logics_dir / "RubrovaCIIntegrationFixture.lsf").read_text(encoding="utf-8")
@@ -142,6 +144,10 @@ class NativePreviewTests(unittest.TestCase):
             self.assertIn("canBeSold(item('rubrova-ci-product')) <- TRUE;", retail_fixture)
             self.assertIn("archived(item('rubrova-ci-product')) <- NULL;", retail_fixture)
             self.assertIn("rubrovaTestPosCatalogProductApi", sales_fixture)
+            self.assertIn("rubrovaPrepareFifoCostLedgerApi", cost_fixture)
+            self.assertIn("rubrovaCleanupFifoCostLedgerApi", cost_fixture)
+            self.assertIn("Inventory.adjustmentLedger(", cost_fixture)
+            self.assertIn("Inventory.adjustmentInLedger(", cost_fixture)
             self.assertIn("http://127.0.0.1:18766/slow?delay=5", integration_fixture)
 
     def test_ci_sales_fixture_rejects_invalid_mock_provider_port(self) -> None:

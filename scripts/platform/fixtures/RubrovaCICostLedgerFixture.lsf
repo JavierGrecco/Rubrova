@@ -1,0 +1,172 @@
+MODULE RubrovaCICostLedgerFixture;
+
+REQUIRE MyCompany, RubrovaCISalesFixture;
+
+NAMESPACE Rubrova;
+
+// Diagnóstico R3 temporal para CI. Usa Adjustment/AdjustmentCost nativos.
+rubrovaCIFifoFixturePrepared = DATA BOOLEAN ();
+rubrovaCIFifoFixtureCleaned = DATA BOOLEAN ();
+rubrovaCIFifoOldAdjustment = DATA Inventory.Adjustment ();
+rubrovaCIFifoFutureAdjustment = DATA Inventory.Adjustment ();
+rubrovaCIFifoOutboundAdjustment = DATA Inventory.Adjustment ();
+
+rubrovaCIFifoLocation() = GROUP MAX Inventory.Location l
+    IF Inventory.id(l) = 'rubrova-ci-fifo-location';
+rubrovaCIFifoProduct() = GROUP MAX MasterData.Product p
+    IF MasterData.id(p) = 'rubrova-ci-fifo-product';
+
+rubrovaCIFifoInvAdjustment(Inventory.Adjustment a) = GROUP MAX Inventory.InvAdjustment ia
+    IF Inventory.adjustment(ia) = a;
+rubrovaCIFifoOldInCostLedger() =
+    Inventory.adjustmentInLedger(rubrovaCIFifoInvAdjustment(rubrovaCIFifoOldAdjustment()));
+rubrovaCIFifoFutureInCostLedger() =
+    Inventory.adjustmentInLedger(rubrovaCIFifoInvAdjustment(rubrovaCIFifoFutureAdjustment()));
+rubrovaCIFifoOutboundOutCostLedger() =
+    Inventory.adjustmentLedger(rubrovaCIFifoInvAdjustment(rubrovaCIFifoOutboundAdjustment()));
+
+rubrovaCIFifoOldLayerApplied() = (OVERRIDE
+    Inventory.quantity(rubrovaCIFifoOutboundOutCostLedger(), rubrovaCIFifoOldInCostLedger()), 0);
+rubrovaCIFifoFutureLayerApplied() = (OVERRIDE
+    Inventory.quantity(rubrovaCIFifoOutboundOutCostLedger(), rubrovaCIFifoFutureInCostLedger()), 0);
+
+rubrovaCIFifoActiveAdjustmentCount(Inventory.Adjustment a) = (OVERRIDE
+    (GROUP SUM 1 IF Inventory.InvAdjustment ia
+        AND Inventory.adjustment(ia) = a
+        AND Inventory.active(ia)), 0);
+
+rubrovaPrepareFifoCostLedgerApi () {
+    IF NOT rubrovaCIFifoFixturePrepared() THEN {
+        IF NOT rubrovaCIFifoLocation() THEN
+            NEW fifoLocation = Inventory.Location {
+                Inventory.id(fifoLocation) <- 'rubrova-ci-fifo-location';
+                Inventory.name(fifoLocation) <- 'Depósito de prueba FIFO Rubrova';
+                Inventory.company(fifoLocation) <- MasterData.defaultCompany();
+                Inventory.parent(fifoLocation) <- Sales.rubrovaCITestLocation();
+            }
+
+        IF NOT rubrovaCIFifoProduct() THEN
+            NEW fifoProduct = MasterData.Product {
+                MasterData.id(fifoProduct) <- 'rubrova-ci-fifo-product';
+                MasterData.dataName(fifoProduct) <- 'Producto de prueba FIFO Rubrova';
+                MasterData.category(fifoProduct) <- MasterData.rootCategory();
+                MasterData.uom(fifoProduct) <- MasterData.uom('1');
+                MasterData.canBeSold(fifoProduct) <- TRUE;
+                MasterData.archived(fifoProduct) <- NULL;
+            }
+
+        Inventory.calcCost(rubrovaCIFifoLocation()) <- TRUE;
+        Inventory.positiveOnHand(rubrovaCIFifoLocation()) <- TRUE;
+
+        // Entrada antigua: 5 unidades a 100, fecha -5 días.
+        NEW fifoOld = Inventory.Adjustment {
+            Inventory.type(fifoOld) <- Inventory.AdjustmentType.all;
+            Inventory.location(fifoOld) <- rubrovaCIFifoLocation();
+            Inventory.dateTime(fifoOld) <- subtractDay(currentDateTime(), 5);
+            Inventory.showPrice(fifoOld) <- TRUE;
+            Inventory.inProgress(fifoOld) <- TRUE;
+            rubrovaCIFifoOldAdjustment() <- fifoOld;
+            NEW fifoOldLine = Inventory.AdjustmentLine {
+                Inventory.adjustment(fifoOldLine) <- fifoOld;
+                Inventory.product(fifoOldLine) <- rubrovaCIFifoProduct();
+                Inventory.location(fifoOldLine) <- rubrovaCIFifoLocation();
+                Inventory.theoreticalQuantity(fifoOldLine) <- 0;
+                Inventory.realQuantity(fifoOldLine) <- 5;
+                Inventory.price(fifoOldLine) <- 100;
+            }
+            Inventory.done(fifoOld) <- TRUE;
+        }
+
+        // Entrada posterior: 10 unidades a 200, fecha -1 día.
+        NEW fifoFuture = Inventory.Adjustment {
+            Inventory.type(fifoFuture) <- Inventory.AdjustmentType.all;
+            Inventory.location(fifoFuture) <- rubrovaCIFifoLocation();
+            Inventory.dateTime(fifoFuture) <- subtractDay(currentDateTime(), 1);
+            Inventory.showPrice(fifoFuture) <- TRUE;
+            Inventory.inProgress(fifoFuture) <- TRUE;
+            rubrovaCIFifoFutureAdjustment() <- fifoFuture;
+            NEW fifoFutureLine = Inventory.AdjustmentLine {
+                Inventory.adjustment(fifoFutureLine) <- fifoFuture;
+                Inventory.product(fifoFutureLine) <- rubrovaCIFifoProduct();
+                Inventory.location(fifoFutureLine) <- rubrovaCIFifoLocation();
+                Inventory.theoreticalQuantity(fifoFutureLine) <- 0;
+                Inventory.realQuantity(fifoFutureLine) <- 10;
+                Inventory.price(fifoFutureLine) <- 200;
+            }
+            Inventory.done(fifoFuture) <- TRUE;
+        }
+
+        // Salida histórica de 10 unidades, fechada entre ambas entradas.
+        // El saldo físico histórico al corte de la salida será -5; el actual, +5.
+        NEW fifoOutbound = Inventory.Adjustment {
+            Inventory.type(fifoOutbound) <- Inventory.AdjustmentType.all;
+            Inventory.location(fifoOutbound) <- rubrovaCIFifoLocation();
+            Inventory.dateTime(fifoOutbound) <- subtractDay(currentDateTime(), 3);
+            Inventory.inProgress(fifoOutbound) <- TRUE;
+            rubrovaCIFifoOutboundAdjustment() <- fifoOutbound;
+            NEW fifoOutboundLine = Inventory.AdjustmentLine {
+                Inventory.adjustment(fifoOutboundLine) <- fifoOutbound;
+                Inventory.product(fifoOutboundLine) <- rubrovaCIFifoProduct();
+                Inventory.location(fifoOutboundLine) <- rubrovaCIFifoLocation();
+                Inventory.theoreticalQuantity(fifoOutboundLine) <- 10;
+                Inventory.realQuantity(fifoOutboundLine) <- 0;
+            }
+            Inventory.done(fifoOutbound) <- TRUE;
+        }
+
+        rubrovaCIFifoFixturePrepared() <- TRUE;
+        rubrovaCIFifoFixtureCleaned() <- NULL;
+        APPLY;
+    }
+
+    EXPORT JSON FROM
+        prepared = rubrovaCIFifoFixturePrepared(),
+        cleaned = rubrovaCIFifoFixtureCleaned(),
+        costingMethodFifo = MasterData.costingMethod(rubrovaCIFifoProduct()) = MasterData.CostingMethod.fifo,
+        costLocationIsIsolated = Inventory.costLocation(rubrovaCIFifoLocation()) = rubrovaCIFifoLocation(),
+        oldAdjustmentActive = Inventory.active(rubrovaCIFifoOldAdjustment()),
+        futureAdjustmentActive = Inventory.active(rubrovaCIFifoFutureAdjustment()),
+        outboundAdjustmentActive = Inventory.active(rubrovaCIFifoOutboundAdjustment()),
+        oldLayerDateBeforeOutbound =
+            Inventory.dateTime(rubrovaCIFifoOldAdjustment()) < Inventory.dateTime(rubrovaCIFifoOutboundAdjustment()),
+        futureLayerDateAfterOutbound =
+            Inventory.dateTime(rubrovaCIFifoFutureAdjustment()) > Inventory.dateTime(rubrovaCIFifoOutboundAdjustment()),
+        oldLayerUnits = Inventory.quantity(rubrovaCIFifoOldInCostLedger()),
+        futureLayerUnits = Inventory.quantity(rubrovaCIFifoFutureInCostLedger()),
+        oldLayerAmount = Inventory.amount(rubrovaCIFifoOldInCostLedger()),
+        futureLayerAmount = Inventory.amount(rubrovaCIFifoFutureInCostLedger()),
+        outboundQuantity = Inventory.negSignedQuantity(rubrovaCIFifoOutboundOutCostLedger()),
+        outboundCostedQuantity = Inventory.costed(rubrovaCIFifoOutboundOutCostLedger()),
+        outboundOldLayerApplied = rubrovaCIFifoOldLayerApplied(),
+        outboundFutureLayerApplied = rubrovaCIFifoFutureLayerApplied(),
+        outboundCostAmount = Inventory.amount(rubrovaCIFifoOutboundOutCostLedger()),
+        historicalOnHandAtOutbound = (OVERRIDE Inventory.onHandA(
+            rubrovaCIFifoLocation(), rubrovaCIFifoProduct(),
+            Inventory.dateTime(rubrovaCIFifoOutboundAdjustment())
+        ), 0),
+        currentOnHand = (OVERRIDE Inventory.onHand(rubrovaCIFifoLocation(), rubrovaCIFifoProduct()), 0),
+        oldAdjustmentNumber = Inventory.number(rubrovaCIFifoOldAdjustment()),
+        futureAdjustmentNumber = Inventory.number(rubrovaCIFifoFutureAdjustment()),
+        outboundAdjustmentNumber = Inventory.number(rubrovaCIFifoOutboundAdjustment());
+} @@api;
+
+rubrovaCleanupFifoCostLedgerApi () {
+    IF rubrovaCIFifoFixturePrepared() AND NOT rubrovaCIFifoFixtureCleaned() THEN {
+        // Cancelar documentos nativos; no borrar filas de ledger directamente.
+        IF rubrovaCIFifoOutboundAdjustment() THEN Inventory.cancel(rubrovaCIFifoOutboundAdjustment());
+        IF rubrovaCIFifoFutureAdjustment() THEN Inventory.cancel(rubrovaCIFifoFutureAdjustment());
+        IF rubrovaCIFifoOldAdjustment() THEN Inventory.cancel(rubrovaCIFifoOldAdjustment());
+        rubrovaCIFifoFixtureCleaned() <- TRUE;
+        APPLY;
+    }
+
+    EXPORT JSON FROM
+        prepared = rubrovaCIFifoFixturePrepared(),
+        cleaned = rubrovaCIFifoFixtureCleaned(),
+        currentOnHand = (OVERRIDE Inventory.onHand(rubrovaCIFifoLocation(), rubrovaCIFifoProduct()), 0),
+        activeOldAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoOldAdjustment()),
+        activeFutureAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoFutureAdjustment()),
+        activeOutboundAdjustmentLedgerCount = rubrovaCIFifoActiveAdjustmentCount(rubrovaCIFifoOutboundAdjustment()),
+        remainingCostQuantity = (OVERRIDE Inventory.costQuantity(rubrovaCIFifoLocation(), rubrovaCIFifoProduct()), 0),
+        remainingCostAmount = (OVERRIDE Inventory.costAmount(rubrovaCIFifoLocation(), rubrovaCIFifoProduct()), 0);
+} @@api;
