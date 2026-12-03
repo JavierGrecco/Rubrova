@@ -163,7 +163,11 @@ jobs:
           # El perfil assemble marca api como provided para la lógica; el WAR web necesita incluirla.
           unzip -Z1 "$CLIENT_WAR" | grep -F -x 'WEB-INF/lib/api-6.2.jar' >/dev/null
           # GWT RPC carga javax.validation.Path al leer la política de serialización: debe estar en WEB-INF/lib.
-          mapfile -t VALIDATION_API_JARS < <(unzip -Z1 "$CLIENT_WAR" | grep -E '^WEB-INF/lib/validation-api-[^/]+\.jar          unzip -Z1 "$CLIENT_WAR" | grep -E '\.nocache\.js$' >/dev/null
+          mapfile -t VALIDATION_API_JARS < <(unzip -Z1 "$CLIENT_WAR" | grep -E '^WEB-INF/lib/validation-api-[^/]+\.jar$')
+          test "${#VALIDATION_API_JARS[@]}" -eq 1
+          unzip -p "$CLIENT_WAR" "${VALIDATION_API_JARS[0]}" > "$RUNNER_TEMP/rubrova-validation-api.jar"
+          unzip -Z1 "$RUNNER_TEMP/rubrova-validation-api.jar" | grep -F -x 'javax/validation/Path.class' >/dev/null
+          unzip -Z1 "$CLIENT_WAR" | grep -E '\.nocache\.js$' >/dev/null
           unzip -Z1 "$CLIENT_WAR" | grep -E '\.cache\.js$' >/dev/null
           unzip -p "$CLIENT_WAR" WEB-INF/lib/api-6.2.jar > "$RUNNER_TEMP/rubrova-client-api.jar"
           unzip -Z1 "$RUNNER_TEMP/rubrova-client-api.jar" | grep -F -x 'lsfusion/base/DaemonThreadFactory.class' >/dev/null

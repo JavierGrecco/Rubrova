@@ -1921,7 +1921,7 @@ test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes",
     "El JAR binario debe entrar en WEB-INF/lib: GWT RPC lo necesita al cargar la política de serialización.");
   assert.ok(validationApiSources?.includes("<scope>provided</scope>"),
     "El JAR de fuentes sólo se usa para deferred binding; no debe empaquetarse en el runtime.");
-  assert.ok(runtimeWorkflowSource.includes("validation-api-[^/]+\.jar"));
+  assert.ok(runtimeWorkflowSource.includes("validation-api-[^/]+\\.jar"));
   assert.ok(runtimeWorkflowSource.includes("javax/validation/Path.class"),
     "El WAR debe comprobar que empaqueta la clase que exige GWT RPC.");
 });
