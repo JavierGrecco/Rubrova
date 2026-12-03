@@ -134,7 +134,6 @@ const gwtModuleSource = read("vendor/platform/web-client/src/main/java/lsfusion/
 const webClientPomSource = read("vendor/platform/web-client/pom.xml");
 const noShipmentFixtureSource = read("scripts/platform/fixtures/RubrovaCISalesFixture.lsf");
 const noShipmentUiSource = read("scripts/platform/inspect-mycompany-ui.py");
-const nativeSmokeSource = read("scripts/platform/test-runtime-native-smoke.sh");
 const spanishGwtMessagesVendor = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/ClientMessages_es.properties");
 const spanishServerMessagesSource = read("patches/lsfusion/ServerResourceBundle_es.properties");
 const spanishServerMessagesVendor = read("vendor/platform/server/src/main/resources/ServerResourceBundle_es.properties");
