@@ -242,6 +242,18 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.equal((nativeSmokeSource.match(/UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE=/g) || []).length, 2);
   const restartMarkers = nativeSmokeSource.split("RESTART_REQUIRED_MARKERS=(")[1]?.split("\\n)")[0] || "";
   assert.ok(restartMarkers.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
+  assert.doesNotMatch(
+    restartMarkers,
+    /UI_RETURN_QUANTITY_GUARD_ENABLED|UI_REPLENISHMENT_RECEIPT_DONE_CANCELLATION_VERIFIED|UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED/
+  );
+  assert.ok(nativeSmokeSource.includes('"UI_RETURN_QUANTITY_GUARD_ENABLED=true" \\'));
+  assert.ok(nativeSmokeSource.includes('"UI_REPLENISHMENT_RECEIPT_DONE_CANCELLATION_VERIFIED=true" \\'));
+  assert.ok(nativeSmokeSource.includes('"UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true" \\'));
+  assert.ok(
+    nativeSmokeSource.includes('grep -Fq "UI_SUPPLIER_BILL_DELIVERED_REISSUE_AVAILABLE=true" "$UI_LOG_FILE"') &&
+      nativeSmokeSource.includes('grep -Fq "UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true" "$UI_LOG_FILE"'),
+    "Los escenarios de cancelación y reemisión se validan en la pasada funcional inicial."
+  );
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_RESLEDGER_ROWS_ACCEPTANCE=passed"));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_FIXTURE_CLEANUP=passed"));
   assert.ok(uiSmokeSource.includes('visible_tab_bar_items(form, "Reservation ledger")'));
