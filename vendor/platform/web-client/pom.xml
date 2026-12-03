@@ -206,11 +206,12 @@
             <scope>provided</scope>
         </dependency>
         <!-- GWT deferred binding for SimpleBeanEditorDriver needs the API classes and source metadata. -->
+        <!-- GWT RPC serialization policies load javax.validation types in the Tomcat webapp. -->
         <dependency>
             <groupId>javax.validation</groupId>
             <artifactId>validation-api</artifactId>
             <version>${validation.api.version}</version>
-            <scope>provided</scope>
+            <scope>compile</scope>
         </dependency>
         <dependency>
             <groupId>javax.validation</groupId>

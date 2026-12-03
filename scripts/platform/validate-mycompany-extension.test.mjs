@@ -1915,10 +1915,15 @@ test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes",
       && dependency.includes("<artifactId>validation-api</artifactId>"));
   assert.equal(validationDependencies.length, 2, "GWT debe recibir el JAR binario y el JAR de fuentes.");
   assert.ok(validationDependencies.every(dependency => dependency.includes("<version>${validation.api.version}</version>")));
-  assert.ok(validationDependencies.every(dependency => dependency.includes("<scope>provided</scope>")),
-    "validation-api sólo debe participar en compilación GWT; no debe agregarse al runtime empaquetado.");
-  assert.ok(validationDependencies.some(dependency => dependency.includes("<classifier>sources</classifier>")));
-  assert.ok(validationDependencies.some(dependency => !dependency.includes("<classifier>")));
+  const binaryValidationApi = validationDependencies.find(dependency => !dependency.includes("<classifier>"));
+  const validationApiSources = validationDependencies.find(dependency => dependency.includes("<classifier>sources</classifier>"));
+  assert.ok(binaryValidationApi?.includes("<scope>compile</scope>"),
+    "El JAR binario debe entrar en WEB-INF/lib: GWT RPC lo necesita al cargar la política de serialización.");
+  assert.ok(validationApiSources?.includes("<scope>provided</scope>"),
+    "El JAR de fuentes sólo se usa para deferred binding; no debe empaquetarse en el runtime.");
+  assert.ok(runtimeWorkflowSource.includes("validation-api-[^/]+\.jar"));
+  assert.ok(runtimeWorkflowSource.includes("javax/validation/Path.class"),
+    "El WAR debe comprobar que empaqueta la clase que exige GWT RPC.");
 });
 test("el cliente GWT compila la variante española y expone Sí/No", () => {
   assert.ok(gwtModuleSource.includes('<extend-property name="locale" values="ru,en,be,uk,es"/>'));
