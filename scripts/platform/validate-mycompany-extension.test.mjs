@@ -1898,6 +1898,10 @@ test("la factura normal sin despacho mide el fallback real de SalesLedger a Item
   assert.ok(noShipmentFixtureSource.includes("Invoicing.ready(noShipmentInvoice) <- TRUE;"));
   assert.ok(noShipmentFixtureSource.includes("rubrovaCreateNoShipmentCostFallbackApi () {"));
   assert.ok(noShipmentFixtureSource.includes("rubrovaNoShipmentCostFallbackReconciliationApi () {"));
+  const sourceInvoiceDeclarationIndex = noShipmentFixtureSource.indexOf("rubrovaCITestInvoice() = GROUP MAX Invoicing.Invoice i");
+  const noShipmentApiIndex = noShipmentFixtureSource.indexOf("rubrovaCreateNoShipmentCostFallbackApi () {");
+  assert.ok(sourceInvoiceDeclarationIndex >= 0 && noShipmentApiIndex > sourceInvoiceDeclarationIndex,
+    "La factura de origen debe estar declarada antes del API que la clona; lsFusion no admite esta referencia adelantada.");
   assert.ok(noShipmentUiSource.includes("verify_no_shipment_cost_fallback(context, url)"));
   assert.ok(noShipmentUiSource.includes("UI_RESTART_PERSISTENCE_NO_SHIPMENT_COST_FALLBACK=true"));
   assert.ok(nativeSmokeSource.includes('"UI_NO_SHIPMENT_COST_FALLBACK=passed"'));

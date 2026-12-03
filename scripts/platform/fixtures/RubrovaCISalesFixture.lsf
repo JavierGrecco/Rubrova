@@ -315,53 +315,6 @@ rubrovaCINoShipmentOutCostLedgerAmount() = (OVERRIDE (GROUP SUM amount(outCostLe
        AND invoice(invoiceLine(sl)) = rubrovaCINoShipmentInvoice()
        AND product(sl) = rubrovaCITestProduct()), 0.0);
 
-rubrovaCreateNoShipmentCostFallbackApi () {
-    IF NOT rubrovaCINoShipmentInvoice() AND rubrovaCITestInvoice() THEN {
-        NEWSESSION {
-            NEW noShipmentInvoice = Invoicing.Invoice {
-                Invoicing.clone(noShipmentInvoice, rubrovaCITestInvoice());
-                Invoicing.type(noShipmentInvoice) <- Invoicing.invoiceType('invoice');
-                Invoicing.ready(noShipmentInvoice) <- TRUE;
-                rubrovaCINoShipmentInvoice() <- noShipmentInvoice;
-                APPLY SERIALIZABLE;
-                IF canceled() THEN RETURN;
-            }
-        }
-    }
-    EXPORT JSON FROM
-        invoiceFound = CASE WHEN rubrovaCINoShipmentInvoice() THEN 1 ELSE 0,
-        invoiceReady = CASE WHEN Invoicing.ready(rubrovaCINoShipmentInvoice()) THEN 1 ELSE 0,
-        invoiceActive = CASE WHEN Invoicing.active(rubrovaCINoShipmentInvoice()) THEN 1 ELSE 0,
-        invoiceTypeIsNormal = CASE WHEN Invoicing.type(rubrovaCINoShipmentInvoice()) = Invoicing.invoiceType('invoice') THEN 1 ELSE 0,
-        autoCreateShipmentEnabled = CASE WHEN Invoicing.autoCreateShipment(Invoicing.type(rubrovaCINoShipmentInvoice())) THEN 1 ELSE 0,
-        invoiceLineCount = Invoicing.countProductLines(rubrovaCINoShipmentInvoice()),
-        shipmentLineCount = rubrovaCINoShipmentLineCount(),
-        shipmentOutCostLedgerCount = rubrovaCINoShipmentOutCostLedgerCount(),
-        shipmentOutCostLedgerAmount = rubrovaCINoShipmentOutCostLedgerAmount(),
-        salesLedgerRowCount = rubrovaCINoShipmentSalesLedgerRowCount(),
-        salesLedgerQuantity = rubrovaCINoShipmentSalesLedgerQuantity(),
-        salesLedgerCostAmount = rubrovaCINoShipmentSalesLedgerCostAmount(),
-        salesLedgerPlannedCostAmount = rubrovaCINoShipmentSalesLedgerPlannedCostAmount(),
-        plannedCostUnit = MasterData.cost(rubrovaCITestProduct(), currentDate());
-} @@api;
-
-rubrovaNoShipmentCostFallbackReconciliationApi () {
-    EXPORT JSON FROM
-        invoiceFound = CASE WHEN rubrovaCINoShipmentInvoice() THEN 1 ELSE 0,
-        invoiceReady = CASE WHEN Invoicing.ready(rubrovaCINoShipmentInvoice()) THEN 1 ELSE 0,
-        invoiceActive = CASE WHEN Invoicing.active(rubrovaCINoShipmentInvoice()) THEN 1 ELSE 0,
-        invoiceTypeIsNormal = CASE WHEN Invoicing.type(rubrovaCINoShipmentInvoice()) = Invoicing.invoiceType('invoice') THEN 1 ELSE 0,
-        autoCreateShipmentEnabled = CASE WHEN Invoicing.autoCreateShipment(Invoicing.type(rubrovaCINoShipmentInvoice())) THEN 1 ELSE 0,
-        invoiceLineCount = Invoicing.countProductLines(rubrovaCINoShipmentInvoice()),
-        shipmentLineCount = rubrovaCINoShipmentLineCount(),
-        shipmentOutCostLedgerCount = rubrovaCINoShipmentOutCostLedgerCount(),
-        shipmentOutCostLedgerAmount = rubrovaCINoShipmentOutCostLedgerAmount(),
-        salesLedgerRowCount = rubrovaCINoShipmentSalesLedgerRowCount(),
-        salesLedgerQuantity = rubrovaCINoShipmentSalesLedgerQuantity(),
-        salesLedgerCostAmount = rubrovaCINoShipmentSalesLedgerCostAmount(),
-        salesLedgerPlannedCostAmount = rubrovaCINoShipmentSalesLedgerPlannedCostAmount(),
-        plannedCostUnit = MasterData.cost(rubrovaCITestProduct(), currentDate());
-} @@api;
 
 rubrovaCITestSession() = GROUP MAX Retail.Session s
     IF Retail.pos(s) = Retail.pos('rubrova-ci');
@@ -628,6 +581,54 @@ rubrovaCITestInvoice() = GROUP MAX Invoicing.Invoice i
 rubrovaCITestInvoiceLine() = GROUP MAX Invoicing.InvoiceLine il
     IF Invoicing.invoice(il) = rubrovaCITestInvoice()
        AND Invoicing.item(il) = rubrovaCITestProduct();
+
+rubrovaCreateNoShipmentCostFallbackApi () {
+    IF NOT rubrovaCINoShipmentInvoice() AND rubrovaCITestInvoice() THEN {
+        NEWSESSION {
+            NEW noShipmentInvoice = Invoicing.Invoice {
+                Invoicing.clone(noShipmentInvoice, rubrovaCITestInvoice());
+                Invoicing.type(noShipmentInvoice) <- Invoicing.invoiceType('invoice');
+                Invoicing.ready(noShipmentInvoice) <- TRUE;
+                rubrovaCINoShipmentInvoice() <- noShipmentInvoice;
+                APPLY SERIALIZABLE;
+                IF canceled() THEN RETURN;
+            }
+        }
+    }
+    EXPORT JSON FROM
+        invoiceFound = CASE WHEN rubrovaCINoShipmentInvoice() THEN 1 ELSE 0,
+        invoiceReady = CASE WHEN Invoicing.ready(rubrovaCINoShipmentInvoice()) THEN 1 ELSE 0,
+        invoiceActive = CASE WHEN Invoicing.active(rubrovaCINoShipmentInvoice()) THEN 1 ELSE 0,
+        invoiceTypeIsNormal = CASE WHEN Invoicing.type(rubrovaCINoShipmentInvoice()) = Invoicing.invoiceType('invoice') THEN 1 ELSE 0,
+        autoCreateShipmentEnabled = CASE WHEN Invoicing.autoCreateShipment(Invoicing.type(rubrovaCINoShipmentInvoice())) THEN 1 ELSE 0,
+        invoiceLineCount = Invoicing.countProductLines(rubrovaCINoShipmentInvoice()),
+        shipmentLineCount = rubrovaCINoShipmentLineCount(),
+        shipmentOutCostLedgerCount = rubrovaCINoShipmentOutCostLedgerCount(),
+        shipmentOutCostLedgerAmount = rubrovaCINoShipmentOutCostLedgerAmount(),
+        salesLedgerRowCount = rubrovaCINoShipmentSalesLedgerRowCount(),
+        salesLedgerQuantity = rubrovaCINoShipmentSalesLedgerQuantity(),
+        salesLedgerCostAmount = rubrovaCINoShipmentSalesLedgerCostAmount(),
+        salesLedgerPlannedCostAmount = rubrovaCINoShipmentSalesLedgerPlannedCostAmount(),
+        plannedCostUnit = MasterData.cost(rubrovaCITestProduct(), currentDate());
+} @@api;
+
+rubrovaNoShipmentCostFallbackReconciliationApi () {
+    EXPORT JSON FROM
+        invoiceFound = CASE WHEN rubrovaCINoShipmentInvoice() THEN 1 ELSE 0,
+        invoiceReady = CASE WHEN Invoicing.ready(rubrovaCINoShipmentInvoice()) THEN 1 ELSE 0,
+        invoiceActive = CASE WHEN Invoicing.active(rubrovaCINoShipmentInvoice()) THEN 1 ELSE 0,
+        invoiceTypeIsNormal = CASE WHEN Invoicing.type(rubrovaCINoShipmentInvoice()) = Invoicing.invoiceType('invoice') THEN 1 ELSE 0,
+        autoCreateShipmentEnabled = CASE WHEN Invoicing.autoCreateShipment(Invoicing.type(rubrovaCINoShipmentInvoice())) THEN 1 ELSE 0,
+        invoiceLineCount = Invoicing.countProductLines(rubrovaCINoShipmentInvoice()),
+        shipmentLineCount = rubrovaCINoShipmentLineCount(),
+        shipmentOutCostLedgerCount = rubrovaCINoShipmentOutCostLedgerCount(),
+        shipmentOutCostLedgerAmount = rubrovaCINoShipmentOutCostLedgerAmount(),
+        salesLedgerRowCount = rubrovaCINoShipmentSalesLedgerRowCount(),
+        salesLedgerQuantity = rubrovaCINoShipmentSalesLedgerQuantity(),
+        salesLedgerCostAmount = rubrovaCINoShipmentSalesLedgerCostAmount(),
+        salesLedgerPlannedCostAmount = rubrovaCINoShipmentSalesLedgerPlannedCostAmount(),
+        plannedCostUnit = MasterData.cost(rubrovaCITestProduct(), currentDate());
+} @@api;
 
 // MyCompany deja NULL cuando un conjunto de devoluciones está vacío.
 // Normalizamos esos agregados a cero: sin esto, la condición inicial = 0 nunca se ejecuta.
