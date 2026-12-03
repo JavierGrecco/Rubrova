@@ -74,6 +74,8 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 
 **Estado de aceptación:** CI #862 (run [#47168696273](https://github.com/JavierGrecco/Rubrova/actions/runs/47168696273), SHA `3f4a7eab0180d1390e8adecab873d765e0885a7e`) aceptó en Linux los escenarios FIFO y AVCO. FIFO normal usó 5 unidades de la capa antigua, 0 de la posterior y costeó ARS 500; el diagnóstico de faltante usó 5+5 unidades y ARS 1.500. AVCO confirmó costo histórico de salida ARS 750 (5 u. × ARS 150), saldo final 25 u. e importe neto ARS 5.250. Las fixtures cancelaron todos sus ajustes y terminaron con cero existencia y costo residual. El diagnóstico Docker/Linux #862 también completó su recorrido funcional, incluida la aceptación de InventoryReport/Pivot. macOS ARM64 fue omitido.
 
+**Cruce `SalesLedger`/COGS — venta Retail FIFO medida en #864:** la UI generó una venta de 1 unidad con `ItemCost` deliberadamente fijado en ARS 70/u. y costo físico FIFO de ARS 400/u. La consulta posterior al reinicio encontró una fila de venta, `ShipmentOutCostLedger` ARS 400 y costo final `SalesLedger` ARS 400 (`shipment_cost_only`), tanto en Linux nativo como en Docker/Linux. Esto acepta sólo la procedencia en esa ruta con despacho automático. La devolución ya está instrumentada para consultar `BillSalesLedger` y `ReceiptCost` tras reinicio, pero falta aceptar su costo y la reversión exacta; no se declara completo R3/R4.
+
 ## 7. Lecturas siguientes
 
 - [InvLedger](InvLedger.md) para movimiento físico y [ResLedger](ResLedger.md) para reservas/disponible.
@@ -107,7 +109,7 @@ Ambos escenarios leen la asignación real `quantity(OutCostLedger, InCostLedger)
 3. Confirmar la conciliación entre CostLedger, InventoryValuation y SalesLedger para ventas y devoluciones.
 4. Probar standardPrice; ampliar AVCO con recepción/despacho parcial y movimientos retroactivos; conciliar el costo de venta/devolución con InventoryValuation, SalesLedger y ReceiptCost.
 
-**Resultado parcial:** FIFO normal, diagnóstico de faltante histórico y una secuencia AVCO están aceptados como comportamiento de MyCompany en Linux. El tratamiento de faltantes históricos sigue siendo una decisión contable pendiente. R3 aún no cierra: faltan standardPrice, recálculo por fecha, retroactividad, devoluciones y conciliación del costo de venta con el `SalesLedger`.
+**Resultado parcial:** FIFO normal, diagnóstico de faltante histórico y una secuencia AVCO están aceptados como comportamiento de MyCompany en Linux. El tratamiento de faltantes históricos sigue siendo una decisión contable pendiente. La procedencia del costo de una venta Retail FIFO con despacho se midió en #864; R3/R4 aún no cierran: faltan standardPrice, recálculo por fecha, retroactividad, costo de devoluciones, fallback sin despacho y conciliación completa con InventoryValuation.
 
 
 ## 10. Matriz previa — AVCO con dos entradas, una salida y una recepción posterior
