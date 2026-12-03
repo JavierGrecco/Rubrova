@@ -205,6 +205,20 @@
             <artifactId>gwt-dev</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- GWT deferred binding for SimpleBeanEditorDriver needs the API classes and source metadata. -->
+        <dependency>
+            <groupId>javax.validation</groupId>
+            <artifactId>validation-api</artifactId>
+            <version>${validation.api.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>javax.validation</groupId>
+            <artifactId>validation-api</artifactId>
+            <version>${validation.api.version}</version>
+            <classifier>sources</classifier>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>

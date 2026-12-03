@@ -131,6 +131,7 @@ const modalWindowSource = read("vendor/platform/web-client/src/main/java/lsfusio
 const formButtonSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/base/view/FormButton.java");
 const spanishGwtMessagesSource = read("patches/lsfusion/ClientMessages_es.properties");
 const gwtModuleSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/main.gwt.xml");
+const webClientPomSource = read("vendor/platform/web-client/pom.xml");
 const spanishGwtMessagesVendor = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/ClientMessages_es.properties");
 const spanishServerMessagesSource = read("patches/lsfusion/ServerResourceBundle_es.properties");
 const spanishServerMessagesVendor = read("vendor/platform/server/src/main/resources/ServerResourceBundle_es.properties");
@@ -1889,6 +1890,18 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(formButtonSource.includes('GwtClientUtils.addClassName(this, "btn-primary")'));
 });
 
+test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes", () => {
+  const validationDependencies = [...webClientPomSource.matchAll(/<dependency>([\\s\\S]*?)<\\/dependency>/g)]
+    .map(([, dependency]) => dependency)
+    .filter(dependency => dependency.includes("<groupId>javax.validation</groupId>")
+      && dependency.includes("<artifactId>validation-api</artifactId>"));
+  assert.equal(validationDependencies.length, 2, "GWT debe recibir el JAR binario y el JAR de fuentes.");
+  assert.ok(validationDependencies.every(dependency => dependency.includes("<version>${validation.api.version}</version>")));
+  assert.ok(validationDependencies.every(dependency => dependency.includes("<scope>provided</scope>")),
+    "validation-api sólo debe participar en compilación GWT; no debe agregarse al runtime empaquetado.");
+  assert.ok(validationDependencies.some(dependency => dependency.includes("<classifier>sources</classifier>")));
+  assert.ok(validationDependencies.some(dependency => !dependency.includes("<classifier>")));
+});
 test("el cliente GWT compila la variante española y expone Sí/No", () => {
   assert.ok(gwtModuleSource.includes('<extend-property name="locale" values="ru,en,be,uk,es"/>'));
   assert.ok(gwtModuleSource.includes('<set-property name="locale" value="ru,en,be,uk,es"/>'));
