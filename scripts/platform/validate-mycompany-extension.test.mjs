@@ -912,7 +912,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeSmokeSource, /Argumento Java activo/);
   assert.match(runtimeSmokeSource, /RUBROVA_CUSTOM_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /RUBROVA_LOCALIZATION_LOG_EVIDENCE/);
-  assert.match(runtimeSmokeSource, /Los registros confirman los módulos Rubrova y las tres fixtures CI canónicas/);
+  assert.match(runtimeSmokeSource, /Los registros confirman los módulos Rubrova y las cuatro fixtures CI canónicas/);
   assert.match(runtimeSmokeSource, /RUBROVA_CI_SALES_LOG_EVIDENCE/);
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINES/);
   assert.match(uiSmokeSource, /UI_RECEIPT_LINE_COUNT/);
