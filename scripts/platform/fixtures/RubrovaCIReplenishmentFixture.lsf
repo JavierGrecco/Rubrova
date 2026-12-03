@@ -1038,6 +1038,8 @@ rubrovaPrepareHistoricalInventoryLedgerApi () {
     }
 
     EXPORT JSON FROM
+        testLocationId = Inventory.id(Sales.rubrovaCITestLocation()),
+        testLocationName = Inventory.name(Sales.rubrovaCITestLocation()),
         prepared = rubrovaCIHistoricalFixturePrepared(),
         precheckPrepared = rubrovaCIHistoricalPrecheckPrepared(),
         cleaned = rubrovaCIHistoricalFixtureCleaned(),

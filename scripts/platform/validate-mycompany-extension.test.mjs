@@ -200,6 +200,8 @@ function parseProperties(source) {
 
 test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y limpia con acciones nativas", () => {
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaPrepareHistoricalInventoryLedgerApi ()"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("testLocationId = Inventory.id(Sales.rubrovaCITestLocation())"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("testLocationName = Inventory.name(Sales.rubrovaCITestLocation())"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalFixturePrepared() <- NULL"));
   const historicalFlagsDeclaration = nativeReplenishmentFixtureSource.indexOf("rubrovaCIHistoricalFixturePrepared = DATA BOOLEAN ();");
   const historicalSeedAction = nativeReplenishmentFixtureSource.indexOf("loadDefaultData () + {");
@@ -232,6 +234,10 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.cancel(rubrovaCIHistoricalAdjustment())"));
   assert.ok(uiSmokeSource.includes("historicalAdjustmentDifference"));
   assert.ok(uiSmokeSource.includes("historicalAdjustmentActiveLedgerCountAfterCleanup"));
+  assert.ok(uiSmokeSource.includes("def select_historical_inventory_location()"));
+  assert.ok(uiSmokeSource.includes('form.get_by_text(location_name, exact=True)'));
+  assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_LOCATION_SELECTED=true"));
+  assert.ok(uiSmokeSource.includes("testLocationId") && uiSmokeSource.includes('"rubrova-ci-location"'));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
   assert.equal((nativeSmokeSource.match(/UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE=/g) || []).length, 2);
   const restartMarkers = nativeSmokeSource.split("RESTART_REQUIRED_MARKERS=(")[1]?.split("\\n)")[0] || "";

@@ -1030,6 +1030,17 @@ def _validate_historical_inventory_fixture(payload: dict[str, Any]) -> None:
             )
     if payload.get("cleaned") is True:
         raise RuntimeError("La fixture histórica ya estaba cancelada antes de inspeccionar InventoryReport.")
+    if payload.get("testLocationId") != "rubrova-ci-location":
+        raise RuntimeError(
+            "InventoryReport recibió una ubicación distinta a la de la fixture CI: "
+            + json.dumps(
+                {"testLocationId": payload.get("testLocationId"),
+                 "testLocationName": payload.get("testLocationName")},
+                ensure_ascii=False,
+            )
+        )
+    if not isinstance(payload.get("testLocationName"), str) or not payload["testLocationName"].strip():
+        raise RuntimeError("La fixture histórica no devolvió el nombre de la ubicación de prueba.")
 
     expected = {
         "pastReceiptResCount": 1,
@@ -1939,6 +1950,105 @@ def _verify_inventory_report_historical_cut_ui(
         visible_snapshot(page, "UI_INVENTORY_REPORT_FORM_NOT_VISIBLE")
         raise RuntimeError("El formulario Inventory.inventoryReport no quedó visible.") from error
     print("UI_INVENTORY_REPORT_FORM_OPENED=true")
+
+    def select_historical_inventory_location() -> None:
+        location_name = str(fixture.get("testLocationName") or "").strip()
+        if not location_name:
+            raise RuntimeError("La fixture no identifica el depósito del informe histórico.")
+
+        candidates = form.get_by_text(location_name, exact=True)
+        visible_candidates: list[Any] = []
+        candidate_diagnostics: list[dict[str, Any]] = []
+        for index in range(candidates.count()):
+            candidate = candidates.nth(index)
+            try:
+                if not candidate.is_visible():
+                    continue
+                candidate_diagnostics.append(
+                    candidate.evaluate(
+                        """element => {
+                            const ancestors = [];
+                            for (let current = element; current && ancestors.length < 6;
+                                 current = current.parentElement) {
+                                ancestors.push({
+                                    tag: current.tagName.toLowerCase(),
+                                    className: typeof current.className === "string" ? current.className : "",
+                                    container: current.getAttribute("lsfusion-container") || "",
+                                    text: (current.innerText || current.textContent || "").trim().slice(0, 260),
+                                    outerHTML: current.outerHTML.slice(0, 900)
+                                });
+                            }
+                            const rect = element.getBoundingClientRect();
+                            return {
+                                text: (element.innerText || element.textContent || "").trim(),
+                                rect: {x: rect.x, y: rect.y, width: rect.width, height: rect.height},
+                                ancestors
+                            };
+                        }"""
+                    )
+                )
+                visible_candidates.append(candidate)
+            except PlaywrightError:
+                continue
+
+        print(
+            "UI_INVENTORY_REPORT_HISTORICAL_LOCATION_CANDIDATES="
+            + json.dumps(candidate_diagnostics, ensure_ascii=False)
+        )
+        if len(visible_candidates) != 1:
+            visible_snapshot(page, "UI_INVENTORY_REPORT_HISTORICAL_LOCATION_NOT_UNIQUE")
+            raise RuntimeError(
+                "El árbol de ubicaciones debe mostrar una única coincidencia visible para "
+                f"{location_name!r}; encontrados={len(visible_candidates)}."
+            )
+
+        visible_candidates[0].click(no_wait_after=True)
+        print("UI_INVENTORY_REPORT_HISTORICAL_LOCATION_CLICKED=true")
+
+        deadline = time.monotonic() + 20.0
+        stable_reads = 0
+        last_rows: list[str] = []
+        inventory_grid = form.locator('[lsfusion-container="GRID(lp)"]')
+        while time.monotonic() < deadline:
+            rows = inventory_grid.locator("tbody tr.data-grid-row")
+            current_rows: list[str] = []
+            for row_index in range(rows.count()):
+                row = rows.nth(row_index)
+                try:
+                    if row.is_visible():
+                        current_rows.append(" ".join(row.inner_text(timeout=1_000).split()))
+                except PlaywrightError:
+                    continue
+
+            last_rows = current_rows
+            matching_rows = [
+                row for row in current_rows
+                if location_name in row
+                and ("rubrova-ci-product" in row or "7790000000013" in row)
+            ]
+            if len(matching_rows) == 1:
+                stable_reads += 1
+                if stable_reads >= 2:
+                    print(
+                        "UI_INVENTORY_REPORT_HISTORICAL_LOCATION_ROW="
+                        + json.dumps(matching_rows[0], ensure_ascii=False)
+                    )
+                    print("UI_INVENTORY_REPORT_HISTORICAL_LOCATION_SELECTED=true")
+                    return
+            else:
+                stable_reads = 0
+            page.wait_for_timeout(500)
+
+        visible_snapshot(page, "UI_INVENTORY_REPORT_HISTORICAL_LOCATION_SELECTION_FAILED")
+        raise RuntimeError(
+            "La selección del depósito de la fixture no produjo una fila estable para el producto CI: "
+            + json.dumps(
+                {"location": location_name, "rows": last_rows},
+                ensure_ascii=False,
+            )
+        )
+
+    select_historical_inventory_location()
 
     # Las columnas de un objeto GRID/PIVOT no se renderizan como nodos
     # PROPERTY(...). lsFusion 6.2 expone el contenedor del objeto y las filas

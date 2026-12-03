@@ -6,7 +6,7 @@
 **Blob upstream del snapshot:** `b0399f474b7790ed2d07d1724b9a2ddf0f7ebf40`.  
 **Blob del archivo integrado en `main`:** `cc2090ff53de1dfd2c40f9f8b8f727f36b3b7cbd`.  
 **Composición:** `RubrovaCustom → MyCompany → Inventory → InventoryReport`; incluido en el cierre de la aplicación.  
-**Evidencia actual:** fuente revisada; UI histórica observada en Linux en #827, con aceptación parcial del recorrido. La aceptación E2E, macOS y conciliación por filas de `ResLedger` continúan pendientes.
+**Evidencia actual:** fuente revisada; UI histórica observada parcialmente en Linux en #827 y #842. En #842 la API confirmó `onHandA=10`, pero la grilla consultó `Depósito Done CI` en vez del depósito de la fixture `Depósito de prueba Rubrova`; la limpieza nativa pasó. El harness debe seleccionar explícitamente la ubicación devuelta por la fixture antes de aceptar el corte. La aceptación E2E y conciliación de filas `ResLedger` siguen pendientes.
 
 ## 0. Resumen de integración — lectura de 2 minutos
 
