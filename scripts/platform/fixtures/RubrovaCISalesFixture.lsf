@@ -61,11 +61,14 @@ loadDefaultData () + {
         }
 
     Inventory.positiveOnHand(rubrovaCITestLocation()) <- TRUE;
+    // Separar deliberadamente costo planificado (ItemCost) y costo físico FIFO.
+    MasterData.dataCost(rubrovaCITestProduct(), currentDate()) <- 70;
 
     IF NOT rubrovaCITestStockSeeded() THEN {
         NEW adjustmentCI = Inventory.Adjustment {
             Inventory.type(adjustmentCI) <- Inventory.AdjustmentType.all;
             Inventory.location(adjustmentCI) <- rubrovaCITestLocation();
+            Inventory.showPrice(adjustmentCI) <- TRUE;
             Inventory.inProgress(adjustmentCI) <- TRUE;
 
             NEW adjustmentLineCI = Inventory.AdjustmentLine {
@@ -73,6 +76,7 @@ loadDefaultData () + {
                 Inventory.product(adjustmentLineCI) <- rubrovaCITestProduct();
                 Inventory.location(adjustmentLineCI) <- rubrovaCITestLocation();
                 Inventory.realQuantity(adjustmentLineCI) <- 10;
+                Inventory.price(adjustmentLineCI) <- 400;
             }
 
             Inventory.done(adjustmentCI) <- TRUE;
@@ -134,6 +138,43 @@ rubrovaCIIncomingPaymentCount() = GROUP SUM Invoicing.countIncomingPayment(Invoi
     IF Retail.session(i) AND Retail.pos(Retail.session(i)) = Retail.pos('rubrova-ci')
        AND Invoicing.countProductLines(i) > 0;
 
+
+rubrovaCIMainSalesLedgerRowCount() = (OVERRIDE (GROUP SUM 1
+    IF InvoiceSalesLedger sl
+       AND Retail.session(invoice(line(sl)))
+       AND Retail.pos(Retail.session(invoice(line(sl)))) = Retail.pos('rubrova-ci')
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
+rubrovaCIMainSalesLedgerQuantity() = (OVERRIDE (GROUP SUM quantity(InvoiceSalesLedger sl)
+    IF Retail.session(invoice(line(sl)))
+       AND Retail.pos(Retail.session(invoice(line(sl)))) = Retail.pos('rubrova-ci')
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
+rubrovaCIMainSalesLedgerCostAmount() = (OVERRIDE (GROUP SUM costAmount(InvoiceSalesLedger sl)
+    IF Retail.session(invoice(line(sl)))
+       AND Retail.pos(Retail.session(invoice(line(sl)))) = Retail.pos('rubrova-ci')
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
+rubrovaCIMainSalesLedgerPlannedCostAmount() = (OVERRIDE (GROUP SUM
+    quantity(InvoiceSalesLedger sl) * MasterData.cost(item(sl), date(sl))
+    IF Retail.session(invoice(line(sl)))
+       AND Retail.pos(Retail.session(invoice(line(sl)))) = Retail.pos('rubrova-ci')
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
+rubrovaCIMainShipmentOutCostCount() = (OVERRIDE (GROUP SUM 1
+    IF ShipmentLine sl
+       AND invoiceLine(sl)
+       AND Retail.session(invoice(invoiceLine(sl)))
+       AND Retail.pos(Retail.session(invoice(invoiceLine(sl)))) = Retail.pos('rubrova-ci')
+       AND product(sl) = rubrovaCITestProduct()
+       AND outCostLedger(sl)), 0);
+
+rubrovaCIMainShipmentOutCostAmount() = (OVERRIDE (GROUP SUM amount(outCostLedger(ShipmentLine sl))
+    IF invoiceLine(sl)
+       AND Retail.session(invoice(invoiceLine(sl)))
+       AND Retail.pos(Retail.session(invoice(invoiceLine(sl)))) = Retail.pos('rubrova-ci')
+       AND product(sl) = rubrovaCITestProduct()), 0);
+
 rubrovaCIMainOpenSessionCount() = OVERRIDE (GROUP SUM 1
     IF Retail.Session s
        AND Retail.pos(s) = Retail.pos('rubrova-ci')
@@ -171,6 +212,14 @@ rubrovaTestSalesReconciliationApi () {
         paidAmount = rubrovaCIPaidAmount(),
         cashPaidAmount = rubrovaCICashPaymentAmount(),
         incomingPaymentCount = rubrovaCIIncomingPaymentCount(),
+        salesLedgerRowCount = rubrovaCIMainSalesLedgerRowCount(),
+        salesLedgerQuantity = rubrovaCIMainSalesLedgerQuantity(),
+        salesLedgerCostAmount = rubrovaCIMainSalesLedgerCostAmount(),
+        salesLedgerPlannedCostAmount = rubrovaCIMainSalesLedgerPlannedCostAmount(),
+        plannedCostUnit = MasterData.cost(rubrovaCITestProduct(), currentDate()),
+        shipmentOutCostLedgerCount = rubrovaCIMainShipmentOutCostCount(),
+        shipmentOutCostAmount = rubrovaCIMainShipmentOutCostAmount(),
+        costingMethodIsFifo = MasterData.costingMethod(rubrovaCITestProduct()) = MasterData.CostingMethod.fifo,
         sessionCashPaid = Retail.paid(Retail.openedSession(Retail.pos('rubrova-ci')), Retail.cashPaymentMethod()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
 } @@api;
