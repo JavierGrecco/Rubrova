@@ -5336,6 +5336,63 @@ def verify_replenishment_source_export(context: Any, url: str) -> None:
     print("UI_REPLENISHMENT_SOURCE_EXPORT_VERIFIED=true")
 
 
+
+
+def _assert_no_shipment_cost_fallback(payload: dict[str, Any], stage: str) -> None:
+    expected = {
+        "invoiceFound": 1,
+        "invoiceReady": 1,
+        "invoiceActive": 1,
+        "invoiceTypeIsNormal": 1,
+        "autoCreateShipmentEnabled": 0,
+        "invoiceLineCount": 1,
+        "shipmentLineCount": 0,
+        "shipmentOutCostLedgerCount": 0,
+        "shipmentOutCostLedgerAmount": 0,
+        "salesLedgerRowCount": 1,
+        "salesLedgerQuantity": 1,
+        "salesLedgerPlannedCostAmount": 70,
+        "plannedCostUnit": 70,
+        "salesLedgerCostAmount": 70,
+    }
+    for field, expected_value in expected.items():
+        try:
+            actual = float(payload.get(field))
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                f"La prueba de costo sin despacho devolvió un valor inválido en {field} ({stage}): "
+                f"{payload.get(field)!r}"
+            ) from error
+        if not math.isfinite(actual) or abs(actual - expected_value) > 0.02:
+            raise RuntimeError(
+                f"El fallback de costo sin despacho no concilia en {field} ({stage}): "
+                f"esperado {expected_value}, recibido {actual}. "
+                f"Respuesta: {json.dumps(payload, ensure_ascii=False, sort_keys=True)}"
+            )
+    print(f"UI_NO_SHIPMENT_COST_FALLBACK_{stage.upper()}_PAYLOAD="
+          + json.dumps(payload, ensure_ascii=False, sort_keys=True))
+
+
+def verify_no_shipment_cost_fallback(context: Any, url: str) -> None:
+    """Create a normal ready invoice without shipment and inspect the cost source."""
+    base = application_endpoint_url(url, "exec/")
+    response = context.request.get(
+        base + "Sales.rubrovaCreateNoShipmentCostFallbackApi",
+        timeout=45_000,
+    )
+    if response.status != 200:
+        raise RuntimeError(
+            "La creación de la factura normal sin despacho respondió "
+            f"HTTP {response.status}: {response.text()[:1600]}"
+        )
+    payload = response.json()
+    if isinstance(payload, list):
+        payload = payload[0] if payload else {}
+    _assert_no_shipment_cost_fallback(payload, "create")
+    print("UI_NO_SHIPMENT_COST_FALLBACK_SOURCE=item_cost")
+    print("UI_NO_SHIPMENT_COST_FALLBACK=passed")
+
+
 def verify_restarted_persistence(context: Any, url: str) -> None:
     base = application_endpoint_url(url, "exec/")
 
@@ -5508,6 +5565,14 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     print("UI_SALES_LEDGER_RETURN_COST_DIAGNOSTIC_CAPTURED=true")
 
     print("UI_RESTART_PERSISTENCE_SALE_RECONCILED=true")
+
+    no_shipment = fetch_restart_api_payload(
+        context,
+        base + "Sales.rubrovaNoShipmentCostFallbackReconciliationApi",
+        "no-shipment ItemCost fallback",
+    )
+    _assert_no_shipment_cost_fallback(no_shipment, "restart")
+    print("UI_RESTART_PERSISTENCE_NO_SHIPMENT_COST_FALLBACK=true")
 
     inventory = fetch_restart_api_payload(
         context,
@@ -7615,6 +7680,8 @@ def inspect_page(url: str) -> int:
 
                 # Ejecuta el circuito de crédito nativo y comprueba reintegro y reingreso de stock.
                 verify_cumulative_refunds(context, url, browser)
+                if os.environ.get("RUBROVA_UI_VERIFY_FIFO_COST", "false").lower() == "true":
+                    verify_no_shipment_cost_fallback(context, url)
                 verify_cash_expense_workflow(context, url, page, screenshot_path)
                 verify_cash_transfer_workflow(context, url, page, screenshot_path)
 

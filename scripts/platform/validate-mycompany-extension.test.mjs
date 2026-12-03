@@ -132,6 +132,9 @@ const formButtonSource = read("vendor/platform/web-client/src/main/java/lsfusion
 const spanishGwtMessagesSource = read("patches/lsfusion/ClientMessages_es.properties");
 const gwtModuleSource = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/main.gwt.xml");
 const webClientPomSource = read("vendor/platform/web-client/pom.xml");
+const noShipmentFixtureSource = read("scripts/platform/fixtures/RubrovaCISalesFixture.lsf");
+const noShipmentUiSource = read("scripts/platform/inspect-mycompany-ui.py");
+const nativeSmokeSource = read("scripts/platform/test-runtime-native-smoke.sh");
 const spanishGwtMessagesVendor = read("vendor/platform/web-client/src/main/java/lsfusion/gwt/client/ClientMessages_es.properties");
 const spanishServerMessagesSource = read("patches/lsfusion/ServerResourceBundle_es.properties");
 const spanishServerMessagesVendor = read("vendor/platform/server/src/main/resources/ServerResourceBundle_es.properties");
@@ -1890,6 +1893,16 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(formButtonSource.includes('GwtClientUtils.addClassName(this, "btn-primary")'));
 });
 
+test("la factura normal sin despacho mide el fallback real de SalesLedger a ItemCost", () => {
+  assert.ok(noShipmentFixtureSource.includes("Invoicing.type(noShipmentInvoice) <- Invoicing.invoiceType('invoice');"));
+  assert.ok(noShipmentFixtureSource.includes("Invoicing.ready(noShipmentInvoice) <- TRUE;"));
+  assert.ok(noShipmentFixtureSource.includes("rubrovaCreateNoShipmentCostFallbackApi () {"));
+  assert.ok(noShipmentFixtureSource.includes("rubrovaNoShipmentCostFallbackReconciliationApi () {"));
+  assert.ok(noShipmentUiSource.includes("verify_no_shipment_cost_fallback(context, url)"));
+  assert.ok(noShipmentUiSource.includes("UI_RESTART_PERSISTENCE_NO_SHIPMENT_COST_FALLBACK=true"));
+  assert.ok(nativeSmokeSource.includes('"UI_NO_SHIPMENT_COST_FALLBACK=passed"'));
+  assert.ok(nativeSmokeSource.includes('"UI_RESTART_PERSISTENCE_NO_SHIPMENT_COST_FALLBACK=true"'));
+});
 test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes", () => {
   const validationDependencies = webClientPomSource
     .split("<dependency>").slice(1)
