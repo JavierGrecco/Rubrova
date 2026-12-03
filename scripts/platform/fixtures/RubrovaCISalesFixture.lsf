@@ -175,6 +175,24 @@ rubrovaCIMainShipmentOutCostAmount() = (OVERRIDE (GROUP SUM amount(outCostLedger
        AND Retail.pos(Retail.session(invoice(invoiceLine(sl)))) = Retail.pos('rubrova-ci')
        AND product(sl) = rubrovaCITestProduct()), 0);
 
+rubrovaCIReturnSalesLedgerRowCount() = (OVERRIDE (GROUP SUM 1
+    IF BillSalesLedger sl
+       AND Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
+rubrovaCIReturnSalesLedgerQuantity() = (OVERRIDE (GROUP SUM quantity(BillSalesLedger sl)
+    IF Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
+rubrovaCIReturnSalesLedgerCostAmount() = (OVERRIDE (GROUP SUM costAmount(BillSalesLedger sl)
+    IF Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
+rubrovaCIReturnSalesLedgerPlannedCostAmount() = (OVERRIDE (GROUP SUM
+    quantity(BillSalesLedger sl) * MasterData.cost(item(sl), date(sl))
+    IF Retail.session(bill(line(sl))) = rubrovaCITestSession()
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
 rubrovaCIMainOpenSessionCount() = OVERRIDE (GROUP SUM 1
     IF Retail.Session s
        AND Retail.pos(s) = Retail.pos('rubrova-ci')
@@ -219,6 +237,10 @@ rubrovaTestSalesReconciliationApi () {
         plannedCostUnit = MasterData.cost(rubrovaCITestProduct(), currentDate()),
         shipmentOutCostLedgerCount = rubrovaCIMainShipmentOutCostCount(),
         shipmentOutCostAmount = rubrovaCIMainShipmentOutCostAmount(),
+        returnSalesLedgerRowCount = rubrovaCIReturnSalesLedgerRowCount(),
+        returnSalesLedgerQuantity = rubrovaCIReturnSalesLedgerQuantity(),
+        returnSalesLedgerCostAmount = rubrovaCIReturnSalesLedgerCostAmount(),
+        returnSalesLedgerPlannedCostAmount = rubrovaCIReturnSalesLedgerPlannedCostAmount(),
         costingMethodIsFifo = MasterData.costingMethod(rubrovaCITestProduct()) = MasterData.CostingMethod.fifo,
         sessionCashPaid = Retail.paid(Retail.openedSession(Retail.pos('rubrova-ci')), Retail.cashPaymentMethod()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
