@@ -41,7 +41,7 @@ Rubrova es un producto propio bajo dirección de producto y responsabilidad expl
 >
 > Rubrova sigue en etapa de ingeniería y validación; **no es una versión productiva**.
 >
-> **Último avance POS/Retail e inventario (3 de diciembre de 2026):** el [workflow #861](https://github.com/JavierGrecco/Rubrova/actions/runs/47163784921) pasó prevalidación, Windows, compilación del fork y smoke funcional nativo Linux x86_64. La corrida llegó a `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`; incluye venta/cobro, devoluciones, gasto operativo, sesión/caja, corte histórico de InventoryReport y las dos pruebas FIFO. El caso FIFO con stock histórico positivo consumió 5 unidades de la capa antigua y 0 de la posterior, con costo ARS 500; el diagnóstico separado de faltante histórico registró 5 + 5 unidades y ARS 1.500. Ambas fixtures se limpiaron sin residuos de ledgers. **No extender esta aceptación a macOS:** ese job fue omitido en #861. **Docker/Linux no quedó aceptado:** aunque el job externo no bloqueante figura `success`, el paso funcional interno terminó con exit code 1. La devolución íntegramente desde el formulario UI y el arqueo físico siguen pendientes. Se incorpora una prueba AVCO al próximo smoke; su resultado aún no está validado.
+> **Último avance POS/Retail e inventario (3 de diciembre de 2026):** el [workflow #862](https://github.com/JavierGrecco/Rubrova/actions/runs/47168696273) terminó `success` sobre el HEAD `3f4a7eab`. Pasaron prevalidación, Windows, compilación/empaquetado, smoke nativo Linux x86_64 y diagnóstico funcional Docker/Linux. Linux aceptó InventoryReport, FIFO normal y diagnóstico de faltante histórico, más AVCO: salida de 5 unidades por ARS 750 con promedio histórico ARS 150/u., saldo 25 u. y costo neto ARS 5.250. La limpieza dejó en cero los cuatro ajustes y saldos del producto AVCO. Docker completó dos recorridos del corte histórico y Pivot sin reproducir el timeout anterior. macOS ARM64 fue omitido (opt-in); no se extrapola la aceptación a esa plataforma. La prueba de costo comercial en `SalesLedger` aún no está aceptada; no publicar rentabilidad realizada.
 >
 La última base POS integrada que había completado un smoke end-to-end es el [run #600](https://github.com/JavierGrecco/Rubrova/actions/runs/46108699011), SHA `664aef83fd89a2dd404b3e35ac43e1f2400e825c`: venta sintética en efectivo, documento/pago, stock, turno, devoluciones, stocktake y backup/restauración PostgreSQL aislada. Este resultado es una línea base sintética, no una autorización de uso diario.
 >
@@ -66,7 +66,7 @@ La última base POS integrada que había completado un smoke end-to-end es el [r
 >
 > **Dirección inicial del producto:** Rubrova Retail para kioscos, almacenes y minimercados, comenzando por una sucursal, una caja y un depósito. Después de aceptar el circuito comercial y realizar un piloto, ampliar a rotisería y luego panadería sobre el mismo núcleo. La estrategia queda desarrollada en el [brief ejecutivo](docs/EXECUTIVE_PRODUCT_BRIEF.md) y el [roadmap canónico](docs/ENGINEERING_MASTER.md#roadmap-técnico-único-y-definición-de-terminado).
 >
-> **Límites vigentes:** los escenarios usan datos sintéticos. El smoke nativo Linux x86_64 de #861 está aceptado para su suite; no se extrapola a macOS ARM64, cuyo job fue omitido, ni a una instalación productiva. Docker/Linux sigue sin aceptación funcional y su job puede figurar `success` por `continue-on-error`; Windows sólo tiene validación sintáctica. `RUBROVA_NATIVE_OFFLINE_ACCEPTANCE=not_tested`: no afirmar operación offline aceptada. No hay homologación con terminales de pago, ARCA ni jornada comercial real. El backup/restauración PostgreSQL de corridas previas no acredita adjuntos ni recuperación integral en otra PC.
+> **Límites vigentes:** los escenarios usan datos sintéticos. #862 acepta la suite nativa Linux x86_64 y el paso funcional Docker/Linux; macOS ARM64 fue omitido y la prueba offline no se considera aceptada. Windows tiene validación sintáctica, no un recorrido funcional completo. No hay homologación con terminales de pago, ARCA ni jornada comercial real. El backup/restauración PostgreSQL no acredita adjuntos ni recuperación integral en otra PC. El costo final por venta/devolución en `SalesLedger` aún necesita conciliarse con `OutCostLedger`, `ReceiptCost` e `ItemCost`; no presentar `markupAmount` como ganancia bruta aceptada.
 >
 > **Mapeo y mantenimiento:** la puerta de relevamiento funcional de MyCompany/lsFusion sigue abierta en el [índice obligatorio](docs/platform-audit/README.md) y el [issue #18](https://github.com/JavierGrecco/Rubrova/issues/18); siguen abiertos también los warnings del build [#9](https://github.com/JavierGrecco/Rubrova/issues/9). La especificación alimentaria continúa siendo diseño: metadata de lotes, retención, vencimiento, FEFO y guardas de producción no están aceptados en runtime.
 >
@@ -203,12 +203,13 @@ La [postura de seguridad](docs/SECURITY_POSTURE.md) separa expresamente controle
 
 | Área | Estado actual |
 |---|---|
-| Fuentes y compilación propia lsFusion/MyCompany | #861 pasó prevalidación, Windows y compilación completa del fork lsFusion/GWT/MyCompany 6.2 |
-| Runtime nativo Linux/macOS | #861 aceptó Linux x86_64; macOS ARM64 fue omitido. #786 sigue siendo la evidencia macOS previa, no una aceptación del HEAD actual |
-| Diagnóstico POS Docker/Linux | #861: el paso funcional interno terminó exit code 1; el job externo aparece success por continue-on-error. No aceptado |
-| POS básico | #861 aceptó en Linux venta/cobro, devoluciones, gasto de caja, sesión/cierre, informe histórico y persistencia del smoke; devolución íntegra desde formulario UI y arqueo físico siguen pendientes |
-| InventoryReport / R2 | #858 aceptó el corte histórico de existencia y filas ResLedger antes/después; #861 ejecutó nuevamente la ruta y la limpieza |
-| CostLedger / R3 | #861 aceptó FIFO normal y diagnóstico de faltante histórico; fixture AVCO incorporada en main, runtime pendiente |
+| Fuentes y compilación propia lsFusion/MyCompany | #862 pasó prevalidación, Windows, compilación completa lsFusion/GWT/MyCompany 6.2 y empaquetado |
+| Runtime nativo Linux/macOS | #862 aceptó Linux x86_64; macOS ARM64 fue omitido por ser manual/opt-in |
+| Diagnóstico POS Docker/Linux | #862 terminó el recorrido funcional; InventoryReport/Pivot pasó dos lecturas, filas ResLedger y limpieza |
+| POS básico | #862 aceptó en Linux/Docker venta/cobro, devoluciones, gastos, sesión/cierre e informe histórico; devolución íntegra desde formulario UI y arqueo físico siguen pendientes |
+| InventoryReport / R2 | #862 volvió a aceptar corte, filas ResLedger antes/después, Pivot y limpieza en Linux/Docker |
+| CostLedger / R3 | #862 aceptó FIFO normal, diagnóstico de faltante y AVCO en Linux; pendiente standardPrice, recálculos, retroactividad y cruce con SalesLedger |
+| SalesLedger / COGS | Fuente de costo planificado y vínculo con ShipmentCost identificados; probe runtime con costo planificado ARS 70 y FIFO ARS 400 en preparación |
 | Exportación de reposición |
 | Planificador de reposición | Motor y adaptadores con suites aprobadas; no genera órdenes de compra |
 | Backup PostgreSQL | Creación, verificación y restauración a base nueva aprobadas en PostgreSQL 18 real de CI |
