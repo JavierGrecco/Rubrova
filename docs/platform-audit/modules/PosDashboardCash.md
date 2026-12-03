@@ -279,11 +279,10 @@ La condición exacta de `ShipmentCost.outCostLedger` es: línea de despacho Done
 | COST-SALE-03 | Venta sin despacho/costo vinculado o producto sin costo previo | Intentar calcular margen | El reporte marca costo no disponible/estimado; no lo sustituye silenciosamente por cero |
 | COST-SALE-04 | Venta Retail FIFO con despacho automático y `ItemCost` ARS 70/u. frente a costo físico ARS 400; devolución de 1 unidad desde UI | Completar devolución y reintegro, reingresar stock y reiniciar PostgreSQL | **Aceptado sólo este escenario en #872/Linux nativo:** `BillSalesLedger` cantidad -1/costo -ARS 400, `ReceiptLine` +1 y `costLedger(ReceiptLine)` +ARS 400; persistencia confirmada. Otras políticas/variantes siguen pendientes |
 | COST-SALE-05 | Varias ubicaciones físicas y CostLocation compartida/diferente | Vender y transferir stock | Se verifica cuándo ShipmentCost genera salida/entrada; no atribuir costo a una ubicación equivocada |
+
 **Evidencia de devolución — CI #872** ([run](https://github.com/JavierGrecco/Rubrova/actions/runs/47180334948), SHA `cca09457610e1552313d8e214cc6297d559c2fcc`): la UI completó una venta de una unidad, su devolución y el reintegro. Tras reiniciar PostgreSQL se observó `BillSalesLedger` con cantidad -1, `costAmount` -ARS 400 y costo planificado -ARS 70; la `ReceiptLine` quedó con cantidad +1 y `costLedger(ReceiptLine)` por +ARS 400. La fórmula upstream de `SalesLedgerBillReceipt.lsf` resta `amount(costLedger(ReceiptLine))` a `costAmount(BillSalesLedger)`, de modo que el stock reingresa con costo positivo y COGS se revierte con importe negativo. El marcador fue `physical_cost_reversed`.
 
 Esta prueba no certifica devoluciones de otros métodos, monedas/impuestos, varias líneas, otras ubicaciones, cancelación/reintento, ni el caso sin despacho; R3/R4 continúan abiertos.
-
-
 
 Fuentes: `SalesLedger.lsf`, `SalesLedgerInvoice.lsf`, `SalesLedgerInvoiceShipment.lsf`, `SalesLedgerBill.lsf`, `SalesLedgerBillReceipt.lsf`, `SalesSummary.lsf`, `SalesLedgerReport.lsf`, `InvoiceShipment.lsf`, `InvoiceShipmentInitial.lsf`, `ShipmentCost.lsf`, `CostLedger.lsf`, `CostProduct.lsf`, `ItemCost.lsf`.
 
