@@ -5366,6 +5366,68 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
                 f"La venta/pago no sobrevivió al reinicio en {field}: "
                 f"esperado {expected}, recibido {actual}."
             )
+
+    cost_probe_fields = (
+        "salesLedgerRowCount",
+        "salesLedgerQuantity",
+        "salesLedgerCostAmount",
+        "salesLedgerPlannedCostAmount",
+        "plannedCostUnit",
+        "shipmentOutCostLedgerCount",
+        "shipmentOutCostAmount",
+    )
+    cost_probe: dict[str, float] = {}
+    for field in cost_probe_fields:
+        try:
+            value = float(sales.get(field))
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                f"El probe de costo del SalesLedger devolvió un valor inválido en {field}: "
+                f"{sales.get(field)!r}"
+            ) from error
+        if not math.isfinite(value):
+            raise RuntimeError(f"El probe de costo del SalesLedger no es finito en {field}.")
+        cost_probe[field] = value
+
+    if sales.get("costingMethodIsFifo") is not True:
+        raise RuntimeError("El producto de venta no confirmó el método FIFO esperado.")
+    exact_components = {
+        "salesLedgerRowCount": 1,
+        "salesLedgerQuantity": 1,
+        "salesLedgerPlannedCostAmount": 70,
+        "plannedCostUnit": 70,
+        "shipmentOutCostLedgerCount": 1,
+        "shipmentOutCostAmount": 400,
+    }
+    for field, expected in exact_components.items():
+        if abs(cost_probe[field] - expected) > 0.02:
+            raise RuntimeError(
+                f"El circuito Invoice→Shipment→OutCostLedger no concilia en {field}: "
+                f"esperado {expected}, recibido {cost_probe[field]}."
+            )
+
+    candidates = {
+        "planned_cost_only": cost_probe["salesLedgerPlannedCostAmount"],
+        "shipment_cost_only": cost_probe["shipmentOutCostAmount"],
+        "planned_plus_shipment": (
+            cost_probe["salesLedgerPlannedCostAmount"] + cost_probe["shipmentOutCostAmount"]
+        ),
+    }
+    observed = cost_probe["salesLedgerCostAmount"]
+    matches = [name for name, amount in candidates.items() if abs(observed - amount) <= 0.02]
+    if len(matches) != 1:
+        raise RuntimeError(
+            "El costo final del SalesLedger no coincide con una única fuente candidata: "
+            + json.dumps(
+                {"observed": observed, "candidates": candidates, "components": cost_probe},
+                ensure_ascii=False,
+                sort_keys=True,
+            )
+        )
+    print("UI_SALES_LEDGER_COST_SOURCE_SEMANTICS=" + matches[0])
+    print("UI_SALES_LEDGER_COST_SOURCE_COMPONENTS=" + json.dumps(cost_probe, ensure_ascii=False, sort_keys=True))
+    print("UI_SALES_LEDGER_COST_SOURCE_DIAGNOSTIC_CAPTURED=true")
+
     print("UI_RESTART_PERSISTENCE_SALE_RECONCILED=true")
 
     inventory = fetch_restart_api_payload(
