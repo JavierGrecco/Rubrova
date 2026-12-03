@@ -214,7 +214,7 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.theoreticalQuantity(historicalAdjustmentLine) <- rubrovaCIHistoricalBaselineOnHandA();"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.realQuantity(historicalAdjustmentLine) <- rubrovaCIHistoricalBaselineOnHandA() + 10;"));
   assert.doesNotMatch(nativeReplenishmentFixtureSource, /Inventory[.]fillTheoreticalQuantity\(historicalAdjustmentLine\)/);
-  assert.ok(nativeReplenishmentFixtureSource.includes("historicalAdjustmentActiveLedgerCount()"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIHistoricalAdjustmentActiveLedgerCount()"));
   assert.ok(nativeReplenishmentFixtureSource.includes("historicalAdjustmentLedgerQuantity = rubrovaCIHistoricalAdjustmentLedgerQuantity()"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCleanupHistoricalInventoryLedgerApi ()"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Purchase.confirmed(historicalPastPurchase) <- TRUE"));
