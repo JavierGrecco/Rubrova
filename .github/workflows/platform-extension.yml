@@ -166,7 +166,11 @@ jobs:
           unzip -Z1 "$CLIENT_WAR" | grep -E '\.cache\.js$' >/dev/null
           unzip -p "$CLIENT_WAR" WEB-INF/lib/api-6.2.jar > "$RUNNER_TEMP/rubrova-client-api.jar"
           unzip -Z1 "$RUNNER_TEMP/rubrova-client-api.jar" | grep -F -x 'lsfusion/base/DaemonThreadFactory.class' >/dev/null
-          mapfile -t VALIDATION_API_JARS < <(unzip -Z1 "$CLIENT_WAR" | grep -E '^WEB-INF/lib/validation-api-[^/]+\.jar
+          mapfile -t VALIDATION_API_JARS < <(unzip -Z1 "$CLIENT_WAR" | grep -E '^WEB-INF/lib/validation-api-[^/]+\.jar$' || true)
+          test "${#VALIDATION_API_JARS[@]}" -eq 1
+          unzip -p "$CLIENT_WAR" "${VALIDATION_API_JARS[0]}" > "$RUNNER_TEMP/rubrova-validation-api.jar"
+          unzip -Z1 "$RUNNER_TEMP/rubrova-validation-api.jar" | grep -F -x 'javax/validation/Path.class' >/dev/null
+          unzip -Z1 "$RUNNER_TEMP/rubrova-validation-api.jar" | grep -F -x 'javax/validation/ParameterNameProvider.class' >/dev/null
           mkdir -p "$RUNNER_TEMP/rubrova-runtime-artifacts"
           cp "$SERVER_JAR" "$RUNNER_TEMP/rubrova-runtime-artifacts/server.jar"
           cp "$LOGICS_JAR" "$RUNNER_TEMP/rubrova-runtime-artifacts/logics.jar"
