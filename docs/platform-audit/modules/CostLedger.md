@@ -72,7 +72,7 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 6. Recepción parcial, despacho parcial, ajuste, merma y fabricación.
 7. Conciliación entre cantidad/importe de ledger y valuación/reportes.
 
-**Estado de aceptación:** CI #861 (run [#47163784921](https://github.com/JavierGrecco/Rubrova/actions/runs/47163784921), SHA `2b209b7ad192dd36ca7e7fa32126b9014aae797b`) aceptó en Linux el diagnóstico de faltante histórico y el control FIFO con stock suficiente. El caso normal usó 5 unidades de la capa antigua, 0 de la posterior y costeó ARS 500; la fixture se canceló sin residuos de ledgers. El diagnóstico de faltante conserva la observación de uso de la capa posterior (5 antiguas + 5 posteriores, ARS 1.500), sin convertirla en una decisión contable. AVCO entra ahora como prueba aislada; su resultado queda pendiente de CI.
+**Estado de aceptación:** CI #862 (run [#47168696273](https://github.com/JavierGrecco/Rubrova/actions/runs/47168696273), SHA `3f4a7eab0180d1390e8adecab873d765e0885a7e`) aceptó en Linux los escenarios FIFO y AVCO. FIFO normal usó 5 unidades de la capa antigua, 0 de la posterior y costeó ARS 500; el diagnóstico de faltante usó 5+5 unidades y ARS 1.500. AVCO confirmó costo histórico de salida ARS 750 (5 u. × ARS 150), saldo final 25 u. e importe neto ARS 5.250. Las fixtures cancelaron todos sus ajustes y terminaron con cero existencia y costo residual. El diagnóstico Docker/Linux #862 también completó su recorrido funcional, incluida la aceptación de InventoryReport/Pivot. macOS ARM64 fue omitido.
 
 ## 7. Lecturas siguientes
 
@@ -94,9 +94,9 @@ El recálculo puede partir de una fecha y limitarse por ubicación/producto. Uti
 
 La salida histórica fue de 10 unidades, con una capa antigua de 5 unidades a $100 y una entrada posterior de 10 unidades a $200. El saldo físico actual terminó en +5. MyCompany asignó cinco unidades de la recepción posterior a la salida pasada. Esto coincide con la ausencia de la barrera temporal activa en la fuente, pero **no se declara defecto**: el faltante histórico puede requerir una política de valuación retroactiva para que el inventario actual conserve su costo. La decisión de negocio sigue pendiente.
 
-### Control FIFO con stock histórico suficiente — incorporado, runtime pendiente
+### Control FIFO con stock histórico suficiente — runtime aceptado en #861 y repetido en #862
 
-REP-143 agrega un segundo producto y tres ajustes independientes a la misma CostLocation. La entrada antigua es de 10 unidades a $100, la salida intermedia es de 5 y la entrada posterior es de 10 unidades a $200. El esperado del test es: stock histórico +5, asignación de 5 unidades antiguas y 0 posteriores, salida costeada 5 y costo $500. El run #861 confirmó el resultado: stock histórico +5, asignación de 5 unidades antiguas y 0 posteriores, salida costeada 5 y costo ARS 500. La limpieza de ambos productos dejó existencia, cantidad e importe de costo en cero.
+REP-143 agrega un segundo producto y tres ajustes independientes a la misma CostLocation. La entrada antigua es de 10 unidades a $100, la salida intermedia es de 5 y la entrada posterior es de 10 unidades a $200. El esperado del test es: stock histórico +5, asignación de 5 unidades antiguas y 0 posteriores, salida costeada 5 y costo $500. El run #861 confirmó el resultado y #862 lo repitió: stock histórico +5, asignación de 5 unidades antiguas y 0 posteriores, salida costeada 5 y costo ARS 500. La limpieza de ambos productos dejó existencia, cantidad e importe de costo en cero.
 
 Ambos escenarios leen la asignación real `quantity(OutCostLedger, InCostLedger)`; no crean filas de ledger manualmente. La limpieza cancela los seis ajustes y exige cero ledgers activos, cero existencia física y cero cantidad/importe de costo para cada producto.
 
@@ -105,9 +105,9 @@ Ambos escenarios leen la asignación real `quantity(OutCostLedger, InCostLedger)
 1. Recalcular desde la fecha de la primera entrada, desde la salida y desde la entrada posterior; comparar asignaciones e importes.
 2. Ingresar/cancelar movimientos retroactivos y comprobar que el recálculo no deje importes huérfanos.
 3. Confirmar la conciliación entre CostLedger, InventoryValuation y SalesLedger para ventas y devoluciones.
-4. Completar pruebas de standardPrice y ampliar AVCO con recepción/despacho parcial, movimientos retroactivos y conciliación del recálculo.
+4. Probar standardPrice; ampliar AVCO con recepción/despacho parcial y movimientos retroactivos; conciliar el costo de venta/devolución con InventoryValuation, SalesLedger y ReceiptCost.
 
-**Resultado parcial:** FIFO normal con stock histórico suficiente queda cubierto por runtime #860. FIFO con faltante histórico está reproducido y documentado, pero queda pendiente definir y aceptar su política contable antes de cerrar R3 o publicar métricas de rentabilidad.
+**Resultado parcial:** FIFO normal, diagnóstico de faltante histórico y una secuencia AVCO están aceptados como comportamiento de MyCompany en Linux. El tratamiento de faltantes históricos sigue siendo una decisión contable pendiente. R3 aún no cierra: faltan standardPrice, recálculo por fecha, retroactividad, devoluciones y conciliación del costo de venta con el `SalesLedger`.
 
 
 ## 10. Matriz previa — AVCO con dos entradas, una salida y una recepción posterior
@@ -123,4 +123,4 @@ Ambos escenarios leen la asignación real `quantity(OutCostLedger, InCostLedger)
 | Conciliar | Leer `InCostLedger`, `OutCostLedger`, `onHandA`, `costQuantity` y `costAmount` producidos por MyCompany | Cantidad final 25 u.; importe neto del ledger ARS 5.250; salida 5 u. por ARS 750 |
 | Limpiar | Cancelar nativamente los cuatro ajustes AVCO y volver a consultar ledgers/saldo | Cero ajustes activos, cero existencia y cero cantidad/importe de costo para el producto AVCO |
 
-**Estado:** diseño y fixture incorporados; compilación, ejecución y limpieza de runtime pendientes. La aserción del costo de salida usa la fecha del egreso y excluye la capa de -1 día; no se usa una media de existencias actuales.
+**Estado:** runtime aceptado en #862. El probe confirmó categoría AVCO heredada, capas previas de ARS 1.000 y ARS 2.000, salida de 5 unidades por ARS 750 y entrada posterior de ARS 3.000 sin alterar el costo histórico. El saldo final fue 25 unidades por ARS 5.250. Los cuatro ajustes se cancelaron y el saldo/costo residual quedó en cero. La aceptación cubre esta secuencia en Linux x86_64; no reemplaza pruebas de recálculo, movimientos retroactivos y devolución.
