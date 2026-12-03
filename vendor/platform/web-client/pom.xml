@@ -19,8 +19,8 @@
         <war.finalName>lsfusion-client-${project.version}</war.finalName>
         <war.explodedDir>${project.build.directory}/${war.finalName}</war.explodedDir>
         <war.packed>${project.build.directory}/${war.finalName}.war</war.packed>
-        <!-- Spring 5.2 web adapter references Bean Validation 1.1's ParameterNameProvider. -->
-        <validation.api.version>1.1.0.Final</validation.api.version>
+        <!-- Patched GWT 2.10 client validation supports Bean Validation 1.0 only. -->
+        <validation.api.version>1.0.0.GA</validation.api.version>
     </properties>
 
     <build>
@@ -59,6 +59,25 @@
                         <goals>
                             <goal>copy</goal>
                         </goals>
+                    </execution>
+                    <execution>
+                        <id>validation-api-runtime-copy</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems combine.self="override">
+                                <artifactItem>
+                                    <groupId>javax.validation</groupId>
+                                    <artifactId>validation-api</artifactId>
+                                    <version>1.1.0.Final</version>
+                                    <type>jar</type>
+                                    <outputDirectory>${war.explodedDir}/WEB-INF/lib</outputDirectory>
+                                    <destFileName>validation-api-1.1.0.Final.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
                     </execution>
                 </executions>
                 <configuration>
@@ -213,7 +232,7 @@
             <groupId>javax.validation</groupId>
             <artifactId>validation-api</artifactId>
             <version>${validation.api.version}</version>
-            <scope>compile</scope>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>javax.validation</groupId>

@@ -1919,14 +1919,17 @@ test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes",
       && dependency.includes("<artifactId>validation-api</artifactId>"));
   assert.equal(validationDependencies.length, 2, "GWT debe recibir el JAR binario y el JAR de fuentes.");
   assert.ok(validationDependencies.every(dependency => dependency.includes("<version>${validation.api.version}</version>")));
-  assert.ok(webClientPomSource.includes("<validation.api.version>1.1.0.Final</validation.api.version>"),
-    "El cliente web necesita Bean Validation 1.1; lsFusion conserva la versión heredada en los demás módulos.");
-  const binaryValidationApi = validationDependencies.find(dependency => !dependency.includes("<classifier>"));
-  const validationApiSources = validationDependencies.find(dependency => dependency.includes("<classifier>sources</classifier>"));
-  assert.ok(binaryValidationApi?.includes("<scope>compile</scope>"),
-    "El JAR binario debe entrar en WEB-INF/lib: GWT RPC lo necesita al cargar la política de serialización.");
-  assert.ok(validationApiSources?.includes("<scope>provided</scope>"),
-    "El JAR de fuentes sólo se usa para deferred binding; no debe empaquetarse en el runtime.");
+  assert.ok(webClientPomSource.includes("<validation.api.version>1.0.0.GA</validation.api.version>"),
+    "GWT 2.10 debe compilar con Bean Validation 1.0: su validador cliente no es compatible con 1.1.");
+  assert.ok(validationDependencies.every(dependency => dependency.includes("<scope>provided</scope>")),
+    "El classpath de GWT debe usar API 1.0 y ninguna de esas dependencias debe copiarse al WAR.");
+  const runtimeValidationCopyIndex = webClientPomSource.indexOf("<id>validation-api-runtime-copy</id>");
+  const warPluginIndex = webClientPomSource.indexOf('<artifactId>maven-war-plugin</artifactId>');
+  assert.ok(runtimeValidationCopyIndex >= 0 && runtimeValidationCopyIndex < warPluginIndex);
+  const runtimeValidationCopy = webClientPomSource.slice(runtimeValidationCopyIndex, warPluginIndex);
+  assert.ok(runtimeValidationCopy.includes("<phase>prepare-package</phase>"));
+  assert.ok(runtimeValidationCopy.includes("<version>1.1.0.Final</version>"));
+  assert.ok(runtimeValidationCopy.includes("<outputDirectory>${war.explodedDir}/WEB-INF/lib</outputDirectory>"));
   assert.ok(webClientPomSource.includes('<artifactId>maven-war-plugin</artifactId>'));
   assert.ok(webClientPomSource.includes('<goal>war</goal>'));
 });
