@@ -2875,6 +2875,12 @@ test("las devoluciones parciales usan el documento original y sólo permiten el 
   assert.match(nativeSalesFixtureSource, /sourceInvoiceLineFound = CASE WHEN rubrovaCITestInvoiceLine\(\) THEN 1 ELSE 0/);
   assert.match(nativeSalesFixtureSource, /rubrovaCIReturnedQuantity\(\)/);
   assert.match(nativeSalesFixtureSource, /rubrovaPartialReturnsReconciliationApi/);
+  assert.match(nativeSalesFixtureSource, /BillSalesLedger sl/);
+  assert.match(nativeSalesFixtureSource, /returnSalesLedgerCostAmount = rubrovaCIReturnSalesLedgerCostAmount\(\)/);
+  assert.match(nativeSalesFixtureSource, /returnSalesLedgerPlannedCostAmount = rubrovaCIReturnSalesLedgerPlannedCostAmount\(\)/);
+  assert.match(uiSmokeSource, /UI_SALES_LEDGER_RETURN_COST_SOURCE_SEMANTICS=/);
+  assert.match(uiSmokeSource, /UI_SALES_LEDGER_RETURN_COST_DIAGNOSTIC_CAPTURED=true/);
+  assert.match(nativeSmokeSource, /UI_SALES_LEDGER_RETURN_COST_DIAGNOSTIC_CAPTURED=true/);
   const nativePosAcceptanceSequence = uiSmokeSource
     .split('UI_SALE_STOCK_DEDUCTED=true')[1]
     ?.split('UI_SALE_SCREENSHOT=')[0] ?? "";
