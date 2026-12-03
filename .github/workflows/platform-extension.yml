@@ -538,21 +538,6 @@ jobs:
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/*.png
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/ui-smoke.log
           if-no-files-found: warn
- || true)
-          test "${#VALIDATION_API_JARS[@]}" -eq 1
-          unzip -p "$CLIENT_WAR" "${VALIDATION_API_JARS[0]}" > "$RUNNER_TEMP/rubrova-validation-api.jar"
-          unzip -Z1 "$RUNNER_TEMP/rubrova-validation-api.jar" | grep -F -x 'javax/validation/Path.class' >/dev/null
-          unzip -Z1 "$RUNNER_TEMP/rubrova-validation-api.jar" | grep -F -x 'javax/validation/ParameterNameProvider.class' >/dev/null
-          mkdir -p "$RUNNER_TEMP/rubrova-runtime-artifacts"
-          cp "$SERVER_JAR" "$RUNNER_TEMP/rubrova-runtime-artifacts/server.jar"
-          cp "$LOGICS_JAR" "$RUNNER_TEMP/rubrova-runtime-artifacts/logics.jar"
-          cp "$CLIENT_WAR" "$RUNNER_TEMP/rubrova-runtime-artifacts/client.war"
-          test -s "$RUNNER_TEMP/rubrova-runtime-artifacts/server.jar"
-          test -s "$RUNNER_TEMP/rubrova-runtime-artifacts/logics.jar"
-          test -s "$RUNNER_TEMP/rubrova-runtime-artifacts/client.war"
-          echo "Servidor autónomo: API, logging y runtime están incluidos en server.jar."
-          echo "Cliente GWT: WEB-INF/lib/api-6.2.jar está incluido para el arranque de Spring/Tomcat."
-          echo "Lógica MyCompany y cliente web salen del reactor de Rubrova."
       - name: Publicar artefactos del runtime para el smoke funcional
         uses: actions/upload-artifact@v7
         with:
