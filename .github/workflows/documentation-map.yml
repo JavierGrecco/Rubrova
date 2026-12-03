@@ -61,6 +61,11 @@ jobs:
         run: |
           ruby -e 'require "yaml"; Dir.glob(".github/workflows/*.{yml,yaml}").sort.each { |path| YAML.parse_file(path); puts "YAML válido: #{path}" }'
 
+      - name: Validar reglas de GitHub Actions del workflow de plataforma
+        shell: bash
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/platform-extension.yml
+
       - name: Preparar Node.js
         uses: actions/setup-node@v7
         with:
