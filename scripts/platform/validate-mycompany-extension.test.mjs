@@ -1891,8 +1891,9 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
 });
 
 test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes", () => {
-  const validationDependencies = [...webClientPomSource.matchAll(/<dependency>([\\s\\S]*?)<\\/dependency>/g)]
-    .map(([, dependency]) => dependency)
+  const validationDependencies = webClientPomSource
+    .split("<dependency>").slice(1)
+    .map(dependency => dependency.split("</dependency>", 1)[0])
     .filter(dependency => dependency.includes("<groupId>javax.validation</groupId>")
       && dependency.includes("<artifactId>validation-api</artifactId>"));
   assert.equal(validationDependencies.length, 2, "GWT debe recibir el JAR binario y el JAR de fuentes.");
