@@ -355,10 +355,10 @@ test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS
   );
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
-    4,
-    "Build, smoke Linux, diagnóstico Docker y smoke macOS conservan concurrencia por job sin cancelar trabajos activos."
+    3,
+    "Linux, Docker y macOS conservan concurrencia aislada; el build de main puede reemplazar una compilación atascada."
   );
-  assert.doesNotMatch(runtimeWorkflowSource, /cancel-in-progress:\s*true/);
+  assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?group: rubrova-build-fork-\$\{\{ github[.]ref \}\}[\s\S]*?cancel-in-progress: true/);
   assert.match(
     runtimeWorkflowSource,
     /workflow_dispatch:\s*\n\s*inputs:\s*\n\s*run_macos_smoke:[\s\S]*?type: boolean[\s\S]*?default: false/
@@ -631,9 +631,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.doesNotMatch(runtimeWorkflowSource, /group: rubrova-platform-/);
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
-    4,
-    "Build, Linux, Docker y macOS deben conservar concurrencia por job sin bloquear el workflow completo."
+    3,
+    "Los tres smokes conservan concurrencia aislada; sólo el build principal reemplaza ejecuciones anteriores."
   );
+  assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?cancel-in-progress: true/);
   assert.match(runtimeWorkflowSource, /inputs[.]run_macos_smoke == true/);
   assert.ok(!runtimeWorkflowSource.includes("El cliente web no respondió durante el smoke Docker/Linux"),
     "El diagnóstico debe describir el fallo funcional real, no atribuirlo a conectividad sin evidencia.");
