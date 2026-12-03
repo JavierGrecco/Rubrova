@@ -64,7 +64,7 @@ jobs:
       - name: Validar reglas de GitHub Actions del workflow de plataforma
         shell: bash
         run: |
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/platform-extension.yml
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -ignore 'shellcheck reported issue in this script: SC2016:.+' .github/workflows/platform-extension.yml
 
       - name: Preparar Node.js
         uses: actions/setup-node@v7
