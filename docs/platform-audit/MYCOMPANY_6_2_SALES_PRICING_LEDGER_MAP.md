@@ -254,7 +254,7 @@ El margen se calcula como importe sin impuestos menos costo; el porcentaje se ca
 
 Estos acumulados se usan en descuentos por ventas históricas, por lo que cambios retroactivos en ledger, notas de crédito o exclusiones pueden repercutir en promociones.
 
-**Pendiente:** cerrar la conciliación factura ↔ ledger ↔ costo ↔ cuenta ↔ reporte para devoluciones, múltiples monedas, impuestos, costo promedio/FIFO, cambios de fecha, exclusiones y consistencia del porcentaje de margen. #864 midió una venta Retail FIFO con `ItemCost` ARS 70/u., `OutCostLedger` ARS 400 y `SalesLedger.costAmount` ARS 400 tras reinicio (`shipment_cost_only`). Es una sola ruta con despacho automático; no valida fallback sin despacho ni la reversión de la nota de crédito, que quedó instrumentada en CI #866–#869.
+**Pendiente:** cerrar la conciliación factura ↔ ledger ↔ costo ↔ cuenta ↔ reporte para múltiples monedas, impuestos, costo promedio/FIFO, cambios de fecha, exclusiones y consistencia del porcentaje de margen. #864 midió la venta Retail FIFO con `ItemCost` ARS 70/u., `OutCostLedger` ARS 400 y `SalesLedger.costAmount` ARS 400. #872 midió en Linux nativo la devolución UI de esa unidad: `BillSalesLedger` cantidad -1/costo -ARS 400, `costLedger(ReceiptLine)` +ARS 400 y persistencia tras reinicio. Sigue sin probarse el fallback sin despacho ni la política para otros métodos de valuación.
 
 ## 6. Reportes identificados
 
@@ -298,8 +298,8 @@ Los archivos están dentro del módulo \`Sales\`, que forma parte de la composic
 
 ## 9. Estado
 
-La lectura de fuente ya identifica cómo se conectan pedidos, despachos, facturas, compras, fabricación, listas de precios, descuentos, API y ledger de ventas. #864 confirmó para una venta Retail FIFO el costo físico del despacho como fuente final de `SalesLedger`: ARS 400 frente a `ItemCost` ARS 70, con persistencia tras reinicio. Aún falta medir la devolución, fallback sin despacho, facturación y cuentas antes de declarar una política completa.
+La lectura de fuente ya identifica cómo se conectan pedidos, despachos, facturas, compras, fabricación, listas de precios, descuentos, API y ledger de ventas. #864 confirmó para una venta Retail FIFO el costo físico del despacho como fuente final de `SalesLedger`; #872 confirmó la reversión de ese costo en una devolución de una unidad, con persistencia tras reinicio.
 
-La semántica de los reportes transaccionales principales ya tiene un dossier específico en `MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md`. La disponibilidad de `SalesSummary`/`SalesLedgerReport` no equivale a aceptación de rentabilidad: el costo de una venta Retail FIFO con despacho fue conciliado en #864; la devolución, el fallback sin despacho y el riesgo de fechas FIFO permanecen abiertos.
+La semántica de `SalesSummary`/`SalesLedgerReport` no equivale a aceptación de rentabilidad integral. Siguen pendientes el fallback sin despacho, `standardPrice`, devoluciones AVCO y otros escenarios, conciliación con cuentas e impuestos, riesgo de fechas FIFO/recálculos y la cobertura funcional de los restantes archivos del dominio.
 
 **El dominio de ventas no está cerrado:** la ficha de los módulos restantes, reportes y excepciones debe completarse antes de declarar cubiertos los 92 archivos.

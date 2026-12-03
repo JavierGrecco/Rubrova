@@ -2,7 +2,7 @@
 
 **Fuente fijada:** MyCompany 6.2 · `d21ca6978717b98b6300d90267f9767db7414008`  
 **Composición:** los módulos `Sales` e `Inventory` forman parte de la composición base revisada. `RubrovaRetailCashExpenses` es una extensión propia incluida en el cierre actual.  
-**Estado:** InventoryReport y varias secuencias de CostLedger cuentan con aceptación runtime en Linux/Docker (#862). #864 midió el costo de una venta Retail real: ItemCost ARS 70/u., OutCostLedger ARS 400 y SalesLedger ARS 400 después del reinicio. El costo de la devolución, el fallback sin despacho y otros escenarios de valuación todavía no están conciliados; este mapa no certifica rentabilidad integral.
+**Estado:** InventoryReport y las secuencias documentadas de CostLedger cuentan con aceptación acotada en Linux/Docker (#862). #864 midió una venta Retail FIFO; #872 aceptó en Linux nativo una devolución UI con reintegro, reingreso de stock y reversión del costo físico después de reiniciar PostgreSQL. El fallback sin despacho y otros métodos/variantes siguen abiertos; este mapa no certifica rentabilidad integral.
 
 ## 1. Decisión de diseño
 
@@ -132,13 +132,16 @@ REP-143 quedó aceptado en #861 y repetido en #862: con stock histórico positiv
 
 ### Costo de devoluciones
 
-`BillSalesLedger` revierte cantidad e importes de la nota de crédito. `SalesLedgerBillReceipt` agrega costo negativo a partir de `ReceiptCost` ligado a la línea de devolución. El smoke actual instrumenta la devolución completada desde la UI y tras el reinicio consulta `BillSalesLedger` (cantidad, costo final y costo planificado); clasifica el resultado contra la reversión del costo físico original (ARS 400), el planificado (ARS 70) o la ausencia de reversión. La nueva sonda está en CI #866–#869 y aún no tiene aceptación runtime. No suponer que cancelar una nota, reintegrar dinero y reingresar stock son un único evento.
+`BillSalesLedger` revierte la cantidad de la nota de crédito; `SalesLedgerBillReceipt` agrega a su `costAmount` el costo negativo de la `ReceiptLine` devuelta, a partir de `ReceiptCost`. **Resultado runtime aceptado en Linux nativo, CI #872** ([run](https://github.com/JavierGrecco/Rubrova/actions/runs/47180334948), SHA `cca09457610e1552313d8e214cc6297d559c2fcc`): la devolución completada desde la UI dejó una fila `BillSalesLedger` con cantidad -1 y costo -ARS 400; el costo planificado de referencia era -ARS 70. La `ReceiptLine` reingresó +1 unidad y produjo un ledger de costo asociado (`costLedger(ReceiptLine)`) de +ARS 400. La lectura después del reinicio confirmó ambos lados.
 
+La fuente `SalesLedgerBillReceipt.lsf` calcula `costAmount(BillSalesLedger l) += - GROUP SUM amount(costLedger(ReceiptLine rl)) IF billLine(rl) = line(l)`. Por eso el costo positivo del movimiento de recepción representa la mercadería que vuelve al inventario y la extensión lo resta del ledger de ventas como reversión de COGS. No son dos importes para sumar ni un doble costo. El marcador observado fue `physical_cost_reversed`.
+
+Esta aceptación cubre una unidad, un producto FIFO y la ruta minorista con despacho automático, en runtime Linux nativo y con persistencia tras reinicio. No generalizar todavía a devoluciones AVCO/standardPrice, múltiples líneas, combinaciones de impuestos/monedas, otras ubicaciones, cancelaciones/reintentos ni ventas sin despacho. Cancelar una factura, reintegrar dinero y reingresar stock siguen siendo operaciones distintas; su atomicidad no se deduce de esta prueba.
 ### Costo de venta Retail: resultado runtime #864
 
 La fuente fija un costo planificado base desde `ItemCost` y la extensión `SalesLedgerInvoiceShipment` relaciona el costo con `OutCostLedger` de las líneas de despacho. En #864 (run [#47174191312](https://github.com/JavierGrecco/Rubrova/actions/runs/47174191312)) se ejecutó el flujo POS real con valores deliberadamente distintos: `ItemCost` ARS 70/u. y costo FIFO físico ARS 400/u. La lectura tras reinicio encontró una fila de `InvoiceSalesLedger`, cantidad 1, costo planificado ARS 70, un `ShipmentOutCostLedger` por ARS 400 y `SalesLedger.costAmount` final ARS 400. La clasificación fue `shipment_cost_only` tanto en Linux nativo como en Docker/Linux. Esto demuestra que, para este flujo de venta minorista con despacho automático y FIFO, el costo físico prevalece y no se suma ARS 70 + ARS 400. No demuestra el fallback para ventas sin despacho, otros métodos de costo ni todos los casos de ubicación/estado. El job Docker concluyó `success`, aunque dejó mensajes de timeout SQL tardíos durante el cierre del runtime; quedan registrados como advertencia de estabilidad, no como fallo del probe.
 
-La aceptación de la devolución exige comprobar que `BillSalesLedger` invierte cantidad/base/impuesto y que `SalesLedgerBillReceipt` añade una sola vez el costo negativo de `ReceiptCost`. Esta comprobación se añadió a la sonda de reinicio en #866–#869; hasta finalizar el runtime no se declara aceptada ninguna de las tres semánticas.
+La devolución ya tiene aceptación acotada en #872 para el escenario Retail FIFO de una unidad: el costo de `BillSalesLedger` fue -ARS 400 y `costLedger(ReceiptLine)` +ARS 400, persistidos después del reinicio. Continúan pendientes el fallback sin despacho, otros métodos de costo, ubicaciones, fechas/recálculos y conciliación completa con `InventoryValuation`; no declarar terminados R3/R4 ni publicar GMROI o ganancia bruta realizada.
 
 ## 7. Orden recomendado de implementación
 
