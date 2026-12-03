@@ -56,6 +56,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verificar sintaxis YAML de los workflows de GitHub Actions
+        shell: bash
+        run: |
+          ruby -e 'require "yaml"; Dir.glob(".github/workflows/*.{yml,yaml}").sort.each { |path| YAML.parse_file(path); puts "YAML válido: #{path}" }'
+
       - name: Preparar Node.js
         uses: actions/setup-node@v7
         with:
