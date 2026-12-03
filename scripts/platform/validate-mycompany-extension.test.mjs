@@ -2541,6 +2541,33 @@ test("el conteo nativo distingue cero de NULL, propaga las hojas y persiste tras
   assert.match(nativeSalesFixtureSource, /rubrovaCIStocktakeAdjustmentLineCount\(\) = \(OVERRIDE/);
   assert.match(uiSmokeSource, /def verify_stocktake_barcode_semantics\(/);
   assert.match(uiSmokeSource, /def verify_stocktake_persistence\(/);
+  const persistedOnlyBranch = uiSmokeSource.indexOf(
+    'if os.environ.get("RUBROVA_UI_VERIFY_PERSISTED_ONLY", "false").lower() == "true":'
+  );
+  const persistedHistoricalReport = uiSmokeSource.indexOf(
+    "verify_inventory_report_historical_cut_ui(context, url, page, screenshot_path)",
+    persistedOnlyBranch
+  );
+  const persistedRestartCheck = uiSmokeSource.indexOf(
+    "verify_restarted_persistence(context, url)",
+    persistedOnlyBranch
+  );
+  const replenishmentFixtureCheck = uiSmokeSource.indexOf(
+    "verify_replenishment_source_export(context, url)",
+    persistedOnlyBranch
+  );
+  const stocktakeFixtureCheck = uiSmokeSource.indexOf(
+    "verify_stocktake_barcode_semantics(context, url)",
+    persistedOnlyBranch
+  );
+  assert.ok(
+    persistedOnlyBranch >= 0 &&
+      persistedHistoricalReport > persistedOnlyBranch &&
+      persistedRestartCheck > persistedHistoricalReport &&
+      replenishmentFixtureCheck > persistedRestartCheck &&
+      stocktakeFixtureCheck > replenishmentFixtureCheck,
+    "La pasada de persistencia debe limpiar primero el fixture histórico y no repetir pruebas descartables."
+  );
   assert.match(uiSmokeSource, /UI_STOCKTAKE_BARCODE_ZERO_PRESERVED=true/);
   assert.match(uiSmokeSource, /UI_STOCKTAKE_BARCODE_NULL_CLEARED=true/);
   assert.match(uiSmokeSource, /UI_STOCKTAKE_BARCODE_AGGREGATE_RECONCILED=true/);

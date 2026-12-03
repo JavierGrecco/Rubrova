@@ -6727,6 +6727,16 @@ def inspect_page(url: str) -> int:
                         )
                 page.screenshot(path=str(after_login_screenshot), full_page=True)
                 print(f"UI_HOME_SCREENSHOT={after_login_screenshot}")
+
+                if os.environ.get("RUBROVA_UI_VERIFY_PERSISTED_ONLY", "false").lower() == "true":
+                    # This second pass must not recreate disposable fixtures or rerun
+                    # stocktake assertions against the temporary +10 historical adjustment.
+                    # Clean the R2 fixture first; only then inspect the original POS balance.
+                    verify_inventory_report_historical_cut_ui(context, url, page, screenshot_path)
+                    verify_restarted_persistence(context, url)
+                    print("UI_RESTART_PERSISTENCE_VERIFIED=true")
+                    return 0
+
                 verify_replenishment_source_export(context, url)
                 if os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() != "true":
                     verify_purchase_receipt_cancellation_reservation(context, url)
@@ -6739,15 +6749,6 @@ def inspect_page(url: str) -> int:
 
                 if os.environ.get("RUBROVA_UI_STOP_AFTER_LOGIN", "false").lower() == "true":
                     print("UI_LOGIN_AND_LOCAL_NAVIGATION_VERIFIED=true")
-                    return 0
-
-                if os.environ.get("RUBROVA_UI_VERIFY_PERSISTED_ONLY", "false").lower() == "true":
-                    # Reopen the historical report first: it verifies R2 after restart
-                    # and cancels the temporary +10 adjustment. The general POS stock
-                    # persistence assertions must run only after the cleanup.
-                    verify_inventory_report_historical_cut_ui(context, url, page, screenshot_path)
-                    verify_restarted_persistence(context, url)
-                    print("UI_RESTART_PERSISTENCE_VERIFIED=true")
                     return 0
 
                 # El servidor corre sobre PostgreSQL descartable de CI; el turno y sus datos se destruyen al finalizar.
