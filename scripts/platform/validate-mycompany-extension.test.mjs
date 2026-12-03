@@ -999,6 +999,15 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
 });
 
 
+test("la conciliación POS reintenta timeouts transitorios sin ocultar errores HTTP o una venta ausente", () => {
+  assert.ok(uiSmokeSource.includes("sales_deadline = time.monotonic() + 45"));
+  assert.ok(uiSmokeSource.includes("except PlaywrightTimeoutError as error:"));
+  assert.ok(uiSmokeSource.includes("UI_SALES_RECONCILIATION_TRANSIENT_TIMEOUT_COUNT="));
+  assert.ok(uiSmokeSource.includes("UI_SALES_RECONCILIATION_TRANSIENT_TIMEOUTS_TOTAL="));
+  assert.ok(uiSmokeSource.includes("La conciliación de la venta respondió HTTP "));
+  assert.ok(uiSmokeSource.includes("La venta no apareció en la conciliación dentro de 45 segundos"));
+});
+
 test("la vista previa macOS prepara Chromium y conserva una base sintética para probar el POS", () => {
   assert.match(localPreviewSource, /playwright==1[.]65[.]2/);
   assert.match(localPreviewSource, /parts < \(2, 24, 4\)/);
@@ -2576,11 +2585,13 @@ test("la configuración de terminales se despliega en todas las rutas de ejecuci
   assert.ok(runtimeSmokeSource.includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailReturns.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailRefundLimits.lsf"));
-  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 10))"));
-  assert.ok(runtimeSmokeSource.includes("7 módulos propios de Rubrova + 3 fixtures temporales de CI"));
+  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 11))"));
+  assert.ok(runtimeSmokeSource.includes("7 módulos propios de Rubrova + 4 fixtures temporales de CI"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture.lsf"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture"));
+  assert.ok(runtimeSmokeSource.includes("RubrovaCICostLedgerFixture.lsf"));
+  assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaReturnSafetyApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("retailReturnQuantityGuardEnabled = Invoicing.checkReturnedQuantity"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestPurchaseReceiptCancellationReservationApi"));
@@ -3305,12 +3316,16 @@ test("las pestañas POS distinguen la navegación real de tooltips y paneles ret
   );
 });
 
-test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales y abastecimiento que CI nativo", () => {
+test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales, abastecimiento y costos que CI nativo", () => {
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCIRetailFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCISalesFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCIReplenishmentFixture.lsf"'));
-  assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture;'));
-  assert.ok(runtimeSmokeSource.includes('RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf'));
+  assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCICostLedgerFixture.lsf"'));
+  assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture, RubrovaCICostLedgerFixture;'));
+  assert.ok(runtimeSmokeSource.includes('RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf RubrovaCICostLedgerFixture.lsf'));
+  assert.ok(runtimeSmokeSource.includes('EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 11))'));
+  assert.ok(runtimeSmokeSource.includes('RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE=false'));
+  assert.ok(runtimeSmokeSource.includes('RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE" != "true"'));
   assert.ok(!runtimeSmokeSource.includes('cat >> "$COMPOSE_DIR/docker-server/RubrovaPOSLocalization.lsf"'),
     "Docker no debe sembrar un POS paralelo antes de la fixture Retail canónica.");
   assert.doesNotMatch(runtimeSmokeSource,

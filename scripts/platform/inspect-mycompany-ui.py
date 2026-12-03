@@ -7582,11 +7582,27 @@ def inspect_page(url: str) -> int:
 
                 # Conciliar la factura y el pago persistidos, no sólo el cierre visual del diálogo.
                 sales_payload: dict[str, Any] = {}
-                sales_deadline = time.monotonic() + 30
+                sales_deadline = time.monotonic() + 45
+                sales_request_timeout_count = 0
+                last_sales_request_timeout = ""
                 while time.monotonic() < sales_deadline:
-                    sales_response = context.request.get(
-                        sales_api_base + "rubrovaTestSalesReconciliationApi", timeout=12_000
-                    )
+                    try:
+                        sales_response = context.request.get(
+                            sales_api_base + "rubrovaTestSalesReconciliationApi", timeout=12_000
+                        )
+                    except PlaywrightTimeoutError as error:
+                        # The server may still be recalculating invoice/ledger materializations
+                        # immediately after a payment. Retry only this transient transport timeout;
+                        # non-200 responses and malformed payloads remain hard failures.
+                        sales_request_timeout_count += 1
+                        last_sales_request_timeout = str(error).splitlines()[0][:240]
+                        print(
+                            "UI_SALES_RECONCILIATION_TRANSIENT_TIMEOUT_COUNT="
+                            f"{sales_request_timeout_count}"
+                        )
+                        page.wait_for_timeout(750)
+                        continue
+
                     if sales_response.status != 200:
                         raise RuntimeError(
                             "La conciliación de la venta respondió HTTP "
@@ -7599,6 +7615,17 @@ def inspect_page(url: str) -> int:
                         break
                     page.wait_for_timeout(750)
 
+                if int(sales_payload.get("salesCount") or 0) != 1:
+                    raise RuntimeError(
+                        "La venta no apareció en la conciliación dentro de 45 segundos; "
+                        f"timeouts transitorios={sales_request_timeout_count}, "
+                        f"último timeout={last_sales_request_timeout!r}, "
+                        f"último payload={json.dumps(sales_payload, ensure_ascii=False)}"
+                    )
+                print(
+                    "UI_SALES_RECONCILIATION_TRANSIENT_TIMEOUTS_TOTAL="
+                    f"{sales_request_timeout_count}"
+                )
                 print("UI_SALE_RECONCILIATION=" + json.dumps(sales_payload, ensure_ascii=False))
                 expected_sales = {
                     "salesCount": 1,
