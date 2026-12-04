@@ -261,6 +261,7 @@ jobs:
           RUBROVA_POSTGRES_BIN: /usr/lib/postgresql/18/bin
           RUBROVA_PLAYWRIGHT_PYTHON: ${{ runner.temp }}/rubrova-native-playwright/bin/python
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/rubrova-native-playwright-browsers
+          PYTHONUNBUFFERED: "1"
           RUBROVA_NATIVE_SMOKE_DIR: ${{ runner.temp }}/rubrova-native-smoke
           RUBROVA_NATIVE_SCREENSHOT: ${{ runner.temp }}/rubrova-native-smoke/rubrova-native-login.png
           RUBROVA_RUNTIME_CONFIG_PATH: ${{ runner.temp }}/rubrova-native-smoke/runtime-config.json
@@ -345,6 +346,7 @@ jobs:
           RUBROVA_SKIP_OFFICIAL_LOGIC_JAR: "true"
           RUBROVA_PLAYWRIGHT_PYTHON: ${{ runner.temp }}/rubrova-playwright/bin/python
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/rubrova-playwright-browsers
+          PYTHONUNBUFFERED: "1"
           RUBROVA_UI_SCREENSHOT: ${{ runner.temp }}/rubrova-mycompany-ui.png
           RUBROVA_UI_TEST_LOGIN: "true"
           RUBROVA_UI_TEST_USERNAME: "admin"

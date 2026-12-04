@@ -368,13 +368,14 @@ fi
   exit 2
 }
 UI_LOG_FILE="$WORK_DIR/ui-smoke.log"
+echo "RUBROVA_NATIVE_PHASE=POS_ACCEPTANCE_START"
 RUBROVA_UI_SCREENSHOT="$SCREENSHOT" \
 RUBROVA_UI_TEST_LOGIN=true \
 RUBROVA_UI_TEST_USERNAME=admin \
 RUBROVA_UI_STOP_AFTER_LOGIN=false \
 RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true \
 RUBROVA_UI_VERIFY_FIFO_COST=true \
-"$PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$UI_LOG_FILE"
+"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$UI_LOG_FILE"
 for marker in \
   "UI_LOGIN_STATUS=authenticated:admin" \
   "UI_POS_SCREEN_AVAILABLE=true" \
@@ -486,6 +487,7 @@ if [[ "${RUBROVA_BLOCK_EGRESS:-false}" == "true" ]]; then
 fi
 
 echo "5/7 Reiniciando el servidor nativo para verificar la persistencia real en PostgreSQL"
+echo "RUBROVA_NATIVE_PHASE=RESTART_PERSISTENCE_START"
 stop_native_supervisor "$LOG_FILE"
 assert_native_ports_released
 
@@ -524,7 +526,7 @@ grep -Fq "Servidor Rubrova y PostgreSQL están listos." "$RESTART_LOG_FILE" || {
   exit 1
 }
 
-RUBROVA_UI_SCREENSHOT="$SCREENSHOT" RUBROVA_UI_TEST_LOGIN=true RUBROVA_UI_TEST_USERNAME=admin RUBROVA_UI_STOP_AFTER_LOGIN=false RUBROVA_UI_VERIFY_PERSISTED_ONLY=true RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true "$PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$RESTART_UI_LOG_FILE"
+RUBROVA_UI_SCREENSHOT="$SCREENSHOT" RUBROVA_UI_TEST_LOGIN=true RUBROVA_UI_TEST_USERNAME=admin RUBROVA_UI_STOP_AFTER_LOGIN=false RUBROVA_UI_VERIFY_PERSISTED_ONLY=true RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true "$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$RESTART_UI_LOG_FILE"
 RESTART_REQUIRED_MARKERS=(
   "UI_SALES_LEDGER_COST_SOURCE_DIAGNOSTIC_CAPTURED=true"
   "UI_SALES_LEDGER_RETURN_COST_DIAGNOSTIC_CAPTURED=true"
@@ -561,6 +563,7 @@ fi
 MOCK_PROVIDER_PID=""
 
 echo "7/7 Iniciando una segunda instancia con datos de demostración y PostgreSQL separado"
+echo "RUBROVA_NATIVE_PHASE=LOCAL_DEMO_START"
 mkdir -p "$DEMO_USER_DATA_ROOT"
 export RUBROVA_RUNTIME_CONFIG_PATH="$DEMO_CONFIG_PATH"
 python3 "$SCRIPT_DIR/run-local-native-preview.py" init-demo
@@ -609,7 +612,7 @@ RUBROVA_UI_TEST_USERNAME=admin \
 RUBROVA_UI_STOP_AFTER_LOGIN=false \
 RUBROVA_UI_DEMO_MODE=true \
 RUBROVA_UI_POS_REGISTER_NAME="Caja de demostración Rubrova" \
-"$PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$DEMO_WEB_URL" 2>&1 | tee "$DEMO_UI_LOG_FILE"
+"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$DEMO_WEB_URL" 2>&1 | tee "$DEMO_UI_LOG_FILE"
 for marker in "UI_LOCAL_DEMO_SESSION_OPEN=true" "UI_LOCAL_DEMO_PRODUCT_FOUND=true"; do
   grep -Fq "$marker" "$DEMO_UI_LOG_FILE" || {
     echo "La aceptación de demostración no confirmó el resultado esperado: $marker" >&2

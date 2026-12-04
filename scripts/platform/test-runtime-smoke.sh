@@ -984,14 +984,16 @@ if [[ -n "${RUBROVA_PLAYWRIGHT_PYTHON:-}" ]]; then
     exit 1
   }
   echo "8/10 Inspeccionando el login y la pantalla autenticada con Chromium"
+  echo "RUBROVA_DOCKER_PHASE=POS_ACCEPTANCE_START"
   RUBROVA_UI_SCREENSHOT="${RUBROVA_UI_SCREENSHOT:-$WORK_DIR/mycompany-ui.png}" \
     RUBROVA_UI_TEST_LOGIN="${RUBROVA_UI_TEST_LOGIN:-false}" \
     RUBROVA_UI_TEST_USERNAME="${RUBROVA_UI_TEST_USERNAME:-admin}" \
     RUBROVA_UI_TEST_PASSWORD="${RUBROVA_UI_TEST_PASSWORD:-}" \
-    "$RUBROVA_PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$RUBROVA_UI_INSPECTION_LOG"
+    "$RUBROVA_PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$RUBROVA_UI_INSPECTION_LOG"
 
   if [[ "${RUBROVA_UI_TEST_LOGIN:-false}" == "true" ]]; then
     echo "9/10 Reiniciando servidor y cliente, sin tocar PostgreSQL ni la lógica."
+    echo "RUBROVA_DOCKER_PHASE=RESTART_PERSISTENCE_START"
     SERVER_LOGS_BEFORE_RESTART="$(compose logs --no-color --tail=5000 server 2>/dev/null || true)"
     PRE_RESTART_START_EVENTS="$(count_text_matches "$SERVER_LOGS_BEFORE_RESTART" 'Server has successfully started in')"
     PRE_RESTART_ONSTARTED_EVENTS="$(count_text_matches "$SERVER_LOGS_BEFORE_RESTART" 'Executing onStarted action finished')"
@@ -1071,7 +1073,7 @@ if [[ -n "${RUBROVA_PLAYWRIGHT_PYTHON:-}" ]]; then
       RUBROVA_UI_TEST_PASSWORD="${RUBROVA_UI_TEST_PASSWORD:-}" \
       RUBROVA_UI_READY_TIMEOUT_SECONDS="${RUBROVA_UI_READY_TIMEOUT_SECONDS:-180}" \
       RUBROVA_UI_VERIFY_PERSISTED_ONLY="true" \
-      "$RUBROVA_PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL"
+      "$RUBROVA_PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL"
     echo "METRIC_RESTART_PERSISTENCE_CHECK=passed"
   else
     echo "AVISO: se omite el reinicio porque la inspección inicial no ejecutó el login funcional."

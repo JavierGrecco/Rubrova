@@ -1463,6 +1463,33 @@ test("los scripts de despliegue configuran el módulo y conservan backups", () =
   assert.match(powershell, /lsFusion 6 Server/);
 });
 
+test("las inspecciones Playwright transmiten marcadores en tiempo real al log de Actions", () => {
+  assert.equal(
+    nativeSmokeSource.split('"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
+    3,
+    "Las tres pasadas del smoke nativo deben ejecutar Python sin buffering."
+  );
+  assert.equal(
+    runtimeSmokeSource.split('"$RUBROVA_PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
+    2,
+    "Las dos pasadas del smoke Docker deben ejecutar Python sin buffering."
+  );
+  for (const marker of [
+    "RUBROVA_NATIVE_PHASE=POS_ACCEPTANCE_START",
+    "RUBROVA_NATIVE_PHASE=RESTART_PERSISTENCE_START",
+    "RUBROVA_NATIVE_PHASE=LOCAL_DEMO_START",
+  ]) assert.ok(nativeSmokeSource.includes(marker), `Falta marcador de fase nativa: ${marker}`);
+  for (const marker of [
+    "RUBROVA_DOCKER_PHASE=POS_ACCEPTANCE_START",
+    "RUBROVA_DOCKER_PHASE=RESTART_PERSISTENCE_START",
+  ]) assert.ok(runtimeSmokeSource.includes(marker), `Falta marcador de fase Docker: ${marker}`);
+  assert.equal(
+    runtimeWorkflowSource.split('PYTHONUNBUFFERED: "1"').length - 1,
+    2,
+    "Los dos jobs que ejecutan Playwright deben mantener stdout/stderr sin buffering."
+  );
+});
+
 test("el lock distingue la imagen MyCompany AMD64 de server/client multi-arquitectura", () => {
   assert.deepEqual(lock.dockerImages.mycompany.platforms, ["linux/amd64"]);
   assert.equal(lock.dockerImages.mycompany.arm64Available, false);
