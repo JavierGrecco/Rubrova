@@ -228,6 +228,14 @@ Los hooks se conectan al ciclo de sesión, cobro, devolución y movimientos de e
 
 Estas extensiones deben mantenerse separadas del código upstream y contar con pruebas que protejan los invariantes de devolución. El contrato de `CashRegisterFiscal` sigue siendo nativo/abstracto y no se vuelve concreto por incorporar estos límites.
 
+### 10.1 Autorización, auditoría y separación de funciones
+
+La fuente revisada ofrece cancelación nativa de factura, nota de crédito y reintegro, además de límites Rubrova de cantidades e importes. No se observó un gate de gerente integrado en las acciones `InvoiceCanceled`, `PosDashboardReturn` ni `PosDashboardReturnPayment`. Los límites de importe y cantidad protegen invariantes comerciales, pero no prueban quién está autorizado a ejecutar la excepción.
+
+La futura extensión debe interceptar el punto de escritura nativo y validar en servidor una aprobación previa de otro usuario con rol gerente o superior. La aprobación se vincula a factura original, líneas/cantidades, importes, medios, sucursal, turno y motivo; cualquier cambio invalida la autorización. La operación y su reembolso/recepción deben conservar idempotencia y conciliación.
+
+Ver [Seguridad y prevención de pérdidas](../SECURITY_AND_AUDIT.md). El CLI de integración se ejecuta ahora para `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment` y las dos extensiones Rubrova de límites.
+
 ## 11. Pruebas y conciliación obligatorias
 
 | Escenario | Qué debe conciliarse |
