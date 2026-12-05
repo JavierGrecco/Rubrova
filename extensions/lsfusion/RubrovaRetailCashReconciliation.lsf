@@ -7,7 +7,7 @@ CLASS RubrovaCashDenomination 'Denominación de efectivo';
 TABLE rubrovaCashDenomination (RubrovaCashDenomination);
 
 rubrovaCashDenominationKey 'Clave única' = DATA STRING[60] (RubrovaCashDenomination) NONULL IN id;
-rubrovaCashDenominationCurrency 'Moneda' = DATA Invoicing.Currency (RubrovaCashDenomination) NONULL;
+rubrovaCashDenominationCurrency 'Moneda' = DATA Currency (RubrovaCashDenomination) NONULL;
 rubrovaCashDenominationCode 'Código' = DATA STRING[30] (RubrovaCashDenomination) NONULL;
 rubrovaCashDenominationName 'Denominación' = DATA ISTRING[80] (RubrovaCashDenomination) NONULL;
 rubrovaCashDenominationValue 'Valor facial' = DATA NUMERIC[14,2] (RubrovaCashDenomination) NONULL;
@@ -27,7 +27,7 @@ TABLE rubrovaCashCount (RubrovaCashCount);
 rubrovaCashCountSession 'Turno' = DATA Session (RubrovaCashCount) NONULL;
 rubrovaCashCountPos 'Caja POS' = DATA Pos (RubrovaCashCount) NONULL;
 rubrovaCashCountAccount 'Cuenta de efectivo' = DATA Invoicing.Account (RubrovaCashCount) NONULL;
-rubrovaCashCountCurrency 'Moneda' = DATA Invoicing.Currency (RubrovaCashCount) NONULL;
+rubrovaCashCountCurrency 'Moneda' = DATA Currency (RubrovaCashCount) NONULL;
 rubrovaCashCountPrevious 'Conteo anterior' = DATA RubrovaCashCount (RubrovaCashCount);
 rubrovaCashCountKind 'Tipo' = DATA STRING[20] (RubrovaCashCount) NONULL;
 rubrovaCashCountStatus 'Estado' = DATA STRING[20] (RubrovaCashCount) NONULL;
@@ -79,7 +79,7 @@ rubrovaCashCountStatusName 'Estado' (RubrovaCashCount c) =
     ELSE IF rubrovaCashCountStatus(c) = 'CANCELLED' THEN 'Anulado'
     ELSE rubrovaCashCountStatus(c);
 
-rubrovaActiveCashDenominationCount (Invoicing.Currency cur) = (OVERRIDE
+rubrovaActiveCashDenominationCount (Currency cur) = (OVERRIDE
     (GROUP SUM 1 IF RubrovaCashDenomination d
         AND rubrovaCashDenominationCurrency(d) = cur
         AND rubrovaCashDenominationEnabled(d)), 0);
