@@ -94,6 +94,7 @@ run_platform() {
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Pos
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module PosDashboardCash
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailCashExpenses
+  run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailCashReconciliation
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Partner
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Bom
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module ManufacturingOrder
