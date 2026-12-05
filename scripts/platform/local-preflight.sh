@@ -95,6 +95,9 @@ run_platform() {
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module PosDashboardCash
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailCashExpenses
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailCashReconciliation
+  for module in Authentication Security Employee ObjectUtils Doc InvoiceCanceled CreditNote PosDashboardReturn PosDashboardReturnPayment RubrovaRetailReturns RubrovaRetailRefundLimits Adjustment AdjustmentList AdjustmentDone AdjustmentCanceled ShipmentAcceptance; do
+    run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module "$module"
+  done
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Partner
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Bom
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module ManufacturingOrder
