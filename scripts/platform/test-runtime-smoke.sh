@@ -352,7 +352,7 @@ if source.count(old) != 1:
 path.write_text(source.replace(old, new, 1), encoding="utf-8")
 PY
 
-for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaPaymentTerminals.lsf RubrovaReplenishmentExport.lsf RubrovaRetailReturns.lsf RubrovaRetailRefundLimits.lsf RubrovaRetailCashExpenses.lsf RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf RubrovaCICostLedgerFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
+for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaPaymentTerminals.lsf RubrovaReplenishmentExport.lsf RubrovaRetailReturns.lsf RubrovaRetailRefundLimits.lsf RubrovaRetailCashExpenses.lsf RubrovaRetailCashReconciliation.lsf RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf RubrovaCICostLedgerFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
   [[ -s "$COMPOSE_DIR/docker-server/$module_file" ]] || {
     echo "No se preparó el archivo de extensión: $module_file" >&2
     exit 1
@@ -703,7 +703,7 @@ print(matches[0])
 echo "docker-server está montado en: $SERVER_MOUNT_DESTINATION"
 docker exec "$SERVER_CONTAINER_ID" sh -ec '
   mount_dir="$1"
-  for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf RubrovaCICostLedgerFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
+  for module_file in RubrovaCustom.lsf RubrovaPOSLocalization.lsf RubrovaIntegrationResilience.lsf RubrovaRetailCashReconciliation.lsf RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf RubrovaCICostLedgerFixture.lsf MyCompanyResourceBundle_es_AR.properties; do
     test -s "$mount_dir/$module_file" || {
       echo "El contenedor server no ve $module_file en $mount_dir" >&2
       exit 1
@@ -1149,6 +1149,7 @@ RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE=false
 RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE=false
 RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE=false
 RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE=false
+RUBROVA_RETAIL_CASH_RECONCILIATION_LOG_EVIDENCE=false
 RUBROVA_CI_RETAIL_LOG_EVIDENCE=false
 RUBROVA_CI_SALES_LOG_EVIDENCE=false
 RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE=false
@@ -1166,7 +1167,7 @@ if [[ -d "$LOG_DIR" ]]; then
         tail -n 80 "$log_file"
         ;;
     esac
-    matches="$(grep -Ein 'RubrovaCustom|RubrovaPOSLocalization|RubrovaIntegrationResilience|RubrovaPaymentTerminals|RubrovaReplenishmentExport|RubrovaRetailReturns|RubrovaRetailRefundLimits|RubrovaRetailCashExpenses|RubrovaCIRetailFixture|RubrovaCISalesFixture|RubrovaCIReplenishmentFixture|RubrovaCICostLedgerFixture|topModule|Exception|ERROR|Failed|not found|syntax|module|successfully started' "$log_file" | tail -n 40 || true)"
+    matches="$(grep -Ein 'RubrovaCustom|RubrovaPOSLocalization|RubrovaIntegrationResilience|RubrovaPaymentTerminals|RubrovaReplenishmentExport|RubrovaRetailReturns|RubrovaRetailRefundLimits|RubrovaRetailCashExpenses|RubrovaRetailCashReconciliation|RubrovaCIRetailFixture|RubrovaCISalesFixture|RubrovaCIReplenishmentFixture|RubrovaCICostLedgerFixture|topModule|Exception|ERROR|Failed|not found|syntax|module|successfully started' "$log_file" | tail -n 40 || true)"
     if [[ -n "$matches" ]]; then
       printf '%s\n%s\n' "--- Coincidencias: $(basename "$log_file") ---" "$matches"
       if grep -Fq 'RubrovaCustom' <<< "$matches"; then
@@ -1189,6 +1190,9 @@ if [[ -d "$LOG_DIR" ]]; then
       fi
       if grep -Fq 'RubrovaRetailCashExpenses' <<< "$matches"; then
         RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE=true
+      fi
+      if grep -Fq 'RubrovaRetailCashReconciliation' <<< "$matches"; then
+        RUBROVA_RETAIL_CASH_RECONCILIATION_LOG_EVIDENCE=true
       fi
       if grep -Fq 'RubrovaCIRetailFixture' <<< "$matches"; then
         RUBROVA_CI_RETAIL_LOG_EVIDENCE=true
@@ -1267,10 +1271,10 @@ if [[ "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" \
   echo "RubrovaRetailReturns validado por el consumidor RefundLimits y la inspección nativa completa de devoluciones."
 fi
 
-if [[ "$RUBROVA_CUSTOM_LOG_EVIDENCE" != "true" || "$RUBROVA_LOCALIZATION_LOG_EVIDENCE" != "true" || "$RUBROVA_RESILIENCE_LOG_EVIDENCE" != "true" || "$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_RETAIL_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_SALES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE" != "true" ]]; then
-  echo "No se encontró evidencia de carga de los módulos Rubrova y las cuatro fixtures CI: RubrovaCustom=$RUBROVA_CUSTOM_LOG_EVIDENCE, RubrovaPOSLocalization=$RUBROVA_LOCALIZATION_LOG_EVIDENCE, RubrovaIntegrationResilience=$RUBROVA_RESILIENCE_LOG_EVIDENCE, RubrovaReplenishmentExport=$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE, RubrovaRetailReturns=$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE, RubrovaRetailRefundLimits=$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE, RubrovaRetailCashExpenses=$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE, RubrovaCIRetailFixture=$RUBROVA_CI_RETAIL_LOG_EVIDENCE, RubrovaCISalesFixture=$RUBROVA_CI_SALES_LOG_EVIDENCE, RubrovaCIReplenishmentFixture=$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE, RubrovaCICostLedgerFixture=$RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE." >&2
+if [[ "$RUBROVA_CUSTOM_LOG_EVIDENCE" != "true" || "$RUBROVA_LOCALIZATION_LOG_EVIDENCE" != "true" || "$RUBROVA_RESILIENCE_LOG_EVIDENCE" != "true" || "$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE" != "true" || "$RUBROVA_RETAIL_CASH_RECONCILIATION_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_RETAIL_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_SALES_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE" != "true" || "$RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE" != "true" ]]; then
+  echo "No se encontró evidencia de carga de los módulos Rubrova y las cuatro fixtures CI: RubrovaCustom=$RUBROVA_CUSTOM_LOG_EVIDENCE, RubrovaPOSLocalization=$RUBROVA_LOCALIZATION_LOG_EVIDENCE, RubrovaIntegrationResilience=$RUBROVA_RESILIENCE_LOG_EVIDENCE, RubrovaReplenishmentExport=$RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE, RubrovaRetailReturns=$RUBROVA_RETAIL_RETURNS_LOG_EVIDENCE, RubrovaRetailRefundLimits=$RUBROVA_RETAIL_REFUND_LIMITS_LOG_EVIDENCE, RubrovaRetailCashExpenses=$RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE, RubrovaRetailCashReconciliation=$RUBROVA_RETAIL_CASH_RECONCILIATION_LOG_EVIDENCE, RubrovaCIRetailFixture=$RUBROVA_CI_RETAIL_LOG_EVIDENCE, RubrovaCISalesFixture=$RUBROVA_CI_SALES_LOG_EVIDENCE, RubrovaCIReplenishmentFixture=$RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE, RubrovaCICostLedgerFixture=$RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE." >&2
   exit 1
 fi
-echo "Los registros confirman los módulos Rubrova y las cuatro fixtures CI canónicas (Retail, Sales, abastecimiento y costos FIFO)."
+echo "Los registros confirman los módulos Rubrova, incluido el conteo físico de efectivo, y las cuatro fixtures CI canónicas (Retail, Sales, abastecimiento y costos FIFO)."
 
 echo "OK: MyCompany 6.2 arrancó, el POS confirmó una venta sintética y CI concilió pago, caja e inventario. Esto no sustituye la aceptación de devoluciones, cierre, seguridad ni backup/restore."
