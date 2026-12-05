@@ -42,6 +42,8 @@ for file in \
   "RubrovaReplenishmentExport.lsf" \
   "RubrovaRetailReturns.lsf" \
   "RubrovaRetailRefundLimits.lsf" \
+  "RubrovaRetailCashExpenses.lsf" \
+  "RubrovaRetailCashReconciliation.lsf" \
   "MyCompanyResourceBundle_es_AR.properties"
 do
   cmp -s "$REPO_ROOT/extensions/lsfusion/$file" "$MODULE_DIR/$file" || {
