@@ -35,7 +35,7 @@ Acciones sensibles:
 - Ver información financiera o fiscal.
 - Consultar auditorías.
 
-Puede exigirse aprobación de un usuario distinto al operador. Los límites se configuran por comercio.
+La aprobación es obligatoria para anulaciones de ventas confirmadas, devoluciones, cortesías manuales y ajustes por diferencias de stock: debe autorizarla un gerente o superior. Los límites de otras acciones sensibles se configuran por comercio. La regla debe cumplirse en servidor y respetar separación de funciones.
 
 ## Registro de auditoría
 
@@ -97,6 +97,95 @@ Se excluyen de reportes de ventas y demanda cuando no representan venta. Sí apa
 Puede existir un menú restringido a administración para mantener la caja simple. La restricción de visibilidad no elimina registros ni impide el acceso de auditoría autorizado. No se implementan ventas no declaradas ni mecanismos para ocultar ingresos u operaciones.
 
 El tratamiento documental y fiscal de cada salida debe configurarse con asesoramiento contable y conforme a normativa vigente.
+
+## Control de pérdidas y prevención de mermas en Retail
+
+**Estado:** requisito funcional obligatorio y diseño documentado. No significa que las autorizaciones, alertas o arqueos de mercadería estén implementados o aceptados en runtime.
+
+### Autorización obligatoria de operaciones sensibles
+
+En el POS minorista, las siguientes operaciones requieren autorización de un usuario con rol **gerente o superior** (administrador o propietario), cualquiera sea el importe:
+
+- **Anulación de una venta confirmada:** el cajero puede solicitarla y aportar el motivo; no puede ejecutar la anulación por sí solo.
+- **Devolución:** la aprobación debe existir antes de confirmar la nota de crédito, el reintegro y cualquier efecto de inventario derivado. La aprobación cubre la venta original, artículos, cantidades, importes y medio de reintegro.
+- **Cortesía o entrega sin cargo:** incluye regalar productos, bonificar una línea al 100 %, degustaciones, muestras y compensaciones a clientes. Debe quedar clasificada, justificada y aprobada; nunca debe convertirse en una venta normal con importe cero que oculte la salida física.
+- **Ajuste de inventario por diferencia:** un conteo no modifica existencias. La diferencia sólo llega al ledger cuando un ajuste separado fue validado y aprobado.
+
+El permiso debe verificarse en el servidor, dentro de la transacción que cambia el estado o genera los documentos/ledgers. Ocultar un botón o pedir una confirmación visual no constituye autorización. Un usuario de caja o depósito no puede elevar sus propios permisos. El rol de encargado/supervisor no alcanza por defecto; sólo puede actuar como gerente cuando exista una delegación explícita, vigente, acotada a negocio/sucursal y registrada.
+
+### Flujo de aprobación y separación de funciones
+
+1. El operador inicia una solicitud vinculada a una operación concreta y el sistema conserva su borrador, contexto y motivo.
+2. El gerente se identifica con su propia cuenta; no se admiten usuarios genéricos ni un PIN de gerente compartido.
+3. El servidor comprueba rol, negocio, sucursal, caja, turno, vigencia y alcance de la autorización.
+4. La aprobación queda vinculada al contenido exacto: documento original, líneas, productos, cantidades, moneda, importe, medio de pago y motivo. Si alguno cambia, la autorización deja de ser válida.
+5. La aprobación es de un solo uso, vence según una política configurable y se consume atómicamente junto con la operación. No puede reutilizarse para otra venta, otra devolución ni un importe distinto.
+6. Se registran por separado solicitud, aprobación/rechazo y ejecución. El operador que solicita no puede aprobar su propia solicitud. Una excepción de emergencia del propietario, si alguna vez se habilita, debe ser una política explícita y auditable, desactivada por defecto.
+
+Una aprobación no debe crear el documento dos veces ni dejar una autorización consumida cuando la operación fue cancelada antes de producir efecto. Los reintentos deben ser idempotentes. Si el servidor no puede verificar identidad, permisos o estado actual, la operación queda pendiente y no genera efectos de dinero ni stock.
+
+### Registro obligatorio de cortesías y consumos
+
+Cada salida sin venta debe tener una clasificación y un documento trazable, por ejemplo: cortesía a cliente, degustación/muestra, consumo de personal, uso interno, producción, donación, rotura, merma, vencimiento o devolución a proveedor. La clasificación define tratamiento de stock, costo e informes; no borra el movimiento. Una promoción automática previamente configurada se distingue de una cortesía manual, pero conserva su campaña/regla y líneas en la auditoría.
+
+El registro conserva producto, unidad, cantidad, lote cuando aplique, costo utilizado, sucursal/ubicación, operador, aprobador, fecha, turno, motivo y documento relacionado. Los informes deben separar ventas, descuentos comerciales, cortesías, consumos internos y mermas. Una salida gratuita nunca puede desaparecer del inventario ni quedar fuera de los reportes de control.
+
+### Arqueo físico de mercadería
+
+El control de stock debe soportar inventarios completos y conteos cíclicos por ubicación, familia o producto. El flujo esperado es:
+
+- **Conteo ciego:** quien cuenta ve artículo, código de barras, unidad y ubicación, pero no la existencia teórica. Se puede asignar el conteo por zonas y turnos.
+- **Corte temporal:** cada conteo conserva fecha/hora y el saldo teórico al mismo corte. Los movimientos que ocurran mientras se cuenta deben conciliarse por secuencia/fecha; no se compara ingenuamente una cantidad antigua con el saldo actual.
+- **Cobertura real:** incluir productos con existencia teórica cero, mercadería encontrada sin saldo, ubicaciones secundarias, unidades/embalajes, lotes y vencimientos. No asumir que una lista creada sólo desde productos con `onHand` cubre los artículos en cero.
+- **Doble conteo:** una diferencia material, un producto de alto riesgo o una discrepancia repetida requiere reconteo ciego por otra persona antes de ajustar.
+- **Causa y autorización:** toda diferencia debe tener motivo tipificado y comentario cuando sea necesario. El ajuste negativo o positivo requiere aprobación de gerente o superior; el contador no puede aprobar su propia diferencia.
+- **Aplicación controlada:** el conteo es evidencia física, no un movimiento. Una vez aprobado, se crea/termina el documento nativo de ajuste y se concilian cantidad, ubicación, costo y ledgers. Se conserva el conteo inicial, los reconteos, la aprobación y el ajuste resultante.
+
+El control debe calcular faltantes/sobrantes por unidades y costo, por producto, categoría, depósito, ubicación y período. No se permite borrar un conteo confirmado ni sobrescribir su resultado: una corrección genera un nuevo conteo o un movimiento compensatorio relacionado.
+
+Para una rotisería o elaboración propia, el alcance también debe poder comparar ingredientes consumidos, producción obtenida, porciones vendidas, cortesías, desperdicio y rendimiento de cada tanda. Los consumos y mermas se registran como movimientos internos clasificados, no como ventas ficticias.
+
+### Señales de alerta para reducir el robo hormiga
+
+El sistema debe detectar patrones y pedir revisión, no acusar automáticamente a una persona. Entre las señales configurables:
+
+- anulaciones después de cobrar o cerca del cierre del turno;
+- devoluciones repetidas, devoluciones sin reingreso físico cuando corresponde, diferencias entre nota de crédito y pago, o múltiples devoluciones de la misma venta/línea;
+- cortesías, descuentos manuales, cambios de precio o cantidades modificadas fuera de la política;
+- diferencias negativas recurrentes por producto/ubicación, ajustes manuales repetidos, stock negativo y movimientos fuera del horario/turno asignado;
+- salidas de caja, apertura de cajón sin venta cuando el hardware permita registrar el evento, y diferencias reiteradas entre saldo esperado y efectivo contado;
+- desvíos de consumo/rendimiento en producción, mermas y cortesías por encima de parámetros configurados.
+
+Los indicadores se normalizan por cantidad de tickets, horas/turnos trabajados, volumen, función y permisos; un número bruto de anulaciones o devoluciones no basta para concluir mala conducta. Las alertas requieren revisión humana y quedan registradas con su resolución.
+
+### Reutilización nativa y brechas comprobadas en la fuente
+
+- `InvoiceCanceled` contiene la acción nativa de cancelar una factura confirmada; en la fuente revisada no se observó una aprobación de gerente integrada en esa acción.
+- `CreditNote`, `PosDashboardReturn` y `PosDashboardReturnPayment` proporcionan el circuito nativo de devolución y reintegro. `RubrovaRetailReturns` limita la cantidad acumulada devuelta y `RubrovaRetailRefundLimits` limita el reintegro por medio al importe efectivamente cobrado; esos límites no sustituyen una aprobación de gerente.
+- `Adjustment` registra el ajuste y la cantidad teórica; `AdjustmentList` permite capturar cantidades físicas; `AdjustmentDone` calcula la diferencia y materializa las líneas de ajuste. Ésta es la base a reutilizar para afectar el inventario, no un segundo ledger Rubrova.
+- La carga automática nativa de `Adjustment` se basa en productos con `onHand`; por eso la integración debe probar expresamente productos en cero y productos encontrados sin saldo teórico.
+- `RubrovaRetailCashReconciliation` es un conteo de efectivo por denominación. No es un arqueo de mercadería y no debe reutilizarse como tal.
+
+Estas observaciones son lectura de fuente, no aceptación runtime de permisos, concurrencia, persistencia ni conciliación. Antes de modificar los módulos se debe ejecutar el CLI obligatorio de integración para cada `MODULE` exacto, revisar `REQUIRE` y consumidores, y comprobar el modelo de identidad/permisos nativo de MyCompany/lsFusion.
+
+### Pruebas mínimas de aceptación
+
+| ID | Escenario | Resultado exigido |
+|---|---|---|
+| LP-01 | Cajero intenta anular una venta confirmada sin aprobación | Rechazo del servidor; factura, pago, caja y stock sin cambios |
+| LP-02 | Gerente aprueba una anulación concreta | Se anula una sola vez; autorización, motivo y documentos relacionados quedan auditados |
+| LP-03 | Operador intenta autoaprobar, reutilizar, usar una aprobación vencida o cambiar líneas/importes después de aprobar | Rechazo; la autorización no se consume para otra operación |
+| LP-04 | Devolución sin gerente, con cantidad excedida o reintegro por encima de lo cobrado por el medio | Rechazo sin nota confirmada, reembolso ni movimiento de stock indebido |
+| LP-05 | Devolución parcial aprobada y repetida | Cantidades, crédito, medio de pago, reintegro, sesión, recepción y ledgers concilian sin duplicados |
+| LP-06 | Cortesía/manual free item sin aprobación y luego con aprobación | Primer caso bloqueado; segundo deja salida física, costo, clasificación y autorización auditables |
+| LP-07 | Conteo ciego con existencia cero, sobrante, faltante, lote y unidad de medida | El contador no ve el saldo teórico; todos los artículos físicos/esperados quedan representados |
+| LP-08 | Diferencia material y reconteo por otro usuario | Se preservan ambos resultados; sólo el ajuste autorizado afecta el ledger nativo una vez |
+| LP-09 | Movimiento de stock concurrente durante el conteo | El conteo queda obsoleto o se concilia al corte correcto; nunca ajusta sobre una base inconsistente |
+| LP-10 | Usuario sin alcance intenta aprobar en otra sucursal/negocio | Rechazo de servidor; no hay fuga ni efecto cruzado |
+| LP-11 | Reinicio después de solicitud, aprobación, rechazo y ajuste | Estados, identidades, vínculos, cantidades, importes y auditoría persisten |
+| LP-12 | Revisión de alertas de riesgo | Señales explicables, normalizadas y revisables; ninguna sanción o acusación automática |
+
+**Gate de liberación:** no considerar esta capacidad terminada hasta probar controles negativos por rol, autorización de servidor, separación de funciones, un solo efecto por operación, conciliación de inventario/costo/dinero, concurrencia y persistencia tras reinicio. La compilación o la presencia del formulario no bastan.
 
 ## Privacidad y aislamiento
 
