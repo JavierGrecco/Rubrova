@@ -1,0 +1,140 @@
+MODULE RubrovaAuditTrail;
+
+REQUIRE MyCompany;
+
+NAMESPACE Rubrova;
+
+// Historial propio Rubrova. Los eventos se crean en la misma sesión
+// que la operación de negocio: el APPLY del llamador confirma ambos juntos.
+CLASS RubrovaAuditEvent 'Evento de auditoría';
+TABLE rubrovaAuditEvent (RubrovaAuditEvent);
+
+eventAt 'Fecha y hora' = DATA DATETIME (RubrovaAuditEvent) NONULL INDEXED;
+actor 'Usuario' = DATA User (RubrovaAuditEvent);
+actorNameSnapshot 'Usuario (nombre al momento)' = DATA ISTRING[150] (RubrovaAuditEvent);
+actorRolesSnapshot 'Roles al momento' = DATA TEXT (RubrovaAuditEvent);
+computer 'Equipo' = DATA Computer (RubrovaAuditEvent);
+computerNameSnapshot 'Equipo (nombre al momento)' = DATA ISTRING[150] (RubrovaAuditEvent);
+
+eventCode 'Código de evento' = DATA ISTRING[80] (RubrovaAuditEvent) NONULL INDEXED;
+category 'Categoría' = DATA ISTRING[40] (RubrovaAuditEvent) NONULL INDEXED;
+severity 'Severidad' = DATA ISTRING[20] (RubrovaAuditEvent);
+outcome 'Resultado' = DATA ISTRING[24] (RubrovaAuditEvent) INDEXED;
+sourceModule 'Módulo origen' = DATA ISTRING[80] (RubrovaAuditEvent);
+sourceAction 'Acción origen' = DATA ISTRING[100] (RubrovaAuditEvent);
+
+subjectObject 'Entidad' = DATA Object (RubrovaAuditEvent) INDEXED;
+subjectType 'Tipo de entidad' (RubrovaAuditEvent e) = objectClassName(subjectObject(e));
+subjectKey 'Clave de entidad' = DATA STRING[120] (RubrovaAuditEvent) INDEXED;
+subjectLabel 'Referencia visible' = DATA ISTRING[200] (RubrovaAuditEvent);
+
+summary 'Descripción' = DATA ISTRING[300] (RubrovaAuditEvent);
+beforeSnapshot 'Estado anterior (saneado)' = DATA TEXT (RubrovaAuditEvent);
+afterSnapshot 'Estado posterior (saneado)' = DATA TEXT (RubrovaAuditEvent);
+reason 'Motivo' = DATA ISTRING[300] (RubrovaAuditEvent);
+approvalReference 'Referencia de autorización' = DATA STRING[120] (RubrovaAuditEvent);
+
+correlationId 'Correlación de operación' = DATA STRING[100] (RubrovaAuditEvent) INDEXED;
+businessScope 'Negocio' = DATA STRING[100] (RubrovaAuditEvent) INDEXED;
+branchScope 'Sucursal' = DATA STRING[100] (RubrovaAuditEvent) INDEXED;
+cashRegisterScope 'Caja' = DATA STRING[100] (RubrovaAuditEvent);
+shiftScope 'Turno' = DATA STRING[100] (RubrovaAuditEvent);
+
+// No se consulta ni se respeta disableHistory(): esta fuente propia es
+// independiente de los macros heredados de ObjectUtils y Doc.
+rubrovaAppendAuditEvent 'Registrar evento de historial'
+    (ISTRING[80] eventCodeValue, ISTRING[40] categoryValue, ISTRING[20] severityValue,
+     ISTRING[24] outcomeValue, ISTRING[80] sourceModuleValue, ISTRING[100] sourceActionValue,
+     Object subjectValue, STRING[120] subjectKeyValue, ISTRING[200] subjectLabelValue,
+     ISTRING[300] summaryValue, TEXT beforeValue, TEXT afterValue, ISTRING[300] reasonValue,
+     STRING[120] approvalReferenceValue, STRING[100] correlationValue,
+     STRING[100] businessValue, STRING[100] branchValue, STRING[100] cashRegisterValue, STRING[100] shiftValue) {
+    IF NOT eventCodeValue OR NOT categoryValue THEN
+        throwException('El código y la categoría son obligatorios para registrar el historial.');
+    ELSE
+        NEW e = RubrovaAuditEvent {
+            eventAt(e) <- currentDateTime();
+            actor(e) <- currentUser();
+            actorNameSnapshot(e) <- name(currentUser());
+            actorRolesSnapshot(e) <- userRoles(currentUser());
+            computer(e) <- currentComputer();
+            computerNameSnapshot(e) <- hostnameComputer(currentComputer());
+
+            eventCode(e) <- eventCodeValue;
+            category(e) <- categoryValue;
+            severity(e) <- severityValue;
+            outcome(e) <- outcomeValue;
+            sourceModule(e) <- sourceModuleValue;
+            sourceAction(e) <- sourceActionValue;
+
+            subjectObject(e) <- subjectValue;
+            subjectKey(e) <- subjectKeyValue;
+            subjectLabel(e) <- subjectLabelValue;
+
+            summary(e) <- summaryValue;
+            beforeSnapshot(e) <- beforeValue;
+            afterSnapshot(e) <- afterValue;
+            reason(e) <- reasonValue;
+            approvalReference(e) <- approvalReferenceValue;
+
+            correlationId(e) <- correlationValue;
+            businessScope(e) <- businessValue;
+            branchScope(e) <- branchValue;
+            cashRegisterScope(e) <- cashRegisterValue;
+            shiftScope(e) <- shiftValue;
+        }
+}
+
+// El evento es append-only desde la aplicación. Las correcciones se registran
+// como eventos nuevos que referencian al evento original.
+CONSTRAINT DROPPED(RubrovaAuditEvent e IS RubrovaAuditEvent)
+    MESSAGE 'Los eventos del historial no se pueden eliminar. Registrá una corrección relacionada.';
+
+CONSTRAINT PREV(e IS RubrovaAuditEvent) AND (
+    CHANGED(eventAt(e)) OR CHANGED(actor(e)) OR CHANGED(actorNameSnapshot(e)) OR
+    CHANGED(actorRolesSnapshot(e)) OR CHANGED(computer(e)) OR CHANGED(computerNameSnapshot(e)) OR
+    CHANGED(eventCode(e)) OR CHANGED(category(e)) OR CHANGED(severity(e)) OR CHANGED(outcome(e)) OR
+    CHANGED(sourceModule(e)) OR CHANGED(sourceAction(e)) OR CHANGED(subjectObject(e)) OR
+    CHANGED(subjectKey(e)) OR CHANGED(subjectLabel(e)) OR CHANGED(summary(e)) OR
+    CHANGED(beforeSnapshot(e)) OR CHANGED(afterSnapshot(e)) OR CHANGED(reason(e)) OR
+    CHANGED(approvalReference(e)) OR CHANGED(correlationId(e)) OR CHANGED(businessScope(e)) OR
+    CHANGED(branchScope(e)) OR CHANGED(cashRegisterScope(e)) OR CHANGED(shiftScope(e))
+)
+    MESSAGE 'Los eventos del historial son inmutables. Registrá una corrección relacionada.';
+
+// La opción heredada queda oculta y bloqueada. También se limpia una
+// configuración anterior al cargar la aplicación.
+onStarted() + {
+    disableHistory() <- FALSE;
+}
+
+CONSTRAINT disableHistory()
+    MESSAGE 'El historial no se puede desactivar en Rubrova.';
+
+DESIGN System.options {
+    commons {
+        REMOVE PROPERTY(disableHistory());
+    }
+}
+
+// Consulta de sólo lectura. Su acceso debe limitarse por rol y alcance
+// antes de exponerla en el navegador de cada instalación.
+FORM rubrovaAuditEvents 'Historial de auditoría'
+    OBJECTS e = RubrovaAuditEvent
+    PROPERTIES(e) READONLY eventAt, actorNameSnapshot, actorRolesSnapshot,
+        computerNameSnapshot, category, eventCode, severity, outcome,
+        sourceModule, sourceAction, subjectType, subjectKey, subjectLabel,
+        summary, reason, approvalReference, correlationId,
+        businessScope, branchScope, cashRegisterScope, shiftScope
+    ORDERS eventAt(e)
+;
+
+FORM rubrovaAuditEventDetail 'Detalle de auditoría'
+    OBJECTS e = RubrovaAuditEvent PANEL
+    PROPERTIES(e) READONLY eventAt, actorNameSnapshot, actorRolesSnapshot,
+        computerNameSnapshot, category, eventCode, severity, outcome,
+        sourceModule, sourceAction, subjectType, subjectKey, subjectLabel,
+        summary, beforeSnapshot, afterSnapshot, reason, approvalReference,
+        correlationId, businessScope, branchScope, cashRegisterScope, shiftScope
+;
+
