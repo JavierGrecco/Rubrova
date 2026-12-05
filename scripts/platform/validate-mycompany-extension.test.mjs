@@ -3492,7 +3492,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "Auditor",
     "el rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
     "quien la inició nunca puede aprobar su propia solicitud",
-    "el servidor verifica rol de negocio",
+    "El servidor verifica rol de negocio",
   ]) {
     assert.ok(design.includes(marker), "Falta una regla de seguridad Retail: " + marker);
   }
