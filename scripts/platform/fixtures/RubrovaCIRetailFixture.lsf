@@ -4,6 +4,13 @@ REQUIRE MyCompany, RubrovaPOSLocalization;
 
 NAMESPACE Retail;
 
+rubrovaCICashDenomination100() = GROUP MAX RubrovaCashDenomination d
+    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-cash-100';
+rubrovaCICashDenomination50() = GROUP MAX RubrovaCashDenomination d
+    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-cash-50';
+rubrovaCICashDenomination20() = GROUP MAX RubrovaCashDenomination d
+    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-cash-20';
+
 // Datos descartables para la aceptación visual del POS en CI.
 // Este bloque se agrega sólo al archivo temporal de docker-server; no está en el despliegue.
 loadDefaultData () + {
@@ -12,6 +19,44 @@ loadDefaultData () + {
             id(currencyCI) <- 'ARS';
             name(currencyCI) <- 'Peso argentino';
             defaultCurrency() <- currencyCI;
+        }
+
+    // Denominaciones artificiales para probar el arqueo físico en CI.
+    // Sólo se agregan a la instancia descartable del smoke, nunca al despliegue.
+    IF NOT rubrovaCICashDenomination100() THEN
+        NEW cashDenomination100CI = RubrovaCashDenomination {
+            rubrovaCashDenominationKey(cashDenomination100CI) <- 'rubrova-ci-cash-100';
+            rubrovaCashDenominationCurrency(cashDenomination100CI) <- defaultCurrency();
+            rubrovaCashDenominationCode(cashDenomination100CI) <- 'CI-100';
+            rubrovaCashDenominationName(cashDenomination100CI) <- 'Billete CI 100';
+            rubrovaCashDenominationValue(cashDenomination100CI) <- 100;
+            rubrovaCashDenominationVersion(cashDenomination100CI) <- 1;
+            rubrovaCashDenominationSort(cashDenomination100CI) <- 1;
+            rubrovaCashDenominationEnabled(cashDenomination100CI) <- TRUE;
+        }
+
+    IF NOT rubrovaCICashDenomination50() THEN
+        NEW cashDenomination50CI = RubrovaCashDenomination {
+            rubrovaCashDenominationKey(cashDenomination50CI) <- 'rubrova-ci-cash-50';
+            rubrovaCashDenominationCurrency(cashDenomination50CI) <- defaultCurrency();
+            rubrovaCashDenominationCode(cashDenomination50CI) <- 'CI-50';
+            rubrovaCashDenominationName(cashDenomination50CI) <- 'Billete CI 50';
+            rubrovaCashDenominationValue(cashDenomination50CI) <- 50;
+            rubrovaCashDenominationVersion(cashDenomination50CI) <- 1;
+            rubrovaCashDenominationSort(cashDenomination50CI) <- 2;
+            rubrovaCashDenominationEnabled(cashDenomination50CI) <- TRUE;
+        }
+
+    IF NOT rubrovaCICashDenomination20() THEN
+        NEW cashDenomination20CI = RubrovaCashDenomination {
+            rubrovaCashDenominationKey(cashDenomination20CI) <- 'rubrova-ci-cash-20';
+            rubrovaCashDenominationCurrency(cashDenomination20CI) <- defaultCurrency();
+            rubrovaCashDenominationCode(cashDenomination20CI) <- 'CI-20';
+            rubrovaCashDenominationName(cashDenomination20CI) <- 'Billete CI 20';
+            rubrovaCashDenominationValue(cashDenomination20CI) <- 20;
+            rubrovaCashDenominationVersion(cashDenomination20CI) <- 1;
+            rubrovaCashDenominationSort(cashDenomination20CI) <- 3;
+            rubrovaCashDenominationEnabled(cashDenomination20CI) <- TRUE;
         }
 
     IF NOT pos('rubrova-ci') THEN {
