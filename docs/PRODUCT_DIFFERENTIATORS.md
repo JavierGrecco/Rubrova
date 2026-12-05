@@ -1,0 +1,193 @@
+# Diferenciales propios de Rubrova
+
+**Actualizado:** 5 de diciembre de 2026  
+**Etapa del producto:** ingeniería y validación del primer producto Retail. Rubrova todavía no es una versión productiva.
+
+Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta.
+
+## Cómo leer los estados
+
+- **Aceptado en runtime:** el escenario definido fue recorrido en una instancia ejecutable y quedó evidencia enlazada. No implica que todos los casos de uso ni todos los sistemas operativos estén aceptados.
+- **Implementado con validación parcial:** hay fuente propia y pruebas de contrato o fixtures; falta una aceptación funcional más amplia, una conciliación real o ambas.
+- **En implementación:** existe código o un diseño técnico verificable, pero todavía no se demostró el comportamiento completo.
+- **Planificado:** es una dirección de producto, no una función disponible.
+
+Una prueba sintética no demuestra el comportamiento de un comercio real. Una interfaz o una API tampoco se consideran terminadas sólo porque compilen.
+
+## Resumen ejecutivo
+
+| Diferencial | Qué aporta Rubrova | Estado |
+|---|---|---|
+| Gastos operativos desde POS | Egresos asociados al turno, categoría, confirmación de pago y bloqueo del cierre ante borradores | **Aceptado en runtime** — RCE-01 |
+| Devoluciones con límites | Evita devolver más unidades de las vendidas o reintegrar por un medio más de lo cobrado por ese mismo medio | **Implementado con validación parcial**; falta aprobación gerencial |
+| Exportación de inventario y reposición | API autenticada de sólo lectura que expone existencias, reservas, compromisos y recepciones; separa hechos de políticas de compra | **Validación con fixtures y runtime CI**; conciliación real pendiente |
+| Historial transversal Rubrova | Registro propio de actor, equipo, operación, motivo, aprobación y cambios; independiente del interruptor de historial upstream | **En implementación/validación**; compilación de la iteración #997 en curso al redactar esta página |
+| Control de pérdidas | Aprobaciones separadas, conteos ciegos, reconteos y seguimiento de cortesías/mermas/diferencias | **Diseño y primeras bases**; no es todavía un sistema preventivo completo |
+| Arqueo de efectivo | Conteo físico por denominación y comparación con saldo esperado sin alterar el ledger | **Fuente incorporada; aceptación funcional pendiente** |
+| Terminales de pago | Modelo de proveedores, terminales, asignaciones, intenciones, intentos, devoluciones y liquidaciones | **Base de configuración**; no ejecuta cobros reales |
+| Resiliencia de integraciones | Registro persistente de incidentes, clasificación de fallos y manejo de timeout/reintentos de lectura | **Base técnica**; no hay conectores de pago/marketplace productivos acreditados |
+| Localización argentina | Textos y captions propios para el primer flujo POS en español de Argentina | **Parcial**; todavía no cubre íntegramente los recursos upstream |
+| Análisis de gestión y rotisería | Roadmap de informes reconciliados, producción por tanda, consumo, rendimiento y mermas | **Planificado y en investigación** |
+
+## 1. Operación de caja: gastos operativos desde el POS
+
+**Problema que resuelve.** En muchos comercios, los gastos pequeños se registran en papel o se mezclan con retiros, transferencias o movimientos de venta. Después es difícil saber por qué bajó el efectivo de un turno.
+
+**Base original.** MyCompany ya dispone de documentos nativos `OutgoingPayment`, pagos, cuentas, turnos POS y categorías analíticas. Rubrova los reutiliza; no crea una segunda caja ni un ledger paralelo.
+
+**Aporte propio.** `RubrovaRetailCashExpenses` agrega al POS el alta de un gasto como borrador, la clasificación, su relación con el turno y una acción explícita para marcarlo como pagado. Un borrador no reduce el saldo. Un gasto pagado sí genera el egreso en el ledger nativo. El cierre del turno queda bloqueado mientras existan gastos borrador pendientes, evitando que queden operaciones sin resolver.
+
+**Beneficio para el comercio.** El gerente puede consultar gastos por categoría y turno, distinguir el dinero efectivamente pagado de un gasto sólo cargado y conciliar el efectivo sin inventar una operación de venta.
+
+<badge color="success">Aceptado en runtime</badge>
+
+La matriz RCE-01 se aceptó en [workflow #781](https://github.com/JavierGrecco/Rubrova/actions/runs/46796279783), en Linux x86_64 y macOS ARM64. La prueba creó `RCE/000001` por ARS 300 desde la UI, confirmó que el borrador no alteró el saldo, bloqueó el cierre con el borrador pendiente, marcó el gasto como pagado, cerró el turno y comprobó la persistencia después del reinicio y backup/restore. La ficha [RubrovaRetailCashExpenses](platform-audit/modules/RubrovaRetailCashExpenses.md) contiene el contrato y sus escenarios.
+
+**Límites.** No es una factura de proveedor, una obligación a pagar, un retiro del dueño ni una transferencia bancaria. Los gastos ya pagados no se borran ni se cancelan silenciosamente; falta el circuito de compensación auditada para corregirlos. La aceptación RCE-01 no cubre todas las políticas de permisos ni todos los escenarios de concurrencia.
+
+## 2. Devoluciones: control de cantidades e importes por medio de pago
+
+**Problema que resuelve.** Una devolución parcial repetida puede superar la cantidad originalmente vendida. Un reintegro por medio distinto puede terminar devolviendo más dinero del efectivamente cobrado por ese medio.
+
+**Base original.** MyCompany aporta la factura, la nota de crédito, el pago saliente y las imputaciones que vinculan documentos. Rubrova conserva esos documentos y sus efectos de stock/caja.
+
+**Aporte propio.** `RubrovaRetailReturns` calcula la cantidad que ya se devolvió para cada línea original y limita la cantidad restante. `RubrovaRetailRefundLimits` calcula los importes cobrados y reintegrados por cada medio, y limita el reintegro acumulado al cobro original de ese mismo medio.
+
+**Beneficio para el comercio.** Reduce errores y abusos de cantidad e importe, mantiene la devolución vinculada a la venta original y conserva la separación entre nota de crédito, recepción física y egreso de dinero.
+
+**Estado.** Las extensiones y sus invariantes están en fuente y protegidos por pruebas de contrato; hay pruebas de escenarios de devolución parcial/acumulada en la suite del POS. La aprobación de gerente es una brecha separada y obligatoria antes de considerar terminado el control interno.
+
+**Límites.** Los topes matemáticos no identifican por sí solos si una devolución es legítima ni autorizan al operador. Faltan aprobación previa por otra identidad, permisos por sucursal/caja, pruebas negativas completas y conciliación de todos los efectos de devolución en cada escenario.
+
+## 3. Reposición: datos reales separados de las reglas de compra
+
+**Problema que resuelve.** Un plan de reposición puede recomendar compras equivocadas si cuenta dos veces reservas, confunde stock físico con disponible o incorpora recepciones aún no confirmadas.
+
+**Base original.** MyCompany mantiene los ledgers de inventario, reservas, compromisos de salida y recepciones previstas. También incluye rutinas nativas de reposición, con reglas y ventanas propias.
+
+**Aporte propio.** `RubrovaReplenishmentExport` expone acciones `@@api` autenticadas de sólo lectura. Separa inventario físico/disponible, compromisos pendientes, reservas por línea y recepciones. Un adaptador de Rubrova normaliza esa información para el planificador, mientras que las políticas de demanda, lead time, stock de seguridad, MOQ y múltiplos se mantienen en una entrada separada. El planificador rechaza IDs duplicados, reservas huérfanas o datos incompatibles en vez de inventar cantidades.
+
+**Beneficio para el comercio.** Permite explicar de dónde sale cada sugerencia y detectar si el problema es una falta futura, una recepción atrasada o información inconsistente. No transforma automáticamente una predicción en una orden de compra.
+
+**Estado.** Las cuatro acciones de exportación y el puente tienen pruebas con fixtures, incluyendo lectura después de reiniciar el runtime en escenarios de CI. El adaptador y el planificador también tienen suites automatizadas para los casos sintéticos.
+
+**Límites.** Falta ejecutar y conciliar el exportador contra una base comercial real de MyCompany, validar políticas por producto/ubicación/proveedor y comparar las sugerencias con la rutina nativa. No genera, edita ni confirma órdenes de compra. La historia de demanda y los pronósticos actuales siguen siendo sintéticos o externos al ledger operativo.
+
+Ver [Stock proyectado y planificación de reposición](PROJECTED_STOCK_AND_REPLENISHMENT.md).
+
+## 4. Historial transversal y transparencia operativa
+
+**Problema que resuelve.** El historial original es selectivo: cada módulo debe declarar qué propiedades registrar. Los macros documentales también tienen límites con los borradores. Además, el interruptor `disableHistory` permite omitir parte del registro nativo.
+
+**Base original.** MyCompany/lsFusion aporta `ObjectUtils` y `Doc` para registrar determinadas modificaciones y cambios de estado. Rubrova aprovecha esa información, pero no la considera suficiente como única prueba de una operación comercial sensible.
+
+**Aporte propio.** Se incorpora `RubrovaAuditTrail`, un modelo propio de eventos con actor, roles capturados al momento, equipo, fecha, módulo, acción, entidad, snapshots saneados, motivo, referencia de autorización y contexto de negocio/sucursal/caja/turno. El evento está diseñado para agregarse en la misma sesión del cambio de negocio. También se elimina el interruptor heredado de la interfaz de opciones y el historial propio no depende de él.
+
+**Beneficio para el comercio.** La meta es poder reconstruir una venta, un gasto, un ajuste o una devolución: qué ocurrió, quién intervino, qué cambió, qué motivo se registró y quién autorizó la excepción.
+
+**Estado.** El módulo está incorporado al punto de entrada, al lock reproducible, los scripts de instalación, el preview y el smoke. Las pruebas estáticas del contrato y las rutas de integración pasan. La compilación de la iteración #997 está en ejecución al redactar esta página; hasta que el build y el smoke terminen no debe afirmarse que está aceptado en runtime.
+
+**Límites.** Todavía no se han instrumentado todos los productores de eventos. La restricción de la aplicación no protege frente a un administrador con acceso directo a PostgreSQL. Faltan roles de consulta por alcance, Timeline global, búsqueda/exportación, retención, anclaje de integridad y pruebas de volumen/restore. No es todavía una auditoría universal e inmutable.
+
+Ver [Seguridad, permisos, auditoría y prevención de pérdidas](SECURITY_AND_AUDIT.md) y [Postura de seguridad](SECURITY_POSTURE.md).
+
+## 5. Prevención de pérdidas y arqueo de mercadería
+
+**Problema que resuelve.** El faltante de stock, las salidas sin venta, las anulaciones repetidas y las cortesías pueden quedar ocultos si sólo se mira el total de ventas o el saldo final.
+
+**Base original.** MyCompany ya tiene usuarios/roles configurables, ajustes de inventario, ledgers y el documento `Scrap` para egresos no comerciales. Rubrova busca reutilizarlos, no crear otro saldo de stock.
+
+**Aporte propio en desarrollo.**
+- Solicitud y autorización por gerente/propietario para anulaciones confirmadas, devoluciones, cortesías manuales y ajustes de inventario.
+- Separación de funciones: quien solicita no puede aprobar su propia excepción.
+- Conteo ciego con corte temporal, reconteo independiente ante diferencias materiales y ajuste sólo después de aprobación.
+- Clasificación de cortesías, consumo del personal, muestras, donaciones, roturas, vencimientos y desperdicio mediante tipos de salida diferenciados.
+- Alertas explicables para revisar diferencias recurrentes por producto, ubicación, turno, usuario, costo y volumen de operaciones.
+
+**Beneficio previsto.** Hacer visibles las pérdidas y su costo, reducir oportunidades de manipulación y permitir que la administración investigue patrones con evidencia en vez de depender de sospechas.
+
+**Estado.** La investigación de los módulos, los puntos de commit y los criterios de aceptación está documentada. El catálogo de rutas CLI incluye seguridad, devoluciones, ajustes y Scrap. Las aprobaciones, el inventario ciego, los reconteos y las alertas todavía no están aceptados en runtime.
+
+**Límites.** Ningún software puede garantizar que no exista robo. Una alerta es una señal para revisión humana, no una acusación ni una sanción automática. La pantalla de conteo de efectivo por denominación es distinta del arqueo físico de mercadería.
+
+Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de inventario y ledgers](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md).
+
+## 6. Caja: conteo físico de efectivo por denominación
+
+**Problema que resuelve.** El saldo teórico de la caja no siempre coincide con el efectivo físico contado por una persona.
+
+**Base original.** MyCompany aporta cuentas, pagos, saldo de efectivo y sesiones POS.
+
+**Aporte propio.** `RubrovaRetailCashReconciliation` registra una foto versionada de denominaciones y cantidades, compara el total contado con el saldo esperado, exige motivo ante diferencias y vuelve a verificar el saldo antes de confirmar. No crea pagos ni ajustes.
+
+**Beneficio previsto.** Permitir un control de efectivo repetible sin falsear los movimientos de dinero.
+
+**Estado.** Fuente y despliegue incorporados; compilación y aceptación funcional de esta extensión siguen pendientes según su ficha.
+
+**Límites.** Es un conteo durante el turno, no el arqueo formal de apertura/cierre. No modifica la caja, no aprueba la diferencia y no sustituye el arqueo de mercadería.
+
+Ver [Ficha de arqueo de efectivo](platform-audit/modules/RubrovaRetailCashReconciliation.md).
+
+## 7. Terminales de pago: preparación sin prometer conectividad inexistente
+
+**Problema que resuelve.** Las integraciones de adquirentes requieren representar proveedor, terminal, sucursal, caja, medio de pago, intento, devolución y liquidación sin mezclar esa configuración con la venta interna.
+
+**Base original.** MyCompany dispone de medios, pagos, cuentas y documentos de deuda. Los proveedores externos aportan APIs y protocolos que requieren adaptación individual.
+
+**Aporte propio.** `RubrovaPaymentTerminals` modela cuentas de proveedor, terminales, asignaciones a caja/medio, intenciones, intentos, eventos, devoluciones y líneas de liquidación. `RubrovaIntegrationResilience` aporta un registro de incidencias, timeout máximo y clasificación de respuestas HTTP para sus adaptadores.
+
+**Beneficio previsto.** Preparar un modelo común para incorporar adquirentes sin codificar un proveedor dentro del POS ni perder trazabilidad ante fallos.
+
+**Estado.** Es una base de configuración y resiliencia. No hay cobros reales de adquirentes ejecutados por el módulo de terminales.
+
+**Límites.** No hay proveedor bancario homologado, firmware/hardware de terminal, webhook productivo ni conciliación de liquidaciones con adquirente. El helper HTTP GET no demuestra un flujo POST seguro de pagos ni idempotencia extremo a extremo.
+
+## 8. Localización y experiencia minorista argentina
+
+**Problema que resuelve.** Una instalación técnica no es una experiencia comercial útil si los textos, acciones, reportes y flujos no están presentados en el idioma y contexto del comercio.
+
+**Base original.** MyCompany ofrece ResourceBundle y formularios configurables; mantiene recursos de varios idiomas y módulos regionales.
+
+**Aporte propio.** `RubrovaPOSLocalization` concentra captions y overrides de presentación del primer flujo POS, y `MyCompanyResourceBundle_es_AR.properties` agrega traducciones y claves propias de Rubrova.
+
+**Beneficio previsto.** Facilitar el aprendizaje del cajero y presentar el POS con términos comprensibles para un comercio argentino.
+
+**Estado.** Localización propia parcial y captions del POS incorporados.
+
+**Límites.** La cobertura del ResourceBundle es incompleta y requiere revisión visual de cada módulo. No equivale a adecuación fiscal o legal argentina, ni a integración con ARCA.
+
+## 9. Próximos diferenciales: informes y rotisería
+
+La base MyCompany aporta ventas, movimientos de inventario, costos, compras y módulos de fabricación. Rubrova tiene que convertir esos datos en herramientas de gestión comprensibles.
+
+Las líneas previstas son:
+
+- **Informes de gestión:** margen y rentabilidad sólo cuando el costo esté conciliado; rotación, quiebres de stock, devoluciones, descuentos y resultados por producto/categoría/canal.
+- **Rotisería y elaboración:** recetas, lotes/tandas, ingredientes consumidos, rendimiento real, porciones obtenidas, ventas, cortesías, vencimientos y desperdicio; costo por tanda y desvío contra receta.
+- **Prevención de pérdidas analítica:** diferencias y salidas no comerciales por producto, depósito, ubicación y turno, contextualizadas por cantidad de tickets y volumen.
+- **Reposición explicable:** sugerencias respaldadas por ventas y disponibilidad histórica verificadas, con política editable y confirmación humana.
+
+**Estado:** roadmap e investigación. No presentar márgenes completos, pronósticos, producción conectada ni inteligencia artificial como disponibles hasta disponer de datos reales, contratos claros y pruebas de conciliación.
+
+## 10. Qué no prometemos
+
+Rubrova no afirma que hoy:
+
+- impida por sí sola todo robo interno;
+- tenga auditoría universal e inmutable contra administradores de base de datos;
+- ejecute cobros bancarios o pagos electrónicos reales;
+- esté integrada fiscalmente con ARCA o emita comprobantes legales;
+- sincronice todas las operaciones offline entre varias cajas;
+- genere órdenes automáticas o predicciones fiables a partir de datos sintéticos;
+- tenga una versión productiva aprobada.
+
+La propuesta diferencial de Rubrova es avanzar desde una base ERP existente hacia una operación minorista más transparente y explicable, conservando los documentos y ledgers nativos y agregando controles propios allí donde existe una brecha comprobada. Cada avance se presenta con su estado y su evidencia, no como promesa.
+
+## Referencias de proyecto
+
+- [Brief ejecutivo](EXECUTIVE_PRODUCT_BRIEF.md)
+- [Seguridad, historial y prevención de pérdidas](SECURITY_AND_AUDIT.md)
+- [Postura de seguridad](SECURITY_POSTURE.md)
+- [Stock proyectado y reposición](PROJECTED_STOCK_AND_REPLENISHMENT.md)
+- [Mapa de integración MyCompany/lsFusion](platform-audit/README.md)
+- [Manual técnico y evidencia](ENGINEERING_MASTER.md)
