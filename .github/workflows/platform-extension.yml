@@ -82,8 +82,8 @@ jobs:
     timeout-minutes: 20
     concurrency:
       group: rubrova-build-fork-${{ github.ref }}
-      # En main sólo interesa el último commit; no bloquear un build nuevo detrás de uno atascado.
-      cancel-in-progress: true
+      # Conservar el build activo; GitHub mantendrá pendiente la revisión más reciente.
+      cancel-in-progress: false
     steps:
       - name: Obtener el repositorio
         uses: actions/checkout@v7
