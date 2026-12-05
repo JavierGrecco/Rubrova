@@ -507,6 +507,24 @@ test("el CLI resuelve la extensión propia de gastos Retail antes de tocar su in
 });
 
 
+test("el CLI resuelve el historial y auditoría propios de Rubrova", () => {
+  const catalog = buildSourceCatalog();
+  const route = resolveModuleIntegrationRoute(catalog, "RubrovaAuditTrail");
+  assert.equal(route.found, true);
+  assert.equal(route.product, "Extensiones Rubrova");
+  assert.equal(route.moduleName, "RubrovaAuditTrail");
+  assert.equal(route.path, "extensions/lsfusion/RubrovaAuditTrail.lsf");
+  assert.equal(route.namespace, "Rubrova");
+  assert.deepEqual(route.requires, ["MyCompany"]);
+  assert.equal(route.passport.path, "docs/SECURITY_AND_AUDIT.md");
+  assert.equal(route.passport.title, "Ficha integrada — historial y auditoría Rubrova");
+});
+
+test("el preflight ejecuta la ruta del historial propio de Rubrova", () => {
+  const preflight = read("scripts/platform/local-preflight.sh");
+  assert.ok(preflight.includes("--module RubrovaAuditTrail"));
+});
+
 test("el CLI resuelve el conteo físico de efectivo y su pasaporte", () => {
   const catalog = buildSourceCatalog();
   const route = resolveModuleIntegrationRoute(catalog, "RubrovaRetailCashReconciliation");
