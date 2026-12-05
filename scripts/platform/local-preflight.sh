@@ -95,6 +95,7 @@ run_platform() {
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module PosDashboardCash
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailCashExpenses
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailCashReconciliation
+  run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaAuditTrail
   for module in Authentication Security Employee ObjectUtils Doc InvoiceCanceled CreditNote PosDashboardReturn PosDashboardReturnPayment RubrovaRetailReturns RubrovaRetailRefundLimits Adjustment AdjustmentList AdjustmentDone AdjustmentCanceled ShipmentAcceptance Scrap ScrapType ScrapInitial ScrapDone ScrapCanceled ScrapInv ScrapCost; do
     run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module "$module"
   done
