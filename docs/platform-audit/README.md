@@ -544,6 +544,7 @@ Esta necesidad es transversal a plataforma, empleados, POS, inventario, pagos y 
 |---|---|---|
 | Identidad y RBAC | `Authentication`, `Security`, `Employee` | [Capacidades lsFusion](LSFUSION_6_2_CAPABILITY_MAP.md), [datos maestros](MYCOMPANY_6_2_MASTERDATA_RELATIONSHIPS_MAP.md) |
 | Auditoría y documentos | `ObjectUtils`, `Doc` | [Utilidades MyCompany](MYCOMPANY_6_2_UTILITY_MODULES.md), [seguridad](../SECURITY_AND_AUDIT.md) |
+| Historial propio Rubrova | `RubrovaAuditTrail` | [Seguridad, historial y auditoría](../SECURITY_AND_AUDIT.md) — Historial profesional y auditoría Rubrova |
 | Anulaciones y devoluciones | `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `RubrovaRetailReturns`, `RubrovaRetailRefundLimits` | [Retail/POS](MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md), [facturación](MYCOMPANY_6_2_INVOICING_LEDGER_MAP.md) |
 | Conteo y movimientos | `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance` | [Inventario y ledgers](MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md), pasaportes [InvLedger](modules/InvLedger.md) y [CostLedger](modules/CostLedger.md) |
 | Salidas no comerciales | `Scrap`, `ScrapType`, `ScrapInitial`, `ScrapDone`, `ScrapCanceled`, `ScrapInv`, `ScrapCost` | [Inventario y ledgers](MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md) §4.1, [seguridad y prevención de pérdidas](../SECURITY_AND_AUDIT.md) |
