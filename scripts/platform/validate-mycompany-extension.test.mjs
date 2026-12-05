@@ -3565,3 +3565,50 @@ test("las salidas sin venta reutilizan Scrap, ScrapType, InvLedger y CostLedger"
     assert.ok(design.includes(marker), "Falta el control de salida no comercial: " + marker);
   }
 });
+
+
+test("las devoluciones POS protegen el commit conjunto de CreditNote y OutgoingPayment", () => {
+  const invoiceCanceled = read("vendor/mycompany/src/main/lsfusion/invoicing/invoices/InvoiceCanceled.lsf");
+  const creditNote = read("vendor/mycompany/src/main/lsfusion/invoicing/invoices/creditnotes/CreditNote.lsf");
+  const posReturn = read("vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturn.lsf");
+  const returnPayment = read("vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturnPayment.lsf");
+  const billDebt = read("vendor/mycompany/src/main/lsfusion/invoicing/bills/BillDebt.lsf");
+  const outgoingPaymentDebt = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentDebt.lsf");
+  const design = read("docs/SECURITY_AND_AUDIT.md");
+
+  assert.ok(invoiceCanceled.includes("canceled(i) <- TRUE;"));
+  assert.ok(creditNote.includes("@defineDocLineRelation(invoice, bill"));
+  assert.ok(creditNote.includes("addCreditNote 'Return' (Invoice i)"));
+  assert.ok(posReturn.includes("create(b, i);"));
+
+  const flowStart = returnPayment.indexOf("posPayment 'Payment' (Session s, Bill b) {");
+  const flowEnd = returnPayment.indexOf("\n} CHANGEKEY", flowStart);
+  assert.ok(flowStart >= 0 && flowEnd > flowStart, "Debe existir el flujo POS de reintegro completo.");
+  const flow = returnPayment.slice(flowStart, flowEnd);
+  for (const statement of [
+    "done(p) <- TRUE;",
+    "paid(b, p) <- am;",
+    "ready(b) <- TRUE;",
+    "APPLY SERIALIZABLE;",
+    "DELETE OutgoingPayment p",
+    "ready(b) <- NULL;",
+  ]) {
+    assert.ok(flow.includes(statement), "Falta un paso del commit de devolución: " + statement);
+  }
+
+  assert.ok(billDebt.includes("EXTEND CLASS Bill : IncomingDebt;"));
+  assert.ok(outgoingPaymentDebt.includes("EXTEND CLASS OutgoingPayment : OutgoingDebt;"));
+
+  for (const marker of [
+    "Puntos transaccionales que deben protegerse",
+    "canceled(Invoice)",
+    "ready(Bill)",
+    "done(OutgoingPayment)",
+    "paid(Bill, OutgoingPayment)",
+    "No basta con ocultar el botón",
+    "CHECKED BY",
+    "APPLY SERIALIZABLE",
+  ]) {
+    assert.ok(design.includes(marker), "Falta la protección de la devolución/cancelación: " + marker);
+  }
+});
