@@ -1953,7 +1953,11 @@ test("un Shipment Done sin movimientos de CostLedger por CostLocation compartida
   assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(rubrovaCISameCostRoot()) <- TRUE;"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostSource) <- rubrovaCISameCostRoot();"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostDestination) <- rubrovaCISameCostRoot();"));
-  assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(rubrovaCISameCostRoot()) <- TRUE;"));
+  const sameCostLocationNames = nativeSalesFixtureSource.split("\n")
+    .filter(line => line.includes("Inventory.name(sameCost"))
+    .map(line => { const start = line.indexOf("<- '"); const end = line.lastIndexOf("';"); return start >= 0 && end > start ? line.slice(start + 4, end) : null; });
+  assert.equal(sameCostLocationNames.length, 3);
+  assert.ok(sameCostLocationNames.every(name => name && [...name].length <= 30), "las ubicaciones de prueba deben respetar el límite Inventory.name de 30 caracteres");
   assert.ok(nativeSalesFixtureSource.includes("Inventory.location(sameCostSeed) <- rubrovaCISameCostSource();"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.location(sameCostSeedLine) <- rubrovaCISameCostSource();"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.shipmentType('transfer')"));
