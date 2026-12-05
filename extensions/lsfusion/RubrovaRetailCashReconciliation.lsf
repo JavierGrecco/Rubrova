@@ -107,8 +107,11 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
         MESSAGE 'Terminá o anulá el conteo en borrador antes de iniciar otro';
     ELSE {
         NEWSESSION {
-            NEW c = RubrovaCashCount {
-                rubrovaCashCountSession(c) <- openedSession(p);
+            IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
+                MESSAGE 'Terminá o anulá el conteo en borrador antes de iniciar otro';
+            ELSE {
+                NEW c = RubrovaCashCount {
+                    rubrovaCashCountSession(c) <- openedSession(p);
                 rubrovaCashCountPos(c) <- p;
                 rubrovaCashCountAccount(c) <- cashAccount(p);
                 rubrovaCashCountCurrency(c) <- Invoicing.currency(cashAccount(p));
@@ -137,8 +140,9 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
                     rubrovaCashCountLineVersion(l) <- rubrovaCashDenominationVersion(d);
                     rubrovaCashCountLineSort(l) <- rubrovaCashDenominationSort(d);
                 }
+                }
+                APPLY SERIALIZABLE;
             }
-            APPLY SERIALIZABLE;
         }
     }
 }
@@ -187,8 +191,6 @@ rubrovaCancelCashControlCount '{rubrova.cash_count.cancel}' (RubrovaCashCount c)
     }
 }
 
-CONSTRAINT rubrovaPendingCashCountCount(Session s) > 1
-    MESSAGE 'Sólo puede existir un conteo en borrador por turno';
 CONSTRAINT rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0
     MESSAGE 'La cantidad de una denominación no puede ser negativa';
 CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
