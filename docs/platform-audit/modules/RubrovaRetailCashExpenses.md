@@ -161,7 +161,7 @@ La extensión no define roles propios. Está pendiente verificar permisos negati
 | Doble operador/concurrencia | No probado por esta ficha | Prueba con dos operadores y cierre |
 | Permisos por sucursal/empresa | Hereda seguridad MyCompany | Pruebas negativas |
 | Gasto de proveedor no pagado | Fuera del módulo | Evaluar Bill/Debt, no usar gasto de caja |
-| Arqueo físico | No existe aquí | Módulo separado ligado a Session |
+| Arqueo físico | `RubrovaRetailCashReconciliation` | Conteo de control por denominación ligado a Session; no crea pagos ni ajustes y aún no es arqueo de apertura/cierre |
 | Reporte de gastos | Informe de sólo lectura integrado en `RubrovaRetailCashExpenses` | El resumen por categoría y la fila de detalle estándar quedaron conciliados visualmente en runtime nativo #735: RCE/000001, ARS 300, categoría RCE-OTR, turno SM/000001 y caja de prueba. Falta aceptar el recorrido integrado completo tras la navegación: regreso estable al panel Turno, cierre y persistencia tras reinicio. |
 
 No confundir gasto pagado con recepción/compra de mercadería: el costo del stock se reconoce mediante recepción y valoración; duplicarlo como gasto de caja distorsionaría el resultado.
