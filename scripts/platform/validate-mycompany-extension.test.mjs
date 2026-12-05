@@ -1950,7 +1950,7 @@ test("la factura normal sin despacho mide el fallback real de SalesLedger a Item
 test("un Shipment Done sin movimientos de CostLedger por CostLocation compartida usa ItemCost", () => {
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCreateSameCostLocationShipmentCostFallbackApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaSameCostLocationShipmentCostFallbackReconciliationApi () {"));
-  assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(sameCostRoot) <- TRUE;"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(rubrovaCISameCostRoot()) <- TRUE;"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostSource) <- rubrovaCISameCostRoot();"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostDestination) <- rubrovaCISameCostRoot();"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(rubrovaCISameCostRoot()) <- TRUE;"));
