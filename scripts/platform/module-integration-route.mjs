@@ -198,6 +198,10 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/RubrovaRetailCashReconciliation.md",
     title: "Ficha de integración — RubrovaRetailCashReconciliation",
   },
+  RubrovaAuditTrail: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — historial y auditoría Rubrova",
+  },
   Authentication: {
     path: "docs/SECURITY_AND_AUDIT.md",
     title: "Ficha integrada — identidad, roles y auditoría",
