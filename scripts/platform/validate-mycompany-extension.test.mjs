@@ -355,10 +355,10 @@ test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS
   );
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
-    3,
-    "Linux, Docker y macOS conservan concurrencia aislada; el build de main puede reemplazar una compilación atascada."
+    4,
+    "Los tres smokes y el build conservan sus trabajos activos; una compilación más reciente queda pendiente sin cancelar la actual."
   );
-  assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?group: rubrova-build-fork-\$\{\{ github[.]ref \}\}[\s\S]*?cancel-in-progress: true/);
+  assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?group: rubrova-build-fork-\$\{\{ github[.]ref \}\}[\s\S]*?cancel-in-progress: false/);
   assert.match(
     runtimeWorkflowSource,
     /workflow_dispatch:\s*\n\s*inputs:\s*\n\s*run_macos_smoke:[\s\S]*?type: boolean[\s\S]*?default: false/
@@ -631,8 +631,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.doesNotMatch(runtimeWorkflowSource, /group: rubrova-platform-/);
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
-    3,
-    "Los tres smokes conservan concurrencia aislada; sólo el build principal reemplaza ejecuciones anteriores."
+    4,
+    "Los smokes y el build conservan concurrencia aislada sin cancelar una compilación activa."
   );
   assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?cancel-in-progress: true/);
   assert.match(runtimeWorkflowSource, /inputs[.]run_macos_smoke == true/);
