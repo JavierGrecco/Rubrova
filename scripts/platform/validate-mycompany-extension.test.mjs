@@ -3635,7 +3635,7 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
   assert.ok(audit.includes("actor 'Usuario' = DATA User"));
   assert.ok(audit.includes("actorRolesSnapshot 'Roles al momento'"));
   assert.ok(audit.includes("computerNameSnapshot 'Equipo (nombre al momento)'"));
-  assert.ok(audit.includes("subjectObject 'Entidad' = DATA Object"));
+  assert.ok(audit.includes("subjectObject 'Entidad' = DATA System.Object"));
   assert.ok(audit.includes("beforeSnapshot 'Estado anterior (saneado)'"));
   assert.ok(audit.includes("afterSnapshot 'Estado posterior (saneado)'"));
   assert.ok(audit.includes("reason 'Motivo'"));
@@ -3664,10 +3664,10 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
   assert.ok(audit.includes("CONSTRAINT PREV(e IS RubrovaAuditEvent)"));
   assert.ok(audit.includes("CHANGED(beforeSnapshot(e))"));
   assert.ok(audit.includes("CHANGED(afterSnapshot(e))"));
-  assert.ok(audit.includes("CONSTRAINT disableHistory()"));
-  assert.ok(audit.includes("REMOVE PROPERTY(disableHistory())"));
+  assert.ok(audit.includes("CONSTRAINT Utils.disableHistory()"));
+  assert.ok(audit.includes("REMOVE PROPERTY(Utils.disableHistory())"));
   assert.ok(audit.includes("onStarted() +"));
-  assert.ok(audit.includes("disableHistory() <- FALSE;"));
+  assert.ok(audit.includes("Utils.disableHistory() <- FALSE;"));
   assert.ok(audit.includes("FORM rubrovaAuditEvents"));
   assert.ok(audit.includes("PROPERTIES(e) READONLY"));
 
