@@ -194,6 +194,10 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/RubrovaRetailCashExpenses.md",
     title: "Ficha de integración — RubrovaRetailCashExpenses",
   },
+  RubrovaRetailCashReconciliation: {
+    path: "docs/platform-audit/modules/RubrovaRetailCashReconciliation.md",
+    title: "Ficha de integración — RubrovaRetailCashReconciliation",
+  },
 };
 
 const PASSPORT_OVERRIDES = {
