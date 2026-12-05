@@ -3612,3 +3612,56 @@ test("las devoluciones POS protegen el commit conjunto de CreditNote y OutgoingP
     assert.ok(design.includes(marker), "Falta la protección de la devolución/cancelación: " + marker);
   }
 });
+
+
+test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los protege contra cambios", () => {
+  const audit = read("extensions/lsfusion/RubrovaAuditTrail.lsf");
+  const root = read("extensions/lsfusion/RubrovaCustom.lsf");
+
+  assert.match(audit, /^MODULE RubrovaAuditTrail;/m);
+  assert.match(audit, /^REQUIRE MyCompany;/m);
+  assert.ok(root.includes("RubrovaRetailRefundLimits, RubrovaAuditTrail;"));
+  assert.ok(audit.includes("CLASS RubrovaAuditEvent"));
+  assert.ok(audit.includes("eventAt 'Fecha y hora'"));
+  assert.ok(audit.includes("actor 'Usuario' = DATA User"));
+  assert.ok(audit.includes("actorRolesSnapshot 'Roles al momento'"));
+  assert.ok(audit.includes("computerNameSnapshot 'Equipo (nombre al momento)'"));
+  assert.ok(audit.includes("subjectObject 'Entidad' = DATA Object"));
+  assert.ok(audit.includes("beforeSnapshot 'Estado anterior (saneado)'"));
+  assert.ok(audit.includes("afterSnapshot 'Estado posterior (saneado)'"));
+  assert.ok(audit.includes("reason 'Motivo'"));
+  assert.ok(audit.includes("approvalReference 'Referencia de autorización'"));
+  assert.ok(audit.includes("correlationId 'Correlación de operación'"));
+  assert.ok(audit.includes("businessScope 'Negocio'"));
+  assert.ok(audit.includes("branchScope 'Sucursal'"));
+  assert.ok(audit.includes("cashRegisterScope 'Caja'"));
+  assert.ok(audit.includes("shiftScope 'Turno'"));
+
+  const appendStart = audit.indexOf("rubrovaAppendAuditEvent 'Registrar evento de historial'");
+  const appendEnd = audit.indexOf("\n}\n\n// El evento es append-only", appendStart);
+  assert.ok(appendStart >= 0 && appendEnd > appendStart, "Debe existir el helper de escritura del evento.");
+  const append = audit.slice(appendStart, appendEnd);
+  assert.ok(append.includes("actor(e) <- currentUser();"));
+  assert.ok(append.includes("actorRolesSnapshot(e) <- userRoles(currentUser());"));
+  assert.ok(append.includes("computer(e) <- currentComputer();"));
+  assert.ok(append.includes("subjectObject(e) <- subjectValue;"));
+  assert.ok(append.includes("beforeSnapshot(e) <- beforeValue;"));
+  assert.ok(append.includes("afterSnapshot(e) <- afterValue;"));
+  assert.ok(!append.includes("NEWSESSION"), "El evento de negocio debe compartir la sesión/commit de su operación.");
+  assert.ok(!append.includes("APPLY"), "El helper no debe confirmar una transacción por separado.");
+  assert.ok(!append.includes("disableHistory"), "El nuevo historial no puede depender del interruptor heredado.");
+
+  assert.ok(audit.includes("CONSTRAINT DROPPED(RubrovaAuditEvent e IS RubrovaAuditEvent)"));
+  assert.ok(audit.includes("CONSTRAINT PREV(e IS RubrovaAuditEvent)"));
+  assert.ok(audit.includes("CHANGED(beforeSnapshot(e))"));
+  assert.ok(audit.includes("CHANGED(afterSnapshot(e))"));
+  assert.ok(audit.includes("CONSTRAINT disableHistory()"));
+  assert.ok(audit.includes("REMOVE PROPERTY(disableHistory())"));
+  assert.ok(audit.includes("onStarted() +"));
+  assert.ok(audit.includes("disableHistory() <- FALSE;"));
+  assert.ok(audit.includes("FORM rubrovaAuditEvents"));
+  assert.ok(audit.includes("PROPERTIES(e) READONLY"));
+
+  assert.doesNotMatch(audit, /NOT\s+disableHistory\(\)/);
+  assert.doesNotMatch(audit, /DELETE\s+RubrovaAuditEvent/);
+});
