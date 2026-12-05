@@ -61,7 +61,8 @@
         "requires": [
           "MyCompany",
           "RubrovaRetailRefundLimits",
-          "RubrovaRetailCashExpenses"
+          "RubrovaRetailCashExpenses",
+          "RubrovaRetailCashReconciliation"
         ]
       },
       {
@@ -116,18 +117,26 @@
           "MyCompany",
           "Numerator"
         ]
+      },
+      {
+        "name": "RubrovaRetailCashReconciliation",
+        "path": "extensions/lsfusion/RubrovaRetailCashReconciliation.lsf",
+        "role": "records versioned denomination-based physical cash control counts with immutable ledger snapshots; never posts payment or adjustment entries",
+        "requires": [
+          "MyCompany"
+        ]
       }
     ],
     "translationCoverage": {
       "sourceBundle": "vendor/mycompany/src/main/resources/MyCompanyResourceBundle.properties",
       "localeBundle": "extensions/lsfusion/MyCompanyResourceBundle_es_AR.properties",
       "sourceEntries": 1559,
-      "localeEntries": 187,
+      "localeEntries": 195,
       "upstreamKeysPresent": 125,
       "upstreamValuesChanged": 124,
       "upstreamValuesUnchanged": 1,
       "upstreamKeysMissing": 1434,
-      "rubrovaSpecificEntries": 62,
+      "rubrovaSpecificEntries": 70,
       "verification": "static key/value comparison only; user-visible runtime localization is validated separately"
     }
   },
