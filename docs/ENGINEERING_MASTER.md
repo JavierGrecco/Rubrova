@@ -1,3 +1,13 @@
+### 2026-12-05 — REP-157 — primera base propia de Historial 2.0 y eliminación del interruptor global
+
+- Se incorpora `RubrovaAuditTrail.lsf` a `RubrovaCustom`. El nuevo `RubrovaAuditEvent` captura actor/nombre/roles, equipo, instante, código/categoría/severidad/resultado, módulo/acción, entidad, snapshots anteriores/posteriores saneados, motivo, aprobación, correlación y contexto de negocio/sucursal/caja/turno.
+- `rubrovaAppendAuditEvent` crea el evento dentro de la sesión del llamador para que el `APPLY` de la operación confirme ambos efectos juntos. No abre `NEWSESSION` ni ejecuta `APPLY` por separado. Los intentos denegados requieren un flujo separado para conservar su evidencia tras rechazar la operación.
+- Se retira `disableHistory` de la interfaz `System.options`, se fuerza a FALSE al iniciar y se agrega una constraint que impide reactivarlo desde la aplicación. El historial propio no depende de `disableHistory()`; no se modifica upstream.
+- Se agregan constraints de aplicación que impiden UPDATE y DELETE de eventos existentes; los cambios futuros deben ser eventos compensatorios. La consulta base es read-only y todavía no se publica en el navegador general hasta completar permisos de alcance.
+- Se amplían las rutas exactas CLI, preflight, workflow documental y tests del catálogo para el nuevo módulo.
+- **Límites expresos:** el registro no está aún instrumentado en todos los módulos; las constraints no protegen contra SQL directo/administrador de PostgreSQL; faltan ID exportable, secuencia/correlación de extremo a extremo, hash/anclaje externo, Timeline por entidad, búsqueda paginada, permisos por rol, retención y prueba de volumen/restore.
+- Se incorpora en `SECURITY_AND_AUDIT.md` el plan de Historial 2.0 y una matriz de otras brechas P0/P1/P2. La implementación seguirá por operaciones críticas primero y con pruebas de rollback, denegación, concurrencia y persistencia.
+
 ### 2026-12-05 — REP-156 — salidas no comerciales por Scrap y rutas de integración completas
 
 - Se identifica `Scrap`/`ScrapType` como base nativa para egresos sin venta. `ScrapType` guarda ID, nombre, numerador y ubicación; `ScrapInitial` crea sólo un tipo genérico. `ScrapDone` completa la salida; `ScrapInv` conecta `ScrapLine` a `InvLedger`; `ScrapCost` crea `OutCostLedger`.
