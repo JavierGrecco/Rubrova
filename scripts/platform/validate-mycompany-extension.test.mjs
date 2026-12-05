@@ -924,7 +924,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeSmokeSource, /logics\\\\\.\(topModule\|includePaths\|excludePaths\)/);
   assert.match(runtimeSmokeSource, /EXPECTED_UPSTREAM_MODULES=712/);
   assert.match(runtimeSmokeSource, /EXPECTED_TOTAL_MODULES/);
-  assert.ok(runtimeSmokeSource.includes('EXPECTED_UPSTREAM_MODULES + 11'));
+  assert.ok(runtimeSmokeSource.includes('EXPECTED_UPSTREAM_MODULES + 12'));
   assert.match(runtimeSmokeSource, /RubrovaCIRetailFixture[.]lsf/);
   assert.match(runtimeSmokeSource, /RubrovaCISalesFixture[.]lsf/);
   assert.match(runtimeSmokeSource, /RUBROVA_CI_RETAIL_LOG_EVIDENCE/);
@@ -2678,8 +2678,8 @@ test("la configuración de terminales se despliega en todas las rutas de ejecuci
   assert.ok(runtimeSmokeSource.includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailReturns.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailRefundLimits.lsf"));
-  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 11))"));
-  assert.ok(runtimeSmokeSource.includes("7 módulos propios de Rubrova + 4 fixtures temporales de CI"));
+  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 12))"));
+  assert.ok(runtimeSmokeSource.includes("8 módulos propios de Rubrova + 4 fixtures temporales de CI"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture.lsf"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture"));
@@ -3416,7 +3416,7 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCICostLedgerFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture, RubrovaCICostLedgerFixture;'));
   assert.ok(runtimeSmokeSource.includes('RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf RubrovaCICostLedgerFixture.lsf'));
-  assert.ok(runtimeSmokeSource.includes('EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 11))'));
+  assert.ok(runtimeSmokeSource.includes('EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 12))'));
   assert.ok(runtimeSmokeSource.includes('RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE=false'));
   assert.ok(runtimeSmokeSource.includes('RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE" != "true"'));
   assert.ok(!runtimeSmokeSource.includes('cat >> "$COMPOSE_DIR/docker-server/RubrovaPOSLocalization.lsf"'),
