@@ -114,7 +114,7 @@ CONSTRAINT Utils.disableHistory()
 
 DESIGN System.options {
     commons {
-        REMOVE PROPERTY(Utils.disableHistory());
+        REMOVE PROPERTY(disableHistory());
     }
 }
 
