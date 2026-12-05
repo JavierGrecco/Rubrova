@@ -149,6 +149,9 @@ class NativePreviewTests(unittest.TestCase):
             staged_count = logics_dir / "RubrovaRetailCashReconciliation.lsf"
             self.assertTrue(staged_count.is_file())
             self.assertIn("rubrovaNewCashControlCount", staged_count.read_text(encoding="utf-8"))
+            staged_audit = logics_dir / "RubrovaAuditTrail.lsf"
+            self.assertTrue(staged_audit.is_file())
+            self.assertIn("rubrovaAppendAuditEvent", staged_audit.read_text(encoding="utf-8"))
 
     def test_ci_sales_fixture_is_added_to_a_temporary_runtime_only(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -156,7 +159,7 @@ class NativePreviewTests(unittest.TestCase):
             entrypoint = logics_dir / "RubrovaCustom.lsf"
             entrypoint.write_text(
                 "MODULE RubrovaCustom;\\n"
-                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits;\\n",
+                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail;\\n",
                 encoding="utf-8",
             )
             previous_port = native.os.environ.get("RUBROVA_CI_MOCK_PROVIDER_PORT")
@@ -175,6 +178,7 @@ class NativePreviewTests(unittest.TestCase):
             self.assertIn("RubrovaCIRetailFixture", updated_entrypoint)
             self.assertEqual(updated_entrypoint.count("RubrovaRetailReturns"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaRetailRefundLimits"), 1)
+            self.assertEqual(updated_entrypoint.count("RubrovaAuditTrail"), 1)
             self.assertIn("RubrovaCIIntegrationFixture", updated_entrypoint)
             self.assertIn("RubrovaCICostLedgerFixture", updated_entrypoint)
             cost_fixture = (logics_dir / "RubrovaCICostLedgerFixture.lsf").read_text(encoding="utf-8")
@@ -199,7 +203,7 @@ class NativePreviewTests(unittest.TestCase):
             logics_dir = Path(temporary)
             (logics_dir / "RubrovaCustom.lsf").write_text(
                 "MODULE RubrovaCustom;\\n"
-                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits;\\n",
+                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail;\\n",
                 encoding="utf-8",
             )
             previous_port = native.os.environ.get("RUBROVA_CI_MOCK_PROVIDER_PORT")
@@ -219,7 +223,7 @@ class NativePreviewTests(unittest.TestCase):
             entrypoint = logics_dir / "RubrovaCustom.lsf"
             entrypoint.write_text(
                 "MODULE RubrovaCustom;\\n"
-                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits;\\n",
+                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail;\\n",
                 encoding="utf-8",
             )
 
