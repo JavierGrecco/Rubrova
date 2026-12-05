@@ -92,6 +92,25 @@ Cada módulo explica responsabilidad, límites, entradas, salidas y pruebas. El 
 
 Cada entrega comunica qué cambió, por qué, pruebas y resultados, qué no se verificó y siguiente paso. No se declara una función completa por tener código escrito.
 
+### Comunicación obligatoria de diferenciales Rubrova
+
+Toda mejora, ampliación o integración que Rubrova aporte sobre MyCompany/lsFusion upstream debe quedar comunicada en el propio proyecto, no sólo en el código o en el manual técnico. Antes de considerar terminada una entrega, actualizar según corresponda el README, el brief ejecutivo, la ficha funcional, la ayuda de la función, el manual técnico y la postura de seguridad.
+
+Cada diferencial debe explicar, en lenguaje de negocio:
+
+1. **Problema que resuelve:** qué riesgo, costo, trabajo manual o falta de información evita.
+2. **Qué aporta Rubrova sobre la base original:** capacidad nativa que se reutiliza, limitación upstream comprobada y extensión concreta propia. No atribuir a Rubrova una capacidad que ya era nativa ni denigrar al proyecto original.
+3. **Cómo funciona para el usuario:** actores, pasos, decisiones, permisos, datos que se registran, efectos y excepciones.
+4. **Resultado y beneficio esperado:** control, trazabilidad, ahorro de tiempo, precisión, continuidad o calidad de datos. Separar beneficio previsto de resultados medidos.
+5. **Límites y riesgos:** qué no cubre, impacto de conectividad/periféricos/proveedores, privacidad, costo y posibilidad de bypass.
+6. **Nivel de evidencia:** investigado, diseñado, implementado en fuente, compilado, probado en fixture, probado en runtime, validado tras reinicio/restore y aceptado en piloto. No saltar estados.
+7. **Cómo se verifica:** enlace a código, test, ejecución CI, evidencia y procedimiento de aceptación.
+
+La comunicación pública debe distinguir tres niveles: **disponible y aceptado**, **en implementación/validación** y **planificado**. Evitar superlativos y promesas de seguridad, automatización o inteligencia que no estén probadas. Para las funciones que reducen pérdidas, explicar que detectan patrones y facilitan el control; no garantizar que impidan todo robo ni identificar culpables automáticamente.
+
+**Gate de entrega:** un diferencial no se considera completo hasta que su documentación funcional explique la experiencia del usuario y su diferencia frente al upstream, la documentación técnica explique el mecanismo, los tests protejan el contrato y el estado publique el nivel de evidencia real.
+
+
 
 ## Reutilización de código abierto
 
