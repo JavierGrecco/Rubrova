@@ -1159,6 +1159,16 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("(Currency cur)"));
   assert.ok(!retailCashReconciliationSource.includes("Invoicing.Currency"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLedgerSnapshot"));
+  assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination100()"));
+  assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination50()"));
+  assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination20()"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashCountLinesApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
+  assert.ok(uiSmokeSource.includes("def verify_cash_count_workflow("));
+  assert.ok(uiSmokeSource.includes("def verify_cash_count_persistence("));
+  assert.ok(nativeSmokeSource.includes("UI_CASH_COUNT_RECONCILED=true"));
+  assert.ok(nativeSmokeSource.includes("UI_RESTART_PERSISTENCE_CASH_COUNT=true"));
   assert.ok(retailCashReconciliationSource.includes("(OVERRIDE Invoicing.balance(cashAccount(p)), 0.0)"));
   assert.ok(retailCashReconciliationSource.includes("(OVERRIDE Invoicing.balance(rubrovaCashCountAccount(c)), 0.0)"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewed(c) <- FALSE"));
