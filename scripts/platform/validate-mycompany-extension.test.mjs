@@ -1154,6 +1154,10 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
 
 
 test("el conteo físico conserva snapshots por denominación y nunca genera movimientos contables", () => {
+  assert.ok(retailCashReconciliationSource.includes("DATA Currency (RubrovaCashDenomination)"));
+  assert.ok(retailCashReconciliationSource.includes("DATA Currency (RubrovaCashCount)"));
+  assert.ok(retailCashReconciliationSource.includes("(Currency cur)"));
+  assert.ok(!retailCashReconciliationSource.includes("Invoicing.Currency"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLedgerSnapshot"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineValue"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineVersion"));
