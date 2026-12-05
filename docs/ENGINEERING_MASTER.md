@@ -1,3 +1,17 @@
+### 2026-12-05 — REP-156 — salidas no comerciales por Scrap y rutas de integración completas
+
+- Se identifica `Scrap`/`ScrapType` como base nativa para egresos sin venta. `ScrapType` guarda ID, nombre, numerador y ubicación; `ScrapInitial` crea sólo un tipo genérico. `ScrapDone` completa la salida; `ScrapInv` conecta `ScrapLine` a `InvLedger`; `ScrapCost` crea `OutCostLedger`.
+- Se define reutilizar tipos distintos para cortesía a cliente, consumo de personal, muestra/degustación, donación, rotura y vencimiento, sin registrar ventas ficticias. Falta destinatario/aprobador en la fuente base y se agregará en Rubrova antes de habilitar; el consumo normal de recetas sigue bajo Manufacturing.
+- El CLI, preflight y workflow documental incluyen `Scrap`, `ScrapType`, `ScrapInitial`, `ScrapDone`, `ScrapCanceled`, `ScrapInv` y `ScrapCost`, con primera lectura en `SECURITY_AND_AUDIT.md`.
+- Se amplían pruebas estáticas para confirmar que Scrap y sus ledgers nativos mantienen el contrato de egreso físico y costo. La función no se declara aceptada: faltan configuración de tipos, interfaz, aprobación de Done, informes separados, conciliación y runtime.
+
+### 2026-12-05 — REP-155 — proteger las transiciones nativas donde se confirma una operación
+
+- La revisión detallada ubica los puntos de escritura: `InvoiceCanceled.cancel` persiste `canceled(Invoice)`; `AdjustmentDone.validate` persiste `done(Adjustment)`; `ScrapDone.markAsDone` persiste `done(Scrap)`.
+- El flujo de devolución POS comienza con una `Bill` de crédito Draft vinculada por `CreditNote.create`. El reintegro real crea `OutgoingPayment` con `done=TRUE`, imputa `paid(Bill, OutgoingPayment)`, marca `ready(Bill)=TRUE` y confirma por `APPLY SERIALIZABLE`. Se conserva la limpieza de pagos y estado si el APPLY cancela.
+- Se documenta que `ACTION+` sólo extiende acciones abstractas; no es un interceptor de las acciones concretas existentes. La protección se diseñará sobre transiciones persistentes con restricciones globales del servidor y relaciones indexadas a una autorización de un solo uso. `CHECKED BY` puede mejorar la selección, pero no reemplaza el control global para asignaciones desde otras acciones.
+- Se añaden regresiones sobre secuencia de devolución, imputación Bill/OutgoingPayment y transiciones nativas. No se ha cambiado LSF transaccional: los gates todavía deben implementarse y probarse en runtime, incluidas concurrencia, autoaprobación y persistencia.
+
 ### 2026-12-05 — REP-154 — ejecutar rutas CLI de seguridad, devoluciones y ajustes antes de implementar
 
 - Se amplía `module-integration-route.mjs` para que los módulos nativos de identidad, auditoría, cancelación/devolución y ajuste apunten a la investigación integrada de `SECURITY_AND_AUDIT.md`; `InvLedger` y `CostLedger` conservan sus pasaportes individuales.
