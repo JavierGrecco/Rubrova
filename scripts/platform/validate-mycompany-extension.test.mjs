@@ -634,7 +634,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     4,
     "Los smokes y el build conservan concurrencia aislada sin cancelar una compilación activa."
   );
-  assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?cancel-in-progress: true/);
+  assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?cancel-in-progress: false/);
   assert.match(runtimeWorkflowSource, /inputs[.]run_macos_smoke == true/);
   assert.ok(!runtimeWorkflowSource.includes("El cliente web no respondió durante el smoke Docker/Linux"),
     "El diagnóstico debe describir el fallo funcional real, no atribuirlo a conectividad sin evidencia.");
