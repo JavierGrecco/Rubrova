@@ -1959,10 +1959,10 @@ test("un Shipment Done sin movimientos de CostLedger por CostLocation compartida
   assert.ok(nativeSalesFixtureSource.includes("Inventory.outCostLedger(sl)"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.inCostLedger(sl)"));
   assert.ok(nativeSalesFixtureSource.includes(
-    "Inventory.amount(Inventory.outCostLedger(Inventory.ShipmentLine sl))\\n    IF Inventory.shipment(sl)"
+    "Inventory.amount(Inventory.outCostLedger(Inventory.ShipmentLine sl))\n    IF Inventory.shipment(sl)"
   ));
   assert.ok(nativeSalesFixtureSource.includes(
-    "Inventory.amount(Inventory.inCostLedger(Inventory.ShipmentLine sl))\\n    IF Inventory.shipment(sl)"
+    "Inventory.amount(Inventory.inCostLedger(Inventory.ShipmentLine sl))\n    IF Inventory.shipment(sl)"
   ));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCISameCostSalesLedgerCostAmount()"));
   assert.ok(shipmentCostSourceForReporting.includes(
