@@ -7,6 +7,8 @@
 **Composición:** incluido en el cierre estático de `RubrovaCustom` (catálogo CI del snapshot; 720 módulos resueltos).  
 **Evidencia:** composición estática; POS, gastos y devolución total por UI aceptados en #795 Linux/macOS. La aceptación de depósitos/retiros fue incorporada después; #799 falló al consultar la relación inversa del pago espejo. El fixture ya está corregido en main, pero requiere nueva validación runtime. El arqueo físico sigue pendiente.
 
+**Revalidación adicional — CI #915/#916 (4 de diciembre de 2026):** el smoke nativo Linux x86_64 y el diagnóstico Docker/Linux terminaron correctamente. La lectura tras reinicio volvió a conciliar turno cerrado, venta, devolución, gasto RCE, depósito/retiro y cuentas. También se aceptaron el informe histórico de inventario y el fallback ItemCost con ubicaciones físicas distintas bajo una CostLocation común. No se debe interpretar esa aceptación como arqueo físico: el conteo por denominación, su snapshot y la aprobación de diferencias siguen sin implementarse. Los jobs macOS ARM64 de esas ejecuciones fueron omitidos.
+
 ## 0. Resumen de integración — 2 minutos
 
 `PosDashboardCash` agrega al tablero del POS dos operaciones: depositar efectivo y retirar efectivo. Cada operación crea un pago nativo ya marcado como terminado y le asigna la sesión abierta del POS. El módulo declara asociaciones Session tanto para IncomingPayment como para OutgoingPayment; la segunda es genérica y también puede reutilizarse para gastos operativos. La configuración inicial conecta los tipos de ingreso y egreso de depósito/retiro con pagos espejo entre la caja del POS y otra cuenta de la empresa.
