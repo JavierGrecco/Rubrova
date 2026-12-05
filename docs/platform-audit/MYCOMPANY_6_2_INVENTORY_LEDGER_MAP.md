@@ -168,6 +168,14 @@ Adjustment registra el artículo, ubicación y cantidad teórica y real. La ubic
 
 **Pendiente:** comprobar qué sucede con cambios retroactivos de la cantidad teórica, inventario negativo, edición posterior, ajustes con lote, múltiples unidades, costo, diferencias por redondeo y cancelación luego de completar.
 
+#### Control interno antes de aplicar diferencias
+
+El flujo nativo `Adjustment` → `AdjustmentList` → `AdjustmentDone` registra el conteo, calcula la diferencia y materializa el movimiento físico. La fuente revisada no contiene una etapa obligatoria de aprobación de gerente antes de marcarlo Done. Además, el formulario general expone la cantidad teórica, por lo que no puede considerarse conteo ciego sin una vista/permiso separado.
+
+La extensión de Rubrova debe preservar los documentos y ledgers nativos, pero separar tres momentos: (1) conteo físico ciego con corte temporal; (2) reconteo independiente y motivo para diferencias configuradas; (3) autorización del gerente y confirmación atómica del ajuste. Los artículos con existencia teórica cero y la mercadería encontrada sin saldo deben incluirse explícitamente; el llenado automático basado en `onHand` no demuestra cobertura completa.
+
+El conteo no modifica stock. El cambio sólo llega a `InvLedger` y `CostLedger` a través del documento/acción nativos una vez autorizada la diferencia. Ver [Seguridad y prevención de pérdidas](../SECURITY_AND_AUDIT.md). El CLI consulta `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled` y `ShipmentAcceptance` antes de cualquier cambio LSF.
+
 ## 5. Lotes, series, códigos y ubicaciones
 
 - ProductLot hereda de la categoría si un producto trabaja con lotes, números de serie, numerador y prefijo.
