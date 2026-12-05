@@ -534,3 +534,17 @@ Aunque el catálogo de documentos está completo para el árbol `docs/`, queda t
 ### Evidencia de runtime más reciente
 
 El workflow [#615](https://github.com/JavierGrecco/Rubrova/actions/runs/46158247302) terminó `success` sobre SHA `f873f31ae0f2a24c6803222bb64fc7e575a52e00`: compilación completa lsFusion/MyCompany, servidor nativo macOS ARM64, UI/POS, persistencia tras reinicio y backup/restore de PostgreSQL aislado. Linux/Docker fueron omitidos, Windows sólo tuvo validación sintáctica y el modo offline no fue probado. Ver REP-060 en `docs/ENGINEERING_MASTER.md`.
+
+
+## Seguridad, identidad y prevención de pérdidas — ruta de lectura prioritaria
+
+Esta necesidad es transversal a plataforma, empleados, POS, inventario, pagos y auditoría. La primera lectura es [Seguridad, permisos, auditoría y prevención de pérdidas](../SECURITY_AND_AUDIT.md), que documenta lo nativo, lo extendido por Rubrova y las brechas no aceptadas.
+
+| Tramo | Módulos exactos que debe resolver el CLI | Lecturas complementarias |
+|---|---|---|
+| Identidad y RBAC | `Authentication`, `Security`, `Employee` | [Capacidades lsFusion](LSFUSION_6_2_CAPABILITY_MAP.md), [datos maestros](MYCOMPANY_6_2_MASTERDATA_RELATIONSHIPS_MAP.md) |
+| Auditoría y documentos | `ObjectUtils`, `Doc` | [Utilidades MyCompany](MYCOMPANY_6_2_UTILITY_MODULES.md), [seguridad](../SECURITY_AND_AUDIT.md) |
+| Anulaciones y devoluciones | `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `RubrovaRetailReturns`, `RubrovaRetailRefundLimits` | [Retail/POS](MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md), [facturación](MYCOMPANY_6_2_INVOICING_LEDGER_MAP.md) |
+| Conteo y movimientos | `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance` | [Inventario y ledgers](MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md), pasaportes [InvLedger](modules/InvLedger.md) y [CostLedger](modules/CostLedger.md) |
+
+El workflow de documentación y el preflight de plataforma ejecutan el CLI para cada módulo de esta ruta. Sus resultados son estructurales: deben revisarse `REQUIRE`, consumidores, alcance de composición y referencias ambiguas antes de implementar. La autorización real, el conteo ciego, la integridad de auditoría y la conciliación siguen sujetos a pruebas de runtime y aceptación específicas.
