@@ -429,6 +429,66 @@ rubrovaTestCashExpenseStateApi () {
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
 } @@api;
 
+// Acceptance fixture for RubrovaRetailCashReconciliation. These records and APIs
+// exist only in the temporary CI fixture; they never enter production deployments.
+rubrovaCITestCashCount() = GROUP MAX Retail.RubrovaCashCount c
+    IF Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()
+        AND Retail.rubrovaCashCountStatus(c) != 'CANCELLED';
+
+rubrovaCITestCashCountLineCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.RubrovaCashCountLine l
+        AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount()), 0);
+
+rubrovaSetCITestCashCountLinesApi () {
+    IF NOT rubrovaCITestCashCount() THEN
+        MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
+    ELSE IF Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()) != 'DRAFT' THEN
+        MESSAGE 'La fixture sólo puede cargar cantidades en un conteo DRAFT';
+    ELSE {
+        NEWSESSION {
+            FOR Retail.RubrovaCashCountLine l
+                AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-100' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- 1;
+                ELSE IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-50' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- 1;
+                ELSE IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-20' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- 2;
+            }
+            APPLY SERIALIZABLE;
+        }
+    }
+
+    EXPORT JSON FROM
+        countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
+        status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
+        lineCount = rubrovaCITestCashCountLineCount(),
+        ledgerSnapshot = Retail.rubrovaCashCountLedgerSnapshot(rubrovaCITestCashCount()),
+        observedLedger = Retail.rubrovaCashCountObservedLedger(rubrovaCITestCashCount()),
+        countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
+        difference = Retail.rubrovaCashCountDifference(rubrovaCITestCashCount()),
+        reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci')), 0.0));
+} @@api;
+
+rubrovaTestCashCountStateApi () {
+    EXPORT JSON FROM
+        countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
+        status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
+        sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED',
+        lineCount = rubrovaCITestCashCountLineCount(),
+        ledgerSnapshot = Retail.rubrovaCashCountLedgerSnapshot(rubrovaCITestCashCount()),
+        observedLedger = Retail.rubrovaCashCountObservedLedger(rubrovaCITestCashCount()),
+        countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
+        difference = Retail.rubrovaCashCountDifference(rubrovaCITestCashCount()),
+        reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci')), 0.0));
+} @@api;
+
 // Acceptance fixture for the native deposit/withdraw actions in PosDashboardCash.
 // The opening amount belongs to the central account; drawer operations remain linked
 // to the POS session and are reconciled independently after every UI action.
