@@ -241,7 +241,22 @@ Estas observaciones son lectura de fuente, no aceptación runtime de permisos, c
 | Transferencias internas | `ShipmentAcceptance` y permisos por ubicación | Probar separación de funciones y recepción efectiva por otro usuario |
 | Robo hormiga / patrones | Historial, documentos, caja, ventas y ledgers | Construir indicadores explicables, alertas y seguimiento; no hay detector automático acreditado |
 
-### 6. Estado de la investigación del proyecto
+### 6. Ruta de integración ejecutable por módulo
+
+La guía integrada de seguridad también es la primera lectura obligatoria para las rutas CLI de los módulos que participan del circuito. El catálogo debe mostrar dependencias, consumidores, cierre de composición y referencias sin resolver antes de modificar cualquiera de ellos.
+
+El workflow documental y `scripts/platform/local-preflight.sh --platform` ejecutan el resolvedor exacto para:
+
+- Identidad y roles: `Authentication`, `Security`, `Employee`.
+- Historial: `ObjectUtils`, `Doc`.
+- Anulaciones/devoluciones: `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `RubrovaRetailReturns`, `RubrovaRetailRefundLimits`.
+- Inventario/ajustes/traslados: `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance`.
+
+Las rutas `InvLedger` y `CostLedger` conservan sus pasaportes individuales: [InvLedger](platform-audit/modules/InvLedger.md) y [CostLedger](platform-audit/modules/CostLedger.md). Para inventario, seguir además [el mapa de ledgers](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md); para POS, [el mapa Retail](platform-audit/MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md).
+
+**Criterio de puerta:** no iniciar cambios LSF hasta que cada módulo requerido tenga ruta exacta sin ambigüedad, consumidores y dependencias revisados, composición conocida y pruebas de aceptación diseñadas. Que el CLI resuelva un módulo es inventario estructural, no aprobación funcional ni evidencia runtime.
+
+### 7. Estado de la investigación del proyecto
 
 Sí existe investigación previa y utilizable, pero está distribuida y es parcial; no hay un pasaporte de seguridad completo para cada módulo:
 
