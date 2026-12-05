@@ -235,6 +235,7 @@ class NativePreviewTests(unittest.TestCase):
             self.assertEqual(updated_entrypoint.count("RubrovaLocalDemoInventory"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaRetailReturns"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaRetailRefundLimits"), 1)
+            self.assertEqual(updated_entrypoint.count("RubrovaAuditTrail"), 1)
             retail_fixture = (logics_dir / "RubrovaLocalDemoRetail.lsf").read_text(encoding="utf-8")
             inventory_fixture = (logics_dir / "RubrovaLocalDemoInventory.lsf").read_text(encoding="utf-8")
             self.assertIn("Caja de demostración Rubrova", retail_fixture)
