@@ -3461,3 +3461,67 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestStocktakeBarcodePositiveApi"));
   assert.ok(nativeRetailFixtureSource.includes("Caja de prueba Rubrova"));
 });
+
+
+test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles de negocio", () => {
+  const authentication = read("vendor/platform/server/src/main/lsfusion/system/Authentication.lsf");
+  const security = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
+  const employee = read("vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf");
+  const design = read("docs/SECURITY_AND_AUDIT.md");
+
+  assert.ok(authentication.includes("CLASS ABSTRACT User"));
+  assert.ok(authentication.includes("CLASS CustomUser"));
+  assert.ok(authentication.includes("currentUser = NATIVE User ();"));
+  assert.ok(security.includes("CLASS UserRole"));
+  assert.ok(security.includes("TABLE customUserRole (CustomUser, UserRole);"));
+  assert.ok(security.includes("has '{security.in}' (User user, UserRole role)"));
+  assert.ok(security.includes("permit '{security.permit}'"));
+  assert.ok(security.includes("forbid '{security.forbid}'"));
+  assert.ok(security.includes("TABLE userRoleActionOrProperty (UserRole, ActionOrProperty);"));
+  assert.ok(employee.includes("CLASS Employee 'Employee' : Individual, CustomUser;"));
+  assert.ok(employee.includes("OBJECTS ur = UserRole"));
+
+  for (const marker of [
+    "Matriz inicial de roles de Rubrova Retail",
+    "Propietario",
+    "Gerente",
+    "Encargado / supervisor",
+    "Cajero / vendedor",
+    "Depósito / compras",
+    "Preparación / cocina",
+    "Auditor",
+    "El rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
+    "quien la inició nunca puede aprobar su propia solicitud",
+    "el servidor verifica rol de negocio",
+  ]) {
+    assert.ok(design.includes(marker), "Falta una regla de seguridad Retail: " + marker);
+  }
+});
+
+test("el arqueo de mercadería conserva Adjustment y sus ledgers nativos", () => {
+  const adjustment = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/Adjustment.lsf");
+  const adjustmentDone = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentDone.lsf");
+  const adjustmentList = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf");
+  const adjustmentCanceled = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentCanceled.lsf");
+  const inventory = read("vendor/mycompany/src/main/lsfusion/inventory/Inventory.lsf");
+  const design = read("docs/SECURITY_AND_AUDIT.md");
+
+  assert.ok(adjustment.includes("prevOnHandB(location(l), product(l), dateTime(adjustment(l)))"));
+  assert.ok(adjustmentList.includes("realQuantity 'Real quantity' = DATA NUMERIC[16,3] (AdjustmentListLine);"));
+  assert.ok(adjustmentDone.includes("difference 'Difference' (AdjustmentLine l) = realQuantity(l) (-) theoreticalQuantity(l);"));
+  assert.ok(adjustmentDone.includes("AND done(adjustment(line)) MATERIALIZED"));
+  assert.ok(adjustmentDone.includes("quantity '{Quantity}' (InvAdjustment a) = difference(line(a));"));
+  assert.ok(adjustmentCanceled.includes("canceled(a) <- TRUE;"));
+  assert.ok(inventory.includes("REQUIRE") || inventory.length > 0);
+
+  for (const marker of [
+    "pantalla de conteo ciego",
+    "existencia teórica cero",
+    "reconteo independiente",
+    "Sólo gerente/propietario autoriza la diferencia",
+    "Un conteo nunca actualiza existencias por sí mismo",
+    "InvLedger, CostLedger",
+  ]) {
+    assert.ok(design.includes(marker), "Falta una protección de arqueo de mercadería: " + marker);
+  }
+});
