@@ -1288,27 +1288,27 @@ rubrovaCreateSameCostLocationShipmentCostFallbackApi () {
                 Inventory.id(sameCostSource) <- 'rubrova-ci-same-cost-source';
                 Inventory.name(sameCostSource) <- 'Ubicación física origen de prueba';
                 Inventory.company(sameCostSource) <- MasterData.defaultCompany();
-                Inventory.parent(sameCostSource) <- sameCostRoot;
+                Inventory.parent(sameCostSource) <- rubrovaCISameCostRoot();
             }
             NEW sameCostDestination = Inventory.Location {
                 Inventory.id(sameCostDestination) <- 'rubrova-ci-same-cost-destination';
                 Inventory.name(sameCostDestination) <- 'Ubicación física destino de prueba';
                 Inventory.company(sameCostDestination) <- MasterData.defaultCompany();
-                Inventory.parent(sameCostDestination) <- sameCostRoot;
+                Inventory.parent(sameCostDestination) <- rubrovaCISameCostRoot();
             }
-            Inventory.calcCost(sameCostRoot) <- TRUE;
-            Inventory.positiveOnHand(sameCostSource) <- TRUE;
+            Inventory.calcCost(rubrovaCISameCostRoot()) <- TRUE;
+            Inventory.positiveOnHand(rubrovaCISameCostSource()) <- TRUE;
 
             NEW sameCostSeed = Inventory.Adjustment {
                 Inventory.type(sameCostSeed) <- Inventory.AdjustmentType.all;
-                Inventory.location(sameCostSeed) <- sameCostSource;
+                Inventory.location(sameCostSeed) <- rubrovaCISameCostSource();
                 Inventory.showPrice(sameCostSeed) <- TRUE;
                 Inventory.inProgress(sameCostSeed) <- TRUE;
                 rubrovaCISameCostSeedAdjustment() <- sameCostSeed;
                 NEW sameCostSeedLine = Inventory.AdjustmentLine {
                     Inventory.adjustment(sameCostSeedLine) <- sameCostSeed;
                     Inventory.product(sameCostSeedLine) <- rubrovaCITestProduct();
-                    Inventory.location(sameCostSeedLine) <- sameCostSource;
+                    Inventory.location(sameCostSeedLine) <- rubrovaCISameCostSource();
                     Inventory.theoreticalQuantity(sameCostSeedLine) <- 0;
                     Inventory.realQuantity(sameCostSeedLine) <- 1;
                     Inventory.price(sameCostSeedLine) <- 400;
