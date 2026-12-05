@@ -118,7 +118,7 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
                 rubrovaCashCountCreatedAt(c) <- currentDateTime();
                 rubrovaCashCountOperator(c) <- currentUser();
                 rubrovaCashCountLedgerSnapshot(c) <- (OVERRIDE Invoicing.balance(cashAccount(p)), 0.0);
-                rubrovaCashCountReviewed(c) <- FALSE;
+                rubrovaCashCountReviewed(c) <- NULL;
                 rubrovaCashCountStatus(c) <- 'DRAFT';
             }
 
