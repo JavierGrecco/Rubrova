@@ -564,16 +564,23 @@ test("el CLI resuelve los módulos críticos de identidad, auditoría, devolucio
   assert.ok(acceptance.requires.includes("ShipmentDone"));
 });
 
-test("el preflight consulta la ruta del conteo físico de efectivo", () => {
+test("el preflight consulta las rutas de seguridad mediante el CLI por módulo exacto", () => {
   const preflight = read("scripts/platform/local-preflight.sh");
   assert.ok(preflight.includes("--module RubrovaRetailCashReconciliation"));
+  assert.ok(
+    preflight.includes('run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module "$module"'),
+    "El preflight debe invocar el CLI con el nombre de módulo iterado.",
+  );
+  const loop = preflight.match(/for module in ([^\\n]+); do/);
+  assert.ok(loop, "El preflight debe tener un bucle explícito de módulos críticos.");
+  const routedModules = new Set(loop[1].trim().split(/\\s+/));
   for (const moduleName of [
     "Authentication", "Security", "Employee", "ObjectUtils", "Doc",
     "InvoiceCanceled", "CreditNote", "PosDashboardReturn", "PosDashboardReturnPayment",
     "RubrovaRetailReturns", "RubrovaRetailRefundLimits", "Adjustment", "AdjustmentList",
     "AdjustmentDone", "AdjustmentCanceled", "ShipmentAcceptance",
   ]) {
-    assert.ok(preflight.includes("--module " + moduleName), "El preflight no consulta " + moduleName);
+    assert.ok(routedModules.has(moduleName), "El preflight no consulta " + moduleName);
   }
 });
 
