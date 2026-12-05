@@ -1225,6 +1225,7 @@ rubrovaTestStocktakeBarcodeStateApi () {
 // Caso R4: ubicaciones físicas distintas bajo una misma CostLocation.
 // Es una fixture sintética de transferencia, no una expedición minorista real.
 // Inventory.name tiene un límite de 30 caracteres en el modelo MyCompany.
+// Este root es independiente del depósito general para no contaminar sus informes.
 rubrovaCISameCostLocationShipmentPrepared = DATA BOOLEAN ();
 rubrovaCISameCostInvoice = DATA Invoicing.Invoice ();
 rubrovaCISameCostShipment = DATA Inventory.Shipment ();
@@ -1283,7 +1284,7 @@ rubrovaCreateSameCostLocationShipmentCostFallbackApi () {
                 Inventory.id(sameCostRoot) <- 'rubrova-ci-same-cost-root';
                 Inventory.name(sameCostRoot) <- 'Centro costo CI';
                 Inventory.company(sameCostRoot) <- MasterData.defaultCompany();
-                Inventory.parent(sameCostRoot) <- rubrovaCITestLocation();
+                // Root independiente: sus ubicaciones no deben heredar el árbol del depósito general.
             }
             NEW sameCostSource = Inventory.Location {
                 Inventory.id(sameCostSource) <- 'rubrova-ci-same-cost-source';
