@@ -571,9 +571,10 @@ test("el preflight consulta las rutas de seguridad mediante el CLI por módulo e
     preflight.includes('run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module "$module"'),
     "El preflight debe invocar el CLI con el nombre de módulo iterado.",
   );
-  const loop = preflight.match(/for module in ([^\\n]+); do/);
-  assert.ok(loop, "El preflight debe tener un bucle explícito de módulos críticos.");
-  const routedModules = new Set(loop[1].trim().split(/\\s+/));
+  const loopLine = preflight.split("\n").find(line => line.trim().startsWith("for module in "));
+  assert.ok(loopLine, "El preflight debe tener un bucle explícito de módulos críticos.");
+  const moduleList = loopLine.trim().slice("for module in ".length).split("; do", 1)[0];
+  const routedModules = new Set(moduleList.split(" ").filter(Boolean));
   for (const moduleName of [
     "Authentication", "Security", "Employee", "ObjectUtils", "Doc",
     "InvoiceCanceled", "CreditNote", "PosDashboardReturn", "PosDashboardReturnPayment",
