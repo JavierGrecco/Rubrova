@@ -51,7 +51,8 @@
           "RubrovaPaymentTerminals",
           "RubrovaReplenishmentExport",
           "RubrovaRetailReturns",
-          "RubrovaRetailRefundLimits"
+          "RubrovaRetailRefundLimits",
+          "RubrovaAuditTrail"
         ]
       },
       {
@@ -122,6 +123,14 @@
         "name": "RubrovaRetailCashReconciliation",
         "path": "extensions/lsfusion/RubrovaRetailCashReconciliation.lsf",
         "role": "records versioned denomination-based physical cash control counts with immutable ledger snapshots; never posts payment or adjustment entries",
+        "requires": [
+          "MyCompany"
+        ]
+      },
+      {
+        "name": "RubrovaAuditTrail",
+        "path": "extensions/lsfusion/RubrovaAuditTrail.lsf",
+        "role": "first-party append-only business audit foundation; records actor, roles, device, entity, outcome, reason, approval and business scope in the same business transaction; independent from MyCompany disableHistory",
         "requires": [
           "MyCompany"
         ]
