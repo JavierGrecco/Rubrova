@@ -3490,7 +3490,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "Depósito / compras",
     "Preparación / cocina",
     "Auditor",
-    "El rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
+    "el rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
     "quien la inició nunca puede aprobar su propia solicitud",
     "el servidor verifica rol de negocio",
   ]) {
