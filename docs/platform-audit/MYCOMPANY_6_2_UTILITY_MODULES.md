@@ -292,6 +292,10 @@ Es una biblioteca de metacódigo para construir documentos de negocio de forma h
 
 **Riesgos:** el interruptor global puede dejar operaciones sin historial; no se debe asumir que es una auditoría inmutable. Deben validarse quién lo puede cambiar, el contexto de ejecución, integridad del historial y tratamiento de cambios masivos.
 
+**Aplicación a operaciones sensibles:** `ObjectUtils` y `Doc` son mecanismos nativos de historial que deben reutilizarse para las vistas operativas, pero no bastan como registro autoritativo de aprobación. `disableHistory()` puede desactivar el historial genérico y la cobertura depende de cada macro/consumidor. Las aprobaciones gerenciales, sus rechazos y sus ejecuciones necesitan eventos protegidos propios, con actor, aprobador, motivo, fecha, entidad y resultado vinculados en la misma transacción del efecto.
+
+Ver [Seguridad y prevención de pérdidas](../SECURITY_AND_AUDIT.md) y el [mapa de capacidades lsFusion](LSFUSION_6_2_CAPABILITY_MAP.md).
+
 ### 2.21 Selection
 
 **Fuente:** \`utils/Selection.lsf\`.
