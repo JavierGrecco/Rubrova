@@ -1220,3 +1220,212 @@ rubrovaTestStocktakeBarcodeStateApi () {
         adjustmentLineQuantity = rubrovaCIStocktakeAdjustmentLineQuantity(),
         onHand = Inventory.onHand(rubrovaCITestLocation(), rubrovaCITestProduct());
 } @@api;
+
+
+// Caso R4: ubicaciones físicas distintas bajo una misma CostLocation.
+// Es una fixture sintética de transferencia, no una expedición minorista real.
+rubrovaCISameCostLocationShipmentPrepared = DATA BOOLEAN ();
+rubrovaCISameCostInvoice = DATA Invoicing.Invoice ();
+rubrovaCISameCostShipment = DATA Inventory.Shipment ();
+rubrovaCISameCostSeedAdjustment = DATA Inventory.Adjustment ();
+
+rubrovaCISameCostRoot() = GROUP MAX Inventory.Location l
+    IF Inventory.id(l) = 'rubrova-ci-same-cost-root';
+rubrovaCISameCostSource() = GROUP MAX Inventory.Location l
+    IF Inventory.id(l) = 'rubrova-ci-same-cost-source';
+rubrovaCISameCostDestination() = GROUP MAX Inventory.Location l
+    IF Inventory.id(l) = 'rubrova-ci-same-cost-destination';
+rubrovaCISameCostInvoiceLine() = GROUP MAX Invoicing.InvoiceLine il
+    IF Invoicing.invoice(il) = rubrovaCISameCostInvoice()
+       AND Invoicing.item(il) = rubrovaCITestProduct();
+rubrovaCISameCostShipmentLine() = GROUP MAX Inventory.ShipmentLine sl
+    IF Inventory.shipment(sl) = rubrovaCISameCostShipment();
+
+rubrovaCISameCostShipmentLineCount() = (OVERRIDE (GROUP SUM 1
+    IF Inventory.ShipmentLine sl
+       AND Inventory.shipment(sl) = rubrovaCISameCostShipment()
+       AND Invoicing.invoiceLine(sl) = rubrovaCISameCostInvoiceLine()), 0);
+rubrovaCISameCostShipmentOutCostLedgerCount() = (OVERRIDE (GROUP SUM 1
+    IF Inventory.ShipmentLine sl
+       AND Inventory.shipment(sl) = rubrovaCISameCostShipment()
+       AND Inventory.outCostLedger(sl)), 0);
+rubrovaCISameCostShipmentOutCostLedgerAmount() = (OVERRIDE (GROUP SUM
+    Inventory.amount(Inventory.outCostLedger(sl))
+    IF Inventory.ShipmentLine sl
+       AND Inventory.shipment(sl) = rubrovaCISameCostShipment()), 0);
+rubrovaCISameCostShipmentInCostLedgerCount() = (OVERRIDE (GROUP SUM 1
+    IF Inventory.ShipmentLine sl
+       AND Inventory.shipment(sl) = rubrovaCISameCostShipment()
+       AND Inventory.inCostLedger(sl)), 0);
+rubrovaCISameCostShipmentInCostLedgerAmount() = (OVERRIDE (GROUP SUM
+    Inventory.amount(Inventory.inCostLedger(sl))
+    IF Inventory.ShipmentLine sl
+       AND Inventory.shipment(sl) = rubrovaCISameCostShipment()), 0);
+
+rubrovaCISameCostSalesLedgerRowCount() = (OVERRIDE (GROUP SUM 1
+    IF InvoiceSalesLedger sl
+       AND invoice(line(sl)) = rubrovaCISameCostInvoice()
+       AND item(sl) = rubrovaCITestProduct()), 0);
+rubrovaCISameCostSalesLedgerQuantity() = (OVERRIDE (GROUP SUM quantity(InvoiceSalesLedger sl)
+    IF invoice(line(sl)) = rubrovaCISameCostInvoice()
+       AND item(sl) = rubrovaCITestProduct()), 0);
+rubrovaCISameCostSalesLedgerCostAmount() = (OVERRIDE (GROUP SUM costAmount(InvoiceSalesLedger sl)
+    IF invoice(line(sl)) = rubrovaCISameCostInvoice()
+       AND item(sl) = rubrovaCITestProduct()), 0);
+rubrovaCISameCostSalesLedgerPlannedCostAmount() = (OVERRIDE (GROUP SUM
+    quantity(InvoiceSalesLedger sl) * MasterData.cost(item(sl), date(sl))
+    IF invoice(line(sl)) = rubrovaCISameCostInvoice()
+       AND item(sl) = rubrovaCITestProduct()), 0);
+
+rubrovaCreateSameCostLocationShipmentCostFallbackApi () {
+    IF NOT rubrovaCISameCostLocationShipmentPrepared() AND rubrovaCINoShipmentInvoice() THEN {
+        NEWSESSION {
+            NEW sameCostRoot = Inventory.Location {
+                Inventory.id(sameCostRoot) <- 'rubrova-ci-same-cost-root';
+                Inventory.name(sameCostRoot) <- 'Centro de costo de prueba Rubrova';
+                Inventory.company(sameCostRoot) <- MasterData.defaultCompany();
+                Inventory.parent(sameCostRoot) <- rubrovaCITestLocation();
+            }
+            NEW sameCostSource = Inventory.Location {
+                Inventory.id(sameCostSource) <- 'rubrova-ci-same-cost-source';
+                Inventory.name(sameCostSource) <- 'Ubicación física origen de prueba';
+                Inventory.company(sameCostSource) <- MasterData.defaultCompany();
+                Inventory.parent(sameCostSource) <- sameCostRoot;
+            }
+            NEW sameCostDestination = Inventory.Location {
+                Inventory.id(sameCostDestination) <- 'rubrova-ci-same-cost-destination';
+                Inventory.name(sameCostDestination) <- 'Ubicación física destino de prueba';
+                Inventory.company(sameCostDestination) <- MasterData.defaultCompany();
+                Inventory.parent(sameCostDestination) <- sameCostRoot;
+            }
+            Inventory.calcCost(sameCostRoot) <- TRUE;
+            Inventory.positiveOnHand(sameCostSource) <- TRUE;
+
+            NEW sameCostSeed = Inventory.Adjustment {
+                Inventory.type(sameCostSeed) <- Inventory.AdjustmentType.all;
+                Inventory.location(sameCostSeed) <- sameCostSource;
+                Inventory.showPrice(sameCostSeed) <- TRUE;
+                Inventory.inProgress(sameCostSeed) <- TRUE;
+                rubrovaCISameCostSeedAdjustment() <- sameCostSeed;
+                NEW sameCostSeedLine = Inventory.AdjustmentLine {
+                    Inventory.adjustment(sameCostSeedLine) <- sameCostSeed;
+                    Inventory.product(sameCostSeedLine) <- rubrovaCITestProduct();
+                    Inventory.location(sameCostSeedLine) <- sameCostSource;
+                    Inventory.theoreticalQuantity(sameCostSeedLine) <- 0;
+                    Inventory.realQuantity(sameCostSeedLine) <- 1;
+                    Inventory.price(sameCostSeedLine) <- 400;
+                }
+                Inventory.done(sameCostSeed) <- TRUE;
+            }
+            APPLY SERIALIZABLE;
+            IF canceled() THEN RETURN;
+        }
+
+        NEWSESSION {
+            NEW sameCostInvoice = Invoicing.Invoice {
+                Invoicing.clone(sameCostInvoice, rubrovaCINoShipmentInvoice());
+                Invoicing.type(sameCostInvoice) <- Invoicing.invoiceType('invoice');
+                Invoicing.location(sameCostInvoice) <- rubrovaCISameCostSource();
+                Invoicing.ready(sameCostInvoice) <- TRUE;
+                rubrovaCISameCostInvoice() <- sameCostInvoice;
+                APPLY SERIALIZABLE;
+                IF canceled() THEN RETURN;
+            }
+        }
+
+        NEWSESSION {
+            NEW sameCostShipment = Inventory.Shipment {
+                Inventory.type(sameCostShipment) <- Inventory.shipmentType('transfer');
+                Inventory.location(sameCostShipment) <- rubrovaCISameCostSource();
+                Inventory.toLocation(sameCostShipment) <- rubrovaCISameCostDestination();
+                Inventory.immediate(sameCostShipment) <- TRUE;
+                NEW sameCostShipmentLine = Inventory.ShipmentLine {
+                    Inventory.shipment(sameCostShipmentLine) <- sameCostShipment;
+                    Inventory.product(sameCostShipmentLine) <- rubrovaCITestProduct();
+                    Inventory.initialDemand(sameCostShipmentLine) <- 1;
+                    Inventory.done(sameCostShipmentLine) <- 1;
+                    Invoicing.invoiceLine(sameCostShipmentLine) <- rubrovaCISameCostInvoiceLine();
+                }
+                Inventory.done(sameCostShipment) <- TRUE;
+                rubrovaCISameCostShipment() <- sameCostShipment;
+                APPLY SERIALIZABLE;
+                IF canceled() THEN RETURN;
+            }
+        }
+        rubrovaCISameCostLocationShipmentPrepared() <- TRUE;
+        APPLY;
+    }
+    EXPORT JSON FROM
+        fixturePrepared = CASE WHEN rubrovaCISameCostLocationShipmentPrepared() THEN 1 ELSE 0,
+        invoiceFound = CASE WHEN rubrovaCISameCostInvoice() THEN 1 ELSE 0,
+        invoiceReady = CASE WHEN Invoicing.ready(rubrovaCISameCostInvoice()) THEN 1 ELSE 0,
+        invoiceActive = CASE WHEN Invoicing.active(rubrovaCISameCostInvoice()) THEN 1 ELSE 0,
+        invoiceTypeIsNormal = CASE WHEN Invoicing.type(rubrovaCISameCostInvoice()) = Invoicing.invoiceType('invoice') THEN 1 ELSE 0,
+        autoCreateShipmentEnabled = CASE WHEN Invoicing.autoCreateShipment(Invoicing.type(rubrovaCISameCostInvoice())) THEN 1 ELSE 0,
+        invoiceLineCount = Invoicing.countProductLines(rubrovaCISameCostInvoice()),
+        invoiceLineLocationMatchesSource = CASE WHEN Invoicing.location(rubrovaCISameCostInvoice()) = rubrovaCISameCostSource() THEN 1 ELSE 0,
+        sourcePhysicalLocationId = Inventory.id(rubrovaCISameCostSource()),
+        destinationPhysicalLocationId = Inventory.id(rubrovaCISameCostDestination()),
+        physicalLocationsDistinct = CASE WHEN rubrovaCISameCostSource() != rubrovaCISameCostDestination() THEN 1 ELSE 0,
+        sourceCostLocationId = Inventory.id(Inventory.costLocation(rubrovaCISameCostSource())),
+        destinationCostLocationId = Inventory.id(Inventory.costLocation(rubrovaCISameCostDestination())),
+        costLocationsMatch = CASE WHEN Inventory.costLocation(rubrovaCISameCostSource()) = Inventory.costLocation(rubrovaCISameCostDestination()) THEN 1 ELSE 0,
+        shipmentFound = CASE WHEN rubrovaCISameCostShipment() THEN 1 ELSE 0,
+        shipmentActive = CASE WHEN Inventory.active(rubrovaCISameCostShipment()) THEN 1 ELSE 0,
+        shipmentDone = CASE WHEN Inventory.done(rubrovaCISameCostShipment()) THEN 1 ELSE 0,
+        shipmentTypeIsTransfer = CASE WHEN Inventory.isTransfer(Inventory.type(rubrovaCISameCostShipment())) THEN 1 ELSE 0,
+        shipmentSourceMatchesInvoiceLocation = CASE WHEN Inventory.location(rubrovaCISameCostShipment()) = Invoicing.location(rubrovaCISameCostInvoice()) THEN 1 ELSE 0,
+        shipmentDestinationMatchesFixture = CASE WHEN Inventory.toLocation(rubrovaCISameCostShipment()) = rubrovaCISameCostDestination() THEN 1 ELSE 0,
+        shipmentLineCount = rubrovaCISameCostShipmentLineCount(),
+        shipmentLineDoneQuantity = Inventory.done(rubrovaCISameCostShipmentLine()),
+        shipmentLineInvoiceLinkMatches = CASE WHEN Invoicing.invoiceLine(rubrovaCISameCostShipmentLine()) = rubrovaCISameCostInvoiceLine() THEN 1 ELSE 0,
+        shipmentOutCostLedgerCount = rubrovaCISameCostShipmentOutCostLedgerCount(),
+        shipmentOutCostLedgerAmount = rubrovaCISameCostShipmentOutCostLedgerAmount(),
+        shipmentInCostLedgerCount = rubrovaCISameCostShipmentInCostLedgerCount(),
+        shipmentInCostLedgerAmount = rubrovaCISameCostShipmentInCostLedgerAmount(),
+        sourceOnHand = (OVERRIDE Inventory.onHand(rubrovaCISameCostSource(), rubrovaCITestProduct()), 0),
+        destinationOnHand = (OVERRIDE Inventory.onHand(rubrovaCISameCostDestination(), rubrovaCITestProduct()), 0),
+        salesLedgerRowCount = rubrovaCISameCostSalesLedgerRowCount(),
+        salesLedgerQuantity = rubrovaCISameCostSalesLedgerQuantity(),
+        salesLedgerCostAmount = rubrovaCISameCostSalesLedgerCostAmount(),
+        salesLedgerPlannedCostAmount = rubrovaCISameCostSalesLedgerPlannedCostAmount(),
+        plannedCostUnit = MasterData.cost(rubrovaCITestProduct(), currentDate());
+} @@api;
+
+rubrovaSameCostLocationShipmentCostFallbackReconciliationApi () {
+    EXPORT JSON FROM
+        fixturePrepared = CASE WHEN rubrovaCISameCostLocationShipmentPrepared() THEN 1 ELSE 0,
+        invoiceFound = CASE WHEN rubrovaCISameCostInvoice() THEN 1 ELSE 0,
+        invoiceReady = CASE WHEN Invoicing.ready(rubrovaCISameCostInvoice()) THEN 1 ELSE 0,
+        invoiceActive = CASE WHEN Invoicing.active(rubrovaCISameCostInvoice()) THEN 1 ELSE 0,
+        invoiceTypeIsNormal = CASE WHEN Invoicing.type(rubrovaCISameCostInvoice()) = Invoicing.invoiceType('invoice') THEN 1 ELSE 0,
+        autoCreateShipmentEnabled = CASE WHEN Invoicing.autoCreateShipment(Invoicing.type(rubrovaCISameCostInvoice())) THEN 1 ELSE 0,
+        invoiceLineCount = Invoicing.countProductLines(rubrovaCISameCostInvoice()),
+        invoiceLineLocationMatchesSource = CASE WHEN Invoicing.location(rubrovaCISameCostInvoice()) = rubrovaCISameCostSource() THEN 1 ELSE 0,
+        sourcePhysicalLocationId = Inventory.id(rubrovaCISameCostSource()),
+        destinationPhysicalLocationId = Inventory.id(rubrovaCISameCostDestination()),
+        physicalLocationsDistinct = CASE WHEN rubrovaCISameCostSource() != rubrovaCISameCostDestination() THEN 1 ELSE 0,
+        sourceCostLocationId = Inventory.id(Inventory.costLocation(rubrovaCISameCostSource())),
+        destinationCostLocationId = Inventory.id(Inventory.costLocation(rubrovaCISameCostDestination())),
+        costLocationsMatch = CASE WHEN Inventory.costLocation(rubrovaCISameCostSource()) = Inventory.costLocation(rubrovaCISameCostDestination()) THEN 1 ELSE 0,
+        shipmentFound = CASE WHEN rubrovaCISameCostShipment() THEN 1 ELSE 0,
+        shipmentActive = CASE WHEN Inventory.active(rubrovaCISameCostShipment()) THEN 1 ELSE 0,
+        shipmentDone = CASE WHEN Inventory.done(rubrovaCISameCostShipment()) THEN 1 ELSE 0,
+        shipmentTypeIsTransfer = CASE WHEN Inventory.isTransfer(Inventory.type(rubrovaCISameCostShipment())) THEN 1 ELSE 0,
+        shipmentSourceMatchesInvoiceLocation = CASE WHEN Inventory.location(rubrovaCISameCostShipment()) = Invoicing.location(rubrovaCISameCostInvoice()) THEN 1 ELSE 0,
+        shipmentDestinationMatchesFixture = CASE WHEN Inventory.toLocation(rubrovaCISameCostShipment()) = rubrovaCISameCostDestination() THEN 1 ELSE 0,
+        shipmentLineCount = rubrovaCISameCostShipmentLineCount(),
+        shipmentLineDoneQuantity = Inventory.done(rubrovaCISameCostShipmentLine()),
+        shipmentLineInvoiceLinkMatches = CASE WHEN Invoicing.invoiceLine(rubrovaCISameCostShipmentLine()) = rubrovaCISameCostInvoiceLine() THEN 1 ELSE 0,
+        shipmentOutCostLedgerCount = rubrovaCISameCostShipmentOutCostLedgerCount(),
+        shipmentOutCostLedgerAmount = rubrovaCISameCostShipmentOutCostLedgerAmount(),
+        shipmentInCostLedgerCount = rubrovaCISameCostShipmentInCostLedgerCount(),
+        shipmentInCostLedgerAmount = rubrovaCISameCostShipmentInCostLedgerAmount(),
+        sourceOnHand = (OVERRIDE Inventory.onHand(rubrovaCISameCostSource(), rubrovaCITestProduct()), 0),
+        destinationOnHand = (OVERRIDE Inventory.onHand(rubrovaCISameCostDestination(), rubrovaCITestProduct()), 0),
+        salesLedgerRowCount = rubrovaCISameCostSalesLedgerRowCount(),
+        salesLedgerQuantity = rubrovaCISameCostSalesLedgerQuantity(),
+        salesLedgerCostAmount = rubrovaCISameCostSalesLedgerCostAmount(),
+        salesLedgerPlannedCostAmount = rubrovaCISameCostSalesLedgerPlannedCostAmount(),
+        plannedCostUnit = MasterData.cost(rubrovaCITestProduct(), currentDate());
+} @@api;

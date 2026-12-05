@@ -1947,6 +1947,28 @@ test("la factura normal sin despacho mide el fallback real de SalesLedger a Item
   assert.ok(nativeSmokeSource.includes('"UI_NO_SHIPMENT_COST_FALLBACK=passed"'));
   assert.ok(nativeSmokeSource.includes('"UI_RESTART_PERSISTENCE_NO_SHIPMENT_COST_FALLBACK=true"'));
 });
+test("un Shipment Done sin movimientos de CostLedger por CostLocation compartida usa ItemCost", () => {
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCreateSameCostLocationShipmentCostFallbackApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaSameCostLocationShipmentCostFallbackReconciliationApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(sameCostRoot) <- TRUE;"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostSource) <- sameCostRoot;"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostDestination) <- sameCostRoot;"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.shipmentType('transfer')"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.done(sameCostShipmentLine) <- 1;"));
+  assert.ok(nativeSalesFixtureSource.includes("Invoicing.invoiceLine(sameCostShipmentLine) <- rubrovaCISameCostInvoiceLine();"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.outCostLedger(sl)"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.inCostLedger(sl)"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCISameCostSalesLedgerCostAmount()"));
+  assert.ok(shipmentCostSourceForReporting.includes(
+    "NOT costLocation(location(shipment(line))) = costLocation(toLocation(shipment(line)))"
+  ));
+  assert.ok(uiSmokeSource.includes("verify_same_cost_location_shipment_cost_fallback(context, url)"));
+  assert.ok(uiSmokeSource.includes("UI_SAME_COST_LOCATION_SHIPMENT_FALLBACK=passed"));
+  assert.ok(uiSmokeSource.includes("UI_RESTART_PERSISTENCE_SAME_COST_LOCATION_SHIPMENT_FALLBACK=true"));
+  assert.ok(nativeSmokeSource.includes('"UI_SAME_COST_LOCATION_SHIPMENT_FALLBACK=passed"'));
+  assert.ok(nativeSmokeSource.includes('"UI_RESTART_PERSISTENCE_SAME_COST_LOCATION_SHIPMENT_FALLBACK=true"'));
+});
+
 test("GWT resuelve SimpleBeanEditorDriver con validation-api binaria y fuentes", () => {
   const validationDependencies = webClientPomSource
     .split("<dependency>").slice(1)

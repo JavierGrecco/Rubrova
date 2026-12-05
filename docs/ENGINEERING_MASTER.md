@@ -1,3 +1,11 @@
+### 2026-12-04 — REP-149 — diferenciar el fallback ItemCost con ShipmentLine Done y CostLocation compartida
+
+- Se agrega un segundo escenario sintético a la fixture de Sales: factura normal de tipo invoice, dos ubicaciones físicas diferentes, una CostLocation padre común, y un Shipment de tipo transferencia con línea Done asociada a la línea de factura.
+- La fixture siembra una unidad en origen mediante Inventory.Adjustment nativo y transfiere esa unidad con el documento de despacho; no escribe directamente filas de Inventory/CostLedger ni altera fórmulas de MyCompany.
+- La sonda observa IDs de ambas ubicaciones y de su CostLocation, vínculo ShipmentLine→InvoiceLine, estado activo/Done, saldos físicos, conteos e importes de ShipmentOutCostLedger y ShipmentInCostLedger, y costo de InvoiceSalesLedger.
+- Resultado esperado por fuente, pendiente de runtime: sin diferencia de CostLocation no se deben generar ledgers de costo de transferencia y la extensión específica de SalesLedger debe dejar paso al costo base ItemCost (ARS 70). Es una transferencia sintética para probar esa condición, no una aceptación de una expedición minorista real.
+- La prueba queda integrada en el smoke Docker y en el smoke nativo, incluida una lectura posterior al reinicio. Sólo se considerará aceptada cuando el runtime complete esos marcadores; los smokes nativos #899 y #900 fueron cancelados y no aportan evidencia para esta cobertura.
+
 
 ### 2026-12-01 — REP-103 — reconocer el MESSAGE de bloqueo del cierre sin cerrar un modal incorrecto
 

@@ -5391,6 +5391,96 @@ def verify_no_shipment_cost_fallback(context: Any, url: str) -> None:
     _assert_no_shipment_cost_fallback(payload, "create")
     print("UI_NO_SHIPMENT_COST_FALLBACK_SOURCE=item_cost")
     print("UI_NO_SHIPMENT_COST_FALLBACK=passed")
+    verify_same_cost_location_shipment_cost_fallback(context, url)
+
+
+def _assert_same_cost_location_shipment_cost_fallback(
+    payload: dict[str, Any], stage: str
+) -> None:
+    expected = {
+        "fixturePrepared": 1,
+        "invoiceFound": 1,
+        "invoiceReady": 1,
+        "invoiceActive": 1,
+        "invoiceTypeIsNormal": 1,
+        "autoCreateShipmentEnabled": 0,
+        "invoiceLineCount": 1,
+        "invoiceLineLocationMatchesSource": 1,
+        "physicalLocationsDistinct": 1,
+        "costLocationsMatch": 1,
+        "shipmentFound": 1,
+        "shipmentActive": 1,
+        "shipmentDone": 1,
+        "shipmentTypeIsTransfer": 1,
+        "shipmentSourceMatchesInvoiceLocation": 1,
+        "shipmentDestinationMatchesFixture": 1,
+        "shipmentLineCount": 1,
+        "shipmentLineDoneQuantity": 1,
+        "shipmentLineInvoiceLinkMatches": 1,
+        "shipmentOutCostLedgerCount": 0,
+        "shipmentOutCostLedgerAmount": 0,
+        "shipmentInCostLedgerCount": 0,
+        "shipmentInCostLedgerAmount": 0,
+        "sourceOnHand": 0,
+        "destinationOnHand": 1,
+        "salesLedgerRowCount": 1,
+        "salesLedgerQuantity": 1,
+        "salesLedgerPlannedCostAmount": 70,
+        "plannedCostUnit": 70,
+        "salesLedgerCostAmount": 70,
+    }
+    for field, expected_value in expected.items():
+        try:
+            actual = float(payload.get(field))
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                "La prueba de fallback con CostLocation compartida devolvió un valor "
+                f"inválido en {field} ({stage}): {payload.get(field)!r}"
+            ) from error
+        if not math.isfinite(actual) or abs(actual - expected_value) > 0.02:
+            raise RuntimeError(
+                "El fallback con ShipmentLine Done y CostLocation compartida no concilia "
+                f"en {field} ({stage}): esperado {expected_value}, recibido {actual}. "
+                f"Respuesta: {json.dumps(payload, ensure_ascii=False, sort_keys=True)}"
+            )
+    ids = (
+        payload.get("sourcePhysicalLocationId"),
+        payload.get("destinationPhysicalLocationId"),
+        payload.get("sourceCostLocationId"),
+        payload.get("destinationCostLocationId"),
+    )
+    if not all(isinstance(value, str) and value for value in ids):
+        raise RuntimeError("La fixture no devolvió identificadores de ubicaciones: "
+                           + json.dumps(payload, ensure_ascii=False, sort_keys=True))
+    if ids[0] == ids[1] or ids[2] != ids[3]:
+        raise RuntimeError("No se demostró que ubicaciones físicas distintas compartan CostLocation: "
+                           + json.dumps(payload, ensure_ascii=False, sort_keys=True))
+    print(
+        f"UI_SAME_COST_LOCATION_SHIPMENT_FALLBACK_{stage.upper()}_PAYLOAD="
+        + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    )
+
+
+def verify_same_cost_location_shipment_cost_fallback(
+    context: Any, url: str
+) -> None:
+    """Verify a synthetic Done transfer whose physical locations share one CostLocation."""
+    base = application_endpoint_url(url, "exec/")
+    response = context.request.get(
+        base + "Sales.rubrovaCreateSameCostLocationShipmentCostFallbackApi",
+        timeout=60_000,
+    )
+    if response.status != 200:
+        raise RuntimeError(
+            "La creación del caso sintético Shipment Done/CostLocation compartida "
+            f"respondió HTTP {response.status}: {response.text()[:1600]}"
+        )
+    payload = response.json()
+    if isinstance(payload, list):
+        payload = payload[0] if payload else {}
+    _assert_same_cost_location_shipment_cost_fallback(payload, "create")
+    print("UI_SAME_COST_LOCATION_SHIPMENT_FALLBACK_SOURCE=item_cost")
+    print("UI_SAME_COST_LOCATION_SHIPMENT_FALLBACK=passed")
 
 
 def verify_restarted_persistence(context: Any, url: str) -> None:
@@ -5573,6 +5663,14 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     )
     _assert_no_shipment_cost_fallback(no_shipment, "restart")
     print("UI_RESTART_PERSISTENCE_NO_SHIPMENT_COST_FALLBACK=true")
+
+    same_cost_shipment = fetch_restart_api_payload(
+        context,
+        base + "Sales.rubrovaSameCostLocationShipmentCostFallbackReconciliationApi",
+        "same-CostLocation Shipment Done ItemCost fallback",
+    )
+    _assert_same_cost_location_shipment_cost_fallback(same_cost_shipment, "restart")
+    print("UI_RESTART_PERSISTENCE_SAME_COST_LOCATION_SHIPMENT_FALLBACK=true")
 
     inventory = fetch_restart_api_payload(
         context,
