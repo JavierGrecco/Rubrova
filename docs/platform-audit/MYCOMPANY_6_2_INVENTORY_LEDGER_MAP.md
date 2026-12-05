@@ -176,6 +176,18 @@ La extensión de Rubrova debe preservar los documentos y ledgers nativos, pero s
 
 El conteo no modifica stock. El cambio sólo llega a `InvLedger` y `CostLedger` a través del documento/acción nativos una vez autorizada la diferencia. Ver [Seguridad y prevención de pérdidas](../SECURITY_AND_AUDIT.md). El CLI consulta `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled` y `ShipmentAcceptance` antes de cualquier cambio LSF.
 
+#### Salidas no comerciales: Scrap y ScrapType
+
+MyCompany también ofrece un documento nativo específico para egresos que no son ventas:
+
+- `ScrapType` clasifica la salida con ID/nombre, numerador y ubicación predeterminada. La inicialización `ScrapInitial` sólo crea el tipo genérico `Scrap`; Rubrova debe configurar tipos diferenciados.
+- `Scrap` guarda fecha, ubicación, tipo, nota y líneas de producto/cantidad.
+- `ScrapDone` termina el documento. `ScrapInv` proyecta cada línea activa a `InvLedger` como egreso físico. `ScrapCost` genera `OutCostLedger` y costo de salida.
+- Puede ser la base común para cortesías, consumo de personal, muestras/degustaciones, donaciones, roturas y vencimientos, siempre con tipos separados. No se deben registrar como ventas de importe cero ni mezclar con demanda comercial.
+- La fuente base no guarda destinatario/cliente ni aprobador de la cortesía. Rubrova debe extender esos datos y exigir autorización antes de `ScrapDone` para las categorías sensibles. El consumo normal de ingredientes en una orden de producción debe continuar por fabricación; `Scrap` queda para pérdidas/desperdicio real.
+
+**Estado:** reutilización identificada en fuente; falta configurar tipos, localización de la interfaz, ampliar destinatario/aprobador, demostrar separación en informes y probar inventario/costo, cancelación, concurrencia y persistencia. Las rutas CLI exactas para `Scrap`, `ScrapType`, `ScrapInitial`, `ScrapDone`, `ScrapCanceled`, `ScrapInv` y `ScrapCost` se ejecutan en preflight y CI. Ver [Seguridad y prevención de pérdidas](../SECURITY_AND_AUDIT.md).
+
 ## 5. Lotes, series, códigos y ubicaciones
 
 - ProductLot hereda de la categoría si un producto trabaja con lotes, números de serie, numerador y prefijo.
