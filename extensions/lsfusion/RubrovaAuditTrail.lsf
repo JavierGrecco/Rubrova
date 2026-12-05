@@ -45,7 +45,7 @@ shiftScope 'Turno' = DATA STRING[100] (RubrovaAuditEvent);
 rubrovaAppendAuditEvent 'Registrar evento de historial'
     (ISTRING[80] eventCodeValue, ISTRING[40] categoryValue, ISTRING[20] severityValue,
      ISTRING[24] outcomeValue, ISTRING[80] sourceModuleValue, ISTRING[100] sourceActionValue,
-     Object subjectValue, ISTRING[80] subjectTypeValue, STRING[120] subjectKeyValue, ISTRING[200] subjectLabelValue,
+     System.Object subjectValue, ISTRING[80] subjectTypeValue, STRING[120] subjectKeyValue, ISTRING[200] subjectLabelValue,
      ISTRING[300] summaryValue, TEXT beforeValue, TEXT afterValue, ISTRING[300] reasonValue,
      STRING[120] approvalReferenceValue, STRING[100] correlationValue,
      STRING[100] businessValue, STRING[100] branchValue, STRING[100] cashRegisterValue, STRING[100] shiftValue) {
@@ -58,7 +58,7 @@ rubrovaAppendAuditEvent 'Registrar evento de historial'
             actorNameSnapshot(e) <- name(currentUser());
             actorRolesSnapshot(e) <- userRoles(currentUser());
             computer(e) <- currentComputer();
-            computerNameSnapshot(e) <- hostnameComputer(currentComputer());
+            computerNameSnapshot(e) <- hostname(currentComputer());
 
             eventCode(e) <- eventCodeValue;
             category(e) <- categoryValue;
