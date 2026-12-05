@@ -15,12 +15,12 @@ Registra un conteo físico de control durante un turno POS abierto. No es aún e
 - Las cantidades son enteras y no negativas; el sistema calcula total y diferencia. El cajero debe marcar la revisión de todas las denominaciones.
 - Una diferencia distinta de cero requiere motivo.
 - La confirmación vuelve a leer el saldo en una transacción nueva. Si cambió, conserva el intento como `STALE`; si coincide, confirma con usuario y hora mediante `APPLY SERIALIZABLE`.
-- Sólo un borrador por turno. El siguiente conteo se enlaza al anterior no anulado.
+- La creación vuelve a consultar los borradores dentro de `NEWSESSION` y aplica `APPLY SERIALIZABLE` antes de guardar. El siguiente conteo se enlaza al anterior no anulado. La colisión real entre dos altas simultáneas sigue pendiente de prueba; no se confía en una constraint sobre el agregado para resolverla.
 - No crea `IncomingPayment`, `OutgoingPayment`, `Payment` ni ajustes contables.
 
 ## Estado de aceptación
 
-La serialización solicitada en la fuente aún debe probarse contra cobros y movimientos concurrentes. Compilación lsFusion, UI real, reinicio/persistencia y autorización negativa por rol siguen pendientes. No integrar todavía con `beforeClose(Session)`: el cierre se ejecuta dentro de `NEWSESSION` y no es seguro abrir allí un conteo interactivo.
+La comprobación de borrador se efectúa dentro de la misma `NEWSESSION` de alta y la escritura solicita `APPLY SERIALIZABLE`. El aislamiento efectivo frente a dos altas concurrentes y frente a cobros/movimientos de caja aún debe aceptarse en runtime. Compilación lsFusion, UI real, reinicio/persistencia y autorización negativa por rol siguen pendientes. No integrar todavía con `beforeClose(Session)`: el cierre se ejecuta dentro de `NEWSESSION` y no es seguro abrir allí un conteo interactivo.
 
 ## Diseño de pruebas RCC
 
