@@ -1159,6 +1159,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("(Currency cur)"));
   assert.ok(!retailCashReconciliationSource.includes("Invoicing.Currency"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLedgerSnapshot"));
+  assert.ok(retailCashReconciliationSource.includes("(OVERRIDE Invoicing.balance(cashAccount(p)), 0.0)"));
+  assert.ok(retailCashReconciliationSource.includes("(OVERRIDE Invoicing.balance(rubrovaCashCountAccount(c)), 0.0)"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewed(c) <- FALSE"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineValue"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineVersion"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountDifference"));
