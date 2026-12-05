@@ -1,3 +1,11 @@
+### 2026-12-05 — REP-154 — ejecutar rutas CLI de seguridad, devoluciones y ajustes antes de implementar
+
+- Se amplía `module-integration-route.mjs` para que los módulos nativos de identidad, auditoría, cancelación/devolución y ajuste apunten a la investigación integrada de `SECURITY_AND_AUDIT.md`; `InvLedger` y `CostLedger` conservan sus pasaportes individuales.
+- Se agrega una regresión con el catálogo real para resolver los nombres `Authentication`, `Security`, `Employee`, `ObjectUtils`, `Doc`, `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `RubrovaRetailReturns`, `RubrovaRetailRefundLimits`, `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled` y `ShipmentAcceptance`, verificando nombre declarado `MODULE`, ruta exacta y ficha de primera lectura.
+- El workflow documental y `local-preflight.sh --platform` ejecutan ahora el CLI para cada nombre exacto; el workflow publica en sus logs dependencias directas, consumidores, composición, impactos transitivos y referencias no resueltas/ambiguas. Esto convierte la investigación en una puerta repetible de CI, no en una lista manual.
+- Se enlaza la investigación desde los mapas de capacidades lsFusion, utilidades, Retail/POS e inventario. El índice de plataforma incorpora una ruta de lectura específica de seguridad/prevención de pérdidas.
+- **No se modifica todavía lógica de negocio LSF.** Primero se debe revisar la salida del CLI por módulo y resolver dependencias/consumidores. Después diseñar e implementar el gate de autorización con identidad `CustomUser`/`UserRole` nativa y el conteo físico sobre `Adjustment`/ledgers, con pruebas de rechazo, autoaprobación, concurrencia, idempotencia y persistencia.
+
 ### 2026-12-05 — REP-153 — mapa de reutilización de seguridad, historial y controles de inventario nativos
 
 - Se incorpora en `docs/SECURITY_AND_AUDIT.md` la investigación de capacidades nativas revisadas directamente en los snapshots lsFusion/MyCompany 6.2: `Authentication`, `Security`, `Employee`, `ObjectUtils`, `Doc`, `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance`, `InvoiceCanceled`, `CreditNote` y el circuito POS de devolución.
