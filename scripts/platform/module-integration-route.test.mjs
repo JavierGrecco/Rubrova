@@ -519,9 +519,62 @@ test("el CLI resuelve el conteo físico de efectivo y su pasaporte", () => {
   assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
 });
 
+test("el CLI resuelve los módulos críticos de identidad, auditoría, devoluciones y arqueo", () => {
+  const catalog = buildSourceCatalog();
+  const expected = {
+    Authentication: "vendor/platform/server/src/main/lsfusion/system/Authentication.lsf",
+    Security: "vendor/platform/server/src/main/lsfusion/system/Security.lsf",
+    Employee: "vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf",
+    ObjectUtils: "vendor/mycompany/src/main/lsfusion/utils/ObjectUtils.lsf",
+    Doc: "vendor/mycompany/src/main/lsfusion/utils/Doc.lsf",
+    InvoiceCanceled: "vendor/mycompany/src/main/lsfusion/invoicing/invoices/InvoiceCanceled.lsf",
+    CreditNote: "vendor/mycompany/src/main/lsfusion/invoicing/invoices/creditnotes/CreditNote.lsf",
+    PosDashboardReturn: "vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturn.lsf",
+    PosDashboardReturnPayment: "vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturnPayment.lsf",
+    RubrovaRetailReturns: "extensions/lsfusion/RubrovaRetailReturns.lsf",
+    RubrovaRetailRefundLimits: "extensions/lsfusion/RubrovaRetailRefundLimits.lsf",
+    Adjustment: "vendor/mycompany/src/main/lsfusion/inventory/adjustments/Adjustment.lsf",
+    AdjustmentList: "vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf",
+    AdjustmentDone: "vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentDone.lsf",
+    AdjustmentCanceled: "vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentCanceled.lsf",
+    ShipmentAcceptance: "vendor/mycompany/src/main/lsfusion/inventory/shipments/acceptance/ShipmentAcceptance.lsf",
+  };
+
+  for (const [moduleName, expectedPath] of Object.entries(expected)) {
+    const route = resolveModuleIntegrationRoute(catalog, moduleName);
+    assert.equal(route.found, true, "El CLI no resolvió el módulo exacto " + moduleName);
+    assert.equal(route.moduleName, moduleName);
+    assert.equal(route.path, expectedPath);
+    assert.equal(route.passport.path, "docs/SECURITY_AND_AUDIT.md");
+    assert.ok(route.passport.title.startsWith("Ficha integrada"));
+  }
+
+  const security = resolveModuleIntegrationRoute(catalog, "Security");
+  assert.ok(security.requires.includes("System"));
+  assert.ok(security.requires.includes("SystemEvents"));
+  const employee = resolveModuleIntegrationRoute(catalog, "Employee");
+  for (const dependency of ["Authentication", "Security", "ObjectUtils"]) {
+    assert.ok(employee.requires.includes(dependency), "Employee debe conservar la dependencia nativa " + dependency);
+  }
+  const returns = resolveModuleIntegrationRoute(catalog, "PosDashboardReturnPayment");
+  assert.ok(returns.requires.includes("RubrovaRetailRefundLimits"));
+  const adjustment = resolveModuleIntegrationRoute(catalog, "AdjustmentDone");
+  assert.ok(adjustment.requires.includes("AdjustmentInProgress"));
+  const acceptance = resolveModuleIntegrationRoute(catalog, "ShipmentAcceptance");
+  assert.ok(acceptance.requires.includes("ShipmentDone"));
+});
+
 test("el preflight consulta la ruta del conteo físico de efectivo", () => {
   const preflight = read("scripts/platform/local-preflight.sh");
   assert.ok(preflight.includes("--module RubrovaRetailCashReconciliation"));
+  for (const moduleName of [
+    "Authentication", "Security", "Employee", "ObjectUtils", "Doc",
+    "InvoiceCanceled", "CreditNote", "PosDashboardReturn", "PosDashboardReturnPayment",
+    "RubrovaRetailReturns", "RubrovaRetailRefundLimits", "Adjustment", "AdjustmentList",
+    "AdjustmentDone", "AdjustmentCanceled", "ShipmentAcceptance",
+  ]) {
+    assert.ok(preflight.includes("--module " + moduleName), "El preflight no consulta " + moduleName);
+  }
 });
 
 test("el preflight platform ejecuta la ruta CLI de la extensión de gastos Retail", () => {
