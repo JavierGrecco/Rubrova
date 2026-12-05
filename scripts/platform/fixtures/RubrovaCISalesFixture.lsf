@@ -1250,7 +1250,7 @@ rubrovaCISameCostShipmentOutCostLedgerCount() = (OVERRIDE (GROUP SUM 1
        AND Inventory.shipment(sl) = rubrovaCISameCostShipment()
        AND Inventory.outCostLedger(sl)), 0);
 rubrovaCISameCostShipmentOutCostLedgerAmount() = (OVERRIDE (GROUP SUM
-    Inventory.amount(Inventory.outCostLedger(sl))
+    Inventory.amount(Inventory.outCostLedger(Inventory.ShipmentLine sl))
     IF Inventory.ShipmentLine sl
        AND Inventory.shipment(sl) = rubrovaCISameCostShipment()), 0);
 rubrovaCISameCostShipmentInCostLedgerCount() = (OVERRIDE (GROUP SUM 1
@@ -1258,7 +1258,7 @@ rubrovaCISameCostShipmentInCostLedgerCount() = (OVERRIDE (GROUP SUM 1
        AND Inventory.shipment(sl) = rubrovaCISameCostShipment()
        AND Inventory.inCostLedger(sl)), 0);
 rubrovaCISameCostShipmentInCostLedgerAmount() = (OVERRIDE (GROUP SUM
-    Inventory.amount(Inventory.inCostLedger(sl))
+    Inventory.amount(Inventory.inCostLedger(Inventory.ShipmentLine sl))
     IF Inventory.ShipmentLine sl
        AND Inventory.shipment(sl) = rubrovaCISameCostShipment()), 0);
 
