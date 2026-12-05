@@ -37,6 +37,61 @@ Acciones sensibles:
 
 La aprobación es obligatoria para anulaciones de ventas confirmadas, devoluciones, cortesías manuales y ajustes por diferencias de stock: debe autorizarla un gerente o superior. Los límites de otras acciones sensibles se configuran por comercio. La regla debe cumplirse en servidor y respetar separación de funciones.
 
+### Matriz inicial de roles de Rubrova Retail
+
+Los roles de negocio se deben implementar sobre `UserRole` y las membresías de `CustomUser` existentes. No crear una tabla paralela de usuarios, PIN o credenciales.
+
+| Rol de negocio | Alcance operativo | Puede solicitar | Puede aprobar |
+|---|---|---|---|
+| Propietario | Administración del comercio, políticas, sucursales y supervisión integral | Sí | Sí, como autoridad de negocio |
+| Gerente | Operación y control de las sucursales/cajas que tiene asignadas | Sí | Sí: anulaciones, devoluciones, cortesías, mermas y ajustes de stock |
+| Encargado / supervisor | Supervisión diaria, revisión de turno, asignaciones y reconteos | Sí | No por defecto; sólo con rol de gerente explícito o delegación vigente |
+| Cajero / vendedor | POS, ventas y cobros en cajas asignadas | Sí | No |
+| Depósito / compras | Recepción, preparación, transferencias y conteos físicos | Sí | No |
+| Preparación / cocina | Producción, consumo de ingredientes y declaración de mermas | Sí | No |
+| Contador | Consulta financiera y reportes según autorización | No para ejecutar excepciones de POS/stock | No |
+| Auditor | Consulta de registros, diferencias e historial | Puede abrir observaciones | No modifica documentos ni aprueba operaciones |
+
+**Importante:** el rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio. La autorización comercial debe exigir el rol de propietario o gerente de Rubrova y el alcance correcto de negocio/sucursal/caja/ubicación. La asignación de esos perfiles debe realizarse mediante usuarios individuales; no utilizar cuentas compartidas ni PIN genérico de gerente.
+
+### Matriz de autorización por operación
+
+| Operación | Quién inicia | Quién autoriza | Efecto nativo que se conserva |
+|---|---|---|---|
+| Anular una venta confirmada | Cajero / vendedor | Gerente / propietario | Acción de cancelación de Invoice |
+| Devolver mercadería y reintegrar dinero | Cajero / vendedor | Gerente / propietario | CreditNote, recepción/stock y OutgoingPayment según corresponda |
+| Cortesía manual o entrega gratuita | Cajero / encargado / cocina | Gerente / propietario | Salida de stock clasificada y costo; no ocultar una entrega gratuita como venta ordinaria |
+| Faltante/sobrante de inventario | Depósito / encargado / contador de zona | Gerente / propietario | AdjustmentDone y sus ledgers nativos |
+| Merma, rotura o vencimiento | Cocina / depósito | Gerente / propietario según política | Documento/movimiento nativo clasificado |
+| Transferencia entre ubicaciones | Responsable de origen | Usuario autorizado de destino acepta | ShipmentAcceptance y movimiento de inventario |
+| Descuento o cambio manual de precio | Cajero / vendedor | Automático dentro del límite; gerente sobre el umbral | Precio/descuento nativo y evento de auditoría |
+| Gasto/retiro extraordinario | Operador habilitado | Gerente / propietario según categoría y límite | OutgoingPayment y asociación al turno |
+
+Un gerente/propietario puede ejecutar directamente una operación para la que tiene autoridad; en ese caso queda identificado como ejecutor y responsable. Cuando se crea una solicitud de aprobación, quien la inició nunca puede aprobar su propia solicitud. Si un gerente solicita una excepción que requiere segundo control, debe aprobar otro gerente o propietario.
+
+### Secuencia obligatoria de autorización
+
+1. La solicitud queda pendiente y no produce cambios de factura, pago, sesión, stock ni costo.
+2. El gerente se autentica con su usuario personal. El servidor verifica rol de negocio, alcance, vigencia y que el solicitante sea distinto.
+3. La aprobación queda ligada al documento y a su contenido: sucursal, caja/turno, artículos, cantidades, importes, moneda, medio de pago, ubicación y motivo, según el tipo de operación.
+4. La aprobación vence, se consume una sola vez y queda obsoleta cuando cambian los datos aprobados o el documento original.
+5. La ejecución invoca el flujo nativo dueño del efecto. No escribir directamente en Invoice, CreditNote, Payment, InvLedger o CostLedger.
+6. Solicitud, aprobación/rechazo y ejecución quedan registradas como eventos relacionados. Si el proceso falla antes del efecto, no debe quedar una operación parcialmente aprobada ni duplicarse ante un reintento.
+
+### Criterios de arqueo físico de mercadería
+
+- El contador trabaja en una pantalla de conteo ciego: no ve stock teórico, diferencias previas ni último conteo.
+- El universo incluye productos activos con existencia positiva, productos con existencia teórica cero y mercadería hallada físicamente sin saldo; la lista automática basada sólo en `onHand` no basta.
+- El conteo conserva hora de inicio/corte, ubicación, contador y snapshot teórico. Los movimientos concurrentes se bloquean durante la ventana o se concilian por fecha/hora; nunca se compara sin más una cuenta antigua con el saldo actual.
+- Una diferencia material, un artículo de alto riesgo o una diferencia repetida exige reconteo independiente por otra persona, también ciego.
+- El contador puede explicar la diferencia y adjuntar evidencia; no puede aprobar ni aplicar el ajuste.
+- Sólo gerente/propietario autoriza la diferencia. Después, el documento nativo Adjustment se completa mediante su transición protegida y se concilian InvLedger, CostLedger, lote, unidad, ubicación e informe.
+- Un conteo nunca actualiza existencias por sí mismo. Un ajuste incorrecto se corrige con otro documento/movimiento compensatorio, sin borrar el registro anterior.
+
+### Señales de prevención de pérdidas
+
+Las alertas deben combinar anulaciones, devoluciones, cortesías, descuentos, salidas gratuitas, gastos, faltantes, ajustes negativos, diferencias repetidas y rendimiento de producción. Normalizar por cantidad de tickets, horas trabajadas, función, sucursal y permisos; mostrar importe/costo y evolución, sin establecer rankings acusatorios ni presumir culpabilidad. Toda alerta se revisa y resuelve por una persona autorizada.
+
 ## Registro de auditoría
 
 Registrar:
