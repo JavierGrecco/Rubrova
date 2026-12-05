@@ -3570,6 +3570,253 @@ def verify_cash_expense_workflow(
     verify_cash_expense_report_ui(page, screenshot_path)
 
 
+
+
+def verify_cash_count_workflow(
+    context: Any, url: str, page: Any, screenshot_path: Path
+) -> None:
+    """Create and confirm a physical cash count using the native POS controls."""
+    session_tabs = visible_tab_bar_items(page, "Turno")
+    if len(session_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_COUNT_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            f"Se esperaba una pestaña Turno visible antes del conteo; se encontraron {len(session_tabs)}."
+        )
+    session_tabs[0].click(no_wait_after=True)
+
+    if not click_exact_action(page, "Nuevo conteo físico"):
+        visible_snapshot(page, "UI_CASH_COUNT_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("No se encontró la acción nativa 'Nuevo conteo físico' en el POS.")
+    print("UI_CASH_COUNT_ACTION_CLICKED=true")
+
+    created = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "created"
+    )
+    if (
+        _cash_expense_number(created, "countFound", "cash count created") != 1
+        or created.get("status") != "DRAFT"
+        or _cash_expense_number(created, "lineCount", "cash count created") != 3
+        or _cash_expense_number(created, "ledgerSnapshot", "cash count created") != 200
+    ):
+        raise RuntimeError(
+            "El alta POS no creó el conteo DRAFT con tres denominaciones y snapshot ARS 200: "
+            + json.dumps(created, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_CREATED=true")
+
+    prepared = fetch_sales_fixture_payload(
+        context, url, "rubrovaSetCITestCashCountLinesApi", "denominations"
+    )
+    for field, expected in {
+        "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
+        "countedTotal": 190, "difference": -10, "reviewed": 0,
+        "cashBalance": 200, "ledgerBalance": 200,
+    }.items():
+        actual = _cash_expense_number(prepared, field, "cash count denominations")
+        if abs(actual - expected) > 0.001:
+            raise RuntimeError(
+                f"El conteo físico no concilió {field}: esperado {expected}, recibido {actual}. "
+                + json.dumps(prepared, ensure_ascii=False)
+            )
+    print("UI_CASH_COUNT_LINES_RECONCILED=true")
+
+    count_tabs = page.get_by_text("Conteos físicos del turno", exact=True)
+    visible_count_tabs = [
+        count_tabs.nth(index)
+        for index in range(count_tabs.count())
+        if count_tabs.nth(index).is_visible()
+    ]
+    if len(visible_count_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_COUNT_LIST_TAB_NOT_UNIQUE")
+        raise RuntimeError("No se encontró una única pestaña visible de conteos físicos.")
+    visible_count_tabs[0].click(no_wait_after=True)
+
+    count_grids = page.locator('[lsfusion-container="GRID(rcc)"]')
+    visible_count_grids = [
+        count_grids.nth(index)
+        for index in range(count_grids.count())
+        if count_grids.nth(index).is_visible()
+    ]
+    if len(visible_count_grids) != 1:
+        visible_snapshot(page, "UI_CASH_COUNT_HEADER_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            f"Se esperaba GRID(rcc) visible; se encontraron {len(visible_count_grids)}."
+        )
+    count_rows = visible_count_grids[0].locator("tr.data-grid-row:not(.data-grid-column-row)")
+    count_rows.first.wait_for(state="visible", timeout=15_000)
+    if count_rows.count() != 1:
+        raise RuntimeError(
+            "La grilla de conteos no mostró un único registro CI: "
+            + json.dumps(count_rows.all_inner_texts(), ensure_ascii=False)
+        )
+    count_rows.first.click(no_wait_after=True)
+
+    denomination_tabs = page.get_by_text(
+        "Denominaciones del conteo seleccionado", exact=True
+    )
+    visible_denomination_tabs = [
+        denomination_tabs.nth(index)
+        for index in range(denomination_tabs.count())
+        if denomination_tabs.nth(index).is_visible()
+    ]
+    if len(visible_denomination_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_COUNT_LINES_TAB_NOT_UNIQUE")
+        raise RuntimeError("No se encontró la pestaña de denominaciones del conteo.")
+    visible_denomination_tabs[0].click(no_wait_after=True)
+
+    line_grids = page.locator('[lsfusion-container="GRID(rccl)"]')
+    visible_line_grids = [
+        line_grids.nth(index)
+        for index in range(line_grids.count())
+        if line_grids.nth(index).is_visible()
+    ]
+    if len(visible_line_grids) != 1:
+        visible_snapshot(page, "UI_CASH_COUNT_LINES_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            f"Se esperaba GRID(rccl) visible; se encontraron {len(visible_line_grids)}."
+        )
+    line_rows = visible_line_grids[0].locator("tr.data-grid-row:not(.data-grid-column-row)")
+    line_rows.first.wait_for(state="visible", timeout=15_000)
+    line_text = "\\n".join(line_rows.all_inner_texts())
+    if line_rows.count() != 3 or not all(code in line_text for code in ("CI-100", "CI-50", "CI-20")):
+        raise RuntimeError(
+            "La grilla física no mostró las tres denominaciones CI: "
+            + json.dumps(line_rows.all_inner_texts(), ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_DENOMINATION_GRID_RENDERED=true")
+
+    count_tabs = page.get_by_text("Conteos físicos del turno", exact=True)
+    visible_count_tabs = [
+        count_tabs.nth(index)
+        for index in range(count_tabs.count())
+        if count_tabs.nth(index).is_visible()
+    ]
+    if len(visible_count_tabs) != 1:
+        raise RuntimeError("La pestaña de cabecera no está disponible para confirmar.")
+    visible_count_tabs[0].click(no_wait_after=True)
+
+    if not click_lsfusion_property_action(
+        page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo sin revisión"
+    ):
+        visible_snapshot(page, "UI_CASH_COUNT_REVIEW_ACTION_MISSING")
+        raise RuntimeError("No apareció la acción Confirmar conteo.")
+    review_message = dismiss_ls_fusion_message(page, "Revisá todas las denominaciones")
+    if "Revisá todas las denominaciones" not in review_message:
+        raise RuntimeError("No se exigió revisar las denominaciones: " + review_message)
+    rejected = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "review_guard"
+    )
+    if rejected.get("status") != "DRAFT" or _cash_expense_number(
+        rejected, "reviewed", "review guard"
+    ) != 0:
+        raise RuntimeError(
+            "La confirmación sin revisión modificó el conteo: "
+            + json.dumps(rejected, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_REVIEW_REQUIRED=true")
+
+    reviewed_editor = lsfusion_property_editor(page, "rubrovaCashCountReviewed(rcc)")
+    editor_type = (reviewed_editor.get_attribute("type") or "").lower()
+    if editor_type == "checkbox":
+        if not reviewed_editor.is_checked():
+            reviewed_editor.check()
+    else:
+        reviewed_editor.click(no_wait_after=True)
+    reviewed_editor.press("Tab")
+    page.wait_for_timeout(300)
+
+    if not click_lsfusion_property_action(
+        page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo sin motivo"
+    ):
+        raise RuntimeError("No se pudo reintentar la confirmación después de revisar.")
+    reason_message = dismiss_ls_fusion_message(page, "Indicá el motivo de la diferencia")
+    if "Indicá el motivo de la diferencia" not in reason_message:
+        raise RuntimeError("No se exigió un motivo para la diferencia: " + reason_message)
+    rejected_reason = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "reason_guard"
+    )
+    if (
+        rejected_reason.get("status") != "DRAFT"
+        or _cash_expense_number(rejected_reason, "reviewed", "reason guard") != 1
+        or _cash_expense_number(rejected_reason, "difference", "reason guard") != -10
+    ):
+        raise RuntimeError(
+            "La confirmación sin motivo modificó el conteo: "
+            + json.dumps(rejected_reason, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_REASON_REQUIRED=true")
+
+    reason_editor = lsfusion_property_editor(page, "rubrovaCashCountReason(rcc)")
+    reason_value = "Diferencia de prueba CI"
+    reason_editor.fill(reason_value)
+    reason_editor.press("Tab")
+    page.wait_for_timeout(300)
+
+    if not click_lsfusion_property_action(
+        page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo físico"
+    ):
+        raise RuntimeError("No se pudo ejecutar la confirmación final del conteo.")
+    success_message = dismiss_ls_fusion_message(page, "Conteo físico confirmado")
+    if "Conteo físico confirmado" not in success_message:
+        raise RuntimeError("No se recibió confirmación del conteo físico: " + success_message)
+
+    confirmed = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "confirmed"
+    )
+    expected = {
+        "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
+        "observedLedger": 200, "countedTotal": 190, "difference": -10,
+        "reviewed": 1, "cashBalance": 200, "ledgerBalance": 200,
+    }
+    for field, wanted in expected.items():
+        actual = _cash_expense_number(confirmed, field, "cash count confirmed")
+        if abs(actual - wanted) > 0.001:
+            raise RuntimeError(
+                f"Conteo confirmado: {field} esperaba {wanted}, recibió {actual}. "
+                + json.dumps(confirmed, ensure_ascii=False)
+            )
+    if confirmed.get("status") != "CONFIRMED" or confirmed.get("reason") != reason_value:
+        raise RuntimeError(
+            "El estado o motivo no persistió en el conteo confirmado: "
+            + json.dumps(confirmed, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_CONFIRMED=true")
+    print("UI_CASH_COUNT_NO_LEDGER_EFFECT=true")
+    print("UI_CASH_COUNT_RECONCILED=true")
+    count_screenshot = screenshot_path.with_name(
+        screenshot_path.stem + "-cash-count-confirmed" + screenshot_path.suffix
+    )
+    visible_snapshot(page, "UI_CASH_COUNT_CONFIRMED")
+    page.screenshot(path=str(count_screenshot), full_page=True)
+    print(f"UI_CASH_COUNT_SCREENSHOT={count_screenshot}")
+
+
+def verify_cash_count_persistence(context: Any, url: str) -> None:
+    """Read the confirmed denomination count after the native runtime restart."""
+    base = application_endpoint_url(url, "exec/Sales.")
+    state = fetch_restart_api_payload(
+        context, base + "rubrovaTestCashCountStateApi", "cash_count"
+    )
+    expected = {
+        "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
+        "observedLedger": 200, "countedTotal": 190, "difference": -10,
+        "reviewed": 1,
+    }
+    for field, wanted in expected.items():
+        actual = _cash_expense_number(state, field, "cash count restart")
+        if abs(actual - wanted) > 0.001:
+            raise RuntimeError(
+                f"El conteo no sobrevivió al reinicio en {field}: esperado {wanted}, "
+                f"recibido {actual}. {json.dumps(state, ensure_ascii=False)}"
+            )
+    if state.get("status") != "CONFIRMED" or state.get("reason") != "Diferencia de prueba CI":
+        raise RuntimeError(
+            "El estado/motivo del conteo no sobrevivió al reinicio: "
+            + json.dumps(state, ensure_ascii=False)
+        )
+    print("UI_RESTART_PERSISTENCE_CASH_COUNT=true")
+
+
 def verify_cash_transfer_workflow(
     context: Any, url: str, page: Any, screenshot_path: Path
 ) -> None:
@@ -5850,6 +6097,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
 
     verify_cumulative_refunds_persistence(context, url)
     verify_stocktake_persistence(context, url)
+    verify_cash_count_persistence(context, url)
 
     incidents = fetch_restart_api_payload(
         context,
@@ -7808,6 +8056,7 @@ def inspect_page(url: str) -> int:
                 if os.environ.get("RUBROVA_UI_VERIFY_FIFO_COST", "false").lower() == "true":
                     verify_no_shipment_cost_fallback(context, url)
                 verify_cash_expense_workflow(context, url, page, screenshot_path)
+                verify_cash_count_workflow(context, url, page, screenshot_path)
                 verify_cash_transfer_workflow(context, url, page, screenshot_path)
 
                 sale_screenshot = screenshot_path.with_name(
