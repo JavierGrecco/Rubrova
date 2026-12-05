@@ -22,7 +22,7 @@ node scripts/platform/module-integration-route.mjs --module Receipt
 node scripts/platform/module-integration-route.mjs --module NombreExactoDelModulo
 ```
 
-El comando resuelve los 857 módulos del snapshot (800 MyCompany, 49 lsFusion y 8 extensiones Rubrova). Devuelve: archivo fuente, versión fijada, estado dentro/fuera del cierre de `RubrovaCustom`, namespace, `REQUIRE` directos con sus rutas, consumidores directos con sus rutas, declaraciones estructurales detectadas, ficha individual si existe, dossier de dominio y lecturas transversales. Acepta nombre `MODULE`, basename `.lsf` o ruta exacta. Si el módulo no está en la composición, lo advierte; nunca debe asumirse que puede usarse sin incorporarlo y probarlo.
+El comando resuelve los 858 módulos del snapshot (800 MyCompany, 49 lsFusion y 9 módulos Rubrova: la raíz `RubrovaCustom` y ocho extensiones propias). Devuelve: archivo fuente, versión fijada, estado dentro/fuera del cierre de `RubrovaCustom`, namespace, `REQUIRE` directos con sus rutas, consumidores directos con sus rutas, declaraciones estructurales detectadas, ficha individual si existe, dossier de dominio y lecturas transversales. Acepta nombre `MODULE`, basename `.lsf` o ruta exacta. Si el módulo no está en la composición, lo advierte; nunca debe asumirse que puede usarse sin incorporarlo y probarlo.
 
 El [registro estructural completo de módulos](../../.github/workflows/documentation-map.yml) se regenera en CI como artefacto de 30 días. El CLI es la ruta persistente y repetible para consultar cualquier módulo del snapshot sin depender de que una persona conserve ese artefacto.
 
