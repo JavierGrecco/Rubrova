@@ -538,6 +538,13 @@ test("el CLI resuelve los módulos críticos de identidad, auditoría, devolucio
     AdjustmentDone: "vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentDone.lsf",
     AdjustmentCanceled: "vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentCanceled.lsf",
     ShipmentAcceptance: "vendor/mycompany/src/main/lsfusion/inventory/shipments/acceptance/ShipmentAcceptance.lsf",
+    Scrap: "vendor/mycompany/src/main/lsfusion/inventory/scraps/Scrap.lsf",
+    ScrapType: "vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapType.lsf",
+    ScrapInitial: "vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapInitial.lsf",
+    ScrapDone: "vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapDone.lsf",
+    ScrapCanceled: "vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapCanceled.lsf",
+    ScrapInv: "vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapInv.lsf",
+    ScrapCost: "vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapCost.lsf",
   };
 
   for (const [moduleName, expectedPath] of Object.entries(expected)) {
@@ -562,6 +569,19 @@ test("el CLI resuelve los módulos críticos de identidad, auditoría, devolucio
   assert.ok(adjustment.requires.includes("AdjustmentInProgress"));
   const acceptance = resolveModuleIntegrationRoute(catalog, "ShipmentAcceptance");
   assert.ok(acceptance.requires.includes("ShipmentDone"));
+
+  const scrap = resolveModuleIntegrationRoute(catalog, "Scrap");
+  for (const dependency of ["InvLedger", "ScrapType", "Doc"]) {
+    assert.ok(scrap.requires.includes(dependency), "Scrap debe preservar " + dependency);
+  }
+  const scrapDone = resolveModuleIntegrationRoute(catalog, "ScrapDone");
+  assert.ok(scrapDone.requires.includes("Scrap"));
+  const scrapInv = resolveModuleIntegrationRoute(catalog, "ScrapInv");
+  assert.ok(scrapInv.requires.includes("InvLedger"));
+  const scrapCost = resolveModuleIntegrationRoute(catalog, "ScrapCost");
+  for (const dependency of ["CostLedger", "CostLocation"]) {
+    assert.ok(scrapCost.requires.includes(dependency), "ScrapCost debe preservar " + dependency);
+  }
 });
 
 test("el preflight consulta las rutas de seguridad mediante el CLI por módulo exacto", () => {
@@ -580,6 +600,7 @@ test("el preflight consulta las rutas de seguridad mediante el CLI por módulo e
     "InvoiceCanceled", "CreditNote", "PosDashboardReturn", "PosDashboardReturnPayment",
     "RubrovaRetailReturns", "RubrovaRetailRefundLimits", "Adjustment", "AdjustmentList",
     "AdjustmentDone", "AdjustmentCanceled", "ShipmentAcceptance",
+    "Scrap", "ScrapType", "ScrapInitial", "ScrapDone", "ScrapCanceled", "ScrapInv", "ScrapCost",
   ]) {
     assert.ok(routedModules.has(moduleName), "El preflight no consulta " + moduleName);
   }
