@@ -3667,7 +3667,7 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
   assert.ok(audit.includes("CHANGED(beforeSnapshot(e))"));
   assert.ok(audit.includes("CHANGED(afterSnapshot(e))"));
   assert.ok(audit.includes("CONSTRAINT Utils.disableHistory()"));
-  assert.ok(audit.includes("REMOVE PROPERTY(Utils.disableHistory())"));
+  assert.ok(audit.includes("REMOVE PROPERTY(disableHistory())"));
   assert.ok(audit.includes("onStarted() +"));
   assert.ok(audit.includes("Utils.disableHistory() <- FALSE;"));
   assert.ok(audit.includes("FORM rubrovaAuditEvents"));
