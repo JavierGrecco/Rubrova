@@ -117,7 +117,8 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
                 rubrovaCashCountCurrency(c) <- Invoicing.currency(cashAccount(p));
                 rubrovaCashCountCreatedAt(c) <- currentDateTime();
                 rubrovaCashCountOperator(c) <- currentUser();
-                rubrovaCashCountLedgerSnapshot(c) <- Invoicing.balance(cashAccount(p));
+                rubrovaCashCountLedgerSnapshot(c) <- (OVERRIDE Invoicing.balance(cashAccount(p)), 0.0);
+                rubrovaCashCountReviewed(c) <- FALSE;
                 rubrovaCashCountStatus(c) <- 'DRAFT';
             }
 
@@ -156,7 +157,7 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
         ELSE IF NOT rubrovaCashCountReviewed(c) THEN
             MESSAGE 'Revisá todas las denominaciones y marcá el conteo como revisado';
         ELSE {
-            rubrovaCashCountObservedLedger(c) <- Invoicing.balance(rubrovaCashCountAccount(c));
+            rubrovaCashCountObservedLedger(c) <- (OVERRIDE Invoicing.balance(rubrovaCashCountAccount(c)), 0.0);
 
             IF rubrovaCashCountObservedLedger(c) != rubrovaCashCountLedgerSnapshot(c) THEN {
                 rubrovaCashCountStatus(c) <- 'STALE';
