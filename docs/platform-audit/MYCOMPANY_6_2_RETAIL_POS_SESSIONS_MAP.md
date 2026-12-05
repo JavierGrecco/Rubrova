@@ -234,6 +234,16 @@ La fuente revisada ofrece cancelación nativa de factura, nota de crédito y rei
 
 La futura extensión debe interceptar el punto de escritura nativo y validar en servidor una aprobación previa de otro usuario con rol gerente o superior. La aprobación se vincula a factura original, líneas/cantidades, importes, medios, sucursal, turno y motivo; cualquier cambio invalida la autorización. La operación y su reembolso/recepción deben conservar idempotencia y conciliación.
 
+#### Punto de commit observado en la fuente
+
+La lectura completa de `PosDashboardReturn`, `PosDashboardReturnPayment`, `CreditNote`, `BillDebt` y `OutgoingPaymentDebt` precisa la secuencia:
+
+1. La acción POS `return(Session, Invoice)` crea una `Bill` de devolución en borrador y ejecuta `CreditNote.create(b, i)`, que vincula las líneas de la nota a las líneas de la factura original.
+2. La acción `posPayment(Session, Bill)` crea los `OutgoingPayment` por medio, marca cada uno `done=TRUE`, los imputa con `paid(b,p)`, marca `ready(b)=TRUE` y ejecuta `APPLY SERIALIZABLE`.
+3. Si el APPLY se cancela, el código elimina los `OutgoingPayment` creados y limpia `ready(b)`. Bill se integra como `IncomingDebt` y OutgoingPayment como `OutgoingDebt`; la imputación `paid` une ambos documentos.
+
+Por tanto, el guard debe cubrir el cambio a `ready` de la nota de crédito y el `done` de cada pago saliente imputado a esa nota, dentro del mismo commit. Aprobar sólo el borrador o sólo el botón inicial deja una ruta de evasión. No alterar este flujo nativo ni la limpieza de rollback al agregar la autorización.
+
 Ver [Seguridad y prevención de pérdidas](../SECURITY_AND_AUDIT.md). El CLI de integración se ejecuta ahora para `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment` y las dos extensiones Rubrova de límites.
 
 ## 11. Pruebas y conciliación obligatorias
