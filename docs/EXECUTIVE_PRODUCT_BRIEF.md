@@ -11,6 +11,8 @@ La ambición de producto no es sumar pantallas administrativas. Es ofrecer una �
 
 **Idea central:** simplificar la operación diaria y mejorar la calidad de las decisiones sin perder control sobre el dato.
 
+El catálogo [Diferenciales propios de Rubrova](PRODUCT_DIFFERENTIATORS.md) explica qué amplía el producto sobre MyCompany/lsFusion, el problema de negocio, el beneficio, los límites y el nivel de evidencia de cada capacidad.
+
 ## 2. Problema y oportunidad
 
 En comercios y empresas de distribución, la información suele quedar separada entre caja, planillas, sistemas administrativos, marketplaces, mensajería, terminales de pago y transportistas. Esa separación dificulta:
@@ -147,15 +149,15 @@ Hasta cerrar estas brechas, Rubrova se considera un proyecto de ingeniería en e
 
 ## 9. Próximos hitos
 
-1. Compilar y aceptar la base `RubrovaAuditTrail`; instrumentar primero venta/cobro, anulación, devolución/reintegro, gasto de caja, `Scrap` y ajuste de inventario, con rollback y persistencia verificados.
-2. Implementar las autorizaciones server-side y el arqueo ciego, sin duplicar documentos ni ledgers nativos.
-3. Completar la aceptación runtime de Retail interno: venta y registro comercial, cobros por medio, sesión/caja, fondo inicial, depósitos y retiros como transferencias, gastos operativos separados, arqueo físico y diferencias explicadas, devoluciones/reintegros vinculados al cobro original, inventario y persistencia tras reinicio. Este hito no depende de emitir comprobantes fiscales ni de reemitir facturas de proveedor.
-2. Cerrar inventario/abastecimiento y los costos con documentos y ledgers nativos.
-3. Probar instalación local, continuidad ante cortes de Internet, backup/restauración en otro equipo, actualización y rollback; validar fiscalidad y medios externos antes de producción.
-4. Definir y aceptar el MVP de una sucursal/caja/depósito para kiosco, almacén y minimercado.
-5. Ejecutar un piloto comercial controlado y mejorar usabilidad, catálogo, caja, compras y soporte a partir de incidencias reales.
-6. Construir informes iniciales y sugerencias de reposición sólo después de verificar la captura, integridad y conciliación de los hechos históricos: ventas, pagos, caja, gastos, compras, stock y costos.
-7. Extender el núcleo aceptado a rotisería y luego panadería; después ampliar sucursales y canales.
+1. Completar la aceptación runtime de `RubrovaAuditTrail` y conectarlo primero a venta/cobro, anulación, devolución/reintegro, gasto de caja, `Scrap` y ajuste de inventario, con rollback y persistencia verificados.
+2. Implementar autorizaciones server-side para operaciones sensibles y arqueo ciego de mercadería con reconteo independiente, sin duplicar documentos ni ledgers nativos.
+3. Completar la aceptación del Retail interno: venta y registro comercial, cobros por medio, sesión/caja, fondo inicial, depósitos y retiros como transferencias, gastos operativos separados, arqueos físicos y diferencias explicadas, devoluciones/reintegros vinculados al cobro original, inventario y persistencia tras reinicio. Este hito no depende de emitir comprobantes fiscales ni de reemitir facturas de proveedor.
+4. Cerrar inventario, abastecimiento y costos con documentos y ledgers nativos.
+5. Probar instalación local, continuidad ante cortes de Internet, backup/restauración en otro equipo, actualización y rollback; validar fiscalidad y medios externos antes de producción.
+6. Definir y aceptar el MVP de una sucursal/caja/depósito para kiosco, almacén y minimercado.
+7. Ejecutar un piloto comercial controlado y mejorar usabilidad, catálogo, caja, compras y soporte a partir de incidencias reales.
+8. Construir informes iniciales y sugerencias de reposición sólo después de verificar la captura, integridad y conciliación de los hechos históricos: ventas, pagos, caja, gastos, compras, stock y costos.
+9. Extender el núcleo aceptado a rotisería y luego panadería; después ampliar sucursales y canales.
 
 ## 10. Mensaje de posicionamiento
 
