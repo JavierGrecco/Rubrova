@@ -1951,6 +1951,8 @@ test("un Shipment Done sin movimientos de CostLedger por CostLocation compartida
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCreateSameCostLocationShipmentCostFallbackApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaSameCostLocationShipmentCostFallbackReconciliationApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(rubrovaCISameCostRoot()) <- TRUE;"));
+  assert.doesNotMatch(nativeSalesFixtureSource, /Inventory[.]parent\(sameCostRoot\)\s*<-/,
+    "el root de costos compartido debe permanecer fuera del árbol del depósito general de la fixture");
   assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostSource) <- rubrovaCISameCostRoot();"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostDestination) <- rubrovaCISameCostRoot();"));
   const sameCostLocationNames = nativeSalesFixtureSource.split("\n")
