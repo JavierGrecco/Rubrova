@@ -4,13 +4,13 @@
 
 **Este es el punto de entrada obligatorio para cualquier integrante, desarrollador o agente que trabaje en Rubrova.** Su propósito es localizar toda la investigación existente, indicar el orden de lectura según la tarea y conectar los mapas de dominio con los documentos de arquitectura, producto, seguridad, runtime y reutilización. No alcanza con abrir un único mapa y asumir que la funcionalidad está aislada.
 
-**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.145 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
-- **107 documentos mantenidos por Rubrova fuera de `vendor/`**: los **103 documentos Markdown en `docs/`** (55 generales + 48 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
+**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.146 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
+- **108 documentos mantenidos por Rubrova fuera de `vendor/`**: los **104 documentos Markdown en `docs/`** (55 generales + 49 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
 - **1.038 archivos Markdown dentro de `vendor/`**: 1.031 páginas de documentación upstream incluidas en las cinco raíces que indexa `audit-source-docs.mjs` (347 MyCompany + 684 lsFusion), más 7 README/CHANGELOG/guías de soporte del snapshot.
 
 El catálogo de documentos mantenidos por Rubrova está enlazado en este archivo; las 1.031 páginas upstream se enumeran por ruta, idioma, título y encabezados en el registro generado `rubrova-source-document-catalog`. Los siete Markdown adicionales del snapshot se enumeran expresamente en la sección 9. Los archivos binarios/imagenes upstream también quedan listados en el catálogo generado, pero ni el índice ni el registro afirman que cada página o imagen haya sido leída funcionalmente.
 
-El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **107 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
+El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **108 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
 
 **Persistencia de los registros generados:** GitHub Actions publica `rubrova-lsf-source-catalog` y `rubrova-source-document-catalog` como artefactos con retención de 30 días. No son archivos permanentes de Git ni reemplazan este índice. Para conservar una copia consultable de los registros en el equipo de trabajo, ejecutar desde la raíz:
 
@@ -87,7 +87,7 @@ Nunca saltar desde el requisito directamente a una implementación propia. No al
 
 - Snapshot: `lsfusion-solutions/mycompany`, commit `d21ca6978717b98b6300d90267f9767db7414008`.
 - **800 módulos LSF** identificados estructuralmente.
-- Cierre desde `RubrovaCustom`: **720 módulos** (688 MyCompany, 24 plataforma lsFusion y 8 módulos Rubrova: la raíz `RubrovaCustom` y siete extensiones propias).
+- Cierre desde `RubrovaCustom`: **721 módulos** (688 MyCompany, 24 plataforma lsFusion y 9 módulos Rubrova: la raíz `RubrovaCustom` y ocho extensiones propias).
 - Fuera del cierre: **112 módulos MyCompany** (96 regionales y 16 no regionales), más sus dependencias y recursos por revisar.
 - Documentación upstream: **347 páginas Markdown** (112 inglés, 121 polaco, 114 ruso). El índice automatizado registra rutas/idiomas/títulos/encabezados; no demuestra lectura y asociación funcional completa. No hay bundle de documentación upstream en español.
 
@@ -106,7 +106,7 @@ Los conteos por dominio se solapan. Un mismo módulo puede extender otros domini
 
 - El [directorio de integración por módulo](MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) contiene **86 entradas manuales** (rutas rápidas con fuente exacta, primera lectura y relaciones). No son 86 fichas completas ni equivalen al total de módulos del snapshot.
 - Hay **25 fichas individuales upstream** con análisis específico de módulos MyCompany. Las fichas propias de Rubrova y los pasaportes de proceso se contabilizan por separado.
-- El CLI de integración resuelve los **857 módulos del snapshot** y permite consultar módulos sin ruta manual. La cobertura de navegación no demuestra comprensión funcional ni aceptación de runtime.
+- El CLI de integración resuelve los **858 módulos del snapshot** y permite consultar módulos sin ruta manual. La cobertura de navegación no demuestra comprensión funcional ni aceptación de runtime.
 
 ### 3.5 Niveles de evidencia
 
@@ -170,6 +170,7 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 | Módulo exacto | Ficha | Alcance |
 |---|---|---|
 | `RubrovaRetailCashExpenses` | [Ficha RubrovaRetailCashExpenses](modules/RubrovaRetailCashExpenses.md) · `docs/platform-audit/modules/RubrovaRetailCashExpenses.md` | Gastos operativos en efectivo, `OutgoingPayment`, categorías analíticas, vínculo a turno y aceptación RCE-01 |
+| `RubrovaRetailCashReconciliation` | [Ficha RubrovaRetailCashReconciliation](modules/RubrovaRetailCashReconciliation.md) · `docs/platform-audit/modules/RubrovaRetailCashReconciliation.md` | Conteo de control por denominación y comparación con saldo contable; aceptación runtime pendiente |
 
 Para cualquier otro módulo MyCompany, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria. Las extensiones propias deben tener pasaporte separado para no mezclarse con el inventario de upstream.
 
@@ -178,7 +179,7 @@ Para cualquier otro módulo MyCompany, el CLI indica que todavía no hay ficha i
 Cuando una tarea nombra un módulo o archivo LSF concreto, la lectura debe empezar por el **nombre declarado en `MODULE`**, no sólo por el dominio:
 
 1. Abrir el [directorio de integración por módulo](MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) (`docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md`). Contiene rutas rápidas para los módulos centrales de cada circuito, sección exacta del dossier y relaciones que deben leerse antes de modificar.
-El CLI consulta los **857 módulos del snapshot** inventariados: 800 MyCompany, 49 lsFusion y 8 módulos Rubrova (la raíz `RubrovaCustom` y siete extensiones propias). La salida incluye dependencias y consumidores directos y transitivos con su profundidad, referencias no resueltas/ambiguas y rutas exactas; si existe un pasaporte individual, lo coloca como primera lectura.
+El CLI consulta los **858 módulos del snapshot** inventariados: 800 MyCompany, 49 lsFusion y 9 módulos Rubrova (la raíz `RubrovaCustom` y ocho extensiones propias). La salida incluye dependencias y consumidores directos y transitivos con su profundidad, referencias no resueltas/ambiguas y rutas exactas; si existe un pasaporte individual, lo coloca como primera lectura.
 
 2. Para cualquier módulo que no figure en la tabla manual, ejecutar `node scripts/platform/module-integration-route.mjs --module NombreExacto`. También acepta la ruta o el nombre exacto del archivo `.lsf`. La salida muestra `MODULE`, ruta, namespace, estado en `RubrovaCustom`, `REQUIRE` y consumidores directos, las cadenas transitivas con su nivel de profundidad, referencias no resueltas/ambiguas, además del dossier y lecturas transversales. Para automatizar consultas, agregar `--json`.
 3. Abrir la [plantilla obligatoria de ficha de integración](MODULE_INTEGRATION_PASSPORT_TEMPLATE.md) (`docs/platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md`) cuando no exista una ficha adecuada o el cambio descubra relaciones/contratos nuevos. No completar huecos con suposiciones.
@@ -423,7 +424,7 @@ Este catálogo complementa los 14 dossiers anteriores. Incluye **todos** los doc
 
 ### 7.1 Recursos de soporte y fixtures bajo `docs/`
 
-Además de los 103 Markdown, el directorio `docs/` contiene siete JSON y un SVG. El inventario actual suma **111 archivos**. Estos recursos no son texto auxiliar descartable: forman parte de los experimentos reproducibles, los contratos y la presentación del proyecto.
+Además de los 103 Markdown, el directorio `docs/` contiene siete JSON y un SVG. El inventario actual suma **112 archivos**. Estos recursos no son texto auxiliar descartable: forman parte de los experimentos reproducibles, los contratos y la presentación del proyecto.
 
 | Archivo | Qué contiene / para qué sirve | Leer junto con |
 |---|---|---|
