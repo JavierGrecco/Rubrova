@@ -24,7 +24,7 @@ sourceModule 'Módulo origen' = DATA ISTRING[80] (RubrovaAuditEvent);
 sourceAction 'Acción origen' = DATA ISTRING[100] (RubrovaAuditEvent);
 
 subjectObject 'Entidad' = DATA Object (RubrovaAuditEvent) INDEXED;
-subjectType 'Tipo de entidad' (RubrovaAuditEvent e) = objectClassName(subjectObject(e));
+subjectType 'Tipo de entidad' = DATA ISTRING[80] (RubrovaAuditEvent);
 subjectKey 'Clave de entidad' = DATA STRING[120] (RubrovaAuditEvent) INDEXED;
 subjectLabel 'Referencia visible' = DATA ISTRING[200] (RubrovaAuditEvent);
 
@@ -45,7 +45,7 @@ shiftScope 'Turno' = DATA STRING[100] (RubrovaAuditEvent);
 rubrovaAppendAuditEvent 'Registrar evento de historial'
     (ISTRING[80] eventCodeValue, ISTRING[40] categoryValue, ISTRING[20] severityValue,
      ISTRING[24] outcomeValue, ISTRING[80] sourceModuleValue, ISTRING[100] sourceActionValue,
-     Object subjectValue, STRING[120] subjectKeyValue, ISTRING[200] subjectLabelValue,
+     Object subjectValue, ISTRING[80] subjectTypeValue, STRING[120] subjectKeyValue, ISTRING[200] subjectLabelValue,
      ISTRING[300] summaryValue, TEXT beforeValue, TEXT afterValue, ISTRING[300] reasonValue,
      STRING[120] approvalReferenceValue, STRING[100] correlationValue,
      STRING[100] businessValue, STRING[100] branchValue, STRING[100] cashRegisterValue, STRING[100] shiftValue) {
@@ -68,6 +68,7 @@ rubrovaAppendAuditEvent 'Registrar evento de historial'
             sourceAction(e) <- sourceActionValue;
 
             subjectObject(e) <- subjectValue;
+            subjectType(e) <- subjectTypeValue;
             subjectKey(e) <- subjectKeyValue;
             subjectLabel(e) <- subjectLabelValue;
 
@@ -108,7 +109,7 @@ onStarted() + {
     disableHistory() <- FALSE;
 }
 
-CONSTRAINT disableHistory()
+CONSTRAINT disableHistory() = TRUE
     MESSAGE 'El historial no se puede desactivar en Rubrova.';
 
 DESIGN System.options {
