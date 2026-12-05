@@ -1,3 +1,13 @@
+### 2026-12-04 — REP-150 — aceptación nativa del fallback ItemCost con CostLocation compartida
+
+- Las ejecuciones [#915](https://github.com/JavierGrecco/Rubrova/actions/runs/47461000519) (ce8eb2b) y [#916](https://github.com/JavierGrecco/Rubrova/actions/runs/47461005108) (255603f) terminaron success. Ambas compilaron lsFusion 6.2, GWT y MyCompany 6.2, ejecutaron el smoke nativo Linux x86_64 y el diagnóstico POS Docker/Linux. Windows y prevalidación compartida también pasaron.
+- La fixture de costos quedó aislada del depósito general: sameCostRoot no tiene padre; origen y destino son ubicaciones físicas distintas debajo de esa raíz, marcada calcCost=TRUE. La regresión estática de #916 impide volver a anidar el root bajo rubrovaCITestLocation().
+- Resultado runtime de R4: physicalLocationsDistinct=1, costLocationsMatch=1, Shipment y ShipmentLine activos/Done, una línea vinculada a InvoiceLine, cero ShipmentOutCostLedger y cero ShipmentInCostLedger; origen 0, destino 1; SalesLedger.costAmount=70, igual a ItemCost planificado. El mismo contrato fue leído después del reinicio.
+- La corrección también dejó estable el informe histórico: depósito seleccionado de forma única, existencia al corte ARS 10, detalle de ResLedger aceptado y UI_INVENTORY_REPORT_HISTORICAL_CUT_UI_ACCEPTANCE=passed. Se aprobaron POS, backup/restore PostgreSQL, persistencia tras reinicio y demo local.
+- La salida externa estuvo bloqueada durante el smoke nativo (RUBROVA_NATIVE_EGRESS_BLOCKED=true). No se usa esto para afirmar sincronización offline ni operación comercial sin conectividad.
+- Límite de plataforma: los jobs macOS ARM64 de #915/#916 fueron skipped; esta aceptación corresponde a Linux x86_64. No certifica un Mac físico ni una instalación productiva.
+- Siguiente brecha Retail: arqueo físico por denominación, fondo inicial como snapshot, diferencia firmada, motivo, responsable, recuentos y aprobación. El conteo debe guardar el saldo esperado observado y no generar pagos ni ajustes automáticos.
+
 ### 2026-12-04 — REP-149 — diferenciar el fallback ItemCost con ShipmentLine Done y CostLocation compartida
 
 - Se agrega un segundo escenario sintético a la fixture de Sales: factura normal de tipo invoice, dos ubicaciones físicas diferentes, una CostLocation padre común, y un Shipment de tipo transferencia con línea Done asociada a la línea de factura.
