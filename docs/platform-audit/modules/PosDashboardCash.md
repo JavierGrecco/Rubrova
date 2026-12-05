@@ -4,10 +4,12 @@
 **Fuente fijada:** MyCompany 6.2 · commit `d21ca6978717b98b6300d90267f9767db7414008`  
 **Fuente principal:** [PosDashboardCash.lsf](../../../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/cash/PosDashboardCash.lsf)  
 **Configuración inicial:** [PosDashboardCashInitial.lsf](../../../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/cash/PosDashboardCashInitial.lsf)  
-**Composición:** incluido en el cierre estático de `RubrovaCustom` (catálogo CI del snapshot; 720 módulos resueltos).  
+**Composición:** incluido en el cierre estático de `RubrovaCustom` (catálogo CI del snapshot; 721 módulos resueltos).  
 **Evidencia:** composición estática; POS, gastos y devolución total por UI aceptados en #795 Linux/macOS. La aceptación de depósitos/retiros fue incorporada después; #799 falló al consultar la relación inversa del pago espejo. El fixture ya está corregido en main, pero requiere nueva validación runtime. El arqueo físico sigue pendiente.
 
-**Revalidación adicional — CI #915/#916 (4 de diciembre de 2026):** el smoke nativo Linux x86_64 y el diagnóstico Docker/Linux terminaron correctamente. La lectura tras reinicio volvió a conciliar turno cerrado, venta, devolución, gasto RCE, depósito/retiro y cuentas. También se aceptaron el informe histórico de inventario y el fallback ItemCost con ubicaciones físicas distintas bajo una CostLocation común. No se debe interpretar esa aceptación como arqueo físico: el conteo por denominación, su snapshot y la aprobación de diferencias siguen sin implementarse. Los jobs macOS ARM64 de esas ejecuciones fueron omitidos.
+**Revalidación adicional — CI #915/#916 (4 de diciembre de 2026):** el smoke nativo Linux x86_64 y el diagnóstico Docker/Linux terminaron correctamente. La lectura tras reinicio volvió a conciliar turno cerrado, venta, devolución, gasto RCE, depósito/retiro y cuentas. También se aceptaron el informe histórico de inventario y el fallback ItemCost con ubicaciones físicas distintas bajo una CostLocation común. Los jobs macOS ARM64 fueron omitidos.
+
+**Nueva primera etapa en fuente — `RubrovaRetailCashReconciliation`:** `main` incorpora un conteo de control por denominación, con copia del saldo contable y de los valores faciales/versiones, total físico, diferencia, revisión, motivo y revalidación antes de confirmar. No crea pagos ni ajustes y no participa del cierre de `Session`. La fuente, el despliegue y el contrato RCC-01…RCC-07 están incorporados, pero su compilación y aceptación de UI/persistencia/concurrencia todavía están pendientes.
 
 ## 0. Resumen de integración — 2 minutos
 
@@ -214,7 +216,7 @@ Diseño a validar antes de programar:
 
 Una lectura de saldo seguida de un cierre en otra transacción deja una ventana de carrera. El camino de aceptación debe probar dos operadores intentando cobrar y cerrar simultáneamente; si el mecanismo no serializa el cierre, no se acepta para operación diaria.
 
-### Modelo de registro propuesto
+### Modelo de arqueo completo propuesto (etapa posterior; no implementado)
 
 - Cabecera de conteo: sesión, POS, cuenta, tipo (apertura/cierre/recuento), fecha/hora de corte, operador, saldo de ledger observado, total contado, diferencia, motivo, estado, aprobador y fecha de aprobación.
 - Líneas: denominación configurable por moneda y cantidad entera no negativa; el total se calcula desde las líneas, no se introduce por separado.
@@ -232,7 +234,7 @@ El conteo físico no debe generar por sí mismo un `IncomingPayment` ni `Outgoin
 | Diálogo `inputMoney` | Captura un número decimal | Se usa para un único importe positivo |
 | Acción `deposit` | Crea `IncomingPayment` | Requiere sesión abierta y tipo/cuenta configurados |
 | Acción `withdraw` | Crea `OutgoingPayment` | Es transferencia según los tipos iniciales; no gasto |
-| Panel POS | Muestra `cashBalance`, lista depósitos y retiros | No presenta arqueo físico |
+| Panel POS | Conserva `cashBalance`, depósitos/retiros y suma el conteo de control por denominación | La nueva extensión aún requiere aceptación de compilación, UI y persistencia |
 | `afterDeposit` / `afterWithdraw` | Hooks abstractos tras APPLY exitoso | Revisar overrides reales antes de agregar otra extensión |
 | Seguridad | Depende de permisos MyCompany sobre formularios, acciones, pagos, POS y cuentas | No se ha probado autorización negativa por rol/empresa en runtime |
 
@@ -316,4 +318,6 @@ Fuentes: `SalesLedger.lsf`, `SalesLedgerInvoice.lsf`, `SalesLedgerInvoiceShipmen
 
 **Pendiente de aceptación:** CASH-04 (egreso superior al saldo con `allowNegative = FALSE`), CASH-05 (cancelación coordinada de ambos documentos espejo), CASH-09 (permisos negativos por rol/empresa y autorización), concurrencia entre operadores y compensaciones posteriores a un movimiento pagado. La aceptación de transferencia no demuestra que un usuario sin permiso no pueda iniciarla ni que la cancelación desde la UI esté protegida.
 
-**No implementado ni aceptado:** fondo inicial como dato de arqueo, conteo físico por denominación, diferencia/motivo/aprobación, recuentos, compensación autorizada y conciliación del cierre contra efectivo contado. No se parchea MyCompany upstream: se mantiene la extensión Rubrova y el ledger nativo como autoridad.
+**Implementado en fuente, pendiente de aceptación runtime:** conteo de control durante turno abierto, denominaciones configurables, snapshots de saldo y líneas, cantidades, total, diferencia, motivo, operador, estados y revalidación STALE. El pasaporte [RubrovaRetailCashReconciliation](RubrovaRetailCashReconciliation.md) define RCC-01…RCC-07.
+
+**No implementado ni aceptado:** fondo inicial formal, arqueo de apertura/cierre, bloqueo de movimientos durante el cierre, aprobación por supervisor/rol, compensación autorizada y conciliación del cierre contra efectivo contado. No se parchea MyCompany upstream: se mantiene la extensión Rubrova y el ledger nativo como autoridad.
