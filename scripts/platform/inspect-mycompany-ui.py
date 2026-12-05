@@ -3620,12 +3620,7 @@ def verify_cash_count_workflow(
             )
     print("UI_CASH_COUNT_LINES_RECONCILED=true")
 
-    count_tabs = page.get_by_text("Conteos físicos del turno", exact=True)
-    visible_count_tabs = [
-        count_tabs.nth(index)
-        for index in range(count_tabs.count())
-        if count_tabs.nth(index).is_visible()
-    ]
+    visible_count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
     if len(visible_count_tabs) != 1:
         visible_snapshot(page, "UI_CASH_COUNT_LIST_TAB_NOT_UNIQUE")
         raise RuntimeError("No se encontró una única pestaña visible de conteos físicos.")
@@ -3651,14 +3646,9 @@ def verify_cash_count_workflow(
         )
     count_rows.first.click(no_wait_after=True)
 
-    denomination_tabs = page.get_by_text(
-        "Denominaciones del conteo seleccionado", exact=True
+    visible_denomination_tabs = visible_tab_bar_items(
+        page, "Denominaciones del conteo seleccionado"
     )
-    visible_denomination_tabs = [
-        denomination_tabs.nth(index)
-        for index in range(denomination_tabs.count())
-        if denomination_tabs.nth(index).is_visible()
-    ]
     if len(visible_denomination_tabs) != 1:
         visible_snapshot(page, "UI_CASH_COUNT_LINES_TAB_NOT_UNIQUE")
         raise RuntimeError("No se encontró la pestaña de denominaciones del conteo.")
@@ -3685,12 +3675,7 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_DENOMINATION_GRID_RENDERED=true")
 
-    count_tabs = page.get_by_text("Conteos físicos del turno", exact=True)
-    visible_count_tabs = [
-        count_tabs.nth(index)
-        for index in range(count_tabs.count())
-        if count_tabs.nth(index).is_visible()
-    ]
+    visible_count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
     if len(visible_count_tabs) != 1:
         raise RuntimeError("La pestaña de cabecera no está disponible para confirmar.")
     visible_count_tabs[0].click(no_wait_after=True)
