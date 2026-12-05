@@ -1,3 +1,12 @@
+### 2026-12-04 — REP-151 — primer conteo físico de control por denominación
+
+- Se incorpora `RubrovaRetailCashReconciliation` y se conecta al POS a través de `RubrovaPOSLocalization`. El catálogo estructural aumenta a 858 módulos y el cierre de `RubrovaCustom` a 721 (688 MyCompany, 24 plataforma lsFusion y 9 módulos Rubrova: la raíz y ocho extensiones).
+- Las denominaciones se configuran por moneda y versión; cada línea copia clave, código, descripción, valor facial y versión. La cabecera conserva Session, POS, cuenta, moneda, operador, hora y snapshot de `Invoicing.balance`.
+- El cajero carga cantidades enteras, marca que revisó todas las denominaciones y aporta motivo si hay diferencia. La confirmación vuelve a leer el saldo en una sesión nueva; si cambió, el intento queda STALE. Si coincide, confirma con operador/hora y `APPLY SERIALIZABLE`. El alta impide más de un borrador por turno.
+- El conteo no crea `IncomingPayment`, `OutgoingPayment`, `Payment` ni ajustes; tampoco interviene en `beforeClose(Session)`. Es un control durante el turno, no un fondo inicial ni arqueo formal de apertura/cierre.
+- Se registran el módulo, la ficha, el lock, despliegues Linux/Windows, preview nativo, smoke Docker, preflight y pruebas estáticas. **Pendiente:** compilación real, UI, persistencia tras reinicio, concurrencia con cobros, permisos por rol y RCC-01…RCC-07. No declarar la función operativa hasta aprobar la cobertura.
+- Se mantiene el flujo de una única rama viva: `main`, sin rama paralela ni PR.
+
 ### 2026-12-04 — REP-150 — aceptación nativa del fallback ItemCost con CostLocation compartida
 
 - Las ejecuciones [#915](https://github.com/JavierGrecco/Rubrova/actions/runs/47461000519) (ce8eb2b) y [#916](https://github.com/JavierGrecco/Rubrova/actions/runs/47461005108) (255603f) terminaron success. Ambas compilaron lsFusion 6.2, GWT y MyCompany 6.2, ejecutaron el smoke nativo Linux x86_64 y el diagnóstico POS Docker/Linux. Windows y prevalidación compartida también pasaron.
