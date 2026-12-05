@@ -1224,6 +1224,7 @@ rubrovaTestStocktakeBarcodeStateApi () {
 
 // Caso R4: ubicaciones físicas distintas bajo una misma CostLocation.
 // Es una fixture sintética de transferencia, no una expedición minorista real.
+// Inventory.name tiene un límite de 30 caracteres en el modelo MyCompany.
 rubrovaCISameCostLocationShipmentPrepared = DATA BOOLEAN ();
 rubrovaCISameCostInvoice = DATA Invoicing.Invoice ();
 rubrovaCISameCostShipment = DATA Inventory.Shipment ();
@@ -1280,19 +1281,19 @@ rubrovaCreateSameCostLocationShipmentCostFallbackApi () {
         NEWSESSION {
             NEW sameCostRoot = Inventory.Location {
                 Inventory.id(sameCostRoot) <- 'rubrova-ci-same-cost-root';
-                Inventory.name(sameCostRoot) <- 'Centro de costo de prueba Rubrova';
+                Inventory.name(sameCostRoot) <- 'Centro costo CI';
                 Inventory.company(sameCostRoot) <- MasterData.defaultCompany();
                 Inventory.parent(sameCostRoot) <- rubrovaCITestLocation();
             }
             NEW sameCostSource = Inventory.Location {
                 Inventory.id(sameCostSource) <- 'rubrova-ci-same-cost-source';
-                Inventory.name(sameCostSource) <- 'Ubicación física origen de prueba';
+                Inventory.name(sameCostSource) <- 'Ubicación origen CI';
                 Inventory.company(sameCostSource) <- MasterData.defaultCompany();
                 Inventory.parent(sameCostSource) <- rubrovaCISameCostRoot();
             }
             NEW sameCostDestination = Inventory.Location {
                 Inventory.id(sameCostDestination) <- 'rubrova-ci-same-cost-destination';
-                Inventory.name(sameCostDestination) <- 'Ubicación física destino de prueba';
+                Inventory.name(sameCostDestination) <- 'Ubicación destino CI';
                 Inventory.company(sameCostDestination) <- MasterData.defaultCompany();
                 Inventory.parent(sameCostDestination) <- rubrovaCISameCostRoot();
             }
