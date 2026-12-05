@@ -1,3 +1,12 @@
+### 2026-12-05 — REP-158 — comunicar los diferenciales Rubrova como parte de cada entrega
+
+- Se incorpora a `docs/WORKFLOW.md` un gate permanente: toda mejora propia debe explicar el problema que resuelve, la capacidad upstream reutilizada, la diferencia concreta de Rubrova, el funcionamiento para el usuario, el beneficio esperado, los límites, el nivel real de evidencia y cómo comprobarla.
+- Se actualiza el [README](../README.md) para presentar Historial transversal, prevención de pérdidas, salidas no comerciales y datos para gestión como diferenciales **en desarrollo**, con una advertencia explícita de que todavía no están completos ni aceptados en runtime.
+- Se actualiza el [Brief ejecutivo](EXECUTIVE_PRODUCT_BRIEF.md) con el problema de negocio, diseño y estado de Historial 2.0 y Control Interno; se mantienen las limitaciones y próximos gates visibles.
+- Se actualiza la [guía de instalación](MYCOMPANY_RUNTIME_INSTALL.md) para incluir `RubrovaAuditTrail` entre los módulos propios que se despliegan y explicar su estado de validación.
+- La comunicación debe distinguir siempre `disponible y aceptado`, `en implementación/validación` y `planificado`. No se prometerán prevención absoluta de pérdidas, auditoría universal, operación offline, pagos ni predicciones sin la evidencia correspondiente.
+- Esta regla aplica también a futuras mejoras de Retail, reportes, rotisería, producción, compras, integraciones, seguridad y continuidad. No alcanza con actualizar el código o el manual técnico: el beneficio y los límites deben ser comprensibles para quien evalúa o usa Rubrova.
+
 ### 2026-12-05 — REP-157 — primera base propia de Historial 2.0 y eliminación del interruptor global
 
 - Se incorpora `RubrovaAuditTrail.lsf` a `RubrovaCustom`. El nuevo `RubrovaAuditEvent` captura actor/nombre/roles, equipo, instante, código/categoría/severidad/resultado, módulo/acción, entidad, snapshots anteriores/posteriores saneados, motivo, aprobación, correlación y contexto de negocio/sucursal/caja/turno.
