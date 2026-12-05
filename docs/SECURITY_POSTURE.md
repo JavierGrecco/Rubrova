@@ -1,6 +1,6 @@
 # Postura de seguridad y confianza operacional
 
-**Revisión:** 25 de noviembre de 2026  
+**Revisión:** 5 de diciembre de 2026  
 **Madurez del producto:** piloto integrado POS + ERP; todavía no productivo.  
 **Documento complementario:** [Seguridad, permisos y auditoría](SECURITY_AND_AUDIT.md).
 
@@ -34,7 +34,7 @@ La fuente de verdad de cada aceptación, evidencia y limitación es el [Manual t
 |---|---|---|
 | Identidad y sesiones | Usuarios individuales, recuperación controlada y sesiones bloqueadas según riesgo. | Implementación y pruebas de autenticación, cierre, expiración y recuperación. |
 | Autorización | Permisos de servidor por acción, negocio, sucursal, caja, importe y contexto; aprobación separada para acciones sensibles. | Matriz de permisos ejecutable y pruebas negativas que demuestren que la API también rechaza acciones no autorizadas. |
-| Auditoría | Eventos con actor, fecha, entidad, motivo, autorización y resultado; correcciones mediante movimientos compensatorios. | Registro persistente protegido, consulta restringida, integridad verificable y pruebas contra edición/borrado no autorizado. |
+| Auditoría | **Base inicial implementada en `RubrovaAuditTrail`.** Eventos con actor/roles/equipo, entidad, snapshots, motivo, autorización, resultado y correlación; constraints de aplicación y escritura en la sesión de negocio. | Instrumentar todos los módulos; permisos por alcance; ID y correlación de extremo a extremo; protección DB contra SQL directo; hash/anclaje externo; pruebas de rollback, concurrencia, retención, volumen y restore. |
 | Secretos y configuración | Credenciales fuera del código y de los registros; acceso mínimo. | Almacenamiento y rotación adecuados al sistema operativo, permisos de archivos, redacción de logs y prueba de recuperación. |
 | Datos personales y pagos | Minimización; separar pagador de identidad del cliente; evitar almacenar datos completos de tarjeta. | Revisar flujos y persistencia reales, retención, exportaciones, proveedor de pagos y alcance PCI con especialistas. |
 | Red y acceso remoto | Vista previa limitada a loopback; cualquier acceso remoto debe tener controles explícitos. | Endurecimiento de producción, TLS, firewall, autenticación, permisos de red y prueba desde otro equipo. |
