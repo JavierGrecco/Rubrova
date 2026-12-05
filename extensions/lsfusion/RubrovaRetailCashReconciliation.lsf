@@ -67,7 +67,7 @@ rubrovaCashCountDifference 'Diferencia' (RubrovaCashCount c) =
 
 rubrovaCashCountSessionNumber 'Número de turno' (RubrovaCashCount c) = number(rubrovaCashCountSession(c));
 rubrovaCashCountPosName 'Caja' (RubrovaCashCount c) = namePos(rubrovaCashCountSession(c));
-rubrovaCashCountCurrencyName 'Moneda' (RubrovaCashCount c) = Invoicing.name(rubrovaCashCountCurrency(c));
+rubrovaCashCountCurrencyName 'Moneda' (RubrovaCashCount c) = name(rubrovaCashCountCurrency(c));
 rubrovaCashCountOperatorName 'Operador' (RubrovaCashCount c) = name(rubrovaCashCountOperator(c));
 rubrovaCashCountConfirmedByName 'Confirmado por' (RubrovaCashCount c) = name(rubrovaCashCountConfirmedBy(c));
 rubrovaCashCountKindName 'Tipo' (RubrovaCashCount c) =
@@ -246,19 +246,6 @@ EXTEND FORM posDashboard
     FILTERS rubrovaCashCountSession(rcc) = s,
             rubrovaCashCountLineCount(rccl) = rcc
 ;
-
-DESIGN posDashboard {
-    actions {
-        MOVE PROPERTY(rubrovaNewCashControlCount(p)) {
-            valueClass = 'btn-secondary';
-            fill = 1;
-        }
-    }
-    sessionDetails {
-        MOVE BOX(rcc) { caption = '{rubrova.pos.cash_counts}'; }
-        MOVE BOX(rccl) { caption = 'Denominaciones del conteo seleccionado'; }
-    }
-}
 
 NAVIGATOR {
     retail {
