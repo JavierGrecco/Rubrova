@@ -1,3 +1,12 @@
+### 2026-12-05 — REP-159 — catálogo canónico de diferenciales Rubrova
+
+- Se crea [`docs/PRODUCT_DIFFERENTIATORS.md`](PRODUCT_DIFFERENTIATORS.md) como referencia pública de producto: describe qué ofrece la base MyCompany/lsFusion, qué agrega Rubrova, el problema que resuelve, el beneficio esperado, límites, nivel de evidencia y pendientes para cada capacidad.
+- El catálogo separa capacidades aceptadas en runtime (RCE-01 de gastos operativos de caja, workflow #781), capacidades con pruebas sintéticas/fixtures (exportación de reposición), extensiones con aceptación parcial (límites de devoluciones), capacidades en implementación (Historial 2.0), e ideas aún planificadas (alertas de pérdidas, rotisería y analítica).
+- Se actualizan README, Brief ejecutivo, índice de conocimiento, guía de trabajo y documento de seguridad para enlazar el catálogo y mantener consistencia entre comunicación comercial y evidencia técnica.
+- Se corrige la numeración duplicada del roadmap de próximos hitos del Brief ejecutivo.
+- El test de inventario documental se actualiza de 104 a 105 Markdown bajo `docs/`, de 108 a 109 Markdown fuera de vendor y de 112 a 113 recursos totales bajo `docs/`; el nuevo catálogo queda clasificado en el índice.
+- La nueva ejecución #997 ya aprobó prevalidación compartida, Windows y compilación completa lsFusion 6.2/GWT/MyCompany 6.2. En la última consulta el smoke nativo Linux y el diagnóstico Docker seguían en curso; macOS ARM64 fue omitido. No se considera el Historial 2.0 aceptado hasta conocer esos resultados y completar instrumentación de los productores.
+
 ### 2026-12-05 — REP-158 — comunicar los diferenciales Rubrova como parte de cada entrega
 
 - Se incorpora a `docs/WORKFLOW.md` un gate permanente: toda mejora propia debe explicar el problema que resuelve, la capacidad upstream reutilizada, la diferencia concreta de Rubrova, el funcionamiento para el usuario, el beneficio esperado, los límites, el nivel real de evidencia y cómo comprobarla.
