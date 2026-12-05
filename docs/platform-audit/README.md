@@ -392,6 +392,7 @@ Este catálogo complementa los 14 dossiers anteriores. Incluye **todos** los doc
 | Documento | Para qué sirve y cuándo consultarlo |
 |---|---|
 | [EXECUTIVE PRODUCT BRIEF](../EXECUTIVE_PRODUCT_BRIEF.md) · `docs/EXECUTIVE_PRODUCT_BRIEF.md` | Resumen del producto, usuarios, alcance, propuesta de valor y estado. |
+| [PRODUCT DIFFERENTIATORS](../PRODUCT_DIFFERENTIATORS.md) · `docs/PRODUCT_DIFFERENTIATORS.md` | Catálogo canónico de qué aporta Rubrova sobre MyCompany/lsFusion, beneficio, límites, nivel de evidencia y próximos pasos por capacidad. |
 | [PRODUCT VISION](../PRODUCT_VISION.md) · `docs/PRODUCT_VISION.md` | Visión y principios de producto. |
 | [PRODUCT CAPABILITY MAP](../PRODUCT_CAPABILITY_MAP.md) · `docs/PRODUCT_CAPABILITY_MAP.md` | Mapa de capacidades objetivo de Rubrova por área y etapa. |
 | [FUNCTIONAL SCOPE](../FUNCTIONAL_SCOPE.md) · `docs/FUNCTIONAL_SCOPE.md` | Alcance funcional general y documentación detallada vinculada. |
