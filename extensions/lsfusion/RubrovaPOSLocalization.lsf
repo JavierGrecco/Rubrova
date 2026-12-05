@@ -1,5 +1,5 @@
 MODULE RubrovaPOSLocalization;
-REQUIRE MyCompany, RubrovaRetailRefundLimits, RubrovaRetailCashExpenses;
+REQUIRE MyCompany, RubrovaRetailRefundLimits, RubrovaRetailCashExpenses, RubrovaRetailCashReconciliation;
 
 NAMESPACE Retail;
 
@@ -142,8 +142,11 @@ loadDefaultData () + {
 DESIGN posDashboard {
     actions {
         PROPERTY(rubrovaNewCashExpense(p)) { caption = '{rubrova.pos.new_cash_expense}'; }
+        PROPERTY(rubrovaNewCashControlCount(p)) { caption = '{rubrova.pos.new_cash_count}'; }
     }
     sessionDetails {
         BOX(rce) { caption = '{rubrova.pos.cash_expenses}'; }
+        BOX(rcc) { caption = '{rubrova.pos.cash_counts}'; }
+        BOX(rccl) { caption = 'Denominaciones del conteo seleccionado'; }
     }
 }
