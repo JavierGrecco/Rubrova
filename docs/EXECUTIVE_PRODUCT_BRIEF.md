@@ -1,6 +1,6 @@
 # Brief ejecutivo de producto — Rubrova
 
-**Revisión:** 4 de diciembre de 2026  
+**Revisión:** 5 de diciembre de 2026  
 **Etapa:** cierre de validación transaccional y preparación del primer producto Retail; todavía no es una versión productiva.
 
 ## 1. Qué es Rubrova
@@ -79,6 +79,22 @@ La ruta prioritaria de desarrollo es Java 21, PostgreSQL 18 y Tomcat 9 ejecután
 
 El modelo contempla vigencias de precios y costos, disponibilidad, quiebres de stock, devoluciones, promociones, canales, marca y unidad de negocio. El objetivo es distinguir demanda observada, demanda censurada y pronósticos, evitando presentar estimaciones como ventas reales.
 
+### Historial profesional y transparencia operativa
+
+MyCompany aporta historiales selectivos por módulo; Rubrova está construyendo una capa transversal propia para que el recorrido de una operación no dependa de que cada pantalla haya declarado manualmente qué propiedad registrar. La base `RubrovaAuditTrail` captura usuario, roles vigentes al momento, equipo, instante, acción, entidad, estado anterior/posterior saneado, motivo, autorización y contexto de negocio/sucursal/caja/turno. Los eventos deben confirmarse junto con la transacción comercial, sin dejar un "éxito" registrado cuando la operación se revierte.
+
+Rubrova también elimina la opción heredada que permite desactivar el historial genérico dentro de la aplicación. El historial propio no depende de ese interruptor y sus eventos no se pueden editar/borrar desde la lógica de negocio; una corrección se registra como otro evento relacionado.
+
+**Estado:** la base del módulo ya está incluida en la composición, lock y rutas de despliegue. Falta superar el build/runtime de esta iteración, instrumentar todos los módulos, completar permisos por alcance, consulta Timeline, exportación auditada, archivo y protección frente a cambios directos en PostgreSQL. No se presenta todavía como auditoría universal aceptada.
+
+### Control interno y prevención de pérdidas
+
+El diferencial de Rubrova no será sólo mostrar existencias y ventas, sino ayudar a explicar dónde se producen pérdidas: anulaciones, devoluciones, cortesías, consumos internos, mermas, ajustes, gastos y diferencias por caja/turno/producto. La política prevé que las excepciones sensibles necesiten gerente o propietario, con separación entre quien solicita y quien aprueba. Para el arqueo de mercadería se diseña conteo ciego, reconteo independiente, corte temporal y ajuste autorizado.
+
+La base MyCompany `Scrap`/`ScrapType` se reutiliza como salida no comercial para cortesías, muestras, consumo de personal y mermas, valorizando la salida por los ledgers nativos de inventario y costo. No se deben disfrazar como ventas ficticias ni duplicar el ledger.
+
+**Estado:** investigación de módulos y puntos transaccionales documentada; todavía faltan las autorizaciones server-side, la interfaz y aceptación runtime del conteo ciego, las reglas de `Scrap`, alertas explicables y conciliación completa. Los indicadores orientan una revisión humana, nunca una acusación automática.
+
 ## 6. Arquitectura actual
 
 Rubrova parte de MyCompany 6.2 y lsFusion 6.2, con fuentes vendorizadas y versiones fijadas. El núcleo funciona como una suite integrada; no se etiqueta como microservicios.
@@ -87,7 +103,7 @@ Rubrova parte de MyCompany 6.2 y lsFusion 6.2, con fuentes vendorizadas y versio
 - **Aplicación base:** MyCompany 6.2.
 - **Cliente web:** GWT / Apache Tomcat 9.
 - **Persistencia:** PostgreSQL 18.
-- **Extensiones Rubrova:** módulos propios para localización POS, resiliencia, configuración de terminales de pago y exportación de reposición.
+- **Extensiones Rubrova:** módulos propios para localización POS, resiliencia, configuración de terminales de pago, exportación de reposición y la base inicial de historial transversal (`RubrovaAuditTrail`), aún pendiente de aceptación runtime.
 - **Análisis y herramientas:** adaptadores Python y pruebas reproducibles.
 
 El código de la plataforma y de MyCompany está en vendor; las extensiones y los scripts propios permanecen en sus directorios del repositorio.
@@ -107,6 +123,7 @@ El código de la plataforma y de MyCompany está en vendor; las extensiones y lo
 | macOS ARM64 | CI #916 | Job omitido por política; no se cuenta como aceptación en Apple Silicon ni como prueba en el Mac físico |
 | Planificador de reposición | [CI 45854940442](https://github.com/JavierGrecco/Rubrova/actions/runs/45854940442) | Suite automatizada aprobada sobre fixtures; es una sugerencia de lectura y no genera órdenes |
 | Terminales bancarias y ARCA | Diseño/documentación | Sin adquirente homologado ni conexión fiscal productiva |
+| Historial transversal Rubrova | `RubrovaAuditTrail` incorporado a composición, lock y despliegue; tests estáticos del módulo aprobados en una iteración reciente | Falta build/runtime de la última versión, instrumentación de productores, permisos de consulta, protección DB y pruebas de integridad/restore |
 
 Las ejecuciones [#915](https://github.com/JavierGrecco/Rubrova/actions/runs/47461000519) y [#916](https://github.com/JavierGrecco/Rubrova/actions/runs/47461005108) aprobaron el smoke nativo Linux x86_64. La segunda además contiene la regresión estática que evita que la fixture de CostLocation vuelva a contaminar el depósito general. La cobertura de costos compartidos quedó probada antes y después del reinicio.
 
@@ -121,6 +138,8 @@ La aceptación corresponde a datos sintéticos y a un runner Linux: no demuestra
 - Cuentas corrientes, deuda y flujo de caja de 13 semanas conciliados con vencimientos reales.
 - Instalación limpia offline en Windows/macOS, actualización, rollback y restauración en otro equipo.
 - Integración real con terminales/adquirentes, ARCA y canales externos; ninguna es requisito para completar el primer circuito interno.
+- Historial transversal: instrumentar ventas, pagos, caja, compras, inventario, producción, usuarios/configuración e integraciones; completar permisos, Timeline, exportación, retención, integridad verificable y aceptación tras reinicio/restore.
+- Autorización gerencial en servidor para anulaciones, devoluciones, cortesías, mermas, ajustes y gastos sensibles; inventario ciego, reconteo y conciliación end-to-end.
 - Pruebas prolongadas de rendimiento, estabilidad y recuperación.
 - Piloto comercial con un negocio real y métricas de uso/resultado.
 
@@ -128,7 +147,9 @@ Hasta cerrar estas brechas, Rubrova se considera un proyecto de ingeniería en e
 
 ## 9. Próximos hitos
 
-1. Completar la aceptación runtime de Retail interno: venta y registro comercial, cobros por medio, sesión/caja, fondo inicial, depósitos y retiros como transferencias, gastos operativos separados, arqueo físico y diferencias explicadas, devoluciones/reintegros vinculados al cobro original, inventario y persistencia tras reinicio. Este hito no depende de emitir comprobantes fiscales ni de reemitir facturas de proveedor.
+1. Compilar y aceptar la base `RubrovaAuditTrail`; instrumentar primero venta/cobro, anulación, devolución/reintegro, gasto de caja, `Scrap` y ajuste de inventario, con rollback y persistencia verificados.
+2. Implementar las autorizaciones server-side y el arqueo ciego, sin duplicar documentos ni ledgers nativos.
+3. Completar la aceptación runtime de Retail interno: venta y registro comercial, cobros por medio, sesión/caja, fondo inicial, depósitos y retiros como transferencias, gastos operativos separados, arqueo físico y diferencias explicadas, devoluciones/reintegros vinculados al cobro original, inventario y persistencia tras reinicio. Este hito no depende de emitir comprobantes fiscales ni de reemitir facturas de proveedor.
 2. Cerrar inventario/abastecimiento y los costos con documentos y ledgers nativos.
 3. Probar instalación local, continuidad ante cortes de Internet, backup/restauración en otro equipo, actualización y rollback; validar fiscalidad y medios externos antes de producción.
 4. Definir y aceptar el MVP de una sucursal/caja/depósito para kiosco, almacén y minimercado.
