@@ -20,7 +20,8 @@ printf 'previous resilience module content\n' > "$MODULE_DIR/RubrovaIntegrationR
 printf 'previous payment terminal module content\n' > "$MODULE_DIR/RubrovaPaymentTerminals.lsf"
 printf 'previous replenishment export module content\n' > "$MODULE_DIR/RubrovaReplenishmentExport.lsf"
 printf 'previous retail returns module content\n' > "$MODULE_DIR/RubrovaRetailReturns.lsf"
-printf 'previous retail refund limits module content\n' > "$MODULE_DIR/RubrovaRetailRefundLimits.lsf"\nprintf 'previous audit history module content\n' > "$MODULE_DIR/RubrovaAuditTrail.lsf"
+printf 'previous retail refund limits module content\n' > "$MODULE_DIR/RubrovaRetailRefundLimits.lsf"
+printf 'previous audit history module content\n' > "$MODULE_DIR/RubrovaAuditTrail.lsf"
 printf 'previous override content\n' > "$INSTALL_DIR/compose.rubrova.override.yaml"
 
 FAKE_BIN="$TEMP_DIR/bin"
