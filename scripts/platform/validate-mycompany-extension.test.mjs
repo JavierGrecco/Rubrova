@@ -3503,7 +3503,7 @@ test("el arqueo de mercadería conserva Adjustment y sus ledgers nativos", () =>
   const adjustmentDone = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentDone.lsf");
   const adjustmentList = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf");
   const adjustmentCanceled = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentCanceled.lsf");
-  const inventory = read("vendor/mycompany/src/main/lsfusion/inventory/Inventory.lsf");
+  const adjustmentInv = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentInv.lsf");
   const design = read("docs/SECURITY_AND_AUDIT.md");
 
   assert.ok(adjustment.includes("prevOnHandB(location(l), product(l), dateTime(adjustment(l)))"));
@@ -3512,7 +3512,9 @@ test("el arqueo de mercadería conserva Adjustment y sus ledgers nativos", () =>
   assert.ok(adjustmentDone.includes("AND done(adjustment(line)) MATERIALIZED"));
   assert.ok(adjustmentDone.includes("quantity '{Quantity}' (InvAdjustment a) = difference(line(a));"));
   assert.ok(adjustmentCanceled.includes("canceled(a) <- TRUE;"));
-  assert.ok(inventory.includes("REQUIRE") || inventory.length > 0);
+  assert.ok(adjustmentInv.includes("EXTEND CLASS InvAdjustment : InvLedger;"));
+  assert.ok(adjustmentInv.includes("fromLocation(InvAdjustment a) += location(a) IF NOT quantity(a) > 0;"));
+  assert.ok(adjustmentInv.includes("quantity(InvAdjustment a) += abs(quantity(a));"));
 
   for (const marker of [
     "pantalla de conteo ciego",
@@ -3523,5 +3525,43 @@ test("el arqueo de mercadería conserva Adjustment y sus ledgers nativos", () =>
     "InvLedger, CostLedger",
   ]) {
     assert.ok(design.includes(marker), "Falta una protección de arqueo de mercadería: " + marker);
+  }
+});
+
+
+test("las salidas sin venta reutilizan Scrap, ScrapType, InvLedger y CostLedger", () => {
+  const scrap = read("vendor/mycompany/src/main/lsfusion/inventory/scraps/Scrap.lsf");
+  const scrapType = read("vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapType.lsf");
+  const scrapInitial = read("vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapInitial.lsf");
+  const scrapDone = read("vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapDone.lsf");
+  const scrapCanceled = read("vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapCanceled.lsf");
+  const scrapInv = read("vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapInv.lsf");
+  const scrapCost = read("vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapCost.lsf");
+  const design = read("docs/SECURITY_AND_AUDIT.md");
+
+  assert.ok(scrap.includes("CLASS Scrap 'Scrap';"));
+  assert.ok(scrap.includes("type 'Type' = DATA ScrapType (Scrap) NONULL;"));
+  assert.ok(scrap.includes("quantity 'Qty' = DATA NUMERIC[16,3] (ScrapLine);"));
+  assert.ok(scrapType.includes("id '{ID}' = DATA STRING[20] (ScrapType);"));
+  assert.ok(scrapType.includes("defaultLocation = DATA Location (ScrapType);"));
+  assert.ok(scrapInitial.includes("id(r) <- r'scrap';"));
+  assert.ok(scrapDone.includes("done(s) <- TRUE;"));
+  assert.ok(scrapCanceled.includes("canceled(s) <- TRUE;"));
+  assert.ok(scrapInv.includes("EXTEND CLASS ScrapLine : InvLedger;"));
+  assert.ok(scrapInv.includes("quantity(ScrapLine l) += quantity(l);"));
+  assert.ok(scrapCost.includes("CLASS ScrapCostLedger 'Scrap' : OutCostLedger;"));
+  assert.ok(scrapCost.includes("active(scrap(line))"));
+
+  for (const marker of [
+    "Salidas no comerciales: reutilizar primero Scrap",
+    "cortesía a cliente",
+    "consumo de personal",
+    "degustación/muestra",
+    "destinatario",
+    "ScrapInv",
+    "ScrapCost",
+    "No se activa aún como política final",
+  ]) {
+    assert.ok(design.includes(marker), "Falta el control de salida no comercial: " + marker);
   }
 });
