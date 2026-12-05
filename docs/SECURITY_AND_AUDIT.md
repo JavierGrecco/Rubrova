@@ -187,6 +187,76 @@ Estas observaciones son lectura de fuente, no aceptación runtime de permisos, c
 
 **Gate de liberación:** no considerar esta capacidad terminada hasta probar controles negativos por rol, autorización de servidor, separación de funciones, un solo efecto por operación, conciliación de inventario/costo/dinero, concurrencia y persistencia tras reinicio. La compilación o la presencia del formulario no bastan.
 
+## Investigación de capacidades nativas de seguridad y trazabilidad
+
+**Alcance y evidencia:** revisión estática de las fuentes fijadas en `vendor/platform` y `vendor/mycompany`. Confirma capacidades declaradas en código; no demuestra por sí sola su configuración en cada instalación, autorización efectiva en runtime, protección contra manipulación ni aceptación funcional.
+
+### 1. Identidad y autorización de la plataforma
+
+- `Authentication` define `User`, `SystemUser` y `CustomUser`, con identidad/login, usuario actual y estado de bloqueo. `Employee` de MyCompany hereda de `Individual` y `CustomUser`, y su formulario permite asignar membresías `UserRole`.
+- `Security` proporciona `UserRole`, rol principal y membresías adicionales, más una política configurable `permit / forbid / default` sobre elementos de navegación, acciones y propiedades. También contempla permisos de lectura, cambio, edición de objetos y cambio de grupos de propiedades. Es una base RBAC real que conviene reutilizar.
+- La fuente incluye roles de plataforma como `admin`, `readonly`, `default` y `selfRegister`. No se encontró en el circuito Retail una matriz terminada de `cajero`, `encargado`, `gerente` y `propietario`, ni evidencia de que las acciones críticas tengan permisos configurados y probados por esos perfiles.
+- Un permiso que reserva una acción al gerente no sustituye una aprobación separada. Para los casos de Rubrova se necesita que un empleado solicite una operación pendiente y que otra identidad, con rol suficiente, apruebe el contenido exacto antes de que el servidor produzca sus efectos.
+
+**Fuentes:** [`Authentication.lsf`](../vendor/platform/server/src/main/lsfusion/system/Authentication.lsf), [`Security.lsf`](../vendor/platform/server/src/main/lsfusion/system/Security.lsf), [`Employee.lsf`](../vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf).
+
+### 2. Historial y auditoría disponibles
+
+- `ObjectUtils` proporciona macros para crear historial por objeto y registrar cambios de propiedades. Los registros incluyen entidad relacionada, fecha/hora, usuario, equipo, tipo y descripción con valor anterior/nuevo. También ofrece formularios para consultar el historial.
+- La cobertura es optativa: cada módulo debe invocar las macros correspondientes y elegir qué propiedades registrar. Existe además `disableHistory()` como interruptor global; los cambios cubiertos por `defineHistoryProperty` y varios macros de documentos no se registran cuando ese interruptor está activo.
+- `Doc` aporta historial de cambios de estado con usuario y fecha/hora, y macros para registrar cambios de cabecera y líneas. No todos los datos/operaciones quedan registrados automáticamente por el solo hecho de usar MyCompany.
+- Por lo tanto, estas utilidades son una buena base de transparencia e investigación, pero **no equivalen a un log universal append-only, inmutable y resistente a administradores**. Se deben restringir las políticas de historial, proteger las clases de historia, auditar cambios y probar intentos de borrado/modificación.
+
+**Fuentes:** [`ObjectUtils.lsf`](../vendor/mycompany/src/main/lsfusion/utils/ObjectUtils.lsf), [`Doc.lsf`](../vendor/mycompany/src/main/lsfusion/utils/Doc.lsf), [mapa de utilidades MyCompany §2.20](platform-audit/MYCOMPANY_6_2_UTILITY_MODULES.md).
+
+### 3. Controles de inventario y movimientos internos
+
+- `Adjustment` calcula la cantidad teórica por producto/ubicación y permite preparar el documento de ajuste. Usa el control de acceso por ubicación del dominio de inventario.
+- `AdjustmentList` permite capturar cantidades físicas por código de barras, producto, unidad y ubicación. Es una base útil para el recorrido de conteo, pero el formulario general de `Adjustment` también expone la cantidad teórica; no se puede anunciar como inventario ciego sin configurar y probar una interfaz/permisos separados.
+- La acción nativa `AdjustmentDone` calcula `real - theoretical` y materializa `InvAdjustment` por la diferencia. No aparece una etapa obligatoria de aprobación de gerente entre el conteo y el efecto sobre stock. El ajuste terminado puede cancelarse por `AdjustmentCanceled`, conservando el mecanismo documental nativo.
+- El llenado automático de `Adjustment` se basa en productos con `onHand`; por eso no garantiza una lista completa de productos con existencia teórica cero ni de artículos encontrados físicamente sin saldo. La cobertura de esos casos debe diseñarse expresamente.
+- `ShipmentAcceptance` exige que el usuario que acepta tenga acceso a la ubicación de destino. Cuando el usuario de origen no tiene ese acceso, el ingreso en destino puede quedar pendiente de aceptación. Es un control nativo útil para separar responsabilidades entre depósitos, aunque no reemplaza el arqueo físico ni la aprobación de ajustes por diferencia.
+
+**Fuentes:** [`Adjustment.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/adjustments/Adjustment.lsf), [`AdjustmentDone.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentDone.lsf), [`AdjustmentCanceled.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentCanceled.lsf), [`AdjustmentList.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/adjustments/lists/AdjustmentList.lsf), [`ShipmentAcceptance.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/shipments/acceptance/ShipmentAcceptance.lsf), [mapa de inventario](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md).
+
+### 4. Controles Retail existentes
+
+- La cancelación de factura está implementada por el módulo nativo `InvoiceCanceled`; en la acción revisada no se encontró un flujo de solicitud/aprobación gerencial.
+- `CreditNote`, `PosDashboardReturn` y `PosDashboardReturnPayment` componen la devolución y el reintegro. Las extensiones Rubrova `RubrovaRetailReturns` y `RubrovaRetailRefundLimits` ya limitan las cantidades devueltas y el importe reintegrado por medio al cobrado originalmente. No proporcionan por sí solas aprobación de gerente.
+- La devolución separa el documento de crédito, el retorno físico de mercadería y el egreso de dinero. Esos efectos tienen que permanecer conciliados y no se deben tratar como un único evento.
+- `RubrovaRetailCashReconciliation` agrega un conteo de efectivo por denominación y comparación con el saldo de cuenta. Es control de caja, no inventario de mercadería; su aceptación de UI, concurrencia, persistencia y permisos sigue pendiente según su ficha.
+
+**Fuentes:** [`InvoiceCanceled.lsf`](../vendor/mycompany/src/main/lsfusion/invoicing/invoices/InvoiceCanceled.lsf), [`CreditNote.lsf`](../vendor/mycompany/src/main/lsfusion/invoicing/invoices/creditnotes/CreditNote.lsf), [`PosDashboardReturn.lsf`](../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturn.lsf), [`PosDashboardReturnPayment.lsf`](../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturnPayment.lsf), [`RubrovaRetailReturns.lsf`](../extensions/lsfusion/RubrovaRetailReturns.lsf), [`RubrovaRetailRefundLimits.lsf`](../extensions/lsfusion/RubrovaRetailRefundLimits.lsf), [ficha de arqueo de caja](platform-audit/modules/RubrovaRetailCashReconciliation.md).
+
+### 5. Dictamen de reutilización
+
+| Necesidad | Base aprovechable | Brecha de Rubrova |
+|---|---|---|
+| Identidad del personal | `Authentication` + `Employee` | Definir altas, bajas, bloqueo, sesiones y recuperación; probar identidades individuales |
+| Roles y permisos | `Security` + `UserRole` | Configurar matriz por rol, negocio, sucursal, caja, acción e importe; ejecutar pruebas negativas |
+| Auditoría | `ObjectUtils` + `Doc` | Completar cobertura, impedir desactivación/borrado no autorizado y agregar registro protegido de aprobaciones/ejecuciones |
+| Anulaciones y devoluciones | `InvoiceCanceled`, `CreditNote`, POS y límites Rubrova | Solicitud, aprobación separada del gerente y ejecución atómica en servidor |
+| Cortesías y consumo interno | Documentos y movimientos nativos de stock/ventas como base | Definir tipo de salida, motivo, costo, clasificación, aprobación e informes |
+| Arqueo de mercadería | `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `InvLedger` | Conteo ciego, corte temporal, doble conteo, artículos en cero, diferencias autorizadas y conciliación |
+| Transferencias internas | `ShipmentAcceptance` y permisos por ubicación | Probar separación de funciones y recepción efectiva por otro usuario |
+| Robo hormiga / patrones | Historial, documentos, caja, ventas y ledgers | Construir indicadores explicables, alertas y seguimiento; no hay detector automático acreditado |
+
+### 6. Estado de la investigación del proyecto
+
+Sí existe investigación previa y utilizable, pero está distribuida y es parcial; no hay un pasaporte de seguridad completo para cada módulo:
+
+- [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md): madurez, límites y puertas pendientes de aceptación productiva.
+- Este documento: objetivos de seguridad, auditoría y prevención de pérdidas.
+- [`LSFUSION_6_2_CAPABILITY_MAP.md`](platform-audit/LSFUSION_6_2_CAPABILITY_MAP.md): mapa general de autenticación, seguridad, roles y permisos de plataforma.
+- [`MYCOMPANY_6_2_UTILITY_MODULES.md`](platform-audit/MYCOMPANY_6_2_UTILITY_MODULES.md): historial y utilidades compartidas.
+- [`MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md`](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md): ajustes, ledgers, ubicaciones, transferencias y diferencias.
+- [`MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md`](platform-audit/MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md): anulaciones, devoluciones, sesiones, reintegros y caja.
+- [`MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md`](platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) y `scripts/platform/module-integration-route.mjs`: rutas para investigar módulos exactos, consumidores y dependencias.
+
+El relevamiento general de MyCompany/lsFusion permanece abierto. Antes de modificar fuentes se deben ejecutar las rutas CLI de `Authentication`, `Security`, `Employee`, `ObjectUtils`, `Doc`, `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance`, `InvLedger` y `CostLedger`, y completar los pasaportes/matrices que correspondan. La lectura estática no reemplaza esa puerta ni los tests de runtime.
+
+**Conclusión:** los proyectos base sí aportan autenticación, control de acceso, historial selectivo, ajustes de inventario, transferencias con aceptación y circuitos de devolución. No aportan, tal como está hoy configurado y probado Rubrova, un sistema terminado de prevención de robo hormiga, aprobaciones gerenciales obligatorias, inventario ciego con reconteo independiente ni auditoría inmutable. La decisión correcta es reutilizar la infraestructura y desarrollar las brechas como extensiones propias, con pruebas negativas y conciliación.
+
 ## Privacidad y aislamiento
 
 - Separación estricta por negocio.
