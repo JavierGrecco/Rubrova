@@ -262,6 +262,34 @@ const MODULE_PASSPORTS = {
     path: "docs/SECURITY_AND_AUDIT.md",
     title: "Ficha integrada — arqueo y ajustes de mercadería",
   },
+  Scrap: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — salidas no comerciales, cortesías y mermas",
+  },
+  ScrapType: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — salidas no comerciales, cortesías y mermas",
+  },
+  ScrapInitial: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — salidas no comerciales, cortesías y mermas",
+  },
+  ScrapDone: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — salidas no comerciales, cortesías y mermas",
+  },
+  ScrapCanceled: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — salidas no comerciales, cortesías y mermas",
+  },
+  ScrapInv: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — salidas no comerciales, cortesías y mermas",
+  },
+  ScrapCost: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — salidas no comerciales, cortesías y mermas",
+  },
 };
 
 const PASSPORT_OVERRIDES = {
@@ -297,7 +325,13 @@ const PASSPORT_OVERRIDES = {
   PosDashboardReturnPayment: "Reintegro nativo con límite Rubrova por medio de pago; no sustituye aprobación.",
   RubrovaRetailReturns: "Limita cantidades devueltas por línea original; no aprueba devoluciones.",
   RubrovaRetailRefundLimits: "Limita reintegros acumulados al cobro original por medio; no autoriza al operador.",
-  Scrap: "§§1 y 5 — merma/baja; ficha E2E todavía pendiente.",
+  Scrap: "§4.1 — documento de salida no comercial; revisar tipo, autorización y efectos físicos/costo.",
+  ScrapType: "§4.1 — clasificación configurable por ID, nombre, numerador y ubicación predeterminada.",
+  ScrapInitial: "§4.1 — carga el tipo inicial genérico; no representa todavía los motivos Rubrova.",
+  ScrapDone: "§4.1 — transición a Done que activa la salida; debe tener gate de autorización.",
+  ScrapCanceled: "§4.1 — cancelación de salida ya ejecutada; conservar reversión e historial.",
+  ScrapInv: "§4.1 — relaciona ScrapLine con InvLedger como egreso físico.",
+  ScrapCost: "§4.1 — genera OutCostLedger para el costo de la salida.";
   Location: "§§1.1, 1.3 y 5 — jerarquía, acceso y ubicación de costo.",
   SalesOrder: "§2 — pedido de venta y documento origen.",
   SalesOrderConfirmed: "§2.2 — confirmación y restricciones.",
