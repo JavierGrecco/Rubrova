@@ -125,6 +125,54 @@ Los logs no almacenan contraseñas, tokens, PAN completo, CVV, PIN, track ni dat
 
 La inmutabilidad lógica no sustituye backups ni controles de acceso.
 
+## Historial profesional y auditoría Rubrova
+
+**Decisión:** el historial propio de Rubrova será la fuente autoritativa para operaciones, autorizaciones y cambios relevantes. Los macros de lsFusion/MyCompany siguen disponibles como ayuda de presentación y compatibilidad, pero no limitan qué debe registrar Rubrova ni pueden apagar el registro propio.
+
+### Qué limitaciones eliminamos
+
+La lectura de las fuentes 6.2 confirma cuatro límites del mecanismo heredado:
+
+- `ObjectUtils.defineHistoryProperty` sólo registra las propiedades que cada módulo declara explícitamente. Captura fecha, usuario, equipo, tipo y una descripción textual; el evento no tiene por diseño un esquema común de aprobación, motivo, alcance, correlación ni valores tipados.
+- `disableHistory()` aparece como opción global de `System.options`. Los macros `defineHistoryProperty` y varios registros documentales la consultan, por lo que un operador con acceso a esa opción puede dejar huecos en el historial nativo.
+- `Doc.defineDocHistoryLineProperty` y `defineDocHistoryLine` excluyen documentos en estado Draft y también respetan `disableHistory()`. Esto deja sin timeline de cambios de borrador que sí pueden ser importantes para investigar quién preparó o modificó una operación.
+- `defineHistoryModify` registra alta y baja genéricas, pero no convierte todos los campos en cambios tipados ni agrega motivo, aprobación o resultado. `defineDocStatusChange` conserva otra historia de estados con su propio esquema.
+
+La plataforma también registra sesiones y cambios mediante `SystemEvents.Session`, pero ese registro es operativo y tiene una acción de limpieza por antigüedad (`clearApplicationLog`); no es la única fuente que debe demostrar la historia comercial.
+
+**Cambio en Rubrova:** la opción heredada `disableHistory` queda retirada de la interfaz, se fuerza a falso al iniciar y una restricción impide volver a activarla desde la aplicación. Más importante aún, `RubrovaAuditTrail` no consulta ese flag: su registro propio funciona aunque un macro antiguo tenga una omisión. No se modifica el código upstream.
+
+### Modelo propio incorporado
+
+El módulo `extensions/lsfusion/RubrovaAuditTrail.lsf` incorpora `RubrovaAuditEvent` con:
+
+- instante del evento, usuario, nombre/roles capturados al momento y equipo;
+- código, categoría, severidad, resultado, módulo y acción que lo originaron;
+- vínculo al objeto afectado y snapshot de tipo, clave y referencia visible;
+- descripción, estado anterior y posterior saneados y motivo;
+- referencia de aprobación y correlación de la operación;
+- alcance de negocio, sucursal, caja y turno.
+
+`rubrovaAppendAuditEvent` inserta el evento en la misma sesión del llamador. El `APPLY` que confirma la venta, devolución, recepción o ajuste debe confirmar también el evento; si la transacción se cancela, no debe quedar un evento de éxito huérfano. Los intentos denegados que deban persistir se registrarán en un flujo separado, después del rechazo, con resultado DENIED.
+
+Las restricciones globales impiden editar o borrar los eventos desde la aplicación. La corrección se registra mediante otro evento relacionado, sin sobrescribir la evidencia original. La consulta creada es de sólo lectura. No se habilita todavía en el navegador general: antes debe quedar configurado el acceso por rol, negocio y sucursal.
+
+### Qué falta para considerarlo profesional y completo
+
+La primera versión es una **base de captura**, no un historial universal terminado. Las siguientes tareas obligatorias son:
+
+1. Instrumentar los productores de eventos críticos: login/bloqueo, cambios de usuarios/roles, cambios de configuración, altas/bajas y modificaciones de catálogo/precios, ventas, descuentos, anulaciones, devoluciones, pagos, gastos, caja/turnos, compras/recepciones, lotes, producción, Scrap, inventario y ajustes.
+2. Instrumentar cambios relevantes durante Draft, guardados, confirmaciones, rechazos, cancelaciones y compensaciones, distinguiendo una edición preparatoria de un hecho confirmado.
+3. Reemplazar los snapshots libres por un esquema versionado y saneado: campos cambiados, antes/después, moneda, cantidad/unidad, costo/precio y referencias tipadas cuando apliquen. No registrar contraseñas, tokens, datos completos de tarjeta ni información personal que no aporte a la investigación.
+4. Agregar identificador de evento exportable, secuencia/correlación estable y deduplicación de eventos para los puestos offline y reintentos.
+5. Completar la vista Timeline por entidad y una búsqueda global con filtros por período, actor, negocio, sucursal, caja, turno, módulo, tipo, resultado y severidad; agregar paginación y exportación auditada.
+6. Configurar permisos de lectura diferenciados: operador consulta el historial de sus operaciones dentro de su alcance; gerente consulta su negocio/sucursales; auditor consulta el alcance asignado; sólo perfiles de auditoría/propietario consultan el registro global. Cada consulta/exportación sensible genera otro evento.
+7. Reforzar integridad fuera de la capa LSF: privilegios de base de datos de sólo inserción, controles contra UPDATE/DELETE directos, verificación periódica de integridad y anclaje de resúmenes firmados en una copia separada. Las constraints de aplicación actuales no protegen contra un administrador que modifica PostgreSQL directamente.
+8. Definir retención, archivo, exportación y restauración. No borrar el evento original por corrección ni purgarlo con la limpieza general de sesiones; la política debe separar auditoría, datos personales y logs operativos.
+9. Probar concurrencia, rollback, cancelación de formularios, reinicio, restauración, accesos cruzados y rendimiento con un volumen representativo.
+
+**Aclaración sobre “eliminar restricciones”:** se eliminan los límites funcionales del historial heredado (captura optativa, omisión de Draft y el interruptor global). No se abre la auditoría sin control de acceso: ver datos de otra sucursal, sueldos, clientes, pagos o información sensible sigue requiriendo un permiso explícito y auditado.
+
 ## Cajas, turnos y arqueos
 
 Asignar operador, caja, sucursal y período. Registrar fondo inicial, medios de pago, entradas, retiros, gastos y reembolsos. Permitir arqueo ciego, diferencia explicada y autorización para reapertura o ajuste.
@@ -353,6 +401,28 @@ Sí existe investigación previa y utilizable, pero está distribuida y es parci
 El relevamiento general de MyCompany/lsFusion permanece abierto. Antes de modificar fuentes se deben ejecutar las rutas CLI de `Authentication`, `Security`, `Employee`, `ObjectUtils`, `Doc`, `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance`, `Scrap`, `ScrapType`, `ScrapInitial`, `ScrapDone`, `ScrapCanceled`, `ScrapInv`, `ScrapCost`, `InvLedger` y `CostLedger`, y completar los pasaportes/matrices que correspondan. La lectura estática no reemplaza esa puerta ni los tests de runtime.
 
 **Conclusión:** los proyectos base sí aportan autenticación, control de acceso, historial selectivo, ajustes de inventario, transferencias con aceptación, un documento configurable de salida no comercial (`Scrap`) y circuitos de devolución. No aportan, tal como está hoy configurado y probado Rubrova, un sistema terminado de prevención de robo hormiga, aprobaciones gerenciales obligatorias, inventario ciego con reconteo independiente ni auditoría inmutable. La decisión correcta es reutilizar la infraestructura y desarrollar las brechas como extensiones propias, con pruebas negativas y conciliación.
+
+## Otras brechas transversales detectadas
+
+La revisión no termina en el historial. Estas brechas deben formar parte del plan de profesionalización de Rubrova:
+
+| Prioridad | Área | Brecha que falta cerrar | Dirección de Rubrova |
+|---|---|---|---|
+| P0 | Autorización de servidor | Roles de negocio, alcance multiempresa/sucursal/caja/ubicación y aprobaciones separadas aún no están aceptadas en runtime | Implementación propia sobre `UserRole`, restricciones globales y solicitudes de aprobación de un solo uso |
+| P0 | Auditoría | El nuevo helper aún no está conectado a todos los productores ni tiene protección frente a SQL directo | Instrumentación por dominio, permisos de DB, verificación y anclaje externo |
+| P0 | Integridad de operaciones | Anulación, devolución, ajuste, Scrap y gastos requieren evento, autorización y efecto nativo en el mismo commit | Pruebas negativas, serialización, idempotencia, conciliación y compensaciones |
+| P0 | Inventario | Falta aceptar conteo ciego, artículos en cero, reconteo independiente, corte temporal y ajuste autorizado | Extender `Adjustment` sin duplicar `InvLedger`/`CostLedger` |
+| P0 | Continuidad | Los backups y restore deben demostrar recuperación de ventas, pagos, stock, costos, auditoría y configuración en equipo limpio | Ensayos de restore, checksum, RPO/RTO y conciliación posterior |
+| P1 | Pagos y caja | Un timeout puede dejar un cobro en estado incierto; falta cobertura completa por terminal, webhook y reembolso | Estados pendientes/confirmados/rechazados, outbox/inbox, idempotencia y conciliación por proveedor |
+| P1 | Offline multi-caja | Dos cajas sin comunicación no pueden asegurar la última unidad si no existe reserva exclusiva o coordinación local | Servicio de inventario de sucursal, cuotas offline, secuencia local y resolución explícita de conflictos |
+| P1 | Integraciones | La resiliencia actual tiene evidencia más fuerte en lecturas GET/simulaciones que en escrituras externas | Contratos POST/webhook por proveedor, firma, replay protection, idempotencia y estados inciertos |
+| P1 | Rotisería/producción | BOM/Manufacturing aporta una base, pero faltan lotes/tandas, rendimiento real, vencimientos, mermas y trazabilidad de ingredientes/porciones | Producción por lote, consumo real vs receta, FEFO, merma y costo por tanda |
+| P1 | Reportes e inteligencia | No se debe inferir rentabilidad sólo de ventas: faltan hechos históricos coherentes de precio, costo, descuentos, cortesías, faltantes y stockout | Modelo analítico versionado y reconciliado con ledgers; indicadores explicables |
+| P1 | Privacidad | Faltan pruebas de acceso/exportación, retención por categoría, minimización y redacción de logs | Clasificación de datos, consentimiento cuando aplique, acceso registrado y borrado/anónimo conforme a política |
+| P2 | Operación y soporte | Falta una consola de salud que una backups, colas, terminales, integraciones, trabajos y alertas sin exponer secretos | Observabilidad con correlación, métricas, alertas y procedimientos de recuperación |
+| P2 | Cadena de suministro | Debe completarse fijación de Actions por SHA, SBOM, escaneo de dependencias y revisión continua | Release reproducible, manifiestos, hashes y gestión de vulnerabilidades |
+
+No todo debe implementarse antes de vender un primer piloto, pero P0 sí bloquea una instalación que maneje dinero, stock o información comercial real. P1 debe diseñarse desde ahora para no perder datos históricos que después no se pueden reconstruir.
 
 ## Privacidad y aislamiento
 
