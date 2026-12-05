@@ -94,7 +94,7 @@ Cada entrega comunica qué cambió, por qué, pruebas y resultados, qué no se v
 
 ### Comunicación obligatoria de diferenciales Rubrova
 
-Toda mejora, ampliación o integración que Rubrova aporte sobre MyCompany/lsFusion upstream debe quedar comunicada en el propio proyecto, no sólo en el código o en el manual técnico. Antes de considerar terminada una entrega, actualizar según corresponda el README, el brief ejecutivo, la ficha funcional, la ayuda de la función, el manual técnico y la postura de seguridad.
+Toda mejora, ampliación o integración que Rubrova aporte sobre MyCompany/lsFusion upstream debe quedar comunicada en el propio proyecto, no sólo en el código o en el manual técnico. Antes de considerar terminada una entrega, actualizar según corresponda el README, el brief ejecutivo, la ficha funcional, la ayuda de la función, el manual técnico y la postura de seguridad. El catálogo canónico es [Diferenciales propios de Rubrova](PRODUCT_DIFFERENTIATORS.md): toda capacidad nueva o modificada debe agregarse o actualizarse allí, además de su ficha de detalle.
 
 Cada diferencial debe explicar, en lenguaje de negocio:
 
