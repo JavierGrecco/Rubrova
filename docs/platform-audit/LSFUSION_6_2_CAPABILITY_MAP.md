@@ -279,3 +279,12 @@ La plataforma no se considera relevada hasta que:
 - se haya verificado el arranque y la operación de los componentes en el runtime de Rubrova.
 
 **Estado actual: incompleto.** Este mapa es una primera clasificación de la superficie disponible. No habilita nuevas funcionalidades ni el avance a otra fase.
+
+
+## 8. Reutilización de seguridad para Rubrova Retail
+
+La plataforma ya aporta identidad y RBAC en los módulos `Authentication` y `Security`: `CustomUser`, usuario actual, bloqueo, membresías `UserRole` y permisos sobre acciones/propiedades/navegación. MyCompany conecta al empleado mediante `Employee : Individual, CustomUser` y permite asignar esos roles.
+
+Esta base debe reutilizarse. No crear credenciales ni tablas de roles paralelas. Sin embargo, la existencia del motor no demuestra que la matriz de roles minoristas esté configurada ni que las acciones de anulación, devolución, cortesía y ajuste estén bloqueadas en servidor. La aprobación de gerente requiere una segunda identidad y una autorización vinculada al contenido exacto de la operación.
+
+**Primera lectura funcional y matriz de brechas:** [Seguridad, permisos, auditoría y prevención de pérdidas](../SECURITY_AND_AUDIT.md). Para modificar módulos, el CLI de integración consulta individualmente `Authentication`, `Security` y `Employee`; la ejecución/aceptación runtime sigue pendiente.
