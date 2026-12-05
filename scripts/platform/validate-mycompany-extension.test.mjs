@@ -1169,7 +1169,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
   assert.ok(retailCashReconciliationSource.includes("currentUser()"));
   assert.ok(retailCashReconciliationSource.includes("Invoicing.balance(cashAccount(p))"));
-  assert.ok(retailCashReconciliationSource.includes("rubrovaPendingCashCountCount(Session s) > 1"));
+  assert.ok(!retailCashReconciliationSource.includes("CONSTRAINT rubrovaPendingCashCountCount"));
+  assert.ok(retailCashReconciliationSource.includes("NEWSESSION {\n            IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN"));
+  assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0"));
   assert.doesNotMatch(retailCashReconciliationSource, /Invoicing\.(IncomingPayment|OutgoingPayment)|Invoicing\.done\(/);
   assert.ok(moduleSource.includes("RubrovaRetailCashReconciliation"));
