@@ -17,6 +17,8 @@ const replenishmentExportSource = read("extensions/lsfusion/RubrovaReplenishment
 const retailReturnsSource = read("extensions/lsfusion/RubrovaRetailReturns.lsf");
 const retailRefundLimitsSource = read("extensions/lsfusion/RubrovaRetailRefundLimits.lsf");
 const retailCashExpensesSource = read("extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
+const retailCashReconciliationSource = read("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
+const cashCountPassportSource = read("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
 const creditNoteSource = read("vendor/mycompany/src/main/lsfusion/invoicing/invoices/creditnotes/CreditNote.lsf");
 const creditNoteReceiptInitialSource = read("vendor/mycompany/src/main/lsfusion/invoicing/inventory/receipts/CreditNoteReceiptInitial.lsf");
 const returnPaymentSource = read("vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturnPayment.lsf");
@@ -1150,6 +1152,27 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   ]) assert.ok(nativeSmokeSource.includes(marker), "Falta exigir la aceptación de gasto: " + marker);
 });
 
+
+test("el conteo físico conserva snapshots por denominación y nunca genera movimientos contables", () => {
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLedgerSnapshot"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineValue"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineVersion"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountDifference"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountStatus(c) <- 'STALE'"));
+  assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
+  assert.ok(retailCashReconciliationSource.includes("currentUser()"));
+  assert.ok(retailCashReconciliationSource.includes("Invoicing.balance(cashAccount(p))"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaPendingCashCountCount(Session s) > 1"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0"));
+  assert.doesNotMatch(retailCashReconciliationSource, /Invoicing\.(IncomingPayment|OutgoingPayment)|Invoicing\.done\(/);
+  assert.ok(moduleSource.includes("RubrovaRetailCashReconciliation"));
+  assert.ok(lock.extension.modules.some(item => item.name === "RubrovaRetailCashReconciliation"));
+  assert.ok(cashCountPassportSource.includes("No es aún el arqueo de apertura/cierre"));
+  assert.ok(runtimeSmokeSource.includes("RubrovaRetailCashReconciliation.lsf"));
+  assert.ok(nativePreviewSource.includes("RubrovaRetailCashReconciliation.lsf"));
+  assert.ok(deploySmokeSource.includes("RubrovaRetailCashReconciliation.lsf"));
+});
+
 test("el guard acumulado es visible para el POS sin crear un ciclo con MyCompany", () => {
   assert.match(retailReturnsSource, /^REQUIRE CreditNote, OutgoingPaymentDebt;/m);
   assert.equal((retailReturnsSource.match(/^NAMESPACE /gm) || []).length, 1,
@@ -1159,7 +1182,7 @@ test("el guard acumulado es visible para el POS sin crear un ciclo con MyCompany
   assert.equal((retailRefundLimitsSource.match(/^NAMESPACE /gm) || []).length, 1,
     "Cada módulo LSF debe declarar un único NAMESPACE.");
   assert.ok(!retailRefundLimitsSource.split("\n")[1].split("//")[0].includes("MyCompany"));
-  assert.match(moduleSource, /^REQUIRE MyCompany, RubrovaRetailRefundLimits, RubrovaRetailCashExpenses;$/m);
+  assert.match(moduleSource, /^REQUIRE MyCompany, RubrovaRetailRefundLimits, RubrovaRetailCashExpenses, RubrovaRetailCashReconciliation;$/m);
   assert.match(moduleSource, /PROPERTY\(rubrovaOriginalPaidForReturn\(b, pm\)\)/);
   assert.match(moduleSource, /PROPERTY\(rubrovaRefundRemaining\(b, pm\)\)/);
   assert.doesNotMatch(moduleSource, /invoicePaid\s*\(b,\s*pm\)/);
@@ -1390,7 +1413,7 @@ test("el glosario inicial tiene claves únicas, no vacías y necesarias para el 
   ];
   for (const key of required) assert.ok(entries.has(key), "Falta traducción obligatoria: " + key);
   assert.ok(entries.size >= 70, "Glosario inicial demasiado pequeño: " + entries.size);
-  const customIds = [...moduleSource.matchAll(/\{(rubrova\.[^}]+)\}/g)].map((match) => match[1]);
+  const customIds = [...moduleSource.matchAll(/\{(rubrova\.[^}]+)\}/g), ...retailCashReconciliationSource.matchAll(/\{(rubrova\.[^}]+)\}/g)].map((match) => match[1]);
   for (const id of customIds) assert.ok(entries.has(id), "Falta traducción del caption Rubrova: " + id);
   assert.equal(entries.get("Retail"), "Comercio");
   assert.equal(entries.get("Reporting"), "Informes");
@@ -1444,12 +1467,14 @@ test("los scripts de despliegue configuran el módulo y conservan backups", () =
   assert.match(shell, /compose\.rubrova\.override\.yaml/);
   assert.match(shell, /OVERRIDE_SOURCE/);
   assert.match(deploySmokeSource, /cmp -s/);
+  assert.match(deploySmokeSource, /RubrovaRetailCashReconciliation\.lsf/);
   assert.match(deploySmokeSource, /resilience_backup_count/);
   assert.match(deploySmokeSource, /override_backup_count/);
   assert.match(shell, /"user\.setLanguage": "es"/);
   assert.match(shell, /"user\.setCountry": "AR"/);
   assert.match(shell, /docker-server/);
   assert.match(shell, /RubrovaPOSLocalization\.lsf/);
+  assert.match(shell, /RubrovaRetailCashReconciliation\.lsf/);
   assert.match(shell, /RubrovaIntegrationResilience\.lsf/);
   assert.match(shell, /systemctl restart lsfusion6-server|systemctl start lsfusion6-server/);
   assert.match(powershell, /"logics\.topModule" = "RubrovaCustom"/);
@@ -1458,6 +1483,7 @@ test("los scripts de despliegue configuran el módulo y conservan backups", () =
   assert.match(powershell, /"user\.setLanguage" = "es"/);
   assert.match(powershell, /"user\.setCountry" = "AR"/);
   assert.match(powershell, /RubrovaPOSLocalization\.lsf/);
+  assert.match(powershell, /RubrovaRetailCashReconciliation\.lsf/);
   assert.match(powershell, /RubrovaIntegrationResilience\.lsf/);
   assert.match(powershell, /rubrova-backup/);
   assert.match(powershell, /lsFusion 6 Server/);
@@ -2575,7 +2601,7 @@ test("el modelo de terminales se carga desde el punto de entrada y el lock", () 
   assert.ok(customModule.requires.includes("RubrovaPaymentTerminals"));
   const localizationModule = lock.extension.modules.find((item) => item.name === "RubrovaPOSLocalization");
    assert.ok(localizationModule, "La localización debe estar incluida en el lock reproducible.");
-   assert.deepEqual(localizationModule.requires, ["MyCompany", "RubrovaRetailRefundLimits", "RubrovaRetailCashExpenses"]);
+   assert.deepEqual(localizationModule.requires, ["MyCompany", "RubrovaRetailRefundLimits", "RubrovaRetailCashExpenses", "RubrovaRetailCashReconciliation"]);
    const retailReturnsModule = lock.extension.modules.find((item) => item.name === "RubrovaRetailReturns");
   const retailRefundLimitsModule = lock.extension.modules.find((item) => item.name === "RubrovaRetailRefundLimits");
   assert.ok(retailReturnsModule, "El cálculo del remanente de devoluciones debe estar en el lock reproducible.");
@@ -2587,6 +2613,9 @@ test("el modelo de terminales se carga desde el punto de entrada y el lock", () 
   const cashExpenseModule = lock.extension.modules.find((item) => item.name === "RubrovaRetailCashExpenses");
   assert.ok(cashExpenseModule);
   assert.deepEqual(cashExpenseModule.requires, ["MyCompany", "Numerator"]);
+  const cashReconciliationModule = lock.extension.modules.find(item => item.name === "RubrovaRetailCashReconciliation");
+  assert.ok(cashReconciliationModule);
+  assert.deepEqual(cashReconciliationModule.requires, ["MyCompany"]);
   const replenishmentModule = lock.extension.modules.find((item) => item.name === "RubrovaReplenishmentExport");
   assert.ok(replenishmentModule, "La exportación nativa debe estar incluida en el lock reproducible.");
   assert.ok(customModule.requires.includes("RubrovaReplenishmentExport"));
