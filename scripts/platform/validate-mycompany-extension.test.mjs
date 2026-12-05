@@ -1951,8 +1951,11 @@ test("un Shipment Done sin movimientos de CostLedger por CostLocation compartida
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCreateSameCostLocationShipmentCostFallbackApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaSameCostLocationShipmentCostFallbackReconciliationApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(sameCostRoot) <- TRUE;"));
-  assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostSource) <- sameCostRoot;"));
-  assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostDestination) <- sameCostRoot;"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostSource) <- rubrovaCISameCostRoot();"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.parent(sameCostDestination) <- rubrovaCISameCostRoot();"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.calcCost(rubrovaCISameCostRoot()) <- TRUE;"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.location(sameCostSeed) <- rubrovaCISameCostSource();"));
+  assert.ok(nativeSalesFixtureSource.includes("Inventory.location(sameCostSeedLine) <- rubrovaCISameCostSource();"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.shipmentType('transfer')"));
   assert.ok(nativeSalesFixtureSource.includes("Inventory.done(sameCostShipmentLine) <- 1;"));
   assert.ok(nativeSalesFixtureSource.includes("Invoicing.invoiceLine(sameCostShipmentLine) <- rubrovaCISameCostInvoiceLine();"));
