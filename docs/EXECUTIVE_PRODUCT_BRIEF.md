@@ -1,6 +1,6 @@
 # Brief ejecutivo de producto — Rubrova
 
-**Revisión:** 29 de noviembre de 2026  
+**Revisión:** 4 de diciembre de 2026  
 **Etapa:** cierre de validación transaccional y preparación del primer producto Retail; todavía no es una versión productiva.
 
 ## 1. Qué es Rubrova
@@ -96,28 +96,31 @@ El código de la plataforma y de MyCompany está en vendor; las extensiones y lo
 
 | Hito | Evidencia | Lectura correcta |
 |---|---|---|
-| Fuentes MyCompany/lsFusion y compilación propia | [CI 45855055565](https://github.com/JavierGrecco/Rubrova/actions/runs/45855055565) | Servidor, cliente GWT y lógica se compilan desde fuentes fijadas |
-| Runtime nativo macOS ARM64 | Mismo workflow, job nativo | Java 21 ARM64, PostgreSQL 18 y Tomcat iniciaron sin Docker; Chromium autenticó |
-| POS básico | Mismo smoke | Venta sintética ARS 1.250, efectivo exacto, factura/pago, stock 10 → 9 y cierre de turno conciliados |
-| Exportación nativa de reposición | Mismo smoke | Sondas autenticadas HTTP 200 y colecciones verificadas contra fixtures sintéticas; no es conciliación con surtido comercial real |
-| Persistencia tras reinicio | Mismo smoke | Venta, pago, stock, turno cerrado e incidencias siguieron verificables |
-| Backup/restore PostgreSQL | Mismo smoke | Paquete con SHA-256 verificado y restaurado a `rubrova_restore_ci` sin sobrescribir `rubrova_dev` |
-| Planificador de reposición | [CI 45854940442](https://github.com/JavierGrecco/Rubrova/actions/runs/45854940442) | Suite automatizada aprobada sobre fixtures; no genera órdenes |
-| Windows | Job `validate-windows` del run 45855055565 | Validación sintáctica PowerShell; no equivale a instalación y aceptación funcional |
-| Linux nativo y Docker/Linux | Mismo workflow | Jobs `skipped`; no deben contarse como aprobados |
+| Fuentes MyCompany/lsFusion y compilación propia | [CI #916](https://github.com/JavierGrecco/Rubrova/actions/runs/47461005108) | Prevalidación compartida, Windows, compilación lsFusion 6.2/GWT/MyCompany 6.2 y empaquetado pasaron sobre el mismo SHA |
+| Runtime nativo Linux x86_64 | CI #916, smoke obligatorio sin Docker | Java 21, PostgreSQL 18, Tomcat y Chromium iniciaron; el POS autenticó y el servidor respondió HTTP 200 |
+| Continuidad externa acotada | CI #916 | El egress fue bloqueado durante el smoke. Esto prueba aislamiento de red en ese escenario, no sincronización offline comercial |
+| Venta, cobro, devolución y caja | CI #916 | El circuito sintético POS concilió venta, cobro, devolución, gasto RCE, depósito y retiro; los documentos y saldos persistieron después del reinicio |
+| Inventario y costo de venta | CI #916 | El informe histórico mostró existencia 10 al corte; ResLedger pasó. Se aceptó el fallback ItemCost de ARS 70 con Shipment Done y CostLocation compartida, sin ledgers de costo de transferencia |
+| Backup/restore PostgreSQL | CI #916 | Backup PostgreSQL con verificación y restauración aislada pasaron. No incluye adjuntos, imágenes, documentos externos ni secretos |
+| Runtime Docker/Linux | Diagnóstico no bloqueante de CI #916 | Arranque, inspección POS y limpieza finalizaron correctamente; no reemplaza el smoke nativo obligatorio |
+| Windows | Job validate-windows de CI #916 | Validación sintáctica de PowerShell; no equivale a instalación y aceptación funcional en Windows |
+| macOS ARM64 | CI #916 | Job omitido por política; no se cuenta como aceptación en Apple Silicon ni como prueba en el Mac físico |
+| Planificador de reposición | [CI 45854940442](https://github.com/JavierGrecco/Rubrova/actions/runs/45854940442) | Suite automatizada aprobada sobre fixtures; es una sugerencia de lectura y no genera órdenes |
 | Terminales bancarias y ARCA | Diseño/documentación | Sin adquirente homologado ni conexión fiscal productiva |
 
-El backup probado es **sólo PostgreSQL**; todavía no contiene adjuntos, imágenes, documentos externos ni secretos. El smoke usó salida externa habilitada (`RUBROVA_NATIVE_OFFLINE_ACCEPTANCE=not_tested`). La validación del runner Apple Silicon no sustituye la prueba en el Mac físico ni una jornada comercial con datos reales.
+Las ejecuciones [#915](https://github.com/JavierGrecco/Rubrova/actions/runs/47461000519) y [#916](https://github.com/JavierGrecco/Rubrova/actions/runs/47461005108) aprobaron el smoke nativo Linux x86_64. La segunda además contiene la regresión estática que evita que la fixture de CostLocation vuelva a contaminar el depósito general. La cobertura de costos compartidos quedó probada antes y después del reinicio.
+
+La aceptación corresponde a datos sintéticos y a un runner Linux: no demuestra una jornada comercial real, concurrencia de varios cajeros, disponibilidad productiva, sincronización offline ni compatibilidad con dispositivos fiscales/bancarios.
 
 ## 8. Qué no está terminado
 
-- Devoluciones, reintegros y conciliación completa con la operación original.
-- Fondo inicial, depósitos y retiros diferenciados de gastos; arqueo físico, diferencias explicadas y cierre auditable.
-- Vuelto, pagos mixtos y aceptación de pagos con terminal real.
-- Homologación fiscal ARCA y flujos definitivos de facturación.
-- Exportación nativa conciliada contra una base MyCompany real.
-- Instalación limpia offline en Windows/macOS y actualización controlada.
-- Backup, restauración y rollback demostrados en un equipo limpio.
+- Fondo inicial como snapshot de caja y arqueo físico de apertura/cierre por denominación, con diferencia, motivo, responsable, recuento y aprobación.
+- Controles negativos de permisos por rol/empresa, egresos superiores al saldo, cancelación coordinada de pagos espejo y concurrencia entre operadores.
+- Compensación auditada para corregir depósitos, retiros o gastos ya confirmados; no se permite borrar historia financiera.
+- Matriz completa de costos para FIFO, AVCO y standardPrice, fechas retroactivas y ventas sin costo disponible. No publicar todavía ganancia bruta definitiva ni GMROI.
+- Cuentas corrientes, deuda y flujo de caja de 13 semanas conciliados con vencimientos reales.
+- Instalación limpia offline en Windows/macOS, actualización, rollback y restauración en otro equipo.
+- Integración real con terminales/adquirentes, ARCA y canales externos; ninguna es requisito para completar el primer circuito interno.
 - Pruebas prolongadas de rendimiento, estabilidad y recuperación.
 - Piloto comercial con un negocio real y métricas de uso/resultado.
 
