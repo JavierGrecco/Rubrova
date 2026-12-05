@@ -506,6 +506,24 @@ test("el CLI resuelve la extensión propia de gastos Retail antes de tocar su in
   assert.equal(route.sourceCommit, null);
 });
 
+
+test("el CLI resuelve el conteo físico de efectivo y su pasaporte", () => {
+  const catalog = buildSourceCatalog();
+  const route = resolveModuleIntegrationRoute(catalog, "RubrovaRetailCashReconciliation");
+  assert.equal(route.found, true);
+  assert.equal(route.product, "Extensiones Rubrova");
+  assert.equal(route.moduleName, "RubrovaRetailCashReconciliation");
+  assert.equal(route.path, "extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
+  assert.equal(route.namespace, "Retail");
+  assert.deepEqual(route.requires, ["MyCompany"]);
+  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
+});
+
+test("el preflight consulta la ruta del conteo físico de efectivo", () => {
+  const preflight = read("scripts/platform/local-preflight.sh");
+  assert.ok(preflight.includes("--module RubrovaRetailCashReconciliation"));
+});
+
 test("el preflight platform ejecuta la ruta CLI de la extensión de gastos Retail", () => {
   const preflight = read("scripts/platform/local-preflight.sh");
   assert.ok(
