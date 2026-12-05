@@ -198,6 +198,70 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/RubrovaRetailCashReconciliation.md",
     title: "Ficha de integración — RubrovaRetailCashReconciliation",
   },
+  Authentication: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — identidad, roles y auditoría",
+  },
+  Security: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — identidad, roles y auditoría",
+  },
+  Employee: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — identidad, roles y auditoría",
+  },
+  ObjectUtils: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — identidad, roles y auditoría",
+  },
+  Doc: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — identidad, roles y auditoría",
+  },
+  InvoiceCanceled: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — autorizaciones de operaciones Retail",
+  },
+  CreditNote: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — autorizaciones de operaciones Retail",
+  },
+  PosDashboardReturn: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — autorizaciones de operaciones Retail",
+  },
+  PosDashboardReturnPayment: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — autorizaciones de operaciones Retail",
+  },
+  RubrovaRetailReturns: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — autorizaciones de operaciones Retail",
+  },
+  RubrovaRetailRefundLimits: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — autorizaciones de operaciones Retail",
+  },
+  Adjustment: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — arqueo y ajustes de mercadería",
+  },
+  AdjustmentList: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — arqueo y ajustes de mercadería",
+  },
+  AdjustmentDone: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — arqueo y ajustes de mercadería",
+  },
+  AdjustmentCanceled: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — arqueo y ajustes de mercadería",
+  },
+  ShipmentAcceptance: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — arqueo y ajustes de mercadería",
+  },
 };
 
 const PASSPORT_OVERRIDES = {
@@ -217,9 +281,22 @@ const PASSPORT_OVERRIDES = {
   ShipmentDone: "§3.4 — ejecución/cantidad efectiva.",
   ShipmentInv: "§3.4 — movimiento físico de salida/traslado.",
   ShipmentRes: "§3.2 — reserva asociada al despacho.",
-  ShipmentAcceptance: "§3.5 — aceptación de movimiento en destino y permisos.",
-  Adjustment: "§4 — conteo, diferencia y ajuste.",
-  AdjustmentDone: "§4 — confirmación del ajuste y efecto físico.",
+  ShipmentAcceptance: "§3.5 — aceptación de movimiento en destino y permisos; no sustituye aprobación de ajuste.",
+  Adjustment: "§4 — documento nativo de conteo/diferencia; todavía sin aprobación gerencial integrada.",
+  AdjustmentList: "Captura de cantidades físicas; el formulario nativo de ajuste no garantiza conteo ciego.",
+  AdjustmentDone: "§4 — confirma la diferencia y genera el movimiento físico; falta gate de aprobación previo.",
+  AdjustmentCanceled: "Cancela el ajuste terminado; revisar el vínculo de auditoría y autorización de la reversión.",
+  Authentication: "Identidad CustomUser, currentUser y bloqueo; usar usuarios individuales.",
+  Security: "RBAC nativo: UserRole, membresías y permisos para acciones/propiedades/navegación.",
+  Employee: "Conecta Employee con CustomUser y permite asignar membresías UserRole.",
+  ObjectUtils: "Historial selectivo con actor/fecha/equipo; disableHistory() impide tratarlo como auditoría inmutable.",
+  Doc: "Historial de estados y cambios documentales; verificar cobertura y disableHistory().",
+  InvoiceCanceled: "Acción nativa de anulación sin aprobación de gerente observada en el código revisado.",
+  CreditNote: "Documento nativo de devolución; separar nota, reingreso físico y reembolso.",
+  PosDashboardReturn: "Flujo de devolución POS; aprobación gerencial aún no incorporada.",
+  PosDashboardReturnPayment: "Reintegro nativo con límite Rubrova por medio de pago; no sustituye aprobación.",
+  RubrovaRetailReturns: "Limita cantidades devueltas por línea original; no aprueba devoluciones.",
+  RubrovaRetailRefundLimits: "Limita reintegros acumulados al cobro original por medio; no autoriza al operador.",
   Scrap: "§§1 y 5 — merma/baja; ficha E2E todavía pendiente.",
   Location: "§§1.1, 1.3 y 5 — jerarquía, acceso y ubicación de costo.",
   SalesOrder: "§2 — pedido de venta y documento origen.",
