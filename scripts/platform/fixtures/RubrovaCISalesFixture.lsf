@@ -470,7 +470,7 @@ rubrovaSetCITestCashCountLinesApi () {
         reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
-        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci')), 0.0));
+        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
 
 rubrovaTestCashCountStateApi () {
@@ -486,7 +486,7 @@ rubrovaTestCashCountStateApi () {
         reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
-        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci')), 0.0));
+        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
 
 // Acceptance fixture for the native deposit/withdraw actions in PosDashboardCash.
