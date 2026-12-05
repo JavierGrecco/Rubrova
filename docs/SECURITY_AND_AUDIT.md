@@ -281,7 +281,33 @@ Estas observaciones son lectura de fuente, no aceptación runtime de permisos, c
 - La devolución separa el documento de crédito, el retorno físico de mercadería y el egreso de dinero. Esos efectos tienen que permanecer conciliados y no se deben tratar como un único evento.
 - `RubrovaRetailCashReconciliation` agrega un conteo de efectivo por denominación y comparación con el saldo de cuenta. Es control de caja, no inventario de mercadería; su aceptación de UI, concurrencia, persistencia y permisos sigue pendiente según su ficha.
 
+#### Puntos transaccionales que deben protegerse
+
+- `InvoiceCanceled.cancel` cambia `canceled(Invoice)` dentro de una sesión nueva. No basta con ocultar el botón; el cambio de estado debe ser rechazado por servidor cuando no exista autorización vigente.
+- `PosDashboardReturn.return` crea una `Bill` de devolución en borrador y la vincula con la factura original mediante `CreditNote.create`. El efecto de reintegro aparece después: `PosDashboardReturnPayment.posPayment` crea `OutgoingPayment` con `done=TRUE`, lo relaciona con la deuda de la nota mediante `paid(Bill, OutgoingPayment)`, marca la nota `ready=TRUE` y aplica todo con `APPLY SERIALIZABLE`. La ruta de cancelación del diálogo elimina las salidas y limpia `ready`.
+- Por ello, la aprobación de una devolución debe cubrir la nota exacta y los medios/importes que se van a reintegrar; la autorización tiene que proteger el commit de la nota y de los pagos salientes relacionados. No es suficiente aprobar la apertura del borrador ni sólo la nota sin el reintegro.
+- `AdjustmentDone.validate` cambia `done(Adjustment)` y activa el documento de diferencia. `ScrapDone.markAsDone` cambia `done(Scrap)` y activa la salida. Son puntos concretos de transición que deben bloquearse sin autorización.
+- Los módulos revisados usan acciones concretas. La instrucción `ACTION+` de lsFusion agrega implementaciones a acciones declaradas `ABSTRACT`; no es un mecanismo para envolver arbitrariamente `InvoiceCanceled.cancel` o `AdjustmentDone.validate`. La integración no debe fingir un override que la plataforma no ofrece.
+- El mecanismo a validar es una **restricción global del servidor** vinculada al cambio de estado (`SETCHANGED` sobre `canceled(Invoice)`, `ready(Bill)`, `done(OutgoingPayment)`, `done(Adjustment)` y `done(Scrap)`, con relaciones tipadas e indexadas). En una devolución, la condición debe reconocer que la deuda es una nota de crédito y que el pago saliente está imputado a esa nota.
+- `CHECKED BY` puede filtrar los selectores nativos, pero no reemplaza la restricción global: la documentación de lsFusion aclara que las asignaciones realizadas por otras acciones no pasan por el filtro de selección; la regla debe comprobarse al aplicar la transacción.
+- Las restricciones deben hacer una búsqueda acotada por documento/solicitud aprobada, no agregaciones históricas pesadas. La autorización se valida y consume de forma idempotente; una modificación posterior del documento invalida el visto bueno.
+
+**Referencias de lenguaje:** [ACTION+ en lsFusion 6.x](https://docs.lsfusion.org/v6/ACTION_plus_statement/), [CONSTRAINT en lsFusion 6.x](https://docs.lsfusion.org/v6/CONSTRAINT_statement/) y [reglas de constraints/cambios](https://docs.lsfusion.org/Rules_changes/).
+
 **Fuentes:** [`InvoiceCanceled.lsf`](../vendor/mycompany/src/main/lsfusion/invoicing/invoices/InvoiceCanceled.lsf), [`CreditNote.lsf`](../vendor/mycompany/src/main/lsfusion/invoicing/invoices/creditnotes/CreditNote.lsf), [`PosDashboardReturn.lsf`](../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturn.lsf), [`PosDashboardReturnPayment.lsf`](../vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/return/PosDashboardReturnPayment.lsf), [`RubrovaRetailReturns.lsf`](../extensions/lsfusion/RubrovaRetailReturns.lsf), [`RubrovaRetailRefundLimits.lsf`](../extensions/lsfusion/RubrovaRetailRefundLimits.lsf), [ficha de arqueo de caja](platform-audit/modules/RubrovaRetailCashReconciliation.md).
+
+### 4.1. Salidas no comerciales: reutilizar primero Scrap
+
+La revisión de fuente identifica una base más adecuada que registrar cortesías como ventas ficticias:
+
+- `ScrapType` permite configurar `id`, nombre, numerador y ubicación predeterminada por tipo de salida. `ScrapInitial` carga solamente un tipo inicial genérico llamado `Scrap`; no incorpora automáticamente las clasificaciones que necesita Rubrova.
+- `Scrap` contiene ubicación, tipo, fecha, nota y líneas de artículo/cantidad. No incluye de base un destinatario/cliente ni un aprobador específico.
+- `ScrapDone` marca el documento como terminado. `ScrapInv` proyecta sus líneas activas a `InvLedger` como egresos físicos; `ScrapCost` genera `OutCostLedger` para valorizar la salida.
+- Esta estructura es candidata para registrar cortesía a cliente, consumo de personal, degustación/muestra, donación, rotura, vencimiento y otras salidas sin venta. Deben ser tipos separados, no un único cajón genérico. Para cortesías a clientes Rubrova debe agregar el destinatario y el motivo; para producción, los consumos normales de receta deben seguir el circuito de fabricación y reservar `Scrap` para desperdicio o pérdida real.
+- La transición `done(Scrap)` debe estar protegida por el mismo esquema de autorización de servidor para las categorías sensibles. La cancelación nativa se mantiene y debe producir una reversión conciliable.
+- **No se activa aún como política final:** validar que los informes distingan cada `ScrapType`, que las salidas no se mezclen con ventas/demanda, y que cantidad, unidad, lote, costo y ubicación concilien tras reinicio.
+
+**Fuentes:** [`Scrap.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/scraps/Scrap.lsf), [`ScrapType.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapType.lsf), [`ScrapInitial.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapInitial.lsf), [`ScrapDone.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapDone.lsf), [`ScrapCanceled.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapCanceled.lsf), [`ScrapInv.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapInv.lsf), [`ScrapCost.lsf`](../vendor/mycompany/src/main/lsfusion/inventory/scraps/ScrapCost.lsf).
 
 ### 5. Dictamen de reutilización
 
@@ -291,7 +317,7 @@ Estas observaciones son lectura de fuente, no aceptación runtime de permisos, c
 | Roles y permisos | `Security` + `UserRole` | Configurar matriz por rol, negocio, sucursal, caja, acción e importe; ejecutar pruebas negativas |
 | Auditoría | `ObjectUtils` + `Doc` | Completar cobertura, impedir desactivación/borrado no autorizado y agregar registro protegido de aprobaciones/ejecuciones |
 | Anulaciones y devoluciones | `InvoiceCanceled`, `CreditNote`, POS y límites Rubrova | Solicitud, aprobación separada del gerente y ejecución atómica en servidor |
-| Cortesías y consumo interno | Documentos y movimientos nativos de stock/ventas como base | Definir tipo de salida, motivo, costo, clasificación, aprobación e informes |
+| Cortesías y consumo interno | `Scrap` + `ScrapType` + `ScrapInv`/`ScrapCost` como base candidata de salida no comercial | Extender con destinatario/solicitante/aprobador y clasificar tipos; validar informes antes de habilitar |
 | Arqueo de mercadería | `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `InvLedger` | Conteo ciego, corte temporal, doble conteo, artículos en cero, diferencias autorizadas y conciliación |
 | Transferencias internas | `ShipmentAcceptance` y permisos por ubicación | Probar separación de funciones y recepción efectiva por otro usuario |
 | Robo hormiga / patrones | Historial, documentos, caja, ventas y ledgers | Construir indicadores explicables, alertas y seguimiento; no hay detector automático acreditado |
@@ -306,6 +332,7 @@ El workflow documental y `scripts/platform/local-preflight.sh --platform` ejecut
 - Historial: `ObjectUtils`, `Doc`.
 - Anulaciones/devoluciones: `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `RubrovaRetailReturns`, `RubrovaRetailRefundLimits`.
 - Inventario/ajustes/traslados: `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance`.
+- Salidas no comerciales/mermas: `Scrap`, `ScrapType`, `ScrapInitial`, `ScrapDone`, `ScrapCanceled`, `ScrapInv`, `ScrapCost`.
 
 Las rutas `InvLedger` y `CostLedger` conservan sus pasaportes individuales: [InvLedger](platform-audit/modules/InvLedger.md) y [CostLedger](platform-audit/modules/CostLedger.md). Para inventario, seguir además [el mapa de ledgers](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md); para POS, [el mapa Retail](platform-audit/MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md).
 
@@ -323,9 +350,9 @@ Sí existe investigación previa y utilizable, pero está distribuida y es parci
 - [`MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md`](platform-audit/MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md): anulaciones, devoluciones, sesiones, reintegros y caja.
 - [`MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md`](platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) y `scripts/platform/module-integration-route.mjs`: rutas para investigar módulos exactos, consumidores y dependencias.
 
-El relevamiento general de MyCompany/lsFusion permanece abierto. Antes de modificar fuentes se deben ejecutar las rutas CLI de `Authentication`, `Security`, `Employee`, `ObjectUtils`, `Doc`, `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance`, `InvLedger` y `CostLedger`, y completar los pasaportes/matrices que correspondan. La lectura estática no reemplaza esa puerta ni los tests de runtime.
+El relevamiento general de MyCompany/lsFusion permanece abierto. Antes de modificar fuentes se deben ejecutar las rutas CLI de `Authentication`, `Security`, `Employee`, `ObjectUtils`, `Doc`, `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance`, `Scrap`, `ScrapType`, `ScrapInitial`, `ScrapDone`, `ScrapCanceled`, `ScrapInv`, `ScrapCost`, `InvLedger` y `CostLedger`, y completar los pasaportes/matrices que correspondan. La lectura estática no reemplaza esa puerta ni los tests de runtime.
 
-**Conclusión:** los proyectos base sí aportan autenticación, control de acceso, historial selectivo, ajustes de inventario, transferencias con aceptación y circuitos de devolución. No aportan, tal como está hoy configurado y probado Rubrova, un sistema terminado de prevención de robo hormiga, aprobaciones gerenciales obligatorias, inventario ciego con reconteo independiente ni auditoría inmutable. La decisión correcta es reutilizar la infraestructura y desarrollar las brechas como extensiones propias, con pruebas negativas y conciliación.
+**Conclusión:** los proyectos base sí aportan autenticación, control de acceso, historial selectivo, ajustes de inventario, transferencias con aceptación, un documento configurable de salida no comercial (`Scrap`) y circuitos de devolución. No aportan, tal como está hoy configurado y probado Rubrova, un sistema terminado de prevención de robo hormiga, aprobaciones gerenciales obligatorias, inventario ciego con reconteo independiente ni auditoría inmutable. La decisión correcta es reutilizar la infraestructura y desarrollar las brechas como extensiones propias, con pruebas negativas y conciliación.
 
 ## Privacidad y aislamiento
 
