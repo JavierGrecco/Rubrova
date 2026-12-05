@@ -1,6 +1,6 @@
 # Seguridad, permisos y auditoría
 
-> **Estado de implementación:** este documento define requisitos y controles objetivo; no es una declaración de que todos estén implementados. Para distinguir las capacidades verificadas en CI de las diseñadas o pendientes, consultar [Postura de seguridad y confianza operacional](SECURITY_POSTURE.md). La vista previa actual es de desarrollo y no está aprobada para datos reales ni exposición a redes.
+> **Estado de implementación:** este documento define requisitos y controles objetivo; no es una declaración de que todos estén implementados. Para distinguir las capacidades verificadas en CI de las diseñadas o pendientes, consultar [Postura de seguridad y confianza operacional](SECURITY_POSTURE.md). La vista previa actual es de desarrollo y no está aprobada para datos reales ni exposición a redes. El resumen comprensible para usuarios y evaluadores está en [Diferenciales propios de Rubrova](PRODUCT_DIFFERENTIATORS.md).
 
 ## Objetivo
 
