@@ -23,7 +23,7 @@ outcome 'Resultado' = DATA ISTRING[24] (RubrovaAuditEvent) INDEXED;
 sourceModule 'Módulo origen' = DATA ISTRING[80] (RubrovaAuditEvent);
 sourceAction 'Acción origen' = DATA ISTRING[100] (RubrovaAuditEvent);
 
-subjectObject 'Entidad' = DATA Object (RubrovaAuditEvent) INDEXED;
+subjectObject 'Entidad' = DATA System.Object (RubrovaAuditEvent) INDEXED;
 subjectType 'Tipo de entidad' = DATA ISTRING[80] (RubrovaAuditEvent);
 subjectKey 'Clave de entidad' = DATA STRING[120] (RubrovaAuditEvent) INDEXED;
 subjectLabel 'Referencia visible' = DATA ISTRING[200] (RubrovaAuditEvent);
@@ -106,15 +106,15 @@ CONSTRAINT PREV(e IS RubrovaAuditEvent) AND (
 // La opción heredada queda oculta y bloqueada. También se limpia una
 // configuración anterior al cargar la aplicación.
 onStarted() + {
-    disableHistory() <- FALSE;
+    Utils.disableHistory() <- FALSE;
 }
 
-CONSTRAINT disableHistory() = TRUE
+CONSTRAINT Utils.disableHistory()
     MESSAGE 'El historial no se puede desactivar en Rubrova.';
 
 DESIGN System.options {
     commons {
-        REMOVE PROPERTY(disableHistory());
+        REMOVE PROPERTY(Utils.disableHistory());
     }
 }
 
