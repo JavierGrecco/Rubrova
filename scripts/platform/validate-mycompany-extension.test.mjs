@@ -3653,7 +3653,9 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
   assert.ok(append.includes("actor(e) <- currentUser();"));
   assert.ok(append.includes("actorRolesSnapshot(e) <- userRoles(currentUser());"));
   assert.ok(append.includes("computer(e) <- currentComputer();"));
+  assert.ok(append.includes("computerNameSnapshot(e) <- hostname(currentComputer());"));
   assert.ok(append.includes("subjectObject(e) <- subjectValue;"));
+  assert.ok(append.includes("System.Object subjectValue"));
   assert.ok(append.includes("beforeSnapshot(e) <- beforeValue;"));
   assert.ok(append.includes("afterSnapshot(e) <- afterValue;"));
   assert.ok(!append.includes("NEWSESSION"), "El evento de negocio debe compartir la sesión/commit de su operación.");
