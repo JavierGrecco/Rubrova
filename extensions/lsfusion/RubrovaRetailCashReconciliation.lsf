@@ -1,0 +1,270 @@
+MODULE RubrovaRetailCashReconciliation;
+REQUIRE MyCompany;
+
+NAMESPACE Retail;
+
+CLASS RubrovaCashDenomination 'Denominación de efectivo';
+TABLE rubrovaCashDenomination (RubrovaCashDenomination);
+
+rubrovaCashDenominationKey 'Clave única' = DATA STRING[60] (RubrovaCashDenomination) NONULL IN id;
+rubrovaCashDenominationCurrency 'Moneda' = DATA Invoicing.Currency (RubrovaCashDenomination) NONULL;
+rubrovaCashDenominationCode 'Código' = DATA STRING[30] (RubrovaCashDenomination) NONULL;
+rubrovaCashDenominationName 'Denominación' = DATA ISTRING[80] (RubrovaCashDenomination) NONULL;
+rubrovaCashDenominationValue 'Valor facial' = DATA NUMERIC[14,2] (RubrovaCashDenomination) NONULL;
+rubrovaCashDenominationVersion 'Versión' = DATA INTEGER (RubrovaCashDenomination) NONULL;
+rubrovaCashDenominationSort 'Orden' = DATA INTEGER (RubrovaCashDenomination) NONULL;
+rubrovaCashDenominationEnabled 'Habilitada' = DATA BOOLEAN (RubrovaCashDenomination);
+rubrovaCashDenominationEnabled(RubrovaCashDenomination d) <- TRUE WHEN SET(d IS RubrovaCashDenomination);
+
+CONSTRAINT rubrovaCashDenominationValue(RubrovaCashDenomination d) <= 0
+    MESSAGE 'El valor facial de una denominación debe ser mayor que cero';
+CONSTRAINT rubrovaCashDenominationVersion(RubrovaCashDenomination d) < 1
+    MESSAGE 'La versión de una denominación debe ser mayor que cero';
+
+CLASS RubrovaCashCount 'Conteo físico de efectivo';
+TABLE rubrovaCashCount (RubrovaCashCount);
+
+rubrovaCashCountSession 'Turno' = DATA Session (RubrovaCashCount) NONULL;
+rubrovaCashCountPos 'Caja POS' = DATA Pos (RubrovaCashCount) NONULL;
+rubrovaCashCountAccount 'Cuenta de efectivo' = DATA Invoicing.Account (RubrovaCashCount) NONULL;
+rubrovaCashCountCurrency 'Moneda' = DATA Invoicing.Currency (RubrovaCashCount) NONULL;
+rubrovaCashCountPrevious 'Conteo anterior' = DATA RubrovaCashCount (RubrovaCashCount);
+rubrovaCashCountKind 'Tipo' = DATA STRING[20] (RubrovaCashCount) NONULL;
+rubrovaCashCountStatus 'Estado' = DATA STRING[20] (RubrovaCashCount) NONULL;
+rubrovaCashCountCreatedAt 'Creado' = DATA DATETIME (RubrovaCashCount) NONULL;
+rubrovaCashCountOperator 'Operador' = DATA User (RubrovaCashCount) NONULL;
+rubrovaCashCountLedgerSnapshot 'Saldo contable al iniciar' = DATA NUMERIC[14,2] (RubrovaCashCount) NONULL;
+rubrovaCashCountObservedLedger 'Saldo contable revalidado' = DATA NUMERIC[14,2] (RubrovaCashCount);
+rubrovaCashCountReason '{rubrova.cash_count.reason}' = DATA ISTRING[300] (RubrovaCashCount);
+rubrovaCashCountReviewed '{rubrova.cash_count.reviewed}' = DATA BOOLEAN (RubrovaCashCount);
+rubrovaCashCountConfirmedAt 'Confirmado' = DATA DATETIME (RubrovaCashCount);
+rubrovaCashCountConfirmedBy 'Confirmado por' = DATA User (RubrovaCashCount);
+rubrovaCashCountStaleAt 'Desactualizado' = DATA DATETIME (RubrovaCashCount);
+rubrovaCashCountStaleBy 'Revalidado por' = DATA User (RubrovaCashCount);
+rubrovaCashCountCancelledAt 'Anulado' = DATA DATETIME (RubrovaCashCount);
+rubrovaCashCountCancelledBy 'Anulado por' = DATA User (RubrovaCashCount);
+
+CLASS RubrovaCashCountLine 'Denominación contada';
+TABLE rubrovaCashCountLine (RubrovaCashCountLine);
+
+rubrovaCashCountLineCount 'Conteo' = DATA RubrovaCashCount (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineDenomination 'Denominación configurada' = DATA RubrovaCashDenomination (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineKey 'Clave de denominación' = DATA STRING[60] (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineCode 'Código' = DATA STRING[30] (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineName 'Denominación' = DATA ISTRING[80] (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineValue 'Valor facial' = DATA NUMERIC[14,2] (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineVersion 'Versión' = DATA INTEGER (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineSort 'Orden' = DATA INTEGER (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineQuantity 'Cantidad' = DATA INTEGER (RubrovaCashCountLine);
+
+rubrovaCashCountLineAmount (RubrovaCashCountLine l) =
+    rubrovaCashCountLineValue(l) * (OVERRIDE rubrovaCashCountLineQuantity(l), 0);
+
+rubrovaCashCountTotal 'Efectivo contado' (RubrovaCashCount c) = (OVERRIDE
+    (GROUP SUM rubrovaCashCountLineAmount(l) IF rubrovaCashCountLineCount(l) = c), 0.0);
+rubrovaCashCountDifference 'Diferencia' (RubrovaCashCount c) =
+    rubrovaCashCountTotal(c) - rubrovaCashCountLedgerSnapshot(c);
+
+rubrovaCashCountSessionNumber 'Número de turno' (RubrovaCashCount c) = number(rubrovaCashCountSession(c));
+rubrovaCashCountPosName 'Caja' (RubrovaCashCount c) = namePos(rubrovaCashCountSession(c));
+rubrovaCashCountCurrencyName 'Moneda' (RubrovaCashCount c) = Invoicing.name(rubrovaCashCountCurrency(c));
+rubrovaCashCountOperatorName 'Operador' (RubrovaCashCount c) = name(rubrovaCashCountOperator(c));
+rubrovaCashCountConfirmedByName 'Confirmado por' (RubrovaCashCount c) = name(rubrovaCashCountConfirmedBy(c));
+rubrovaCashCountKindName 'Tipo' (RubrovaCashCount c) =
+    IF rubrovaCashCountKind(c) = 'RECOUNT' THEN 'Recuento' ELSE 'Control';
+rubrovaCashCountStatusName 'Estado' (RubrovaCashCount c) =
+    IF rubrovaCashCountStatus(c) = 'DRAFT' THEN 'Borrador'
+    ELSE IF rubrovaCashCountStatus(c) = 'CONFIRMED' THEN 'Confirmado'
+    ELSE IF rubrovaCashCountStatus(c) = 'STALE' THEN 'Desactualizado'
+    ELSE IF rubrovaCashCountStatus(c) = 'CANCELLED' THEN 'Anulado'
+    ELSE rubrovaCashCountStatus(c);
+
+rubrovaActiveCashDenominationCount (Invoicing.Currency cur) = (OVERRIDE
+    (GROUP SUM 1 IF RubrovaCashDenomination d
+        AND rubrovaCashDenominationCurrency(d) = cur
+        AND rubrovaCashDenominationEnabled(d)), 0);
+
+rubrovaPendingCashCountCount (Session s) = (OVERRIDE
+    (GROUP SUM 1 IF RubrovaCashCount c
+        AND rubrovaCashCountSession(c) = s
+        AND rubrovaCashCountStatus(c) = 'DRAFT'), 0);
+
+rubrovaLastCashCount (Session s) = GROUP LAST RubrovaCashCount c
+    ORDER rubrovaCashCountCreatedAt(c)
+    WHERE rubrovaCashCountSession(c) = s
+        AND rubrovaCashCountStatus(c) != 'CANCELLED';
+
+rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
+    IF NOT openedSession(p) THEN
+        MESSAGE 'Abrí un turno de caja antes de iniciar un conteo físico';
+    ELSE IF NOT cashAccount(p) THEN
+        MESSAGE 'La caja POS no tiene una cuenta de efectivo configurada';
+    ELSE IF NOT Invoicing.currency(cashAccount(p)) THEN
+        MESSAGE 'La cuenta de efectivo no tiene una moneda configurada';
+    ELSE IF rubrovaActiveCashDenominationCount(Invoicing.currency(cashAccount(p))) = 0 THEN
+        MESSAGE 'Configurá al menos una denominación habilitada para la moneda de esta caja';
+    ELSE IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
+        MESSAGE 'Terminá o anulá el conteo en borrador antes de iniciar otro';
+    ELSE {
+        NEWSESSION {
+            NEW c = RubrovaCashCount {
+                rubrovaCashCountSession(c) <- openedSession(p);
+                rubrovaCashCountPos(c) <- p;
+                rubrovaCashCountAccount(c) <- cashAccount(p);
+                rubrovaCashCountCurrency(c) <- Invoicing.currency(cashAccount(p));
+                rubrovaCashCountCreatedAt(c) <- currentDateTime();
+                rubrovaCashCountOperator(c) <- currentUser();
+                rubrovaCashCountLedgerSnapshot(c) <- Invoicing.balance(cashAccount(p));
+                rubrovaCashCountStatus(c) <- 'DRAFT';
+            }
+
+            IF rubrovaLastCashCount(openedSession(p)) THEN {
+                rubrovaCashCountPrevious(c) <- rubrovaLastCashCount(openedSession(p));
+                rubrovaCashCountKind(c) <- 'RECOUNT';
+            } ELSE
+                rubrovaCashCountKind(c) <- 'CONTROL';
+
+            FOR RubrovaCashDenomination d
+                AND rubrovaCashDenominationCurrency(d) = rubrovaCashCountCurrency(c)
+                AND rubrovaCashDenominationEnabled(d) DO {
+                NEW l = RubrovaCashCountLine {
+                    rubrovaCashCountLineCount(l) <- c;
+                    rubrovaCashCountLineDenomination(l) <- d;
+                    rubrovaCashCountLineKey(l) <- rubrovaCashDenominationKey(d);
+                    rubrovaCashCountLineCode(l) <- rubrovaCashDenominationCode(d);
+                    rubrovaCashCountLineName(l) <- rubrovaCashDenominationName(d);
+                    rubrovaCashCountLineValue(l) <- rubrovaCashDenominationValue(d);
+                    rubrovaCashCountLineVersion(l) <- rubrovaCashDenominationVersion(d);
+                    rubrovaCashCountLineSort(l) <- rubrovaCashDenominationSort(d);
+                }
+            }
+            APPLY SERIALIZABLE;
+        }
+    }
+}
+
+rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount c) {
+    NEWSESSION {
+        IF rubrovaCashCountStatus(c) != 'DRAFT' THEN
+            MESSAGE 'Sólo se puede confirmar un conteo en borrador';
+        ELSE IF NOT opened(rubrovaCashCountSession(c)) THEN
+            MESSAGE 'El turno ya está cerrado; no se puede confirmar este conteo';
+        ELSE IF NOT rubrovaCashCountReviewed(c) THEN
+            MESSAGE 'Revisá todas las denominaciones y marcá el conteo como revisado';
+        ELSE {
+            rubrovaCashCountObservedLedger(c) <- Invoicing.balance(rubrovaCashCountAccount(c));
+
+            IF rubrovaCashCountObservedLedger(c) != rubrovaCashCountLedgerSnapshot(c) THEN {
+                rubrovaCashCountStatus(c) <- 'STALE';
+                rubrovaCashCountStaleAt(c) <- currentDateTime();
+                rubrovaCashCountStaleBy(c) <- currentUser();
+                APPLY SERIALIZABLE;
+                MESSAGE 'El saldo de caja cambió durante el conteo. El registro quedó desactualizado; iniciá un nuevo conteo';
+            } ELSE IF rubrovaCashCountDifference(c) != 0
+                AND NOT rubrovaCashCountReason(c) THEN
+                MESSAGE 'Indicá el motivo de la diferencia antes de confirmar';
+            ELSE {
+                rubrovaCashCountConfirmedAt(c) <- currentDateTime();
+                rubrovaCashCountConfirmedBy(c) <- currentUser();
+                rubrovaCashCountStatus(c) <- 'CONFIRMED';
+                APPLY SERIALIZABLE;
+                MESSAGE 'Conteo físico confirmado. La diferencia queda registrada y no modifica el saldo contable';
+            }
+        }
+    }
+}
+
+rubrovaCancelCashControlCount '{rubrova.cash_count.cancel}' (RubrovaCashCount c) {
+    NEWSESSION {
+        IF rubrovaCashCountStatus(c) != 'DRAFT' THEN
+            MESSAGE 'Sólo se puede anular un conteo en borrador';
+        ELSE {
+            rubrovaCashCountStatus(c) <- 'CANCELLED';
+            rubrovaCashCountCancelledAt(c) <- currentDateTime();
+            rubrovaCashCountCancelledBy(c) <- currentUser();
+            APPLY;
+        }
+    }
+}
+
+CONSTRAINT rubrovaPendingCashCountCount(Session s) > 1
+    MESSAGE 'Sólo puede existir un conteo en borrador por turno';
+CONSTRAINT rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0
+    MESSAGE 'La cantidad de una denominación no puede ser negativa';
+CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
+    AND rubrovaCashCountStatus(rubrovaCashCountLineCount(l)) != 'DRAFT'
+    MESSAGE 'Un conteo finalizado no se puede modificar';
+CONSTRAINT SET(rubrovaCashCountReason(RubrovaCashCount c))
+    AND rubrovaCashCountStatus(c) != 'DRAFT'
+    MESSAGE 'El motivo de un conteo finalizado no se puede modificar';
+CONSTRAINT SET(rubrovaCashCountReviewed(RubrovaCashCount c))
+    AND rubrovaCashCountStatus(c) != 'DRAFT'
+    MESSAGE 'La revisión de un conteo finalizado no se puede modificar';
+
+FORM rubrovaCashDenominations '{rubrova.cash_count.denominations}'
+    OBJECTS d = RubrovaCashDenomination
+    PROPERTIES(d) rubrovaCashDenominationKey, rubrovaCashDenominationCurrency,
+                  rubrovaCashDenominationCode, rubrovaCashDenominationName,
+                  rubrovaCashDenominationValue, rubrovaCashDenominationVersion,
+                  rubrovaCashDenominationSort, rubrovaCashDenominationEnabled
+    PROPERTIES(d) NEWSESSION NEW, EDIT
+    LIST RubrovaCashDenomination OBJECT d
+;
+
+FORM rubrovaCashCounts '{rubrova.cash_count.form}'
+    OBJECTS c = RubrovaCashCount
+    PROPERTIES(c) READONLY rubrovaCashCountCreatedAt, rubrovaCashCountSessionNumber,
+                          rubrovaCashCountPosName, rubrovaCashCountCurrencyName,
+                          rubrovaCashCountKindName, rubrovaCashCountStatusName,
+                          rubrovaCashCountOperatorName, rubrovaCashCountLedgerSnapshot,
+                          rubrovaCashCountObservedLedger, rubrovaCashCountTotal,
+                          rubrovaCashCountDifference, rubrovaCashCountReason,
+                          rubrovaCashCountConfirmedAt, rubrovaCashCountConfirmedByName,
+                          rubrovaCashCountPrevious
+    LIST RubrovaCashCount OBJECT c
+;
+
+EXTEND FORM posDashboard
+    PROPERTIES(p) rubrovaNewCashControlCount SHOWIF openedSession(p)
+    OBJECTS rcc = RubrovaCashCount
+    PROPERTIES(rcc) READONLY rubrovaCashCountCreatedAt, rubrovaCashCountKindName,
+                          rubrovaCashCountStatusName, rubrovaCashCountOperatorName,
+                          rubrovaCashCountLedgerSnapshot, rubrovaCashCountTotal,
+                          rubrovaCashCountDifference
+    PROPERTIES(rcc) rubrovaCashCountReviewed, rubrovaCashCountReason
+        DISABLEIF rubrovaCashCountStatus(rcc) != 'DRAFT'
+    PROPERTIES(rcc) rubrovaConfirmCashControlCount DRAW rcc TOOLBAR
+        SHOWIF rubrovaCashCountStatus(rcc) = 'DRAFT'
+    PROPERTIES(rcc) rubrovaCancelCashControlCount DRAW rcc TOOLBAR
+        SHOWIF rubrovaCashCountStatus(rcc) = 'DRAFT'
+    OBJECTS rccl = RubrovaCashCountLine
+    PROPERTIES(rccl) READONLY rubrovaCashCountLineCode, rubrovaCashCountLineName,
+                           rubrovaCashCountLineValue, rubrovaCashCountLineVersion,
+                           rubrovaCashCountLineAmount
+    PROPERTIES(rccl) rubrovaCashCountLineQuantity
+        DISABLEIF rubrovaCashCountStatus(rcc) != 'DRAFT'
+    FILTERS rubrovaCashCountSession(rcc) = s,
+            rubrovaCashCountLineCount(rccl) = rcc
+;
+
+DESIGN posDashboard {
+    actions {
+        MOVE PROPERTY(rubrovaNewCashControlCount(p)) {
+            valueClass = 'btn-secondary';
+            fill = 1;
+        }
+    }
+    sessionDetails {
+        MOVE BOX(rcc) { caption = '{rubrova.pos.cash_counts}'; }
+        MOVE BOX(rccl) { caption = 'Denominaciones del conteo seleccionado'; }
+    }
+}
+
+NAVIGATOR {
+    retail {
+        NEW FOLDER rubrovaCashControl 'Control de efectivo' {
+            NEW rubrovaCashDenominations;
+            NEW rubrovaCashCounts;
+        }
+    }
+}
