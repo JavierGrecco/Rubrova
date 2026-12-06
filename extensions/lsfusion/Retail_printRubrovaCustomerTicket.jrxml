@@ -12,9 +12,11 @@
     <field name="rubrovaTicketCompanyName(i)" class="java.lang.String"/>
     <field name="rubrovaTicketCompanyAddress(i)" class="java.lang.String"/>
     <field name="rubrovaTicketCompanyPhone(i)" class="java.lang.String"/>
+    <field name="rubrovaTicketCompanyEmail(i)" class="java.lang.String"/>
     <field name="rubrovaTicketBranchName(i)" class="java.lang.String"/>
     <field name="rubrovaTicketBranchAddress(i)" class="java.lang.String"/>
     <field name="rubrovaTicketBranchPhone(i)" class="java.lang.String"/>
+    <field name="rubrovaTicketBranchEmail(i)" class="java.lang.String"/>
     <field name="rubrovaTicketNumber(i)" class="java.lang.String"/>
     <field name="rubrovaTicketCapturedAt(i)" class="java.util.Date"/>
     <field name="rubrovaTicketPosName(i)" class="java.lang.String"/>
@@ -50,7 +52,7 @@
     <field name="rubrovaTicketLineTotal(l)" class="java.math.BigDecimal"/>
 
     <title>
-        <band height="204" splitType="Stretch">
+        <band height="213" splitType="Stretch">
             <textField isBlankWhenNull="true">
                 <reportElement x="0" y="0" width="214" height="20"/>
                 <textElement textAlignment="Center"><font fontName="DejaVu Sans" size="11" isBold="true"/></textElement>
@@ -65,6 +67,11 @@
                 <reportElement x="0" y="49" width="214" height="13"/>
                 <textElement textAlignment="Center"><font fontName="DejaVu Sans" size="8"/></textElement>
                 <textFieldExpression><![CDATA[$F{rubrovaTicketCompanyPhone(i)}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="0" y="62" width="214" height="12"/>
+                <textElement textAlignment="Center"><font fontName="DejaVu Sans" size="7"/></textElement>
+                <textFieldExpression><![CDATA[$F{rubrovaTicketCompanyEmail(i)}]]></textFieldExpression>
             </textField>
             <staticText>
                 <reportElement x="0" y="65" width="214" height="14"/>
@@ -87,27 +94,34 @@
                 <textFieldExpression><![CDATA[$F{rubrovaTicketBranchPhone(i)}]]></textFieldExpression>
             </textField>
             <textField isBlankWhenNull="true">
-                <reportElement x="0" y="137" width="214" height="14"/>
+                <reportElement x="0" y="132" width="214" height="11"/>
+                <textElement textAlignment="Center"><font fontName="DejaVu Sans" size="7"/></textElement>
+                <textFieldExpression><![CDATA[$F{rubrovaTicketBranchEmail(i)}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="0" y="145" width="214" height="14"/>
                 <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
                 <textFieldExpression><![CDATA["Ticket: " + $F{rubrovaTicketNumber(i)}]]></textFieldExpression>
             </textField>
             <textField pattern="dd/MM/yyyy HH:mm:ss" isBlankWhenNull="true">
-                <reportElement x="0" y="151" width="214" height="14"/>
+                <reportElement x="0" y="159" width="214" height="14"/>
                 <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
                 <textFieldExpression><![CDATA[$F{rubrovaTicketCapturedAt(i)}]]></textFieldExpression>
             </textField>
             <textField isBlankWhenNull="true">
-                <reportElement x="0" y="165" width="214" height="13"/>
+                <reportElement x="0" y="173" width="214" height="13"/>
                 <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
                 <textFieldExpression><![CDATA[$F{rubrovaTicketCopyLabel(i)} + " | Caja: " + $F{rubrovaTicketPosName(i)} + " (" + $F{rubrovaTicketPosCode(i)} + ")"]]></textFieldExpression>
             </textField>
             <textField isBlankWhenNull="true">
-                <reportElement x="0" y="178" width="214" height="10"/>
+                <reportElement x="0" y="186" width="214" height="10"/>
                 <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
                 <textFieldExpression><![CDATA["Turno: " + $F{rubrovaTicketSessionNumber(i)} + " | Atendió: " + $F{rubrovaTicketCashierName(i)}]]></textFieldExpression>
             </textField>
             <textField isBlankWhenNull="true">
-                <reportElement x="0" y="190" width="214" height="13"/>
+                <reportElement x="0" y="200" width="214" height="13">
+                    <printWhenExpression><![CDATA[$F{rubrovaTicketCustomerName(i)} != null && !$F{rubrovaTicketCustomerName(i)}.isEmpty()]]></printWhenExpression>
+                </reportElement>
                 <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
                 <textFieldExpression><![CDATA["Cliente: " + $F{rubrovaTicketCustomerName(i)}]]></textFieldExpression>
             </textField>
@@ -177,13 +191,13 @@
             <textField pattern="#,##0.00"><reportElement x="130" y="20" width="84" height="14"/><textElement textAlignment="Right"><font fontName="DejaVu Sans" size="8"/></textElement><textFieldExpression><![CDATA[$F{rubrovaTicketDiscountTotal(i)}]]></textFieldExpression></textField>
             <staticText><reportElement x="0" y="35" width="130" height="14"/><textElement><font fontName="DejaVu Sans" size="8"/></textElement><text><![CDATA[Subtotal neto]]></text></staticText>
             <textField pattern="#,##0.00"><reportElement x="130" y="35" width="84" height="14"/><textElement textAlignment="Right"><font fontName="DejaVu Sans" size="8"/></textElement><textFieldExpression><![CDATA[$F{rubrovaTicketNetSubtotal(i)}]]></textFieldExpression></textField>
-            <staticText>
+            <textField isBlankWhenNull="true">
                 <reportElement x="0" y="50" width="130" height="14">
                     <printWhenExpression><![CDATA[$F{rubrovaTicketTaxAmount(i)} != null && $F{rubrovaTicketTaxAmount(i)}.doubleValue() != 0.0]]></printWhenExpression>
                 </reportElement>
                 <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
                 <textFieldExpression><![CDATA["Impuestos " + ($F{rubrovaTicketTaxIncluded(i)} != null && $F{rubrovaTicketTaxIncluded(i)} ? "incluidos" : "adicionales")]]></textFieldExpression>
-            </staticText>
+            </textField>
             <textField pattern="#,##0.00">
                 <reportElement x="130" y="50" width="84" height="14">
                     <printWhenExpression><![CDATA[$F{rubrovaTicketTaxAmount(i)} != null && $F{rubrovaTicketTaxAmount(i)}.doubleValue() != 0.0]]></printWhenExpression>
