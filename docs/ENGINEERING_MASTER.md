@@ -1,3 +1,13 @@
+### 2026-12-06 — REP-160 — ticket comercial interno detallado y snapshot de venta
+
+- Se incorpora `RubrovaCustomerTicket.lsf` y la plantilla Jasper `Retail_printRubrovaCustomerTicket.jrxml` para papel térmico de 80 mm. El ticket no es fiscal y no reemplaza el voucher del adquirente.
+- Se reutilizan `Invoice`, `InvoiceLine`, `Pos`, `Session`, `SessionInvoice`, `SessionPayment`, `InvoicePrint` y `PRINT` nativos. Rubrova no crea otro documento de venta ni otro ledger.
+- Se crea `RubrovaRetailStore` para identificar el local/sucursal comercial, sin confundirlo con una ubicación de inventario. La caja tiene una sucursal asignada; se crea un local principal inicial si la empresa aún no tiene uno y se asigna automáticamente cuando sólo existe uno.
+- La transición de venta POS a Ready captura en la misma transacción un snapshot de comercio/sucursal/caja/turno/operador/cliente/moneda, cada renglón (artículo, código, barcode, cantidad, unidad, precios, descuentos, impuestos e importe) y los importes aplicados por medio de pago. El efectivo entregado se calcula como efectivo aplicado más vuelto.
+- La impresión/reimpresión usa esa foto histórica y no consulta los valores actuales del catálogo. La copia se marca como COPIA, conserva el número/fecha de venta y no crea pagos ni altera stock. La opción de impresión automática es configurable por caja; se mantiene la impresión manual. Se registra la solicitud de impresión en `RubrovaAuditTrail`.
+- Se integran módulo/plantilla al punto de entrada, lock reproducible, despliegues Shell/PowerShell, staging de preview, fixtures CI/Docker, smoke, CLI y tests. Se agregan los criterios TKT-01…TKT-12.
+- **Evidencia pendiente:** la fuente y la documentación están incorporadas. Aún faltan compile/runtime, ejecución de ventas con descuentos/impuestos y pagos mixtos, persistencia/reimpresión tras cambios de datos maestros, recuperación ante impresora desconectada y aceptación física de impresora térmica. No declarar impresión comercial disponible hasta cerrar esos gates.
+
 ### 2026-12-05 — REP-159 — catálogo canónico de diferenciales Rubrova
 
 - Se crea [`docs/PRODUCT_DIFFERENTIATORS.md`](PRODUCT_DIFFERENTIATORS.md) como referencia pública de producto: describe qué ofrece la base MyCompany/lsFusion, qué agrega Rubrova, el problema que resuelve, el beneficio esperado, límites, nivel de evidencia y pendientes para cada capacidad.

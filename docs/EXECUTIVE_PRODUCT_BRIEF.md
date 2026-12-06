@@ -1,6 +1,6 @@
 # Brief ejecutivo de producto — Rubrova
 
-**Revisión:** 5 de diciembre de 2026  
+**Revisión:** 6 de diciembre de 2026  
 **Etapa:** cierre de validación transaccional y preparación del primer producto Retail; todavía no es una versión productiva.
 
 ## 1. Qué es Rubrova
@@ -10,6 +10,8 @@ Rubrova es una plataforma de operación y gestión comercial orientada a negocio
 La ambición de producto no es sumar pantallas administrativas. Es ofrecer una única secuencia operativa verificable: una venta queda registrada como operación comercial interna y se refleja en los cobros, la caja y el inventario; una compra y su recepción actualizan el abastecimiento; y los reportes se construyen sobre los movimientos reales que originaron cada indicador. La emisión fiscal y la conexión con ARCA no son requisitos para aceptar el primer circuito interno de Retail.
 
 **Idea central:** simplificar la operación diaria y mejorar la calidad de las decisiones sin perder control sobre el dato.
+
+El primer Retail debe entregar un ticket comercial claro y detallado a cada cliente, con la misma trazabilidad del cobro y de la caja que conserva la administración.
 
 El catálogo [Diferenciales propios de Rubrova](PRODUCT_DIFFERENTIATORS.md) explica qué amplía el producto sobre MyCompany/lsFusion, el problema de negocio, el beneficio, los límites y el nivel de evidencia de cada capacidad.
 
@@ -57,11 +59,12 @@ Es una secuencia de enfoque, no una reducción de la visión de Rubrova. La arqu
 ## 4. Propuesta de valor prevista
 
 1. **Operación integrada:** POS y gestión trabajan sobre una única autoridad de inventario, ventas, pagos y caja.
-2. **Continuidad local:** el núcleo debe seguir operando en la red local aunque un proveedor externo o Internet no esté disponible.
-3. **Trazabilidad:** anulaciones y devoluciones generan movimientos auditables; no se corrige historia mediante borrado silencioso.
-4. **Reposición responsable:** el planificador distingue existencia física, disponibilidad, reservas, compromisos y recepciones previstas; sus recomendaciones no crean órdenes automáticamente.
-5. **Inteligencia explicable:** cada métrica y recomendación debe poder rastrearse a los hechos, reglas y supuestos que la produjeron.
-6. **Extensibilidad controlada:** los canales, adquirentes y proveedores se incorporan con contratos, idempotencia, límites y recuperación.
+2. **Ticket verificable:** cada compra deja un detalle histórico con artículos, cantidades, precios, descuentos, local, caja, turno y medios de pago; se puede reimprimir sin rehacer la venta.
+3. **Continuidad local:** el núcleo debe seguir operando en la red local aunque un proveedor externo o Internet no esté disponible.
+4. **Trazabilidad:** anulaciones y devoluciones generan movimientos auditables; no se corrige historia mediante borrado silencioso.
+5. **Reposición responsable:** el planificador distingue existencia física, disponibilidad, reservas, compromisos y recepciones previstas; sus recomendaciones no crean órdenes automáticamente.
+6. **Inteligencia explicable:** cada métrica y recomendación debe poder rastrearse a los hechos, reglas y supuestos que la produjeron.
+7. **Extensibilidad controlada:** los canales, adquirentes y proveedores se incorporan con contratos, idempotencia, límites y recuperación.
 
 No se presentan estas capacidades como resultados comerciales medidos: son objetivos de producto y criterios de aceptación.
 
@@ -149,15 +152,16 @@ Hasta cerrar estas brechas, Rubrova se considera un proyecto de ingeniería en e
 
 ## 9. Próximos hitos
 
-1. Completar la aceptación runtime de `RubrovaAuditTrail` y conectarlo primero a venta/cobro, anulación, devolución/reintegro, gasto de caja, `Scrap` y ajuste de inventario, con rollback y persistencia verificados.
-2. Implementar autorizaciones server-side para operaciones sensibles y arqueo ciego de mercadería con reconteo independiente, sin duplicar documentos ni ledgers nativos.
-3. Completar la aceptación del Retail interno: venta y registro comercial, cobros por medio, sesión/caja, fondo inicial, depósitos y retiros como transferencias, gastos operativos separados, arqueos físicos y diferencias explicadas, devoluciones/reintegros vinculados al cobro original, inventario y persistencia tras reinicio. Este hito no depende de emitir comprobantes fiscales ni de reemitir facturas de proveedor.
-4. Cerrar inventario, abastecimiento y costos con documentos y ledgers nativos.
-5. Probar instalación local, continuidad ante cortes de Internet, backup/restauración en otro equipo, actualización y rollback; validar fiscalidad y medios externos antes de producción.
-6. Definir y aceptar el MVP de una sucursal/caja/depósito para kiosco, almacén y minimercado.
-7. Ejecutar un piloto comercial controlado y mejorar usabilidad, catálogo, caja, compras y soporte a partir de incidencias reales.
-8. Construir informes iniciales y sugerencias de reposición sólo después de verificar la captura, integridad y conciliación de los hechos históricos: ventas, pagos, caja, gastos, compras, stock y costos.
-9. Extender el núcleo aceptado a rotisería y luego panadería; después ampliar sucursales y canales.
+1. Compilar y aceptar `RubrovaCustomerTicket` en runtime: ticket multiartículo y pago mixto, encabezado local/caja/turno/operador, reimpresión después de cambios en datos maestros, fallo de impresora y prueba física de 80 mm.
+2. Completar la aceptación runtime de `RubrovaAuditTrail` y conectarlo primero a venta/cobro, anulación, devolución/reintegro, gasto de caja, `Scrap` y ajuste de inventario, con rollback y persistencia verificados.
+3. Implementar autorizaciones server-side para operaciones sensibles y arqueo ciego de mercadería con reconteo independiente, sin duplicar documentos ni ledgers nativos.
+4. Completar la aceptación del Retail interno: venta y registro comercial, cobros por medio, sesión/caja, fondo inicial, depósitos y retiros como transferencias, gastos operativos separados, arqueos físicos y diferencias explicadas, devoluciones/reintegros vinculados al cobro original, inventario y persistencia tras reinicio. Este hito no depende de emitir comprobantes fiscales ni de reemitir facturas de proveedor.
+5. Cerrar inventario, abastecimiento y costos con documentos y ledgers nativos.
+6. Probar instalación local, continuidad ante cortes de Internet, backup/restauración en otro equipo, actualización y rollback; validar fiscalidad y medios externos antes de producción.
+7. Definir y aceptar el MVP de una sucursal/caja/depósito para kiosco, almacén y minimercado.
+8. Ejecutar un piloto comercial controlado y mejorar usabilidad, catálogo, caja, compras y soporte a partir de incidencias reales.
+9. Construir informes iniciales y sugerencias de reposición sólo después de verificar la captura, integridad y conciliación de los hechos históricos: ventas, pagos, caja, gastos, compras, stock y costos.
+10. Extender el núcleo aceptado a rotisería y luego panadería; después ampliar sucursales y canales.
 
 ## 10. Mensaje de posicionamiento
 

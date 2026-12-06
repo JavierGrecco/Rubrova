@@ -19,6 +19,7 @@ Una prueba sintética no demuestra el comportamiento de un comercio real. Una in
 | Diferencial | Qué aporta Rubrova | Estado |
 |---|---|---|
 | Gastos operativos desde POS | Egresos asociados al turno, categoría, confirmación de pago y bloqueo del cierre ante borradores | **Aceptado en runtime** — RCE-01 |
+| Ticket comercial detallado | Ticket histórico con artículos, importes, descuentos, local, caja, turno, operador y medios de pago; reimpresión Jasper de 80 mm | **Implementado en fuente**; build/runtime y aceptación de impresora pendientes |
 | Devoluciones con límites | Evita devolver más unidades de las vendidas o reintegrar por un medio más de lo cobrado por ese mismo medio | **Implementado con validación parcial**; falta aprobación gerencial |
 | Exportación de inventario y reposición | API autenticada de sólo lectura que expone existencias, reservas, compromisos y recepciones; separa hechos de políticas de compra | **Validación con fixtures y runtime CI**; conciliación real pendiente |
 | Historial transversal Rubrova | Registro propio de actor, equipo, operación, motivo, aprobación y cambios; independiente del interruptor de historial upstream | **En implementación/validación**; compilación de la iteración #997 en curso al redactar esta página |
@@ -45,7 +46,23 @@ La matriz RCE-01 se aceptó en [workflow #781](https://github.com/JavierGrecco/R
 
 **Límites.** No es una factura de proveedor, una obligación a pagar, un retiro del dueño ni una transferencia bancaria. Los gastos ya pagados no se borran ni se cancelan silenciosamente; falta el circuito de compensación auditada para corregirlos. La aceptación RCE-01 no cubre todas las políticas de permisos ni todos los escenarios de concurrencia.
 
-## 2. Devoluciones: control de cantidades e importes por medio de pago
+## 2. Ticket comercial detallado para el cliente
+
+**Problema que resuelve.** Un ticket reducido que sólo muestra el total no permite al cliente comprobar cantidades, precios y descuentos ni ayuda al comercio a aclarar consultas posteriores. Si los datos del catálogo cambian, una reimpresión tampoco debe alterar el registro original.
+
+**Base original.** MyCompany ya conserva `Invoice`, `InvoiceLine`, fecha/hora, numeración, líneas, cobros por medio de pago, caja POS y turno. También proporciona la infraestructura de impresión y JasperReports.
+
+**Aporte propio.** `RubrovaCustomerTicket` introduce la sucursal comercial separada del depósito, una foto histórica del encabezado y una copia de cada renglón vendido, con la distribución real de pagos. La plantilla de 80 mm imprime comercio, local, dirección/contacto, número de venta, fecha/hora, caja, turno, operador, cliente opcional, artículos/cantidades/precios/descuentos, subtotales, impuestos, total, medios, efectivo entregado y vuelto. La reimpresión usa la misma foto; no vuelve a consultar el catálogo ni altera la venta.
+
+**Beneficio para el comercio.** El cliente obtiene una constancia clara de lo comprado y pagado; el personal puede responder consultas y reimprimir una copia sin duplicar operaciones. En pagos mixtos, los importes aplicados se muestran por medio y el efectivo entregado se distingue del vuelto.
+
+**Estado.** Las fuentes `RubrovaCustomerTicket.lsf` y `Retail_printRubrovaCustomerTicket.jrxml` ya están en la composición, lock, despliegues nativos y Docker, preview y smoke. Se agregaron tests estáticos y criterios TKT-01…TKT-12. **Todavía no hay aceptación de compilación/runtime de esta iteración ni prueba física en impresora térmica.**
+
+**Límites.** Es un ticket comercial interno, no una factura/boleta fiscal, no un comprobante de ARCA y no el voucher de la tarjeta/QR. La primera ruta es la impresora de caja; la impresión desde terminales inteligentes requiere una integración separada. Un fallo de impresión no revierte una venta o pago confirmado.
+
+Ver [Ficha de integración de RubrovaCustomerTicket](platform-audit/modules/RubrovaCustomerTicket.md) y [política de checkout e impresión](CHECKOUT_AND_PAYMENT_TERMINALS.md).
+
+## 3. Devoluciones: control de cantidades e importes por medio de pago
 
 **Problema que resuelve.** Una devolución parcial repetida puede superar la cantidad originalmente vendida. Un reintegro por medio distinto puede terminar devolviendo más dinero del efectivamente cobrado por ese medio.
 
@@ -59,7 +76,7 @@ La matriz RCE-01 se aceptó en [workflow #781](https://github.com/JavierGrecco/R
 
 **Límites.** Los topes matemáticos no identifican por sí solos si una devolución es legítima ni autorizan al operador. Faltan aprobación previa por otra identidad, permisos por sucursal/caja, pruebas negativas completas y conciliación de todos los efectos de devolución en cada escenario.
 
-## 3. Reposición: datos reales separados de las reglas de compra
+## 4. Reposición: datos reales separados de las reglas de compra
 
 **Problema que resuelve.** Un plan de reposición puede recomendar compras equivocadas si cuenta dos veces reservas, confunde stock físico con disponible o incorpora recepciones aún no confirmadas.
 
@@ -75,7 +92,7 @@ La matriz RCE-01 se aceptó en [workflow #781](https://github.com/JavierGrecco/R
 
 Ver [Stock proyectado y planificación de reposición](PROJECTED_STOCK_AND_REPLENISHMENT.md).
 
-## 4. Historial transversal y transparencia operativa
+## 5. Historial transversal y transparencia operativa
 
 **Problema que resuelve.** El historial original es selectivo: cada módulo debe declarar qué propiedades registrar. Los macros documentales también tienen límites con los borradores. Además, el interruptor `disableHistory` permite omitir parte del registro nativo.
 
@@ -91,7 +108,7 @@ Ver [Stock proyectado y planificación de reposición](PROJECTED_STOCK_AND_REPLE
 
 Ver [Seguridad, permisos, auditoría y prevención de pérdidas](SECURITY_AND_AUDIT.md) y [Postura de seguridad](SECURITY_POSTURE.md).
 
-## 5. Prevención de pérdidas y arqueo de mercadería
+## 6. Prevención de pérdidas y arqueo de mercadería
 
 **Problema que resuelve.** El faltante de stock, las salidas sin venta, las anulaciones repetidas y las cortesías pueden quedar ocultos si sólo se mira el total de ventas o el saldo final.
 
@@ -112,7 +129,7 @@ Ver [Seguridad, permisos, auditoría y prevención de pérdidas](SECURITY_AND_AU
 
 Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de inventario y ledgers](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md).
 
-## 6. Caja: conteo físico de efectivo por denominación
+## 7. Caja: conteo físico de efectivo por denominación
 
 **Problema que resuelve.** El saldo teórico de la caja no siempre coincide con el efectivo físico contado por una persona.
 
@@ -128,7 +145,7 @@ Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de 
 
 Ver [Ficha de arqueo de efectivo](platform-audit/modules/RubrovaRetailCashReconciliation.md).
 
-## 7. Terminales de pago: preparación sin prometer conectividad inexistente
+## 8. Terminales de pago: preparación sin prometer conectividad inexistente
 
 **Problema que resuelve.** Las integraciones de adquirentes requieren representar proveedor, terminal, sucursal, caja, medio de pago, intento, devolución y liquidación sin mezclar esa configuración con la venta interna.
 
@@ -142,7 +159,7 @@ Ver [Ficha de arqueo de efectivo](platform-audit/modules/RubrovaRetailCashReconc
 
 **Límites.** No hay proveedor bancario homologado, firmware/hardware de terminal, webhook productivo ni conciliación de liquidaciones con adquirente. El helper HTTP GET no demuestra un flujo POST seguro de pagos ni idempotencia extremo a extremo.
 
-## 8. Localización y experiencia minorista argentina
+## 9. Localización y experiencia minorista argentina
 
 **Problema que resuelve.** Una instalación técnica no es una experiencia comercial útil si los textos, acciones, reportes y flujos no están presentados en el idioma y contexto del comercio.
 
@@ -156,7 +173,7 @@ Ver [Ficha de arqueo de efectivo](platform-audit/modules/RubrovaRetailCashReconc
 
 **Límites.** La cobertura del ResourceBundle es incompleta y requiere revisión visual de cada módulo. No equivale a adecuación fiscal o legal argentina, ni a integración con ARCA.
 
-## 9. Próximos diferenciales: informes y rotisería
+## 10. Próximos diferenciales: informes y rotisería
 
 La base MyCompany aporta ventas, movimientos de inventario, costos, compras y módulos de fabricación. Rubrova tiene que convertir esos datos en herramientas de gestión comprensibles.
 
@@ -169,7 +186,7 @@ Las líneas previstas son:
 
 **Estado:** roadmap e investigación. No presentar márgenes completos, pronósticos, producción conectada ni inteligencia artificial como disponibles hasta disponer de datos reales, contratos claros y pruebas de conciliación.
 
-## 10. Qué no prometemos
+## 11. Qué no prometemos
 
 Rubrova no afirma que hoy:
 
