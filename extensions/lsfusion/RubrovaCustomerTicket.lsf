@@ -121,9 +121,11 @@ rubrovaTicketNumber 'Número de operación' = DATA STRING[60] (Invoicing.Invoice
 rubrovaTicketCompanyName 'Comercio' = DATA ISTRING[150] (Invoicing.Invoice);
 rubrovaTicketCompanyAddress 'Dirección comercial' = DATA ISTRING[300] (Invoicing.Invoice);
 rubrovaTicketCompanyPhone 'Teléfono comercial' = DATA ISTRING[100] (Invoicing.Invoice);
+rubrovaTicketCompanyEmail 'Email comercial' = DATA ISTRING[200] (Invoicing.Invoice);
 rubrovaTicketBranchName 'Local / sucursal' = DATA ISTRING[100] (Invoicing.Invoice);
 rubrovaTicketBranchAddress 'Dirección del local' = DATA ISTRING[300] (Invoicing.Invoice);
 rubrovaTicketBranchPhone 'Teléfono del local' = DATA ISTRING[100] (Invoicing.Invoice);
+rubrovaTicketBranchEmail 'Email del local' = DATA ISTRING[200] (Invoicing.Invoice);
 rubrovaTicketPosName 'Caja' = DATA ISTRING[100] (Invoicing.Invoice);
 rubrovaTicketPosCode 'Código de caja' = DATA STRING[40] (Invoicing.Invoice);
 rubrovaTicketSessionNumber 'Turno' = DATA STRING[60] (Invoicing.Invoice);
@@ -177,9 +179,11 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
     rubrovaTicketCompanyName(i) <- Invoicing.fullNameCompany(i);
     rubrovaTicketCompanyAddress(i) <- Invoicing.addressLinesCompany(i);
     rubrovaTicketCompanyPhone(i) <- Invoicing.phoneCompany(i);
+    rubrovaTicketCompanyEmail(i) <- Invoicing.emailCompany(i);
     rubrovaTicketBranchName(i) <- rubrovaRetailStoreName(rubrovaStore(pos(session(i))));
     rubrovaTicketBranchAddress(i) <- rubrovaStoreAddressLines(rubrovaStore(pos(session(i))));
     rubrovaTicketBranchPhone(i) <- rubrovaStorePhone(rubrovaStore(pos(session(i))));
+    rubrovaTicketBranchEmail(i) <- rubrovaStoreEmail(rubrovaStore(pos(session(i))));
     rubrovaTicketPosName(i) <- name(pos(session(i)));
     rubrovaTicketPosCode(i) <- id(pos(session(i)));
     rubrovaTicketSessionNumber(i) <- number(session(i));
@@ -219,7 +223,7 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
 
 // The print action only requests a print. It never changes the sale, payment or stock.
 // A failed printer must not roll back a confirmed customer sale.
-rubrovaPrintCustomerTicket 'Imprimir / reimprimir ticket' (Invoicing.Invoice i) {
+rubrovaPrintCustomerTicket '{rubrova.ticket.print}' (Invoicing.Invoice i) {
     IF NOT rubrovaTicketCapturedAt(i) OR NOT rubrovaTicketBranchName(i) THEN
         MESSAGE 'No se puede imprimir el ticket: falta la captura de la venta o la asignación de local/sucursal a esta caja.';
     ELSE TRY {
@@ -227,12 +231,26 @@ rubrovaPrintCustomerTicket 'Imprimir / reimprimir ticket' (Invoicing.Invoice i) 
         rubrovaTicketPrintCount(i) <- (OVERRIDE rubrovaTicketPrintCount(i), 0) + 1;
         rubrovaTicketLastPrintedAt(i) <- currentDateTime();
         rubrovaTicketLastPrintedBy(i) <- name(currentUser());
+        TRY {
+            Rubrova.rubrovaAppendAuditEvent(
+                'CUSTOMER_TICKET_PRINT', 'RETAIL', 'INFO', 'REQUESTED',
+                'RubrovaCustomerTicket', 'rubrovaPrintCustomerTicket',
+                i, 'Invoice', rubrovaTicketNumber(i), rubrovaTicketNumber(i),
+                rubrovaTicketCopyLabel(i) + ' del ticket comercial interno solicitado.',
+                NULL, NULL, NULL, NULL, rubrovaTicketNumber(i),
+                rubrovaTicketCompanyName(i), rubrovaTicketBranchName(i),
+                rubrovaTicketPosName(i), rubrovaTicketSessionNumber(i)
+            );
+        } CATCH {
+            logToFile('rubrova-ticket-audit-emergency',
+                'No se pudo registrar la solicitud de impresión: ' + rubrovaTicketNumber(i));
+        }
     } CATCH {
         MESSAGE 'La venta quedó confirmada, pero no se pudo solicitar la impresión. Revisá la impresora y reintentá desde el historial del turno.';
     }
 }
 
-rubrovaAutoPrintTicket 'Imprimir automáticamente el ticket' = DATA BOOLEAN (Pos);
+rubrovaAutoPrintTicket '{rubrova.ticket.auto_print}' = DATA BOOLEAN (Pos);
 
 EXTEND FORM pos
     PROPERTIES(p) nameRubrovaStore, rubrovaStore, rubrovaAutoPrintTicket
@@ -254,8 +272,8 @@ EXTEND FORM posDashboard
 FORM printRubrovaCustomerTicket 'Ticket comercial interno'
     OBJECTS i = Invoicing.Invoice PANEL
     PROPERTIES(i) READONLY rubrovaTicketCopyLabel, rubrovaTicketCompanyName,
-        rubrovaTicketCompanyAddress, rubrovaTicketCompanyPhone,
-        rubrovaTicketBranchName, rubrovaTicketBranchAddress, rubrovaTicketBranchPhone,
+        rubrovaTicketCompanyAddress, rubrovaTicketCompanyPhone, rubrovaTicketCompanyEmail,
+        rubrovaTicketBranchName, rubrovaTicketBranchAddress, rubrovaTicketBranchPhone, rubrovaTicketBranchEmail,
         rubrovaTicketNumber, rubrovaTicketCapturedAt, rubrovaTicketPosName, rubrovaTicketPosCode,
         rubrovaTicketSessionNumber, rubrovaTicketCashierName, rubrovaTicketCustomerName,
         rubrovaTicketCurrencyName, rubrovaTicketGrossSubtotal, rubrovaTicketDiscountTotal,
