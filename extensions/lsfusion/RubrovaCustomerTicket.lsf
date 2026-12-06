@@ -1,0 +1,289 @@
+MODULE RubrovaCustomerTicket;
+
+REQUIRE MyCompany, RubrovaAuditTrail;
+
+NAMESPACE Retail;
+
+// Rubrova keeps a real retail-store entity separate from Inventory.Location.
+// A warehouse/storage location is not necessarily the customer-facing branch.
+CLASS RubrovaRetailStore 'Local / sucursal';
+TABLE rubrovaRetailStore (RubrovaRetailStore);
+
+rubrovaRetailStoreId 'Código' = DATA STRING[80] (RubrovaRetailStore) IN id;
+rubrovaRetailStoreName 'Nombre del local' = DATA ISTRING[100] (RubrovaRetailStore) NONULL;
+rubrovaStoreCompany 'Empresa' = DATA MasterData.Company (RubrovaRetailStore) NONULL;
+rubrovaStoreAddress 'Dirección' = DATA ISTRING[150] (RubrovaRetailStore);
+rubrovaStoreCity 'Ciudad' = DATA ISTRING[60] (RubrovaRetailStore);
+rubrovaStoreState 'Provincia' = DATA ISTRING[60] (RubrovaRetailStore);
+rubrovaStoreZip 'Código postal' = DATA ISTRING[20] (RubrovaRetailStore);
+rubrovaStorePhone 'Teléfono' = DATA ISTRING[100] (RubrovaRetailStore);
+rubrovaStoreEmail 'Email' = DATA ISTRING[200] (RubrovaRetailStore);
+
+rubrovaStoreAddressLines (RubrovaRetailStore s) =
+    CONCAT ', ', rubrovaStoreAddress(s), rubrovaStoreCity(s),
+        rubrovaStoreState(s), rubrovaStoreZip(s);
+
+rubrovaRetailStoreCount (MasterData.Company c) =
+    GROUP SUM 1 IF rubrovaStoreCompany(RubrovaRetailStore s) = c MATERIALIZED;
+
+rubrovaDefaultRetailStore (MasterData.Company c) =
+    GROUP MAX RubrovaRetailStore s IF rubrovaStoreCompany(s) = c;
+
+rubrovaCreateDefaultRetailStore (MasterData.Company c) {
+    IF c AND NOT rubrovaRetailStoreCount(c) THEN {
+        NEW s = RubrovaRetailStore {
+            rubrovaRetailStoreId(s) <- 'STORE-' + MasterData.id(c);
+            rubrovaRetailStoreName(s) <- 'Local principal';
+            rubrovaStoreCompany(s) <- c;
+            rubrovaStoreAddress(s) <- MasterData.address(c);
+            rubrovaStoreCity(s) <- MasterData.city(c);
+            rubrovaStoreState(s) <- MasterData.state(c);
+            rubrovaStoreZip(s) <- MasterData.zip(c);
+            rubrovaStorePhone(s) <- MasterData.phone(c);
+            rubrovaStoreEmail(s) <- MasterData.email(c);
+        }
+    }
+}
+
+// New companies receive a primary customer-facing store. Existing installations
+// are covered by loadDefaultData below; the association can then be changed per POS.
+WHEN SET(MasterData.Company c IS MasterData.Company) DO
+    rubrovaCreateDefaultRetailStore(c);
+
+loadDefaultData () + {
+    FOR MasterData.Company c = MasterData.Company DO
+        rubrovaCreateDefaultRetailStore(c);
+
+    FOR Pos p = Pos DO
+        IF NOT rubrovaStore(p) AND rubrovaRetailStoreCount(company(p)) = 1 THEN
+            rubrovaStore(p) <- rubrovaDefaultRetailStore(company(p));
+}
+
+// One store may serve several cash registers. Each register is explicitly linked
+// to its customer-facing branch; it is not inferred from the warehouse ledger.
+rubrovaStore 'Local / sucursal' = DATA RubrovaRetailStore (Pos);
+
+WHEN SET(Pos p IS Pos) AND NOT rubrovaStore(p)
+        AND rubrovaRetailStoreCount(company(p)) = 1 DO
+    rubrovaStore(p) <- rubrovaDefaultRetailStore(company(p));
+
+CONSTRAINT rubrovaStore(Pos p) AND NOT rubrovaStoreCompany(rubrovaStore(p)) = company(p)
+    CHECKED BY rubrovaStore[Pos]
+    MESSAGE 'El local/sucursal debe pertenecer a la misma empresa que la caja.';
+
+nameRubrovaStore 'Local / sucursal' (Pos p) = rubrovaRetailStoreName(rubrovaStore(p));
+
+FORM rubrovaRetailStore 'Local / sucursal'
+    OBJECTS s = RubrovaRetailStore PANEL
+    PROPERTIES(s) rubrovaRetailStoreId, rubrovaRetailStoreName,
+        rubrovaStoreCompany, rubrovaStoreAddress, rubrovaStoreCity,
+        rubrovaStoreState, rubrovaStoreZip, rubrovaStorePhone, rubrovaStoreEmail
+    EDIT RubrovaRetailStore OBJECT s
+;
+
+FORM rubrovaRetailStores 'Locales y sucursales'
+    OBJECTS s = RubrovaRetailStore
+    PROPERTIES(s) READONLY rubrovaRetailStoreId, rubrovaRetailStoreName,
+        rubrovaStoreCompany, rubrovaStoreAddress, rubrovaStoreCity,
+        rubrovaStorePhone
+    PROPERTIES(s) NEWSESSION NEW, EDIT, DELETE
+    LIST RubrovaRetailStore OBJECT s
+;
+
+EXTEND FORM pos
+    PROPERTIES(p) nameRubrovaStore, rubrovaStore
+;
+
+EXTEND FORM options
+    OBJECTS rubrovaStoreSettings = RubrovaRetailStore
+    PROPERTIES(rubrovaStoreSettings) READONLY rubrovaRetailStoreId,
+        rubrovaRetailStoreName, rubrovaStoreCompany, rubrovaStoreAddress
+    PROPERTIES(rubrovaStoreSettings) NEWSESSION NEW, EDIT, DELETE
+;
+
+DESIGN options {
+    tabbedPane {
+        MOVE BOX(rubrovaStoreSettings);
+    }
+}
+
+NAVIGATOR {
+    settings {
+        NEW rubrovaRetailStores;
+    }
+}
+
+// The customer ticket has its own immutable business snapshot. It must not depend
+// on later changes to the company, branch, POS, employee, payment method or catalog.
+rubrovaTicketCapturedAt 'Ticket capturado el' = DATA DATETIME (Invoicing.Invoice);
+rubrovaTicketNumber 'Número de operación' = DATA STRING[60] (Invoicing.Invoice);
+rubrovaTicketCompanyName 'Comercio' = DATA ISTRING[150] (Invoicing.Invoice);
+rubrovaTicketCompanyAddress 'Dirección comercial' = DATA ISTRING[300] (Invoicing.Invoice);
+rubrovaTicketCompanyPhone 'Teléfono comercial' = DATA ISTRING[100] (Invoicing.Invoice);
+rubrovaTicketBranchName 'Local / sucursal' = DATA ISTRING[100] (Invoicing.Invoice);
+rubrovaTicketBranchAddress 'Dirección del local' = DATA ISTRING[300] (Invoicing.Invoice);
+rubrovaTicketBranchPhone 'Teléfono del local' = DATA ISTRING[100] (Invoicing.Invoice);
+rubrovaTicketPosName 'Caja' = DATA ISTRING[100] (Invoicing.Invoice);
+rubrovaTicketPosCode 'Código de caja' = DATA STRING[40] (Invoicing.Invoice);
+rubrovaTicketSessionNumber 'Turno' = DATA STRING[60] (Invoicing.Invoice);
+rubrovaTicketCashierName 'Atendido por' = DATA ISTRING[150] (Invoicing.Invoice);
+rubrovaTicketCustomerName 'Cliente' = DATA ISTRING[150] (Invoicing.Invoice);
+rubrovaTicketCurrencyName 'Moneda' = DATA ISTRING[50] (Invoicing.Invoice);
+rubrovaTicketPaymentSummary 'Medios de pago' = DATA ISTRING[600] (Invoicing.Invoice);
+rubrovaTicketCashReceived 'Efectivo recibido' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketCashChange 'Vuelto' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketGrossSubtotal 'Subtotal antes de descuentos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketDiscountTotal 'Descuentos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketNetSubtotal 'Subtotal neto' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketTaxAmount 'Impuestos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketTaxIncluded 'Impuestos incluidos en los precios' = DATA BOOLEAN (Invoicing.Invoice);
+rubrovaTicketTotal 'Total pagado' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketPrintCount 'Copias impresas' = DATA INTEGER (Invoicing.Invoice);
+rubrovaTicketLastPrintedAt 'Última solicitud de impresión' = DATA DATETIME (Invoicing.Invoice);
+rubrovaTicketLastPrintedBy 'Última impresión solicitada por' = DATA ISTRING[150] (Invoicing.Invoice);
+
+rubrovaTicketCopyLabel (Invoicing.Invoice i) =
+    IF rubrovaTicketPrintCount(i) > 0 THEN 'COPIA' ELSE 'ORIGINAL';
+
+// Snapshot of every purchased line. Product descriptions, barcodes, prices and units
+// can change in the master catalog after the sale; a reprint must show the original.
+CLASS RubrovaCustomerTicketLine 'Renglón de ticket comercial';
+TABLE rubrovaCustomerTicketLine (RubrovaCustomerTicketLine);
+
+rubrovaTicketInvoice 'Venta' = DATA Invoicing.Invoice (RubrovaCustomerTicketLine) NONULL INDEXED;
+rubrovaTicketLineIndex 'Renglón' = DATA INTEGER (RubrovaCustomerTicketLine);
+rubrovaTicketItemName 'Artículo' = DATA ISTRING[180] (RubrovaCustomerTicketLine) NONULL;
+rubrovaTicketItemCode 'Código' = DATA STRING[60] (RubrovaCustomerTicketLine);
+rubrovaTicketBarcode 'Código de barras' = DATA STRING[100] (RubrovaCustomerTicketLine);
+rubrovaTicketUom 'Unidad' = DATA ISTRING[50] (RubrovaCustomerTicketLine);
+rubrovaTicketQuantity 'Cantidad' = DATA NUMERIC[16,3] (RubrovaCustomerTicketLine);
+rubrovaTicketUnitPrice 'Precio unitario' = DATA NUMERIC[10,2] (RubrovaCustomerTicketLine);
+rubrovaTicketDiscountPercent 'Descuento %' = DATA NUMERIC[5,2] (RubrovaCustomerTicketLine);
+rubrovaTicketDiscountUnitPrice 'Precio unitario con descuento' = DATA NUMERIC[10,2] (RubrovaCustomerTicketLine);
+rubrovaTicketLineGross 'Importe antes del descuento' = DATA NUMERIC[14,2] (RubrovaCustomerTicketLine);
+rubrovaTicketLineDiscount 'Descuento del renglón' = DATA NUMERIC[14,2] (RubrovaCustomerTicketLine);
+rubrovaTicketLineTaxPercent 'Impuesto %' = DATA NUMERIC[5,2] (RubrovaCustomerTicketLine);
+rubrovaTicketLineTax 'Impuesto del renglón' = DATA NUMERIC[14,2] (RubrovaCustomerTicketLine);
+rubrovaTicketLineTotal 'Importe del renglón' = DATA NUMERIC[14,2] (RubrovaCustomerTicketLine);
+
+// Confirmation of the POS sale is the single capture point. The snapshot and all
+// ticket lines are written in the same transaction as the native invoice/payment.
+WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
+        AND Invoicing.ready(i) AND session(i)
+        AND NOT rubrovaTicketCapturedAt(i) DO {
+    rubrovaTicketCapturedAt(i) <- currentDateTime();
+    rubrovaTicketNumber(i) <- Invoicing.number(i);
+    rubrovaTicketCompanyName(i) <- Invoicing.fullNameCompany(i);
+    rubrovaTicketCompanyAddress(i) <- Invoicing.addressLinesCompany(i);
+    rubrovaTicketCompanyPhone(i) <- Invoicing.phoneCompany(i);
+    rubrovaTicketBranchName(i) <- rubrovaRetailStoreName(rubrovaStore(pos(session(i))));
+    rubrovaTicketBranchAddress(i) <- rubrovaStoreAddressLines(rubrovaStore(pos(session(i))));
+    rubrovaTicketBranchPhone(i) <- rubrovaStorePhone(rubrovaStore(pos(session(i))));
+    rubrovaTicketPosName(i) <- name(pos(session(i)));
+    rubrovaTicketPosCode(i) <- id(pos(session(i)));
+    rubrovaTicketSessionNumber(i) <- number(session(i));
+    rubrovaTicketCashierName(i) <- name(currentUser());
+    rubrovaTicketCustomerName(i) <- Invoicing.fullNameCustomer(i);
+    rubrovaTicketCurrencyName(i) <- Invoicing.nameCurrency(i);
+    rubrovaTicketPaymentSummary(i) <- GROUP CONCAT name(PaymentMethod pm) + ': ' + paid(i, pm)
+        IF paid(i, pm) > 0, ' | ' ORDER name(pm);
+    rubrovaTicketCashReceived(i) <- OVERRIDE amount(cashPaymentMethod()), 0;
+    rubrovaTicketCashChange(i) <- OVERRIDE change(i), 0;
+    rubrovaTicketGrossSubtotal(i) <- Sales.fullAmount(i);
+    rubrovaTicketDiscountTotal(i) <- Sales.discountAmount(i);
+    rubrovaTicketNetSubtotal(i) <- Invoicing.untaxedAmount(i);
+    rubrovaTicketTaxAmount(i) <- Invoicing.taxAmount(i);
+    rubrovaTicketTaxIncluded(i) <- Invoicing.taxIncluded(i);
+    rubrovaTicketTotal(i) <- Invoicing.amount(i);
+
+    FOR Invoicing.invoice(Invoicing.InvoiceLine l) = i DO
+        NEW tl = RubrovaCustomerTicketLine {
+            rubrovaTicketInvoice(tl) <- i;
+            rubrovaTicketLineIndex(tl) <- Invoicing.index(l);
+            rubrovaTicketItemName(tl) <- Invoicing.nameItem(l);
+            rubrovaTicketItemCode(tl) <- Invoicing.idItem(l);
+            rubrovaTicketBarcode(tl) <- Invoicing.idBarCodeItem(l);
+            rubrovaTicketUom(tl) <- Invoicing.nameUom(l);
+            rubrovaTicketQuantity(tl) <- Invoicing.quantity(l);
+            rubrovaTicketUnitPrice(tl) <- Invoicing.price(l);
+            rubrovaTicketDiscountPercent(tl) <- Invoicing.discount(l);
+            rubrovaTicketDiscountUnitPrice(tl) <- OVERRIDE Invoicing.discountPrice(l), Invoicing.price(l);
+            rubrovaTicketLineGross(tl) <- Sales.fullAmount(l);
+            rubrovaTicketLineDiscount(tl) <- Invoicing.discountAmount(l);
+            rubrovaTicketLineTaxPercent(tl) <- Invoicing.taxPercent(l);
+            rubrovaTicketLineTax(tl) <- Invoicing.taxAmount(l);
+            rubrovaTicketLineTotal(tl) <- Invoicing.amount(l);
+        }
+}
+
+// The print action only requests a print. It never changes the sale, payment or stock.
+// A failed printer must not roll back a confirmed customer sale.
+rubrovaPrintCustomerTicket 'Imprimir / reimprimir ticket' (Invoicing.Invoice i) {
+    IF NOT rubrovaTicketCapturedAt(i) OR NOT rubrovaTicketBranchName(i) THEN
+        MESSAGE 'No se puede imprimir el ticket: falta la captura de la venta o la asignación de local/sucursal a esta caja.';
+    ELSE TRY {
+        PRINT printRubrovaCustomerTicket OBJECTS i = i NOPREVIEW;
+        rubrovaTicketPrintCount(i) <- (OVERRIDE rubrovaTicketPrintCount(i), 0) + 1;
+        rubrovaTicketLastPrintedAt(i) <- currentDateTime();
+        rubrovaTicketLastPrintedBy(i) <- name(currentUser());
+    } CATCH {
+        MESSAGE 'La venta quedó confirmada, pero no se pudo solicitar la impresión. Revisá la impresora y reintentá desde el historial del turno.';
+    }
+}
+
+rubrovaAutoPrintTicket 'Imprimir automáticamente el ticket' = DATA BOOLEAN (Pos);
+
+EXTEND FORM pos
+    PROPERTIES(p) rubrovaStore, rubrovaAutoPrintTicket
+;
+
+afterPosPayment(Invoicing.Invoice i) + {
+    IF rubrovaAutoPrintTicket(pos(session(i))) THEN
+        rubrovaPrintCustomerTicket(i);
+}
+
+EXTEND FORM invoice
+    PROPERTIES(i) rubrovaPrintCustomerTicket SHOWIF session(i)
+;
+
+EXTEND FORM posDashboard
+    PROPERTIES(si) rubrovaPrintCustomerTicket TOOLBAR SHOWIF session(si)
+;
+
+FORM printRubrovaCustomerTicket 'Ticket comercial interno'
+    OBJECTS i = Invoicing.Invoice PANEL
+    PROPERTIES(i) READONLY rubrovaTicketCopyLabel, rubrovaTicketCompanyName,
+        rubrovaTicketCompanyAddress, rubrovaTicketCompanyPhone,
+        rubrovaTicketBranchName, rubrovaTicketBranchAddress, rubrovaTicketBranchPhone,
+        rubrovaTicketNumber, Invoicing.dateTime, rubrovaTicketPosName, rubrovaTicketPosCode,
+        rubrovaTicketSessionNumber, rubrovaTicketCashierName, rubrovaTicketCustomerName,
+        rubrovaTicketCurrencyName, rubrovaTicketGrossSubtotal, rubrovaTicketDiscountTotal,
+        rubrovaTicketNetSubtotal, rubrovaTicketTaxAmount, rubrovaTicketTaxIncluded,
+        rubrovaTicketTotal, rubrovaTicketPaymentSummary,
+        rubrovaTicketCashReceived, rubrovaTicketCashChange
+
+    OBJECTS l = RubrovaCustomerTicketLine
+    PROPERTIES(l) READONLY rubrovaTicketLineIndex, rubrovaTicketItemName,
+        rubrovaTicketItemCode, rubrovaTicketBarcode, rubrovaTicketUom,
+        rubrovaTicketQuantity, rubrovaTicketUnitPrice, rubrovaTicketDiscountPercent,
+        rubrovaTicketDiscountUnitPrice, rubrovaTicketLineGross,
+        rubrovaTicketLineDiscount, rubrovaTicketLineTaxPercent,
+        rubrovaTicketLineTax, rubrovaTicketLineTotal
+    FILTERS rubrovaTicketInvoice(l) = i
+    ORDERS rubrovaTicketLineIndex(l)
+;
+
+CONSTRAINT DROPPED(RubrovaCustomerTicketLine l IS RubrovaCustomerTicketLine)
+    MESSAGE 'Los renglones del ticket histórico no se pueden eliminar.';
+
+CONSTRAINT PREV(l IS RubrovaCustomerTicketLine) AND (
+    CHANGED(rubrovaTicketInvoice(l)) OR CHANGED(rubrovaTicketLineIndex(l)) OR
+    CHANGED(rubrovaTicketItemName(l)) OR CHANGED(rubrovaTicketItemCode(l)) OR
+    CHANGED(rubrovaTicketBarcode(l)) OR CHANGED(rubrovaTicketUom(l)) OR
+    CHANGED(rubrovaTicketQuantity(l)) OR CHANGED(rubrovaTicketUnitPrice(l)) OR
+    CHANGED(rubrovaTicketDiscountPercent(l)) OR CHANGED(rubrovaTicketDiscountUnitPrice(l)) OR
+    CHANGED(rubrovaTicketLineGross(l)) OR CHANGED(rubrovaTicketLineDiscount(l)) OR
+    CHANGED(rubrovaTicketLineTaxPercent(l)) OR CHANGED(rubrovaTicketLineTax(l)) OR
+    CHANGED(rubrovaTicketLineTotal(l))
+)
+    MESSAGE 'El contenido de un ticket histórico no se puede modificar.';
