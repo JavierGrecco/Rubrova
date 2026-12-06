@@ -917,7 +917,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeSmokeSource, /Argumento Java activo/);
   assert.match(runtimeSmokeSource, /RUBROVA_CUSTOM_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /RUBROVA_LOCALIZATION_LOG_EVIDENCE/);
-  assert.match(runtimeSmokeSource, /Los registros confirman los módulos Rubrova, incluido el historial de auditoría y el conteo físico de efectivo, y las cuatro fixtures CI canónicas/);
+  assert.match(runtimeSmokeSource, /Los registros confirman los módulos Rubrova, incluidos el historial de auditoría, el ticket comercial y el conteo físico de efectivo, y las cuatro fixtures CI canónicas/);
   assert.match(runtimeSmokeSource, /RUBROVA_CI_SALES_LOG_EVIDENCE/);
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINES/);
   assert.match(uiSmokeSource, /UI_RECEIPT_LINE_COUNT/);
@@ -1430,6 +1430,7 @@ test("el glosario inicial tiene claves únicas, no vacías y necesarias para el 
     "rubrova.pos.return_payment_title", "rubrova.pos.previous_payment",
     "rubrova.pos.refund_by_method", "rubrova.pos.refund_remaining", "rubrova.pos.confirm_return",
     "rubrova.payment.method_title",
+    "rubrova.ticket.print", "rubrova.ticket.auto_print", "rubrova.ticket.copy", "rubrova.ticket.internal",
     "Attributes", "Companies", "Partners", "Countries", "Configuration", "Reporting",
     "Images", "Operations", "Manufacturing", "Retail", "sales", "Settings",
     "Employees", "Units_of_measure", "Contracts", "Positions", "Currencies",
@@ -1438,7 +1439,7 @@ test("el glosario inicial tiene claves únicas, no vacías y necesarias para el 
   ];
   for (const key of required) assert.ok(entries.has(key), "Falta traducción obligatoria: " + key);
   assert.ok(entries.size >= 70, "Glosario inicial demasiado pequeño: " + entries.size);
-  const customIds = [...moduleSource.matchAll(/\{(rubrova\.[^}]+)\}/g), ...retailCashReconciliationSource.matchAll(/\{(rubrova\.[^}]+)\}/g)].map((match) => match[1]);
+  const customIds = [...moduleSource.matchAll(/\{(rubrova\.[^}]+)\}/g), ...retailCashReconciliationSource.matchAll(/\{(rubrova\.[^}]+)\}/g), ...customerTicketSource.matchAll(/\{(rubrova\.[^}]+)\}/g)].map((match) => match[1]);
   for (const id of customIds) assert.ok(entries.has(id), "Falta traducción del caption Rubrova: " + id);
   assert.equal(entries.get("Retail"), "Comercio");
   assert.equal(entries.get("Reporting"), "Informes");
@@ -2712,7 +2713,7 @@ test("la configuración de terminales se despliega en todas las rutas de ejecuci
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailRefundLimits.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaAuditTrail.lsf"));
   assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 14))"));
-  assert.ok(runtimeSmokeSource.includes("9 módulos propios de Rubrova + 4 fixtures temporales de CI"));
+  assert.ok(runtimeSmokeSource.includes("10 módulos propios de Rubrova + 4 fixtures temporales de CI"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture.lsf"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture"));
@@ -3448,7 +3449,7 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCISalesFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCIReplenishmentFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCICostLedgerFixture.lsf"'));
-  assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture, RubrovaCICostLedgerFixture;'));
+  assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture, RubrovaCICostLedgerFixture;'));
   assert.ok(runtimeSmokeSource.includes('RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf RubrovaCICostLedgerFixture.lsf'));
   assert.ok(runtimeSmokeSource.includes('EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 14))'));
   assert.ok(runtimeSmokeSource.includes('RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE=false'));
@@ -3727,7 +3728,7 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
 
   assert.match(audit, /^MODULE RubrovaAuditTrail;/m);
   assert.match(audit, /^REQUIRE MyCompany;/m);
-  assert.ok(root.includes("RubrovaRetailRefundLimits, RubrovaAuditTrail;"));
+  assert.ok(root.includes("RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket;"));
   assert.ok(audit.includes("CLASS RubrovaAuditEvent"));
   assert.ok(audit.includes("eventAt 'Fecha y hora'"));
   assert.ok(audit.includes("actor 'Usuario' = DATA User"));
