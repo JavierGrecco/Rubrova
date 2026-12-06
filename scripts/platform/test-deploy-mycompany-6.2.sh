@@ -22,6 +22,8 @@ printf 'previous replenishment export module content\n' > "$MODULE_DIR/RubrovaRe
 printf 'previous retail returns module content\n' > "$MODULE_DIR/RubrovaRetailReturns.lsf"
 printf 'previous retail refund limits module content\n' > "$MODULE_DIR/RubrovaRetailRefundLimits.lsf"
 printf 'previous audit history module content\n' > "$MODULE_DIR/RubrovaAuditTrail.lsf"
+printf 'previous customer ticket module content\n' > "$MODULE_DIR/RubrovaCustomerTicket.lsf"
+printf 'previous customer ticket report content\n' > "$MODULE_DIR/Retail_printRubrovaCustomerTicket.jrxml"
 printf 'previous override content\n' > "$INSTALL_DIR/compose.rubrova.override.yaml"
 
 FAKE_BIN="$TEMP_DIR/bin"
@@ -46,6 +48,8 @@ for file in \
   "RubrovaRetailCashExpenses.lsf" \
   "RubrovaRetailCashReconciliation.lsf" \
   "RubrovaAuditTrail.lsf" \
+  "RubrovaCustomerTicket.lsf" \
+  "Retail_printRubrovaCustomerTicket.jrxml" \
   "MyCompanyResourceBundle_es_AR.properties"
 do
   cmp -s "$REPO_ROOT/extensions/lsfusion/$file" "$MODULE_DIR/$file" || {
@@ -100,6 +104,10 @@ retail_refund_limits_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -nam
 
 audit_trail_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'RubrovaAuditTrail.lsf.rubrova-backup.*' | wc -l | tr -d ' ')"
 [[ "$audit_trail_backup_count" -eq 1 ]] || { echo "No se generó el backup del historial Rubrova existente." >&2; exit 1; }
+customer_ticket_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'RubrovaCustomerTicket.lsf.rubrova-backup.*' | wc -l | tr -d ' ')"
+[[ "$customer_ticket_backup_count" -eq 1 ]] || { echo "No se generó el backup del módulo de ticket de cliente." >&2; exit 1; }
+customer_ticket_template_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'Retail_printRubrovaCustomerTicket.jrxml.rubrova-backup.*' | wc -l | tr -d ' ')"
+[[ "$customer_ticket_template_backup_count" -eq 1 ]] || { echo "No se generó el backup de la plantilla Jasper del ticket." >&2; exit 1; }
 
 settings_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'settings.properties.rubrova-backup.*' | wc -l | tr -d ' ')"
 [[ "$settings_backup_count" -eq 1 ]] || {

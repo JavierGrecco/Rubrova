@@ -37,6 +37,8 @@ $moduleNames = @(
     "RubrovaRetailCashExpenses.lsf",
     "RubrovaRetailCashReconciliation.lsf",
     "RubrovaAuditTrail.lsf",
+    "RubrovaCustomerTicket.lsf",
+    "Retail_printRubrovaCustomerTicket.jrxml",
     "MyCompanyResourceBundle_es_AR.properties"
 )
 $sourceDirectory = Join-Path $repositoryRoot "extensions\lsfusion"

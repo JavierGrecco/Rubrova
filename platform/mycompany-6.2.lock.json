@@ -52,7 +52,8 @@
           "RubrovaReplenishmentExport",
           "RubrovaRetailReturns",
           "RubrovaRetailRefundLimits",
-          "RubrovaAuditTrail"
+          "RubrovaAuditTrail",
+          "RubrovaCustomerTicket"
         ]
       },
       {
@@ -133,6 +134,15 @@
         "role": "first-party append-only business audit foundation; records actor, roles, device, entity, outcome, reason, approval and business scope in the same business transaction; independent from MyCompany disableHistory",
         "requires": [
           "MyCompany"
+        ]
+      },
+      {
+        "name": "RubrovaCustomerTicket",
+        "path": "extensions/lsfusion/RubrovaCustomerTicket.lsf",
+        "role": "internal retail customer ticket with immutable sale and line snapshots, customer-facing store and cash-register identity, payment breakdown and 80 mm Jasper printing/reprinting",
+        "requires": [
+          "MyCompany",
+          "RubrovaAuditTrail"
         ]
       }
     ],
