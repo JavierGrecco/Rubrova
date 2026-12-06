@@ -141,7 +141,7 @@ rubrovaTicketNetSubtotal 'Subtotal neto' = DATA NUMERIC[14,2] (Invoicing.Invoice
 rubrovaTicketTaxAmount 'Impuestos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketTaxIncluded 'Impuestos incluidos en los precios' = DATA BOOLEAN (Invoicing.Invoice);
 rubrovaTicketTotal 'Total pagado' = DATA NUMERIC[14,2] (Invoicing.Invoice);
-rubrovaTicketPrintCount 'Copias impresas' = DATA INTEGER (Invoicing.Invoice);
+rubrovaTicketPrintCount 'Solicitudes de impresión' = DATA INTEGER (Invoicing.Invoice);
 rubrovaTicketLastPrintedAt 'Última solicitud de impresión' = DATA DATETIME (Invoicing.Invoice);
 rubrovaTicketLastPrintedBy 'Última impresión solicitada por' = DATA ISTRING[150] (Invoicing.Invoice);
 
@@ -236,7 +236,7 @@ rubrovaPrintCustomerTicket '{rubrova.ticket.print}' (Invoicing.Invoice i) {
                 'CUSTOMER_TICKET_PRINT', 'RETAIL', 'INFO', 'REQUESTED',
                 'RubrovaCustomerTicket', 'rubrovaPrintCustomerTicket',
                 i, 'Invoice', rubrovaTicketNumber(i), rubrovaTicketNumber(i),
-                rubrovaTicketCopyLabel(i) + ' del ticket comercial interno solicitado.',
+                (IF rubrovaTicketPrintCount(i) > 1 THEN 'COPIA' ELSE 'ORIGINAL') + ' del ticket comercial interno solicitado.',
                 NULL, NULL, NULL, NULL, rubrovaTicketNumber(i),
                 rubrovaTicketCompanyName(i), rubrovaTicketBranchName(i),
                 rubrovaTicketPosName(i), rubrovaTicketSessionNumber(i)
