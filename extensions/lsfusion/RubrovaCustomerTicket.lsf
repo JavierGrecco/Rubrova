@@ -9,7 +9,7 @@ NAMESPACE Retail;
 CLASS RubrovaRetailStore 'Local / sucursal';
 TABLE rubrovaRetailStore (RubrovaRetailStore);
 
-rubrovaRetailStoreId 'Código' = DATA STRING[80] (RubrovaRetailStore) IN id;
+rubrovaRetailStoreId 'Código' = DATA STRING[80] (RubrovaRetailStore) NONULL IN id;
 rubrovaRetailStoreName 'Nombre del local' = DATA ISTRING[100] (RubrovaRetailStore) NONULL;
 rubrovaStoreCompany 'Empresa' = DATA MasterData.Company (RubrovaRetailStore) NONULL;
 rubrovaStoreAddress 'Dirección' = DATA ISTRING[150] (RubrovaRetailStore);
@@ -51,10 +51,10 @@ WHEN SET(MasterData.Company c IS MasterData.Company) DO
     rubrovaCreateDefaultRetailStore(c);
 
 loadDefaultData () + {
-    FOR MasterData.Company c = MasterData.Company DO
+    FOR MasterData.Company c IS MasterData.Company DO
         rubrovaCreateDefaultRetailStore(c);
 
-    FOR Pos p = Pos DO
+    FOR Pos p IS Pos DO
         IF NOT rubrovaStore(p) AND rubrovaRetailStoreCount(company(p)) = 1 THEN
             rubrovaStore(p) <- rubrovaDefaultRetailStore(company(p));
 }
