@@ -525,9 +525,29 @@ test("el preflight ejecuta la ruta del historial propio de Rubrova", () => {
   assert.ok(preflight.includes("--module RubrovaAuditTrail"));
 });
 
+test("el CLI resuelve el ticket comercial de Rubrova y sus consumidores nativos", () => {
+  const catalog = buildSourceCatalog();
+  const route = resolveModuleIntegrationRoute(catalog, "RubrovaCustomerTicket");
+  assert.equal(route.found, true);
+  assert.equal(route.product, "Extensiones Rubrova");
+  assert.equal(route.moduleName, "RubrovaCustomerTicket");
+  assert.equal(route.path, "extensions/lsfusion/RubrovaCustomerTicket.lsf");
+  assert.equal(route.namespace, "Retail");
+  assert.deepEqual(route.requires, ["MyCompany", "RubrovaAuditTrail"]);
+  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaCustomerTicket.md");
+  assert.equal(route.passport.title, "Ficha de integración — RubrovaCustomerTicket");
+  assert.ok(route.consumers.some(item => item.moduleName === "RubrovaCustom"));
+  assert.ok(route.related.some(item => item.path === "docs/platform-audit/MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md"));
+});
+
+test("el preflight consulta RubrovaCustomerTicket por módulo exacto", () => {
+  const preflight = read("scripts/platform/local-preflight.sh");
+  assert.ok(preflight.includes("--module RubrovaCustomerTicket"));
+});
+
 test("el CLI resuelve el conteo físico de efectivo y su pasaporte", () => {
   const catalog = buildSourceCatalog();
-  const route = resolveModuleIntegrationRoute(catalog, "RubrovaRetailCashReconciliation");
+  const route = resolveModuleIntegrationRoute(catalog, "RubrovaRetailCashReconciliation", "RubrovaCustomerTicket");
   assert.equal(route.found, true);
   assert.equal(route.product, "Extensiones Rubrova");
   assert.equal(route.moduleName, "RubrovaRetailCashReconciliation");

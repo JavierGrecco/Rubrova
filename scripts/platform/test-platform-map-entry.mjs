@@ -111,15 +111,16 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
   // Las extensiones propias llevan pasaporte separado de las 25 fichas upstream.
   assert.ok(
     index.includes("docs/platform-audit/modules/RubrovaRetailCashExpenses.md") &&
-    index.includes("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md"),
+    index.includes("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md") &&
+    index.includes("docs/platform-audit/modules/RubrovaCustomerTicket.md") &&
     index.includes("docs/PRODUCT_DIFFERENTIATORS.md"),
-    "Falta la ruta completa de los pasaportes propios de caja."
+    "Falta la ruta completa de los pasaportes propios y del catálogo de diferenciales."
   );
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
-  assert.equal(docsFiles.length, 105, "Cambió el inventario de docs/: actualizar el catálogo.");
-  assert.equal(files.length, 109, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
+  assert.equal(docsFiles.length, 106, "Cambió el inventario de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 110, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
   for (const file of files) {
     assert.ok(index.includes(file), `Documento fuera de vendor sin clasificar en el índice integral: ${file}`);
   }
@@ -145,7 +146,7 @@ test("los siete documentos Markdown auxiliares de vendor quedan identificados", 
 test("todos los archivos de docs, incluidos fixtures y recursos gráficos, están catalogados", () => {
   const index = read(indexPath);
   const files = filesUnder("docs");
-  assert.equal(files.length, 113, "Cambió el inventario completo de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 114, "Cambió el inventario completo de docs/: actualizar el catálogo.");
   for (const file of files) {
     assert.ok(index.includes(file), `Recurso de docs sin clasificar en el índice: ${file}`);
   }
