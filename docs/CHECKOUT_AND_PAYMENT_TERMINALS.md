@@ -120,6 +120,22 @@ La impresión fiscal es independiente: el ticket comercial no reemplaza la factu
 - Probar acentos, QR, largos de ticket, logos y corte de papel.
 - Un fallo de impresión no revierte una venta o pago confirmado: la impresión queda pendiente y recuperable.
 
+### Contenido obligatorio del ticket comercial Rubrova
+
+La venta minorista confirmada genera un ticket interno en papel térmico de 80 mm, con posibilidad de reimpresión. Debe mantener una foto histórica, no consultar valores actuales del catálogo al imprimir.
+
+**Encabezado:** nombre del comercio, local/sucursal, dirección y teléfono/email configurados, número de venta, fecha y hora, nombre/código de caja, número de turno y operador. El cliente se imprime sólo cuando se informó.
+
+**Detalle:** cada artículo muestra descripción, código, cantidad y unidad, precio unitario, importe final del renglón y descuento aplicado (monto y porcentaje cuando se disponga). No se debe limitar el detalle a un total por categoría ni ocultar cantidades.
+
+**Cierre:** subtotal bruto, descuentos, subtotal neto, impuestos calculados si existen y total final. Los pagos se separan por medio y muestran el importe aplicado; para efectivo, se distingue efectivo entregado de vuelto. El total de los medios aplicados debe conciliar con el total de la venta.
+
+El número, fecha/hora, encabezado, líneas y pagos se capturan al confirmar la operación y permanecen iguales en una copia posterior. Una copia debe identificarse como tal; no puede crear otra venta ni repetir el cargo. La solicitud de impresión se registra con operador y fecha/hora.
+
+El error de impresión no revierte la venta ni el pago: se informa al operador y la reimpresión queda disponible. La impresión automática depende de una configuración explícita por caja; deshabilitarla no elimina la posibilidad de imprimir desde el historial.
+
+**Estado de implementación:** `RubrovaCustomerTicket.lsf` y `Retail_printRubrovaCustomerTicket.jrxml` están incorporados a la fuente, composición, lock y rutas de despliegue. Todavía falta compilar la lógica con Jasper, arrancar el runtime, probar dos o más medios de pago, reimpresión después de modificar datos maestros y aceptar una impresora térmica real. No se declara aún aceptado en runtime.
+
 ### Puerta de aceptación de la terminal principal
 
 El modelo/firmware elegido para QR y tarjeta debe demostrar que recibe desde Rubrova e imprime el ticket comercial detallado. Se valida contenido, formato, estado de impresión y recuperación de fallos. Si el modelo no lo permite, debe quedar explícito que el ticket lo imprime la impresora de caja; no se declara cumplida la preferencia de impresión desde terminal.

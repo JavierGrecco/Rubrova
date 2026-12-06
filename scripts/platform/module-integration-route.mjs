@@ -122,6 +122,10 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/PosDashboardCash.md",
     title: "Ficha de integración — PosDashboardCash",
   },
+  RubrovaCustomerTicket: {
+    path: "docs/platform-audit/modules/RubrovaCustomerTicket.md",
+    title: "Ficha de integración — RubrovaCustomerTicket",
+  },
   PurchaseOrder: {
     path: "docs/platform-audit/modules/PurchaseOrder.md",
     title: "Ficha de integración — PurchaseOrder",

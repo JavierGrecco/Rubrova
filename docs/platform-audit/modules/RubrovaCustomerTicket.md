@@ -1,0 +1,103 @@
+# Ficha de integración — RubrovaCustomerTicket
+
+**Módulo:** `RubrovaCustomerTicket` · **Namespace:** `Retail`  
+**Fuentes propias:** [RubrovaCustomerTicket.lsf](../../../extensions/lsfusion/RubrovaCustomerTicket.lsf) y [Retail_printRubrovaCustomerTicket.jrxml](../../../extensions/lsfusion/Retail_printRubrovaCustomerTicket.jrxml)  
+**Dependencias:** `MyCompany`, `RubrovaAuditTrail`  
+**Autoridad comercial:** MyCompany `Invoice` / `InvoiceLine`; no crea un segundo documento de venta ni un ledger alternativo.  
+**Estado:** fuente, composición, lock y despliegues incorporados; compilación/runtime y aceptación de impresora pendientes.
+
+## 1. Problema que resuelve
+
+El cliente necesita una constancia legible de lo comprado y pagado, y el comercio necesita identificar inequívocamente dónde y cuándo ocurrió la venta. El detalle de los artículos, los importes y el pago deben seguir siendo correctos cuando se reimprime días después.
+
+La impresión comercial es diferente de una factura/boleta fiscal y del voucher de una tarjeta/QR. Este módulo no emite documentos de ARCA ni genera pagos.
+
+## 2. Qué reutiliza de MyCompany y qué agrega Rubrova
+
+MyCompany ya aporta:
+
+- `Invoice` y `InvoiceLine`: número, fecha/hora, cliente, líneas, cantidad, unidad, precio, descuentos, impuestos e importe.
+- `Pos` y `Session`: caja, empresa y turno.
+- `SessionInvoice`: asociación entre venta y turno.
+- `SessionPayment`: importes realmente aplicados por cada medio.
+- `InvoicePrint`: datos de empresa/cliente y plantilla nativa de impresión.
+- JasperReports y la acción nativa `PRINT`.
+
+Rubrova agrega:
+
+- `RubrovaRetailStore`: entidad de local/sucursal orientada al cliente, separada de `Inventory.Location`. Una sucursal puede tener varias cajas.
+- `rubrovaStore(Pos)`: asignación explícita de cada caja a un local. Se crea un local principal para empresas sin locales configurados y se vincula automáticamente si la empresa tiene exactamente uno. Con varias sucursales, la caja debe asignarse manualmente.
+- Snapshot de encabezado por factura: número, fecha/hora de captura, comercio, local, direcciones, teléfono, caja/código, turno, operador, cliente y moneda.
+- `RubrovaCustomerTicketLine`: copia histórica de cada artículo, código, barcode, unidad, cantidad, precio, descuento, impuestos e importe.
+- Snapshot de pagos por medio, efectivo entregado, vuelto, subtotal bruto/neto, descuentos, impuestos y total.
+- Plantilla Jasper `Retail_printRubrovaCustomerTicket.jrxml` de 80 mm, acción de impresión/reimpresión y configuración para impresión automática optativa por caja.
+
+## 3. Punto de captura y consistencia
+
+El snapshot se captura al cambiar `Invoicing.ready(Invoice)` a verdadero para una venta POS (`session(Invoice)`). El evento y los renglones se escriben en la misma transacción que confirma la venta y el pago nativo.
+
+El ticket usa `paid(Invoice, PaymentMethod)` para mostrar el importe aplicado por medio, no el monto que se introdujo inicialmente en el formulario. Para efectivo, efectivo entregado = importe efectivamente aplicado en efectivo + vuelto. Así el ticket distingue, por ejemplo, un pago mixto en que la tarjeta cubre parte de la venta y el cajero entrega más efectivo del necesario para completar el saldo.
+
+Los valores que cambian en los datos maestros —nombre de producto, precio, código, sucursal, dirección, nombre de caja u operador— no se vuelven a consultar para una reimpresión. La copia se alimenta de los snapshots capturados.
+
+## 4. Experiencia y operación
+
+| Paso | Comportamiento |
+|---|---|
+| Configurar sucursal | Crear/editar locales, con dirección y contacto |
+| Configurar caja | Asignar una sucursal a cada POS; obligatorio cuando hay varias |
+| Cobrar | MyCompany confirma venta y pagos; Rubrova captura encabezado, líneas y pagos |
+| Imprimir | Si la opción de caja está habilitada, intenta imprimir después del commit; si no, la impresión manual sigue disponible |
+| Reimprimir | Desde la factura o el listado de ventas del turno se solicita la misma foto histórica, identificada como COPIA |
+| Error de impresión | No revierte venta ni pagos; muestra una indicación para reintentar |
+
+La impresión automática es opt-in y queda inicialmente desactivada hasta configurar/verificar la impresora. La aceptación de la impresora debe comprobar tamaño, caracteres con acentos, longitud variable, corte, desconexión y reintento.
+
+## 5. Contenido del ticket
+
+**Comercio/sucursal:** nombre, dirección y contacto configurados.  
+**Operación:** número, fecha y hora, caja/código de caja, turno y operador.  
+**Cliente:** nombre sólo cuando la venta tenga un cliente identificado; no se exige para ventas de mostrador.  
+**Detalle:** artículo, código, barcode cuando exista, cantidad, unidad, precio unitario, precio con descuento, descuento del renglón y total del renglón.  
+**Totales:** subtotal bruto, descuentos, neto, impuestos calculados cuando corresponda y total.  
+**Pago:** medios e importes aplicados, efectivo entregado y vuelto.  
+**Leyenda:** “Registro comercial interno. No es comprobante fiscal ni voucher del medio de pago”.
+
+El precio/importe tiene que mostrar dos decimales monetarios y hasta tres decimales de cantidad. Si el comercio está configurado para precios con impuestos incluidos, la etiqueta lo indicará; si son adicionales, el ticket lo explicitará.
+
+## 6. Seguridad y trazabilidad
+
+- Los snapshots por renglón no se pueden eliminar ni modificar desde la lógica comercial. Una corrección posterior debe quedar vinculada a la venta original, no reescribir el ticket histórico.
+- Reimprimir no altera ventas, stock, pagos, turno ni deuda.
+- La acción conserva contador de copias y última solicitud de impresión, con fecha/hora y usuario.
+- La configuración de impresora y de impresión automática debe quedar restringida a roles de administración.
+- No se almacena ningún dato completo de tarjeta, CVV, PIN o credenciales del adquirente.
+
+Las restricciones de la aplicación no protegen contra un administrador con acceso SQL directo a PostgreSQL. La bitácora del pedido de impresión y la evidencia final de impresora deben probarse por separado.
+
+## 7. Criterios de aceptación
+
+| ID | Escenario | Resultado requerido |
+|---|---|---|
+| TKT-01 | Venta de dos artículos, cantidades y precios distintos | Cada renglón muestra artículo, cantidad, unidad, precio e importe correctos |
+| TKT-02 | Venta con descuento porcentual y descuento fijo | El descuento de cada línea aparece en monto y, cuando existe, porcentaje |
+| TKT-03 | Venta con impuestos incluidos y venta con impuestos adicionales | Etiqueta y total reflejan la configuración; no duplica impuestos |
+| TKT-04 | Pago mixto efectivo + tarjeta/QR | Los medios muestran lo aplicado y concilian exactamente con el total |
+| TKT-05 | Pago en efectivo superior al total | Muestra efectivo entregado y vuelto por separado |
+| TKT-06 | Venta en dos cajas/sucursales distintas | Cada ticket identifica correctamente local y caja |
+| TKT-07 | Cambio posterior de nombre/precio del producto, sucursal, caja u operador | La reimpresión conserva los valores originales |
+| TKT-08 | Dos o más reimpresiones | Se marca COPIA, aumenta contador y no se duplican documentos ni movimientos |
+| TKT-09 | Impresora desconectada o sin papel | La venta sigue confirmada; operador recibe aviso y puede reintentar |
+| TKT-10 | Impresión automática deshabilitada/habilitada por caja | Deshabilitada: no imprime automáticamente pero permite manual; habilitada: intenta imprimir tras el commit |
+| TKT-11 | Factura sin sucursal asignada | Bloquea la confirmación del POS hasta asignar el local |
+| TKT-12 | Reinicio y restauración | El mismo ticket histórico puede reimprimirse con encabezado, líneas y pagos idénticos |
+
+**Evidencia pendiente:** la fuente y el esquema Jasper están incorporados al repositorio. Los casos anteriores siguen siendo criterios de aceptación hasta que CI compile, arranque una base aislada, ejecute ventas reales de prueba y se valide una impresora térmica.
+
+## 8. Límites expresos
+
+- No reemplaza factura/boleta fiscal, ticket fiscal ni documento oficial de ARCA.
+- No reemplaza el voucher del adquirente ni certifica un cobro bancario.
+- No controla por sí solo el estado físico de papel, corte o conectividad de cada impresora.
+- El soporte de terminales inteligentes que impriman el ticket Rubrova requiere integración y homologación separadas; la primera ruta es la impresora de la caja.
+- El cliente es opcional en ventas de mostrador y no se le deben pedir datos personales para imprimir el ticket.

@@ -41,7 +41,22 @@ La venta interna debe seguir un recorrido simple:
 2. Buscar o escanear artículos y revisar cantidad, precio y total.
 3. Confirmar la venta interna y registrar el cobro, incluyendo pagos mixtos y vuelto cuando corresponda.
 4. Conciliar la venta con el medio de pago, la caja y el movimiento de inventario.
-5. Emitir un ticket o referencia interna opcional; nunca rotularlo como comprobante fiscal.
+5. Emitir un ticket comercial interno detallado tras confirmar la venta y el pago, con reimpresión desde el historial; nunca rotularlo como comprobante fiscal.
+
+### Ticket comercial del cliente
+
+El ticket de cada venta confirmada debe identificar la operación y permitir verificar el contenido y el importe cobrado. Como mínimo conserva e imprime:
+
+- Comercio y local/sucursal: nombre, dirección y contacto configurado.
+- Número único de operación, fecha y hora exactas, caja, turno y operador.
+- Por cada renglón: nombre y código de artículo, unidad, cantidad, precio unitario, descuento aplicado, importe de línea.
+- Resumen: subtotal antes de descuentos, descuentos, subtotal neto, impuestos calculados cuando existan y total final.
+- Pagos: importe realmente aplicado por cada medio (efectivo, tarjeta, QR, transferencia u otro), efectivo entregado y vuelto cuando corresponda.
+- Identificación opcional del cliente cuando se haya informado; no exigir datos personales para una venta de mostrador.
+
+El ticket es un registro comercial interno, no es factura/boleta fiscal, no reemplaza el comprobante emitido por ARCA ni el voucher del adquirente. Los datos del encabezado y de los renglones se capturan al confirmar la operación para que una reimpresión histórica no cambie al renombrar el local, la caja, el operador o el artículo. Una reimpresión se marca como copia y nunca crea otra venta, pago ni movimiento de stock.
+
+La impresión automática es configurable por caja; debe existir reimpresión manual. Un error de impresora no revierte la venta confirmada: deja la posibilidad de reintentar y registra el incidente. El modelo exacto de impresora y el corte de papel requieren aceptación física.
 
 El cliente es opcional para ventas de mostrador. No se debe solicitar DNI, teléfono, email ni datos personales como condición para registrar una venta de contado.
 
