@@ -537,7 +537,7 @@ test("el CLI resuelve el ticket comercial de Rubrova y sus consumidores nativos"
   assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaCustomerTicket.md");
   assert.equal(route.passport.title, "Ficha de integración — RubrovaCustomerTicket");
   assert.ok(route.consumers.some(item => item.moduleName === "RubrovaCustom"));
-  assert.ok(route.related.some(item => item.path === "docs/PRODUCT_DIFFERENTIATORS.md"));
+  assert.ok(route.requires.includes("RubrovaAuditTrail"));
 });
 
 test("el preflight consulta RubrovaCustomerTicket por módulo exacto", () => {
