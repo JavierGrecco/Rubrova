@@ -67,6 +67,10 @@ WHEN SET(Pos p IS Pos) AND NOT rubrovaStore(p)
         AND rubrovaRetailStoreCount(company(p)) = 1 DO
     rubrovaStore(p) <- rubrovaDefaultRetailStore(company(p));
 
+CONSTRAINT SETCHANGED(Invoicing.ready(Invoicing.Invoice i)) AND
+        Invoicing.ready(i) AND session(i) AND NOT rubrovaStore(pos(session(i)))
+    MESSAGE 'La caja debe tener un local/sucursal asignado antes de confirmar una venta.';
+
 CONSTRAINT rubrovaStore(Pos p) AND NOT rubrovaStoreCompany(rubrovaStore(p)) = company(p)
     CHECKED BY rubrovaStore[Pos]
     MESSAGE 'El local/sucursal debe pertenecer a la misma empresa que la caja.';
@@ -90,9 +94,6 @@ FORM rubrovaRetailStores 'Locales y sucursales'
     LIST RubrovaRetailStore OBJECT s
 ;
 
-EXTEND FORM pos
-    PROPERTIES(p) nameRubrovaStore, rubrovaStore
-;
 
 EXTEND FORM options
     OBJECTS rubrovaStoreSettings = RubrovaRetailStore
@@ -187,7 +188,7 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
     rubrovaTicketCurrencyName(i) <- Invoicing.nameCurrency(i);
     rubrovaTicketPaymentSummary(i) <- GROUP CONCAT name(PaymentMethod pm) + ': ' + paid(i, pm)
         IF paid(i, pm) > 0, ' | ' ORDER name(pm);
-    rubrovaTicketCashReceived(i) <- OVERRIDE amount(cashPaymentMethod()), 0;
+    rubrovaTicketCashReceived(i) <- (OVERRIDE paid(i, cashPaymentMethod()), 0) + (OVERRIDE change(i), 0);
     rubrovaTicketCashChange(i) <- OVERRIDE change(i), 0;
     rubrovaTicketGrossSubtotal(i) <- Sales.fullAmount(i);
     rubrovaTicketDiscountTotal(i) <- Sales.discountAmount(i);
@@ -234,7 +235,7 @@ rubrovaPrintCustomerTicket 'Imprimir / reimprimir ticket' (Invoicing.Invoice i) 
 rubrovaAutoPrintTicket 'Imprimir automáticamente el ticket' = DATA BOOLEAN (Pos);
 
 EXTEND FORM pos
-    PROPERTIES(p) rubrovaStore, rubrovaAutoPrintTicket
+    PROPERTIES(p) nameRubrovaStore, rubrovaStore, rubrovaAutoPrintTicket
 ;
 
 afterPosPayment(Invoicing.Invoice i) + {
@@ -255,7 +256,7 @@ FORM printRubrovaCustomerTicket 'Ticket comercial interno'
     PROPERTIES(i) READONLY rubrovaTicketCopyLabel, rubrovaTicketCompanyName,
         rubrovaTicketCompanyAddress, rubrovaTicketCompanyPhone,
         rubrovaTicketBranchName, rubrovaTicketBranchAddress, rubrovaTicketBranchPhone,
-        rubrovaTicketNumber, Invoicing.dateTime, rubrovaTicketPosName, rubrovaTicketPosCode,
+        rubrovaTicketNumber, rubrovaTicketCapturedAt, rubrovaTicketPosName, rubrovaTicketPosCode,
         rubrovaTicketSessionNumber, rubrovaTicketCashierName, rubrovaTicketCustomerName,
         rubrovaTicketCurrencyName, rubrovaTicketGrossSubtotal, rubrovaTicketDiscountTotal,
         rubrovaTicketNetSubtotal, rubrovaTicketTaxAmount, rubrovaTicketTaxIncluded,
