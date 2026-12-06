@@ -3692,7 +3692,7 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(customerTicketSource.includes("Invoicing.emailCompany(i)"));
   assert.ok(customerTicketSource.includes("Invoicing.fullNameCustomer(i)"));
   assert.ok(customerTicketSource.includes("Sales.fullAmount(l)"));
-  assert.ok(customerTicketSource.includes("Invoicing.discountAmount(l)"));
+  assert.ok(customerTicketSource.includes("Sales.fullAmount(l) (-) Invoicing.amount(l)"));
   assert.doesNotMatch(customerTicketSource, /EXTERNAL HTTP|@@api|AFIP|ARCA/);
 
   assert.match(customerTicketJrxmlSource, /pageWidth="226"/);

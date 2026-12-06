@@ -214,7 +214,7 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
             rubrovaTicketDiscountPercent(tl) <- Invoicing.discount(l);
             rubrovaTicketDiscountUnitPrice(tl) <- OVERRIDE Invoicing.discountPrice(l), Invoicing.price(l);
             rubrovaTicketLineGross(tl) <- Sales.fullAmount(l);
-            rubrovaTicketLineDiscount(tl) <- Invoicing.discountAmount(l);
+            rubrovaTicketLineDiscount(tl) <- Sales.fullAmount(l) (-) Invoicing.amount(l);
             rubrovaTicketLineTaxPercent(tl) <- Invoicing.taxPercent(l);
             rubrovaTicketLineTax(tl) <- Invoicing.taxAmount(l);
             rubrovaTicketLineTotal(tl) <- Invoicing.amount(l);
