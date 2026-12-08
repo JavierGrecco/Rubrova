@@ -30,6 +30,8 @@
     <field name="rubrovaTicketTaxAmount(i)" class="java.math.BigDecimal"/>
     <field name="rubrovaTicketTaxIncluded(i)" class="java.lang.Boolean"/>
     <field name="rubrovaTicketTotal(i)" class="java.math.BigDecimal"/>
+    <field name="rubrovaTicketPaidAtSale(i)" class="java.math.BigDecimal"/>
+    <field name="rubrovaTicketBalanceAtSale(i)" class="java.math.BigDecimal"/>
     <field name="rubrovaTicketPaymentSummary(i)" class="java.lang.String"/>
     <field name="rubrovaTicketCashReceived(i)" class="java.math.BigDecimal"/>
     <field name="rubrovaTicketCashChange(i)" class="java.math.BigDecimal"/>
@@ -189,7 +191,7 @@
     </detail>
 
     <summary>
-        <band height="207" splitType="Stretch">
+        <band height="230" splitType="Stretch">
             <line><reportElement x="0" y="0" width="214" height="1"/></line>
             <staticText><reportElement x="0" y="5" width="130" height="14"/><textElement><font fontName="DejaVu Sans" size="8"/></textElement><text><![CDATA[Subtotal antes de descuentos]]></text></staticText>
             <textField pattern="#,##0.00"><reportElement x="130" y="5" width="84" height="14"/><textElement textAlignment="Right"><font fontName="DejaVu Sans" size="8"/></textElement><textFieldExpression><![CDATA[$F{rubrovaTicketGrossSubtotal(i)}]]></textFieldExpression></textField>
@@ -212,7 +214,7 @@
                 <textFieldExpression><![CDATA[$F{rubrovaTicketTaxAmount(i)}]]></textFieldExpression>
             </textField>
             <line><reportElement x="0" y="68" width="214" height="1"/></line>
-            <staticText><reportElement x="0" y="73" width="110" height="22"/><textElement><font fontName="DejaVu Sans" size="12" isBold="true"/></textElement><text><![CDATA[TOTAL]]></text></staticText>
+            <staticText><reportElement x="0" y="73" width="110" height="22"/><textElement><font fontName="DejaVu Sans" size="12" isBold="true"/></textElement><text><![CDATA[TOTAL DE LA COMPRA]]></text></staticText>
             <textField pattern="#,##0.00">
                 <reportElement x="110" y="73" width="104" height="22"/>
                 <textElement textAlignment="Right"><font fontName="DejaVu Sans" size="12" isBold="true"/></textElement>
@@ -243,8 +245,18 @@
                 <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
                 <textFieldExpression><![CDATA["Vuelto: " + $F{rubrovaTicketCashChange(i)}]]></textFieldExpression>
             </textField>
+            <textField pattern="#,##0.00">
+                <reportElement x="0" y="181" width="214" height="13"/>
+                <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
+                <textFieldExpression><![CDATA["Pagado al emitir el ticket: " + $F{rubrovaTicketPaidAtSale(i)}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0.00">
+                <reportElement x="0" y="195" width="214" height="13"/>
+                <textElement><font fontName="DejaVu Sans" size="8" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Saldo pendiente al emitir el ticket: " + $F{rubrovaTicketBalanceAtSale(i)}]]></textFieldExpression>
+            </textField>
             <staticText>
-                <reportElement x="0" y="191" width="214" height="14"/>
+                <reportElement x="0" y="213" width="214" height="14"/>
                 <textElement textAlignment="Center"><font fontName="DejaVu Sans" size="6"/></textElement>
                 <text><![CDATA[Registro comercial interno. No es comprobante fiscal ni voucher del medio de pago.]]></text>
             </staticText>
