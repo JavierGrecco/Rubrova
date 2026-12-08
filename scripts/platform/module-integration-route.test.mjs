@@ -651,3 +651,57 @@ test("el preflight platform ejecuta la ruta CLI de la extensión de gastos Retai
     "La validación compartida debe ejecutar el CLI para el MODULE propio, no sólo para módulos upstream.",
   );
 });
+
+test("el CLI enruta los módulos nativos de fiado, consignación y venta mayorista", () => {
+  const catalog = buildSourceCatalog();
+  const modules = [
+  "InvoiceDebt",
+  "Debt",
+  "DebtPartner",
+  "IncomingPayment",
+  "IncomingPaymentDebt",
+  "IncomingPaymentDone",
+  "PaymentTerms",
+  "PaymentTermsSales",
+  "PosDashboardPayment",
+  "SessionPayment",
+  "InvoiceReady",
+  "SalesOrderConfirmed",
+  "SalesOrderDebt",
+  "SalesOrderPricelist",
+  "SalesOrderShipment",
+  "SalesOrderInvoice",
+  "SalesOrderInvoiceShipment",
+  "SalesOrderPack",
+  "SalesOrderDiscount",
+  "SalesPricelist",
+  "SalesPricelistDone",
+  "SalesPricelistValue",
+  "SalesPriceType",
+  "SalesPriceTypeInitial",
+  "SalesPricelistType",
+  "SalesPricelistInitial",
+  "SalesPricelistItem",
+  "SalesPricelistChange",
+  "Location",
+  "Shipment",
+  "ShipmentType",
+  "ShipmentInitial",
+  "ShipmentReady",
+  "ShipmentDone",
+  "ShipmentCanceled",
+  "ShipmentInv",
+  "ShipmentAcceptanceInv",
+  "ShipmentAcceptanceReceipt",
+  "InvoiceShipment"
+];
+  for (const moduleName of modules) {
+    const route = resolveModuleIntegrationRoute(catalog, moduleName);
+    assert.equal(route.found, true, "No se resolvió el módulo " + moduleName);
+    assert.equal(
+      route.passport.path,
+      "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+      "La ficha comercial debe explicar la ruta de " + moduleName,
+    );
+  }
+});
