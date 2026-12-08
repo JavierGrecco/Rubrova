@@ -23,6 +23,7 @@ printf 'previous retail returns module content\n' > "$MODULE_DIR/RubrovaRetailRe
 printf 'previous retail refund limits module content\n' > "$MODULE_DIR/RubrovaRetailRefundLimits.lsf"
 printf 'previous audit history module content\n' > "$MODULE_DIR/RubrovaAuditTrail.lsf"
 printf 'previous customer ticket module content\n' > "$MODULE_DIR/RubrovaCustomerTicket.lsf"
+printf 'previous Rubrova business roles module content\n' > "$MODULE_DIR/RubrovaRetailRoles.lsf"
 printf 'previous customer ticket report content\n' > "$MODULE_DIR/Retail_printRubrovaCustomerTicket.jrxml"
 printf 'previous override content\n' > "$INSTALL_DIR/compose.rubrova.override.yaml"
 
@@ -49,6 +50,7 @@ for file in \
   "RubrovaRetailCashReconciliation.lsf" \
   "RubrovaAuditTrail.lsf" \
   "RubrovaCustomerTicket.lsf" \
+  "RubrovaRetailRoles.lsf" \
   "Retail_printRubrovaCustomerTicket.jrxml" \
   "MyCompanyResourceBundle_es_AR.properties"
 do
@@ -106,6 +108,9 @@ audit_trail_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'Rubrov
 [[ "$audit_trail_backup_count" -eq 1 ]] || { echo "No se generó el backup del historial Rubrova existente." >&2; exit 1; }
 customer_ticket_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'RubrovaCustomerTicket.lsf.rubrova-backup.*' | wc -l | tr -d ' ')"
 [[ "$customer_ticket_backup_count" -eq 1 ]] || { echo "No se generó el backup del módulo de ticket de cliente." >&2; exit 1; }
+
+retail_roles_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'RubrovaRetailRoles.lsf.rubrova-backup.*' | wc -l | tr -d ' ')"
+[[ "$retail_roles_backup_count" -eq 1 ]] || { echo "No se generó el backup del módulo de roles comerciales Rubrova." >&2; exit 1; }
 customer_ticket_template_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'Retail_printRubrovaCustomerTicket.jrxml.rubrova-backup.*' | wc -l | tr -d ' ')"
 [[ "$customer_ticket_template_backup_count" -eq 1 ]] || { echo "No se generó el backup de la plantilla Jasper del ticket." >&2; exit 1; }
 
