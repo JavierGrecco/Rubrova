@@ -124,9 +124,9 @@ La impresión fiscal es independiente: el ticket comercial no reemplaza la factu
 
 La venta minorista confirmada genera un ticket interno en papel térmico de 80 mm, con posibilidad de reimpresión. Debe mantener una foto histórica, no consultar valores actuales del catálogo al imprimir.
 
-**Encabezado:** nombre del comercio, local/sucursal, dirección y teléfono/email configurados, número de venta, fecha y hora, nombre/código de caja, número de turno y operador. El cliente se imprime sólo cuando se informó.
+**Encabezado:** nombre del comercio, local/sucursal y código estable del local, dirección y teléfono/email configurados, número de venta, fecha y hora, nombre/código de caja, número de turno y operador. El cliente se imprime sólo cuando se informó.
 
-**Detalle:** cada artículo muestra descripción, código, cantidad y unidad, precio unitario, importe final del renglón y descuento aplicado (monto y porcentaje cuando se disponga). No se debe limitar el detalle a un total por categoría ni ocultar cantidades.
+**Detalle:** cada artículo muestra descripción, código interno y EAN/barcode cuando existan, cantidad y unidad, precio unitario, descuento porcentual o fijo, impuesto por renglón cuando corresponda e importe final. No se debe limitar el detalle a un total por categoría ni ocultar cantidades.
 
 **Cierre:** subtotal bruto, descuentos, subtotal neto, impuestos calculados si existen y total final. Los pagos se separan por medio y muestran el importe aplicado; para efectivo, se distingue efectivo entregado de vuelto. El total de los medios aplicados debe conciliar con el total de la venta.
 
