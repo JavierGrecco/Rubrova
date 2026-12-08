@@ -3649,6 +3649,8 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     "rubrovaStoreEmail",
     "rubrovaTicketCapturedAt 'Ticket capturado el'",
     "rubrovaTicketBranchName 'Local / sucursal'",
+    "rubrovaTicketBranchCode 'Código del local'",
+    "rubrovaTicketBranchCode(i) <- rubrovaRetailStoreId(rubrovaStore(pos(session(i))))",
     "rubrovaTicketPosName 'Caja'",
     "rubrovaTicketSessionNumber 'Turno'",
     "rubrovaTicketCashierName 'Atendido por'",
@@ -3697,6 +3699,10 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
 
   assert.match(customerTicketJrxmlSource, /pageWidth="226"/);
   assert.match(customerTicketJrxmlSource, /name="rubrovaTicketCapturedAt\(i\)"/);
+  assert.match(customerTicketJrxmlSource, /name="rubrovaTicketBranchCode\(i\)"/);
+  assert.ok(customerTicketJrxmlSource.includes("EAN: "));
+  assert.ok(customerTicketJrxmlSource.includes("Impuesto: "));
+  assert.ok(customerTicketJrxmlSource.includes('<band height="71" splitType="Stretch">'));
   assert.match(customerTicketJrxmlSource, /name="rubrovaTicketPaymentSummary\(i\)"/);
   assert.match(customerTicketJrxmlSource, /DETALLE DE LA COMPRA/);
   assert.match(customerTicketJrxmlSource, /PRECIO UNIT[.]/);
