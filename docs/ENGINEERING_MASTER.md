@@ -1,3 +1,13 @@
+### 2026-12-08 — REP-164 — investigación de fiado, consignación y canal mayorista
+
+- Se incorpora `docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md` con investigación directa de los módulos upstream y diseño funcional, reglas de autorización, modelo de precio y escenarios FI-01…FI-12, CO-01…CO-10 y MA-01…MA-12.
+- **Fiado:** MyCompany ofrece `InvoiceDebt`, `Debt`, `DebtPartner`, `IncomingPayment`, `IncomingPaymentDebt`, `PaymentTermsSales` y `SessionPayment`. La acción POS `PosDashboardPayment.posPayment` impide el pago inferior al total. Rubrova deberá agregar una ruta de crédito parcial aprobada por Encargado/Gerente/Administrador, límite/mora, recibos, aplicación de pagos y saldo.
+- **Precio al pagar:** se especifica la actualización contra el precio vigente de la lista del cliente, con snapshot y diferencia. Queda abierta la decisión de persistir el cambio como ajuste nativo de deuda o liquidación por unidades, porque no se debe cambiar el importe/precio histórico de la factura ni duplicar saldos.
+- **Consignación:** no se encontró un módulo upstream completo. Se reutilizan `Location`, `ShipmentType`, `Shipment`, `ShipmentInv`, `ShipmentAcceptance` y ledgers. Se define transferencia a ubicación externa conservando propiedad/stock, rendición por período, facturación del sell-through, comisión, cobro, retorno de sobrantes y conciliación de diferencias.
+- **Mayorista:** se reutilizan `SalesOrder`, `SalesPriceType`, `SalesPricelist`, `SalesPricelistValue`, `PaymentTermsSales`, `SalesOrderShipment`, `SalesOrderInvoice` y `SalesOrderInvoiceShipment`. Faltan experiencia B2B Rubrova, perfiles, mínimos/embalajes y pruebas E2E; no se creará otro catálogo ni otro ledger.
+- El ticket comercial ahora distingue total de compra, pagado al emitir y saldo pendiente al emitir, congelados en el snapshot. Los cobros posteriores deben tener recibos independientes y no modificar una reimpresión.
+- Se agrega la ficha al índice documental y se actualizan los conteos a 107 Markdown y 115 recursos en `docs/`. La implementación LSF de los tres circuitos aún no se declara disponible.
+
 ### 2026-12-08 — REP-163 — corregir orden de declaración del local asignado a caja
 
 - El smoke nativo encontró que `loadDefaultData` consultaba `rubrovaStore(Pos)` antes de que la propiedad estuviera declarada; lsFusion detuvo la inicialización de `RubrovaCustomerTicket`.
