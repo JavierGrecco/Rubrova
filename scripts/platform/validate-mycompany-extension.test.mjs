@@ -3661,7 +3661,9 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     "rubrovaTicketDiscountTotal 'Descuentos'",
     "rubrovaTicketNetSubtotal 'Subtotal sin impuestos'",
     "rubrovaTicketTaxAmount 'Impuestos'",
-    "rubrovaTicketTotal 'Total pagado'",
+    "rubrovaTicketTotal 'Total de la compra'",
+    "rubrovaTicketPaidAtSale 'Pagado al emitir el ticket'",
+    "rubrovaTicketBalanceAtSale 'Saldo pendiente al emitir el ticket'",
     "CLASS RubrovaCustomerTicketLine",
     "rubrovaTicketItemName 'Artículo'",
     "rubrovaTicketItemCode 'Código'",
@@ -3701,16 +3703,23 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(customerTicketSource.includes("Sales.fullAmount(l)"));
   assert.ok(customerTicketSource.includes("Sales.fullAmount(l) (-) Invoicing.amount(l)"));
   assert.ok(customerTicketSource.includes("rubrovaTicketNetSubtotal(i) <- Invoicing.nettoAmount(i);"));
+  assert.ok(customerTicketSource.includes("rubrovaTicketPaidAtSale(i) <- Invoicing.paid(i);"));
+  assert.ok(customerTicketSource.includes("rubrovaTicketBalanceAtSale(i) <- Invoicing.left(i);"));
   assert.doesNotMatch(customerTicketSource, /rubrovaTicketNetSubtotal\(i\) <- Invoicing\.untaxedAmount\(i\)/);
   assert.doesNotMatch(customerTicketSource, /EXTERNAL HTTP|@@api|AFIP|ARCA/);
 
   assert.match(customerTicketJrxmlSource, /pageWidth="226"/);
   assert.match(customerTicketJrxmlSource, /name="rubrovaTicketCapturedAt\(i\)"/);
+  assert.match(customerTicketJrxmlSource, /name="rubrovaTicketPaidAtSale\(i\)"/);
+  assert.match(customerTicketJrxmlSource, /name="rubrovaTicketBalanceAtSale\(i\)"/);
   assert.match(customerTicketJrxmlSource, /name="rubrovaTicketBranchCode\(i\)"/);
   assert.ok(customerTicketJrxmlSource.includes("EAN: "));
   assert.ok(customerTicketJrxmlSource.includes("Impuesto: "));
   assert.ok(customerTicketJrxmlSource.includes('<band height="71" splitType="Stretch">'));
   assert.match(customerTicketJrxmlSource, /name="rubrovaTicketPaymentSummary\(i\)"/);
+  assert.match(customerTicketJrxmlSource, /TOTAL DE LA COMPRA/);
+  assert.match(customerTicketJrxmlSource, /Pagado al emitir el ticket/);
+  assert.match(customerTicketJrxmlSource, /Saldo pendiente al emitir el ticket/);
   assert.match(customerTicketJrxmlSource, /DETALLE DE LA COMPRA/);
   assert.match(customerTicketJrxmlSource, /PRECIO UNIT[.]/);
   assert.match(customerTicketJrxmlSource, /IMPORTE/);
