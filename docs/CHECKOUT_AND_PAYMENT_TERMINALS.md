@@ -17,7 +17,7 @@ El cajero debe poder escanear artículos, ver el total actualizado, corregir el 
 4. Antes de iniciar el cobro, puede editar cantidades o quitar una línea. El sistema recalcula promociones, descuentos, impuestos y total; libera reservas temporales.
 5. El producto quitado no forma parte de la venta confirmada ni genera salida de stock, pago o comprobante.
 6. El cliente paga con uno o varios medios. Se conserva el importe y estado de cada medio.
-7. No se finaliza el pago hasta que la suma cubra el total o exista una modalidad de saldo/fiado autorizada.
+7. No se finaliza el pago hasta que la suma cubra el total o exista una modalidad de saldo/fiado autorizada. El fiado no es un medio de pago ordinario: requiere cliente identificado, permiso/autorización de encargado, límite disponible, política de precio y registro del saldo pendiente. La especificación está en [Fiado, consignación y ventas mayoristas](RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md); el POS actual aún no lo tiene habilitado.
 8. Rubrova confirma la venta una sola vez y registra los movimientos vinculados de pago, caja e inventario.
 9. Se entrega el ticket de venta y, cuando corresponda, se obtiene o vincula el comprobante fiscal.
 
