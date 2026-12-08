@@ -106,7 +106,7 @@ CONSTRAINT PREV(e IS RubrovaAuditEvent) AND (
 // La opción heredada queda oculta y bloqueada. También se limpia una
 // configuración anterior al cargar la aplicación.
 onStarted() + {
-    Utils.disableHistory() <- FALSE;
+    Utils.disableHistory() <- NULL;
 }
 
 CONSTRAINT Utils.disableHistory()
