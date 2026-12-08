@@ -3659,7 +3659,7 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     "rubrovaTicketCashChange 'Vuelto'",
     "rubrovaTicketGrossSubtotal 'Subtotal antes de descuentos'",
     "rubrovaTicketDiscountTotal 'Descuentos'",
-    "rubrovaTicketNetSubtotal 'Subtotal neto'",
+    "rubrovaTicketNetSubtotal 'Subtotal sin impuestos'",
     "rubrovaTicketTaxAmount 'Impuestos'",
     "rubrovaTicketTotal 'Total pagado'",
     "CLASS RubrovaCustomerTicketLine",
@@ -3695,6 +3695,8 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(customerTicketSource.includes("Invoicing.fullNameCustomer(i)"));
   assert.ok(customerTicketSource.includes("Sales.fullAmount(l)"));
   assert.ok(customerTicketSource.includes("Sales.fullAmount(l) (-) Invoicing.amount(l)"));
+  assert.ok(customerTicketSource.includes("rubrovaTicketNetSubtotal(i) <- Invoicing.nettoAmount(i);"));
+  assert.doesNotMatch(customerTicketSource, /rubrovaTicketNetSubtotal\(i\) <- Invoicing\.untaxedAmount\(i\)/);
   assert.doesNotMatch(customerTicketSource, /EXTERNAL HTTP|@@api|AFIP|ARCA/);
 
   assert.match(customerTicketJrxmlSource, /pageWidth="226"/);
@@ -3707,6 +3709,7 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.match(customerTicketJrxmlSource, /DETALLE DE LA COMPRA/);
   assert.match(customerTicketJrxmlSource, /PRECIO UNIT[.]/);
   assert.match(customerTicketJrxmlSource, /IMPORTE/);
+  assert.ok(customerTicketJrxmlSource.includes("Subtotal sin impuestos"));
   assert.match(customerTicketJrxmlSource, /Impuestos .*incluidos/);
   assert.match(customerTicketJrxmlSource, /Registro comercial interno[.] No es comprobante fiscal ni voucher del medio de pago/);
   assert.doesNotMatch(customerTicketJrxmlSource, /<textElement[^>]*style=/);
