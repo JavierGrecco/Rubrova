@@ -3689,6 +3689,11 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     "CONSTRAINT SETCHANGED(Invoicing.ready(Invoicing.Invoice i)) AND"
   ), "Una venta POS no puede confirmarse si la caja carece de sucursal.");
   assert.ok(customerTicketSource.includes("name(pos(session(i)))"));
+  assert.ok(
+    customerTicketSource.indexOf("rubrovaStore 'Local / sucursal' = DATA RubrovaRetailStore (Pos);") <
+    customerTicketSource.indexOf("loadDefaultData () +"),
+    "La relación caja/sucursal debe declararse antes de usarse en loadDefaultData."
+  );
   assert.ok(customerTicketSource.includes("number(session(i))"));
   assert.ok(customerTicketSource.includes("Invoicing.fullNameCompany(i)"));
   assert.ok(customerTicketSource.includes("Invoicing.emailCompany(i)"));
