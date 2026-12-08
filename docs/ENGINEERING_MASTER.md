@@ -1,3 +1,10 @@
+### 2026-12-08 — REP-163 — corregir orden de declaración del local asignado a caja
+
+- El smoke nativo encontró que `loadDefaultData` consultaba `rubrovaStore(Pos)` antes de que la propiedad estuviera declarada; lsFusion detuvo la inicialización de `RubrovaCustomerTicket`.
+- Se mueve la declaración de la relación caja/sucursal antes de la acción de carga de valores predeterminados. Se conserva la creación de local principal y la asignación automática sólo cuando la empresa tiene exactamente un local.
+- Se incorpora una regresión estática que exige esa precedencia de declaración.
+- **Aceptación pendiente:** la siguiente revisión debe compilar, arrancar el runtime y pasar la UI smoke; luego hay que ejercitar local único, varias sucursales y caja sin local.
+
 ### 2026-12-08 — REP-162 — conciliar correctamente subtotal e impuestos del ticket comercial
 
 - Se revisó `MetaTax.defineTaxCalc` de MyCompany: `untaxedAmount` es la base/precio ingresado y, cuando el precio ya incluye impuestos, todavía contiene el componente tributario. `nettoAmount` se define como `amount - taxAmount` y representa el neto real sin impuestos.
