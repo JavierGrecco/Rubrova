@@ -141,7 +141,9 @@ rubrovaTicketDiscountTotal 'Descuentos' = DATA NUMERIC[14,2] (Invoicing.Invoice)
 rubrovaTicketNetSubtotal 'Subtotal sin impuestos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketTaxAmount 'Impuestos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketTaxIncluded 'Impuestos incluidos en los precios' = DATA BOOLEAN (Invoicing.Invoice);
-rubrovaTicketTotal 'Total pagado' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketTotal 'Total de la compra' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketPaidAtSale 'Pagado al emitir el ticket' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketBalanceAtSale 'Saldo pendiente al emitir el ticket' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketPrintCount 'Solicitudes de impresión' = DATA INTEGER (Invoicing.Invoice);
 rubrovaTicketLastPrintedAt 'Última solicitud de impresión' = DATA DATETIME (Invoicing.Invoice);
 rubrovaTicketLastPrintedBy 'Última impresión solicitada por' = DATA ISTRING[150] (Invoicing.Invoice);
@@ -202,6 +204,8 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
     rubrovaTicketTaxAmount(i) <- Invoicing.taxAmount(i);
     rubrovaTicketTaxIncluded(i) <- Invoicing.taxIncluded(i);
     rubrovaTicketTotal(i) <- Invoicing.amount(i);
+    rubrovaTicketPaidAtSale(i) <- Invoicing.paid(i);
+    rubrovaTicketBalanceAtSale(i) <- Invoicing.left(i);
 
     FOR Invoicing.invoice(Invoicing.InvoiceLine l) = i DO
         NEW tl = RubrovaCustomerTicketLine {
@@ -281,7 +285,8 @@ FORM printRubrovaCustomerTicket 'Ticket comercial interno'
         rubrovaTicketSessionNumber, rubrovaTicketCashierName, rubrovaTicketCustomerName,
         rubrovaTicketCurrencyName, rubrovaTicketGrossSubtotal, rubrovaTicketDiscountTotal,
         rubrovaTicketNetSubtotal, rubrovaTicketTaxAmount, rubrovaTicketTaxIncluded,
-        rubrovaTicketTotal, rubrovaTicketPaymentSummary,
+        rubrovaTicketTotal, rubrovaTicketPaidAtSale, rubrovaTicketBalanceAtSale,
+        rubrovaTicketPaymentSummary,
         rubrovaTicketCashReceived, rubrovaTicketCashChange
 
     OBJECTS l = RubrovaCustomerTicketLine
