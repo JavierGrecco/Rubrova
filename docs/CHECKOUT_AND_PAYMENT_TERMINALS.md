@@ -128,7 +128,7 @@ La venta minorista confirmada genera un ticket interno en papel térmico de 80 m
 
 **Detalle:** cada artículo muestra descripción, código interno y EAN/barcode cuando existan, cantidad y unidad, precio unitario, descuento porcentual o fijo, impuesto por renglón cuando corresponda e importe final. No se debe limitar el detalle a un total por categoría ni ocultar cantidades.
 
-**Cierre:** subtotal bruto, descuentos, subtotal neto, impuestos calculados si existen y total final. Los pagos se separan por medio y muestran el importe aplicado; para efectivo, se distingue efectivo entregado de vuelto. El total de los medios aplicados debe conciliar con el total de la venta.
+**Cierre:** subtotal bruto, descuentos, subtotal sin impuestos, componente tributario y total final. El subtotal sin impuestos más los impuestos debe coincidir exactamente con el total, tanto cuando los precios incluyen impuestos como cuando se agregan. Los pagos se separan por medio y muestran el importe aplicado; para efectivo, se distingue efectivo entregado de vuelto. El total de los medios aplicados debe conciliar con el total de la venta.
 
 El número, fecha/hora, encabezado, líneas y pagos se capturan al confirmar la operación y permanecen iguales en una copia posterior. Una copia debe identificarse como tal; no puede crear otra venta ni repetir el cargo. La solicitud de impresión se registra con operador y fecha/hora.
 
