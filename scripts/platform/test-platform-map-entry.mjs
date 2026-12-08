@@ -119,7 +119,7 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
-  assert.equal(docsFiles.length, 106, "Cambió el inventario de docs/: actualizar el catálogo.");
+  assert.equal(docsFiles.length, 107, "Cambió el inventario de docs/: actualizar el catálogo.");
   assert.equal(files.length, 110, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
   for (const file of files) {
     assert.ok(index.includes(file), `Documento fuera de vendor sin clasificar en el índice integral: ${file}`);
@@ -146,7 +146,7 @@ test("los siete documentos Markdown auxiliares de vendor quedan identificados", 
 test("todos los archivos de docs, incluidos fixtures y recursos gráficos, están catalogados", () => {
   const index = read(indexPath);
   const files = filesUnder("docs");
-  assert.equal(files.length, 114, "Cambió el inventario completo de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 115, "Cambió el inventario completo de docs/: actualizar el catálogo.");
   for (const file of files) {
     assert.ok(index.includes(file), `Recurso de docs sin clasificar en el índice: ${file}`);
   }
