@@ -1,0 +1,77 @@
+MODULE RubrovaRetailRoles;
+
+REQUIRE MyCompany, SystemEvents;
+
+NAMESPACE Retail;
+
+// These are business roles. They are deliberately separate from the
+// platform-level "admin" role created by Security.createSystemUserRoles().
+// Existing employee-role assignments are never rewritten by this module.
+
+// Ensure the standard platform roles exist before adding Rubrova roles.
+// This action is idempotent and can repair installations that were upgraded
+// after the first application start.
+onStarted() + {
+    createSystemUserRoles();
+
+    IF NOT userRoleSID('rubrova_cajero') THEN
+        NEW rubrovaCashierRole = UserRole {
+            sid(rubrovaCashierRole) <- 'rubrova_cajero';
+            name(rubrovaCashierRole) <- 'Cajero';
+        }
+
+    IF NOT userRoleSID('rubrova_vendedor') THEN
+        NEW rubrovaSellerRole = UserRole {
+            sid(rubrovaSellerRole) <- 'rubrova_vendedor';
+            name(rubrovaSellerRole) <- 'Vendedor';
+        }
+
+    IF NOT userRoleSID('rubrova_encargado') THEN
+        NEW rubrovaSupervisorRole = UserRole {
+            sid(rubrovaSupervisorRole) <- 'rubrova_encargado';
+            name(rubrovaSupervisorRole) <- 'Encargado';
+        }
+
+    IF NOT userRoleSID('rubrova_gerente') THEN
+        NEW rubrovaManagerRole = UserRole {
+            sid(rubrovaManagerRole) <- 'rubrova_gerente';
+            name(rubrovaManagerRole) <- 'Gerente';
+        }
+
+    IF NOT userRoleSID('rubrova_administrador') THEN
+        NEW rubrovaBusinessAdminRole = UserRole {
+            sid(rubrovaBusinessAdminRole) <- 'rubrova_administrador';
+            name(rubrovaBusinessAdminRole) <- 'Administrador de negocio';
+        }
+}
+
+// Central role predicates. Sensitive actions must use these on the server;
+// hiding a button or menu item is not an authorization control.
+rubrovaIsCashier(User u) = has(u, userRoleSID('rubrova_cajero'));
+rubrovaIsSeller(User u) = has(u, userRoleSID('rubrova_vendedor'));
+rubrovaIsSupervisor(User u) = has(u, userRoleSID('rubrova_encargado'));
+rubrovaIsManager(User u) = has(u, userRoleSID('rubrova_gerente'));
+rubrovaIsBusinessAdministrator(User u) = has(u, userRoleSID('rubrova_administrador'));
+
+rubrovaCanRequestCredit(User u) =
+    rubrovaIsCashier(u) OR rubrovaIsSeller(u) OR
+    rubrovaIsSupervisor(u) OR rubrovaIsManager(u) OR
+    rubrovaIsBusinessAdministrator(u);
+
+rubrovaCanApproveCredit(User u) =
+    rubrovaIsSupervisor(u) OR rubrovaIsManager(u) OR
+    rubrovaIsBusinessAdministrator(u);
+
+// An exception approver must be a different identity from the requester.
+rubrovaCanApproveCredit(User approver, User requester) =
+    rubrovaCanApproveCredit(approver) AND NOT approver = requester;
+
+rubrovaCanManageCreditPolicy(User u) =
+    rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u);
+
+rubrovaCanManageWholesalePolicy(User u) =
+    rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u);
+
+rubrovaCanManageConsignment(User u) =
+    rubrovaIsSupervisor(u) OR rubrovaIsManager(u) OR
+    rubrovaIsBusinessAdministrator(u);
