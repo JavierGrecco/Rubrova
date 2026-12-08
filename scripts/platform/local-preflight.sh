@@ -97,6 +97,7 @@ run_platform() {
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailCashReconciliation
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaAuditTrail
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaCustomerTicket
+  run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailRoles
   for module in Authentication Security Employee ObjectUtils Doc InvoicePrint InvoiceReady InvoiceDebt Debt DebtPartner IncomingPayment IncomingPaymentDebt IncomingPaymentDone PaymentTerms PaymentTermsSales PosDashboardPayment SessionPayment Pos PosDashboard InvoiceCanceled CreditNote PosDashboardReturn PosDashboardReturnPayment RubrovaRetailReturns RubrovaRetailRefundLimits SalesOrderConfirmed SalesOrderDebt SalesOrderPricelist SalesOrderShipment SalesOrderInvoice SalesOrderInvoiceShipment SalesOrderPack SalesOrderDiscount SalesPricelist SalesPricelistDone SalesPricelistValue SalesPriceType SalesPriceTypeInitial SalesPricelistType SalesPricelistInitial SalesPricelistItem SalesPricelistChange Location Shipment ShipmentType ShipmentInitial ShipmentReady ShipmentDone ShipmentCanceled ShipmentInv ShipmentAcceptance ShipmentAcceptanceInv ShipmentAcceptanceReceipt InvoiceShipment Adjustment AdjustmentList AdjustmentDone AdjustmentCanceled Scrap ScrapType ScrapInitial ScrapDone ScrapCanceled ScrapInv ScrapCost; do
     run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module "$module"
   done
