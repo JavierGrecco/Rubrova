@@ -111,6 +111,9 @@ customer_ticket_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'Ru
 
 retail_roles_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'RubrovaRetailRoles.lsf.rubrova-backup.*' | wc -l | tr -d ' ')"
 [[ "$retail_roles_backup_count" -eq 1 ]] || { echo "No se generó el backup del módulo de roles comerciales Rubrova." >&2; exit 1; }
+
+retail_roles_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'RubrovaRetailRoles.lsf.rubrova-backup.*' | wc -l | tr -d ' ')"
+[[ "$retail_roles_backup_count" -eq 1 ]] || { echo "No se generó el backup del módulo de roles comerciales Rubrova." >&2; exit 1; }
 customer_ticket_template_backup_count="$(find "$MODULE_DIR" -maxdepth 1 -type f -name 'Retail_printRubrovaCustomerTicket.jrxml.rubrova-backup.*' | wc -l | tr -d ' ')"
 [[ "$customer_ticket_template_backup_count" -eq 1 ]] || { echo "No se generó el backup de la plantilla Jasper del ticket." >&2; exit 1; }
 
