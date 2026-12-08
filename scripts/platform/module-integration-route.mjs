@@ -278,6 +278,10 @@ const MODULE_PASSPORTS = {
     path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
     title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
   },
+  RubrovaRetailRoles: {
+    path: "docs/SECURITY_AND_AUDIT.md",
+    title: "Ficha integrada — roles comerciales y autorizaciones Rubrova",
+  },
   RubrovaCustomerTicket: {
     path: "docs/platform-audit/modules/RubrovaCustomerTicket.md",
     title: "Ficha de integración — RubrovaCustomerTicket",
