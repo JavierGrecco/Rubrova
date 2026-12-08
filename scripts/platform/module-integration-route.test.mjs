@@ -714,3 +714,20 @@ test("el CLI enruta los módulos nativos de fiado, consignación y venta mayoris
     );
   }
 });
+
+test("el CLI resuelve RubrovaRetailRoles y conserva su dependencia de arranque", () => {
+  const catalog = buildSourceCatalog();
+  const route = resolveModuleIntegrationRoute(catalog, "RubrovaRetailRoles");
+  assert.equal(route.found, true);
+  assert.equal(route.product, "Extensiones Rubrova");
+  assert.equal(route.moduleName, "RubrovaRetailRoles");
+  assert.equal(route.path, "extensions/lsfusion/RubrovaRetailRoles.lsf");
+  assert.equal(route.namespace, "Retail");
+  assert.deepEqual(route.requires, ["MyCompany", "SystemEvents"]);
+  assert.equal(route.passport.path, "docs/SECURITY_AND_AUDIT.md");
+});
+
+test("el preflight ejecuta la ruta exacta de roles comerciales Rubrova", () => {
+  const preflight = read("scripts/platform/local-preflight.sh");
+  assert.ok(preflight.includes("--module RubrovaRetailRoles"));
+});
