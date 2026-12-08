@@ -195,7 +195,7 @@
             <textField pattern="#,##0.00"><reportElement x="130" y="5" width="84" height="14"/><textElement textAlignment="Right"><font fontName="DejaVu Sans" size="8"/></textElement><textFieldExpression><![CDATA[$F{rubrovaTicketGrossSubtotal(i)}]]></textFieldExpression></textField>
             <staticText><reportElement x="0" y="20" width="130" height="14"/><textElement><font fontName="DejaVu Sans" size="8"/></textElement><text><![CDATA[Descuentos]]></text></staticText>
             <textField pattern="#,##0.00"><reportElement x="130" y="20" width="84" height="14"/><textElement textAlignment="Right"><font fontName="DejaVu Sans" size="8"/></textElement><textFieldExpression><![CDATA[$F{rubrovaTicketDiscountTotal(i)}]]></textFieldExpression></textField>
-            <staticText><reportElement x="0" y="35" width="130" height="14"/><textElement><font fontName="DejaVu Sans" size="8"/></textElement><text><![CDATA[Subtotal neto]]></text></staticText>
+            <staticText><reportElement x="0" y="35" width="130" height="14"/><textElement><font fontName="DejaVu Sans" size="8"/></textElement><text><![CDATA[Subtotal sin impuestos]]></text></staticText>
             <textField pattern="#,##0.00"><reportElement x="130" y="35" width="84" height="14"/><textElement textAlignment="Right"><font fontName="DejaVu Sans" size="8"/></textElement><textFieldExpression><![CDATA[$F{rubrovaTicketNetSubtotal(i)}]]></textFieldExpression></textField>
             <textField isBlankWhenNull="true">
                 <reportElement x="0" y="50" width="130" height="14">
