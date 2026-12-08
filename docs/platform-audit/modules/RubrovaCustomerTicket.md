@@ -92,7 +92,7 @@ Las restricciones de la aplicación no protegen contra un administrador con acce
 | TKT-10 | Impresión automática deshabilitada/habilitada por caja | Deshabilitada: no imprime automáticamente pero permite manual; habilitada: intenta imprimir tras el commit |
 | TKT-11 | Factura sin sucursal asignada | Bloquea la confirmación del POS hasta asignar el local |
 | TKT-12 | Reinicio y restauración | El mismo ticket histórico puede reimprimirse con encabezado, líneas y pagos idénticos |
-| TKT-13 | Venta con pago parcial/fiado | El ticket muestra total de compra, pagado y saldo pendiente al emitir; un cobro posterior no modifica la reimpresión del ticket original |
+| TKT-14 | Venta con pago parcial/fiado | El ticket muestra total de compra, pagado y saldo pendiente al emitir; un cobro posterior no modifica la reimpresión del ticket original |
 
 **Evidencia pendiente:** la fuente y el esquema Jasper están incorporados al repositorio. Los casos anteriores siguen siendo criterios de aceptación hasta que CI compile, arranque una base aislada, ejecute ventas reales de prueba y se valide una impresora térmica.
 
