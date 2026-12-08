@@ -105,7 +105,7 @@ rubrovaCanRequestCredit(User u) =
 
 rubrovaCanApproveCredit(User u) =
     rubrovaIsSupervisor(u) OR rubrovaIsManager(u) OR
-    rubrovaIsBusinessAdministrator(u);
+    rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
 
 // An exception approver must be a different identity from the requester.
 rubrovaCanApproveCredit(User approver, User requester) =
@@ -115,8 +115,8 @@ rubrovaCanManageCreditPolicy(User u) =
     rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
 
 rubrovaCanManageWholesalePolicy(User u) =
-    rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u);
+    rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
 
 rubrovaCanManageConsignment(User u) =
     rubrovaIsSupervisor(u) OR rubrovaIsManager(u) OR
-    rubrovaIsBusinessAdministrator(u);
+    rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
