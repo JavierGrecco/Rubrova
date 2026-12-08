@@ -1,6 +1,6 @@
 # Diferenciales propios de Rubrova
 
-**Actualizado:** 5 de diciembre de 2026  
+**Actualizado:** 8 de diciembre de 2026  
 **Etapa del producto:** ingeniería y validación del primer producto Retail. Rubrova todavía no es una versión productiva.
 
 Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta.
@@ -20,6 +20,10 @@ Una prueba sintética no demuestra el comportamiento de un comercio real. Una in
 |---|---|---|
 | Gastos operativos desde POS | Egresos asociados al turno, categoría, confirmación de pago y bloqueo del cierre ante borradores | **Aceptado en runtime** — RCE-01 |
 | Ticket comercial detallado | Ticket histórico con artículos, importes, descuentos, local, caja, turno, operador y medios de pago; reimpresión Jasper de 80 mm | **Implementado en fuente**; build/runtime y aceptación de impresora pendientes |
+| Fiado/cuenta corriente en POS | Venta identificada con saldo parcial, aprobación, límites, vencimientos, pagos e historial de precio al pagar | **Diseño funcional e investigación upstream**; no habilitado en POS |
+| Ventas mayoristas | Pedidos B2B, tarifas por cliente, plazos, embalajes, entrega parcial y facturación | **Base nativa investigada**; falta configuración Rubrova, experiencia y aceptación E2E |
+| Consignación comercial | Stock propio en ubicación externa, rendiciones, comisión, venta del sell-through y conciliación | **Brecha upstream identificada**; requiere desarrollo propio |
+
 | Devoluciones con límites | Evita devolver más unidades de las vendidas o reintegrar por un medio más de lo cobrado por ese mismo medio | **Implementado con validación parcial**; falta aprobación gerencial |
 | Exportación de inventario y reposición | API autenticada de sólo lectura que expone existencias, reservas, compromisos y recepciones; separa hechos de políticas de compra | **Validación con fixtures y runtime CI**; conciliación real pendiente |
 | Historial transversal Rubrova | Registro propio de actor, equipo, operación, motivo, aprobación y cambios; independiente del interruptor de historial upstream | **En implementación/validación**; compilación de la iteración #997 en curso al redactar esta página |
@@ -173,7 +177,43 @@ Ver [Ficha de arqueo de efectivo](platform-audit/modules/RubrovaRetailCashReconc
 
 **Límites.** La cobertura del ResourceBundle es incompleta y requiere revisión visual de cada módulo. No equivale a adecuación fiscal o legal argentina, ni a integración con ARCA.
 
-## 10. Próximos diferenciales: informes y rotisería
+## 10. Fiado y cuenta corriente en el POS
+
+**Problema que resuelve.** Los pequeños comercios necesitan vender a clientes conocidos con pago posterior o parcial, pero el saldo debe quedar controlado por cliente, vencimiento, operador y autorización.
+
+**Base original.** MyCompany dispone de deuda comercial sobre `Invoice`, saldos por socio, vencimientos, recibos `IncomingPayment`, imputación de cobros y condiciones de pago. El POS estándar, sin embargo, bloquea la confirmación cuando no se cubre el total.
+
+**Aporte previsto de Rubrova.** Una opción explícita de fiado en el POS que obliga a identificar al cliente; consulta límite, disponible y deuda vencida; requiere autorización de encargado/gerente/administrador; permite pago inicial y pagos parciales posteriores; emite recibos, aplica pagos y muestra la cuenta corriente. Se controlan límites por cliente y alcance operativo. El precio del saldo de mercadería pendiente se actualizará según la lista vigente al momento del pago, conservando factura/precio original y snapshots de cada actualización.
+
+**Beneficio previsto.** Dar flexibilidad comercial sin perder el rastro de quién autorizó, qué se entregó, qué se pagó, cuándo venció y qué saldo queda.
+
+**Estado.** La investigación y el diseño están en [la ficha de Crédito/fiado, consignación y mayorista](RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md). No está implementado ni habilitado en el POS. La decisión técnica sobre cómo representar el cambio de precio dentro de la deuda sin alterar la venta original debe cerrarse antes de programar el LSF y probar pagos parciales, subas/bajas de precio y devoluciones.
+
+## 11. Ventas mayoristas B2B
+
+**Problema que resuelve.** Un comercio que vende a kioscos, revendedores, restaurantes o distribuidores necesita condiciones comerciales diferentes al precio de mostrador y un proceso de pedido/entrega/cobro más completo.
+
+**Base original.** MyCompany ya aporta `SalesOrder`, `SalesPriceType` (Wholesale/Retail/Promotional), `SalesPricelist`, condiciones por cliente, embalajes, reservas, expediciones y facturación según pedido o cantidad entregada.
+
+**Aporte previsto de Rubrova.** Una experiencia de canal mayorista con perfiles B2B, tarifa asignada, vigencia, mínimos por pedido/artículo, cajas/bultos, descuentos por volumen, entrega parcial, crédito disponible y reportes por cliente/canal. Se reutilizan listas, pedidos y ledgers nativos; no se crea un catálogo ni un saldo paralelo.
+
+**Beneficio previsto.** Operar venta minorista y mayorista sobre el mismo catálogo y stock sin mezclar políticas de precios, mínimos ni logística.
+
+**Estado.** La base upstream está investigada; faltan configuración inicial, interfaz orientada al operador comercial, reglas específicas que la base no cubra y pruebas end-to-end de pedido, reserva, entrega, facturación, devolución y cobro. No se presenta aún como canal mayorista disponible.
+
+## 12. Consignación de mercadería en negocios terceros
+
+**Problema que resuelve.** El comercio puede dejar productos en otro negocio, pero necesita seguir siendo dueño de lo no vendido y cobrar sólo lo que el receptor efectivamente rindió.
+
+**Base original.** MyCompany dispone de ubicaciones, traslados entre depósitos, movimientos de stock y aceptación en destino. No se encontró un módulo completo de consignación con rendiciones, comisiones y liquidación al consignador.
+
+**Aporte previsto de Rubrova.** Ubicación externa asignada al receptor; envío y recepción documentados; saldo de stock por producto/lote; rendición periódica de vendidos, devueltos, existentes y dañados; facturación sólo del sell-through aceptado; comisión separada; cobro/liquidación; retorno de sobrantes; investigación y autorización para diferencias.
+
+**Beneficio previsto.** Saber qué mercadería está en cada negocio tercero, cuánto vendió, cuánto debe rendir, qué comisión corresponde y qué unidades siguen siendo propias.
+
+**Estado.** Diseño funcional en [la ficha de Crédito/fiado, consignación y mayorista](RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md). Requiere desarrollo propio y aceptación de movimientos de stock, rendición, comisión, deuda, devoluciones, concurrencia y restore. Entregar stock en consignación no se debe contabilizar como venta.
+
+## 13. Próximos diferenciales: informes y rotisería
 
 La base MyCompany aporta ventas, movimientos de inventario, costos, compras y módulos de fabricación. Rubrova tiene que convertir esos datos en herramientas de gestión comprensibles.
 
@@ -186,7 +226,7 @@ Las líneas previstas son:
 
 **Estado:** roadmap e investigación. No presentar márgenes completos, pronósticos, producción conectada ni inteligencia artificial como disponibles hasta disponer de datos reales, contratos claros y pruebas de conciliación.
 
-## 11. Qué no prometemos
+## 14. Qué no prometemos
 
 Rubrova no afirma que hoy:
 
