@@ -18,6 +18,7 @@
   <a href="docs/SECURITY_POSTURE.md">Seguridad y evidencia</a> ·
   <a href="docs/SECURITY_AND_AUDIT.md">Historial, control interno y prevención de pérdidas</a> ·
   <a href="docs/PRODUCT_DIFFERENTIATORS.md">Diferenciales Rubrova</a> ·
+  <a href="docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md">Fiado, mayorista y consignación</a> ·
   <a href="docs/ENGINEERING_MASTER.md#cómo-usar-y-mantener-este-manual">Calidad y pruebas</a>
 </p>
 
@@ -46,16 +47,17 @@ Rubrova no se limita a instalar MyCompany con otro nombre. Las extensiones propi
 - **Prevención de pérdidas:** solicitudes y aprobaciones separadas para anulaciones, devoluciones, cortesías, mermas y diferencias de stock; conteos ciegos y reconteos independientes; señales explicables para revisión humana.
 - **Salidas no comerciales transparentes:** reutilización del documento `Scrap` para registrar cortesías, consumo interno, muestras y mermas con efecto físico y costo, sin inventar ventas de importe cero.
 - **Datos preparados para gestión:** ventas, pagos, costos, inventario, disponibilidad, promociones y mermas relacionados para construir informes y explicar diferencias.
+- **Canales comerciales en expansión:** fiado con cuenta corriente y autorización, mayorista con lista/condiciones B2B y consignación con stock propio en terceros. La base nativa y las brechas están investigadas; estos tres circuitos requieren implementación y pruebas antes de habilitarse.
 
 La investigación, el diseño y el nivel de aceptación de cada capacidad se documentan en [Seguridad, historial y prevención de pérdidas](docs/SECURITY_AND_AUDIT.md). **Estas capacidades están en desarrollo; no se presentan como funciones completas ni como garantías de prevención de robos.** El catálogo [Diferenciales Rubrova](docs/PRODUCT_DIFFERENTIATORS.md) detalla qué reutiliza de la base original, qué agrega el producto y qué evidencia tiene cada capacidad.
 
 
 
-> **Estado del proyecto · 5 de diciembre de 2026**
+> **Estado del proyecto · 8 de diciembre de 2026**
 >
 > Rubrova sigue en etapa de ingeniería y validación; **no es una versión productiva**.
 
-> **Iteración de Historial 2.0 (5 de diciembre):** `RubrovaAuditTrail` está incorporado a la composición, al lock reproducible, a los despliegues y a las pruebas. El workflow #997 compiló correctamente lsFusion 6.2, GWT y MyCompany 6.2; la prevalidación compartida y Windows también pasaron. En la última consulta seguían ejecutándose el smoke nativo Linux y el diagnóstico Docker; macOS ARM64 fue omitido. El módulo aún no instrumenta todos los productores y no equivale a auditoría universal ni a protección contra cambios directos en PostgreSQL.
+> **Iteración de Historial 2.0 (8 de diciembre):** `RubrovaAuditTrail` está incorporado a la composición, al lock reproducible, a los despliegues y a las pruebas. El workflow #997 compiló correctamente lsFusion 6.2, GWT y MyCompany 6.2; la prevalidación compartida y Windows también pasaron. En la última consulta seguían ejecutándose el smoke nativo Linux y el diagnóstico Docker; macOS ARM64 fue omitido. El módulo aún no instrumenta todos los productores y no equivale a auditoría universal ni a protección contra cambios directos en PostgreSQL.
 >
 > **Evidencia previa de plataforma — workflow #892 (3 de diciembre de 2026):** [ejecución](https://github.com/JavierGrecco/Rubrova/actions/runs/47222814864), SHA `a779444a093f3b140f287cb1f1b47f90246e28fd`. Prevalidación, Windows, build, WAR y smoke nativo Linux x86_64 terminaron correctamente. El WAR incluye Bean Validation 1.1; el runtime confirmó en UI una factura normal sin despacho con costo `ItemCost` ARS 70, cero `ShipmentLine`/`OutCostLedger` y persistencia tras reinicio. También repitió la venta/devolución FIFO con costo físico ARS 400 y conciliación después del reinicio. **Docker/Linux no quedó aceptado:** el job omitió la variable que crea la fixture de fallback antes de reiniciar y luego intentó leerla. La corrección del entorno y su test de política quedaron preparados en el siguiente commit; falta revalidar Docker.
 >
