@@ -4,13 +4,13 @@
 
 **Este es el punto de entrada obligatorio para cualquier integrante, desarrollador o agente que trabaje en Rubrova.** Su propósito es localizar toda la investigación existente, indicar el orden de lectura según la tarea y conectar los mapas de dominio con los documentos de arquitectura, producto, seguridad, runtime y reutilización. No alcanza con abrir un único mapa y asumir que la funcionalidad está aislada.
 
-**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.146 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
-- **108 documentos mantenidos por Rubrova fuera de `vendor/`**: los **104 documentos Markdown en `docs/`** (55 generales + 49 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
+**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.148 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
+- **110 documentos mantenidos por Rubrova fuera de `vendor/`**: los **107 documentos Markdown en `docs/`** (57 generales + 50 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
 - **1.038 archivos Markdown dentro de `vendor/`**: 1.031 páginas de documentación upstream incluidas en las cinco raíces que indexa `audit-source-docs.mjs` (347 MyCompany + 684 lsFusion), más 7 README/CHANGELOG/guías de soporte del snapshot.
 
 El catálogo de documentos mantenidos por Rubrova está enlazado en este archivo; las 1.031 páginas upstream se enumeran por ruta, idioma, título y encabezados en el registro generado `rubrova-source-document-catalog`. Los siete Markdown adicionales del snapshot se enumeran expresamente en la sección 9. Los archivos binarios/imagenes upstream también quedan listados en el catálogo generado, pero ni el índice ni el registro afirman que cada página o imagen haya sido leída funcionalmente.
 
-El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **108 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
+El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **110 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
 
 **Persistencia de los registros generados:** GitHub Actions publica `rubrova-lsf-source-catalog` y `rubrova-source-document-catalog` como artefactos con retención de 30 días. No son archivos permanentes de Git ni reemplazan este índice. Para conservar una copia consultable de los registros en el equipo de trabajo, ejecutar desde la raíz:
 
@@ -394,6 +394,7 @@ Este catálogo complementa los 14 dossiers anteriores. Incluye **todos** los doc
 |---|---|
 | [EXECUTIVE PRODUCT BRIEF](../EXECUTIVE_PRODUCT_BRIEF.md) · `docs/EXECUTIVE_PRODUCT_BRIEF.md` | Resumen del producto, usuarios, alcance, propuesta de valor y estado. |
 | [PRODUCT DIFFERENTIATORS](../PRODUCT_DIFFERENTIATORS.md) · `docs/PRODUCT_DIFFERENTIATORS.md` | Catálogo canónico de qué aporta Rubrova sobre MyCompany/lsFusion, beneficio, límites, nivel de evidencia y próximos pasos por capacidad. |
+| [RETAIL CREDIT, CONSIGNMENT AND WHOLESALE](../RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md) · `docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md` | Investigación de módulos nativos y diseño Rubrova de fiado con precio al pagar, consignación y venta mayorista; incluye permisos, conciliación y pruebas de aceptación. |
 | [PRODUCT VISION](../PRODUCT_VISION.md) · `docs/PRODUCT_VISION.md` | Visión y principios de producto. |
 | [PRODUCT CAPABILITY MAP](../PRODUCT_CAPABILITY_MAP.md) · `docs/PRODUCT_CAPABILITY_MAP.md` | Mapa de capacidades objetivo de Rubrova por área y etapa. |
 | [FUNCTIONAL SCOPE](../FUNCTIONAL_SCOPE.md) · `docs/FUNCTIONAL_SCOPE.md` | Alcance funcional general y documentación detallada vinculada. |
@@ -547,6 +548,7 @@ Esta necesidad es transversal a plataforma, empleados, POS, inventario, pagos y 
 | Identidad y RBAC | `Authentication`, `Security`, `Employee` | [Capacidades lsFusion](LSFUSION_6_2_CAPABILITY_MAP.md), [datos maestros](MYCOMPANY_6_2_MASTERDATA_RELATIONSHIPS_MAP.md) |
 | Auditoría y documentos | `ObjectUtils`, `Doc` | [Utilidades MyCompany](MYCOMPANY_6_2_UTILITY_MODULES.md), [seguridad](../SECURITY_AND_AUDIT.md) |
 | Historial propio Rubrova | `RubrovaAuditTrail` | [Seguridad, historial y auditoría](../SECURITY_AND_AUDIT.md) — Historial profesional y auditoría Rubrova |
+| Crédito, consignación y mayorista | `InvoiceDebt`, `IncomingPaymentDebt`, `SalesOrder`, `SalesPricelist`, `Shipment`, `ShipmentInv`, `ShipmentAcceptance` | [Diseño funcional y brechas Rubrova](../RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md) |
 | Anulaciones y devoluciones | `InvoiceCanceled`, `CreditNote`, `PosDashboardReturn`, `PosDashboardReturnPayment`, `RubrovaRetailReturns`, `RubrovaRetailRefundLimits` | [Retail/POS](MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md), [facturación](MYCOMPANY_6_2_INVOICING_LEDGER_MAP.md) |
 | Conteo y movimientos | `Adjustment`, `AdjustmentList`, `AdjustmentDone`, `AdjustmentCanceled`, `ShipmentAcceptance` | [Inventario y ledgers](MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md), pasaportes [InvLedger](modules/InvLedger.md) y [CostLedger](modules/CostLedger.md) |
 | Salidas no comerciales | `Scrap`, `ScrapType`, `ScrapInitial`, `ScrapDone`, `ScrapCanceled`, `ScrapInv`, `ScrapCost` | [Inventario y ledgers](MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md) §4.1, [seguridad y prevención de pérdidas](../SECURITY_AND_AUDIT.md) |
