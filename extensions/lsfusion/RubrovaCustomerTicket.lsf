@@ -138,7 +138,7 @@ rubrovaTicketCashReceived 'Efectivo recibido' = DATA NUMERIC[14,2] (Invoicing.In
 rubrovaTicketCashChange 'Vuelto' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketGrossSubtotal 'Subtotal antes de descuentos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketDiscountTotal 'Descuentos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
-rubrovaTicketNetSubtotal 'Subtotal neto' = DATA NUMERIC[14,2] (Invoicing.Invoice);
+rubrovaTicketNetSubtotal 'Subtotal sin impuestos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketTaxAmount 'Impuestos' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketTaxIncluded 'Impuestos incluidos en los precios' = DATA BOOLEAN (Invoicing.Invoice);
 rubrovaTicketTotal 'Total pagado' = DATA NUMERIC[14,2] (Invoicing.Invoice);
@@ -198,7 +198,7 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
     rubrovaTicketCashChange(i) <- OVERRIDE change(i), 0;
     rubrovaTicketGrossSubtotal(i) <- Sales.fullAmount(i);
     rubrovaTicketDiscountTotal(i) <- Sales.discountAmount(i);
-    rubrovaTicketNetSubtotal(i) <- Invoicing.untaxedAmount(i);
+    rubrovaTicketNetSubtotal(i) <- Invoicing.nettoAmount(i);
     rubrovaTicketTaxAmount(i) <- Invoicing.taxAmount(i);
     rubrovaTicketTaxIncluded(i) <- Invoicing.taxIncluded(i);
     rubrovaTicketTotal(i) <- Invoicing.amount(i);
