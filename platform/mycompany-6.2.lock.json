@@ -53,7 +53,8 @@
           "RubrovaRetailReturns",
           "RubrovaRetailRefundLimits",
           "RubrovaAuditTrail",
-          "RubrovaCustomerTicket"
+          "RubrovaCustomerTicket",
+          "RubrovaRetailRoles"
         ]
       },
       {
@@ -143,6 +144,15 @@
         "requires": [
           "MyCompany",
           "RubrovaAuditTrail"
+        ]
+      },
+      {
+        "name": "RubrovaRetailRoles",
+        "path": "extensions/lsfusion/RubrovaRetailRoles.lsf",
+        "role": "business role seed and central authorization predicates for credit approvals, pricing, wholesale and consignment; separate from platform admin",
+        "requires": [
+          "MyCompany",
+          "SystemEvents"
         ]
       }
     ],
