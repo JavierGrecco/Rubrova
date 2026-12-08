@@ -1,3 +1,11 @@
+### 2026-12-08 — REP-161 — completar identificación del local y detalle de artículo en ticket de cliente
+
+- El snapshot de venta incluye ahora el código estable de `RubrovaRetailStore`, separado del nombre visible, para distinguir sucursales con nombres similares.
+- La plantilla Jasper de 80 mm imprime ese código junto al nombre del local. En los renglones muestra código interno y EAN/barcode cuando existen, e impuesto y porcentaje por línea cuando hay importe tributario.
+- El detalle de artículo reserva espacio para código/identificación sin quitar cantidad, unidad, precio unitario, descuento e importe total de renglón. Se mantiene el formato de dos decimales monetarios y hasta tres decimales de cantidad.
+- Se amplía la regresión estática del ticket para proteger campo/captura del código de local, impresión EAN, impuesto individual y banda de detalle Jasper. Se agrega TKT-13 en la ficha.
+- Se mantiene la aceptación pendiente: tests estáticos y composición no sustituyen el build/runtime de la revisión más nueva ni la inspección de una impresión real de 80 mm con acentos, textos largos, corte y papel desconectado.
+
 ### 2026-12-06 — REP-160 — ticket comercial interno detallado y snapshot de venta
 
 - Se incorpora `RubrovaCustomerTicket.lsf` y la plantilla Jasper `Retail_printRubrovaCustomerTicket.jrxml` para papel térmico de 80 mm. El ticket no es fiscal y no reemplaza el voucher del adquirente.
