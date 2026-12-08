@@ -59,7 +59,7 @@ La impresión automática es opt-in y queda inicialmente desactivada hasta confi
 **Operación:** número, fecha y hora, caja/código de caja, turno y operador.  
 **Cliente:** nombre sólo cuando la venta tenga un cliente identificado; no se exige para ventas de mostrador.  
 **Detalle:** artículo, código interno, barcode/EAN cuando exista, cantidad, unidad, precio unitario, precio con descuento, descuento e impuesto del renglón cuando corresponda y total del renglón.  
-**Totales:** subtotal bruto, descuentos, neto, impuestos calculados cuando corresponda y total.  
+**Totales:** subtotal bruto, descuentos, subtotal sin impuestos, impuestos y total. El subtotal sin impuestos se calcula como total menos componente tributario; por eso subtotal sin impuestos + impuestos = total con precios que incluyen tributos y con tributos adicionales.  
 **Pago:** medios e importes aplicados, efectivo entregado y vuelto.  
 **Leyenda:** “Registro comercial interno. No es comprobante fiscal ni voucher del medio de pago”.
 
@@ -81,7 +81,7 @@ Las restricciones de la aplicación no protegen contra un administrador con acce
 |---|---|---|
 | TKT-01 | Venta de dos artículos, cantidades y precios distintos | Cada renglón muestra artículo, cantidad, unidad, precio e importe correctos |
 | TKT-02 | Venta con descuento porcentual y descuento fijo | El descuento de cada línea aparece en monto y, cuando existe, porcentaje |
-| TKT-03 | Venta con impuestos incluidos y venta con impuestos adicionales | Etiqueta y total reflejan la configuración; no duplica impuestos |
+| TKT-03 | Venta con impuestos incluidos y venta con impuestos adicionales | Subtotal sin impuestos + componente tributario = total en ambos modos; el ticket etiqueta impuestos incluidos/adicionales y no los duplica |
 | TKT-04 | Pago mixto efectivo + tarjeta/QR | Los medios muestran lo aplicado y concilian exactamente con el total |
 | TKT-05 | Pago en efectivo superior al total | Muestra efectivo entregado y vuelto por separado |
 | TKT-06 | Venta en dos cajas/sucursales distintas | Cada ticket identifica correctamente local y caja |
