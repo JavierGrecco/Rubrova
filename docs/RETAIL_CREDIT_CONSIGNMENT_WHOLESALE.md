@@ -124,7 +124,7 @@ Los pagos se registran con el documento nativo de `IncomingPayment` y se imputan
 
 El socio presenta una rendición para un período. Cada renglón incluye artículo, lote/unidad, cantidad inicial, ventas del período, devoluciones, faltantes, existencia declarada y precio/condiciones.
 
-Rub rova:
+Rubrova:
 - valida que vendido + devuelto + existencia declarada + diferencia conciliada no supere lo entregado y el saldo anterior;
 - compara stock teórico de la ubicación externa con la declaración;
 - genera una venta/orden y factura sólo por las cantidades vendidas que se aceptan;
