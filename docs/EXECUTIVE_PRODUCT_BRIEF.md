@@ -151,6 +151,8 @@ La aceptación corresponde a datos sintéticos y a un runner Linux: no demuestra
 Hasta cerrar estas brechas, Rubrova se considera un proyecto de ingeniería en etapa de piloto; no una solución lista para venta o uso diario.
 
 ## 9. Próximos hitos
+La investigación upstream, el diseño y los criterios de aceptación de esos tres circuitos están en [Crédito/fiado, consignación y ventas mayoristas](RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md).
+
 
 1. Compilar y aceptar `RubrovaCustomerTicket` en runtime: ticket multiartículo y pago mixto, encabezado local/caja/turno/operador, reimpresión después de cambios en datos maestros, fallo de impresora y prueba física de 80 mm.
 2. Completar la aceptación runtime de `RubrovaAuditTrail` y conectarlo primero a venta/cobro, anulación, devolución/reintegro, gasto de caja, `Scrap` y ajuste de inventario, con rollback y persistencia verificados.
@@ -162,6 +164,10 @@ Hasta cerrar estas brechas, Rubrova se considera un proyecto de ingeniería en e
 8. Ejecutar un piloto comercial controlado y mejorar usabilidad, catálogo, caja, compras y soporte a partir de incidencias reales.
 9. Construir informes iniciales y sugerencias de reposición sólo después de verificar la captura, integridad y conciliación de los hechos históricos: ventas, pagos, caja, gastos, compras, stock y costos.
 10. Extender el núcleo aceptado a rotisería y luego panadería; después ampliar sucursales y canales.
+11. Implementar Fiado POS y cuenta corriente: cliente identificado, aprobación por encargado/gerente/administrador, límite, mora, pagos parciales, recibos, vencimientos y política de actualización del precio del saldo al pagar sin reescribir el ticket/venta original.
+12. Habilitar el canal mayorista sobre los pedidos, listas de precios, plazos, embalajes, expediciones y ledgers nativos de MyCompany; completar perfiles, mínimos, descuentos por volumen y aceptación end-to-end.
+13. Implementar consignación como circuito separado: traslado a ubicación externa de stock propio, aceptación, rendición por período, sell-through facturado, comisión, liquidación, devoluciones y conciliación de faltantes.
+
 
 ## 10. Mensaje de posicionamiento
 
