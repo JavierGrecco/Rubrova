@@ -27,7 +27,7 @@ Rubrova agrega:
 
 - `RubrovaRetailStore`: entidad de local/sucursal orientada al cliente, separada de `Inventory.Location`. Una sucursal puede tener varias cajas.
 - `rubrovaStore(Pos)`: asignación explícita de cada caja a un local. Se crea un local principal para empresas sin locales configurados y se vincula automáticamente si la empresa tiene exactamente uno. Con varias sucursales, la caja debe asignarse manualmente.
-- Snapshot de encabezado por factura: número, fecha/hora de captura, comercio, local, direcciones, teléfono, caja/código, turno, operador, cliente y moneda.
+- Snapshot de encabezado por factura: número, fecha/hora de captura, comercio, local, direcciones, teléfono, caja/código, turno, operador, cliente y moneda. Incluye el código estable del local para distinguir sucursales con nombres similares.
 - `RubrovaCustomerTicketLine`: copia histórica de cada artículo, código, barcode, unidad, cantidad, precio, descuento, impuestos e importe.
 - Snapshot de pagos por medio, efectivo entregado, vuelto, subtotal bruto/neto, descuentos, impuestos y total.
 - Plantilla Jasper `Retail_printRubrovaCustomerTicket.jrxml` de 80 mm, acción de impresión/reimpresión y configuración para impresión automática optativa por caja.
@@ -58,7 +58,7 @@ La impresión automática es opt-in y queda inicialmente desactivada hasta confi
 **Comercio/sucursal:** nombre, dirección y contacto configurados.  
 **Operación:** número, fecha y hora, caja/código de caja, turno y operador.  
 **Cliente:** nombre sólo cuando la venta tenga un cliente identificado; no se exige para ventas de mostrador.  
-**Detalle:** artículo, código, barcode cuando exista, cantidad, unidad, precio unitario, precio con descuento, descuento del renglón y total del renglón.  
+**Detalle:** artículo, código interno, barcode/EAN cuando exista, cantidad, unidad, precio unitario, precio con descuento, descuento e impuesto del renglón cuando corresponda y total del renglón.  
 **Totales:** subtotal bruto, descuentos, neto, impuestos calculados cuando corresponda y total.  
 **Pago:** medios e importes aplicados, efectivo entregado y vuelto.  
 **Leyenda:** “Registro comercial interno. No es comprobante fiscal ni voucher del medio de pago”.
@@ -85,6 +85,7 @@ Las restricciones de la aplicación no protegen contra un administrador con acce
 | TKT-04 | Pago mixto efectivo + tarjeta/QR | Los medios muestran lo aplicado y concilian exactamente con el total |
 | TKT-05 | Pago en efectivo superior al total | Muestra efectivo entregado y vuelto por separado |
 | TKT-06 | Venta en dos cajas/sucursales distintas | Cada ticket identifica correctamente local y caja |
+| TKT-13 | Local con código y artículos con EAN/impuesto | El código del local, EAN e impuesto por renglón aparecen cuando existen, sin truncar el ticket de 80 mm |
 | TKT-07 | Cambio posterior de nombre/precio del producto, sucursal, caja u operador | La reimpresión conserva los valores originales |
 | TKT-08 | Dos o más reimpresiones | Se marca COPIA, aumenta contador y no se duplican documentos ni movimientos |
 | TKT-09 | Impresora desconectada o sin papel | La venta sigue confirmada; operador recibe aviso y puede reintentar |
