@@ -635,9 +635,18 @@ test("el preflight consulta las rutas de seguridad mediante el CLI por módulo e
   const routedModules = new Set(moduleList.split(" ").filter(Boolean));
   for (const moduleName of [
     "Authentication", "Security", "Employee", "ObjectUtils", "Doc",
-    "InvoiceCanceled", "CreditNote", "PosDashboardReturn", "PosDashboardReturnPayment",
-    "RubrovaRetailReturns", "RubrovaRetailRefundLimits", "Adjustment", "AdjustmentList",
-    "AdjustmentDone", "AdjustmentCanceled", "ShipmentAcceptance",
+    "InvoiceDebt", "Debt", "DebtPartner", "IncomingPayment", "IncomingPaymentDebt",
+    "IncomingPaymentDone", "PaymentTerms", "PaymentTermsSales", "PosDashboardPayment",
+    "SessionPayment", "InvoiceReady", "InvoiceCanceled", "CreditNote",
+    "PosDashboardReturn", "PosDashboardReturnPayment", "RubrovaRetailReturns", "RubrovaRetailRefundLimits",
+    "SalesOrderConfirmed", "SalesOrderDebt", "SalesOrderPricelist", "SalesOrderShipment",
+    "SalesOrderInvoice", "SalesOrderInvoiceShipment", "SalesOrderPack", "SalesOrderDiscount",
+    "SalesPricelist", "SalesPricelistDone", "SalesPricelistValue", "SalesPriceType",
+    "SalesPriceTypeInitial", "SalesPricelistType", "SalesPricelistInitial", "SalesPricelistItem",
+    "SalesPricelistChange", "Location", "Shipment", "ShipmentType", "ShipmentInitial",
+    "ShipmentReady", "ShipmentDone", "ShipmentCanceled", "ShipmentInv", "ShipmentAcceptance",
+    "ShipmentAcceptanceInv", "ShipmentAcceptanceReceipt", "InvoiceShipment",
+    "Adjustment", "AdjustmentList", "AdjustmentDone", "AdjustmentCanceled",
     "Scrap", "ScrapType", "ScrapInitial", "ScrapDone", "ScrapCanceled", "ScrapInv", "ScrapCost",
   ]) {
     assert.ok(routedModules.has(moduleName), "El preflight no consulta " + moduleName);
