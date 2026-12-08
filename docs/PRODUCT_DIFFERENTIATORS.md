@@ -52,7 +52,7 @@ La matriz RCE-01 se aceptó en [workflow #781](https://github.com/JavierGrecco/R
 
 **Base original.** MyCompany ya conserva `Invoice`, `InvoiceLine`, fecha/hora, numeración, líneas, cobros por medio de pago, caja POS y turno. También proporciona la infraestructura de impresión y JasperReports.
 
-**Aporte propio.** `RubrovaCustomerTicket` introduce la sucursal comercial separada del depósito, una foto histórica del encabezado y una copia de cada renglón vendido, con la distribución real de pagos. La plantilla de 80 mm imprime comercio, local, dirección/contacto, número de venta, fecha/hora, caja, turno, operador, cliente opcional, artículos/cantidades/precios/descuentos, subtotales, impuestos, total, medios, efectivo entregado y vuelto. La reimpresión usa la misma foto; no vuelve a consultar el catálogo ni altera la venta.
+**Aporte propio.** `RubrovaCustomerTicket` introduce la sucursal comercial separada del depósito, una foto histórica del encabezado y una copia de cada renglón vendido, con la distribución real de pagos. La plantilla de 80 mm imprime comercio, local y código identificador, dirección/contacto, número de venta, fecha/hora, caja, turno, operador, cliente opcional, artículos/cantidades/unidades/precios/descuentos, código/EAN e impuestos por renglón cuando correspondan, subtotales, impuestos, total, medios, efectivo entregado y vuelto. La reimpresión usa la misma foto; no vuelve a consultar el catálogo ni altera la venta.
 
 **Beneficio para el comercio.** El cliente obtiene una constancia clara de lo comprado y pagado; el personal puede responder consultas y reimprimir una copia sin duplicar operaciones. En pagos mixtos, los importes aplicados se muestran por medio y el efectivo entregado se distingue del vuelto.
 
