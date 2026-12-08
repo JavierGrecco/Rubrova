@@ -14,35 +14,40 @@ NAMESPACE Retail;
 onStarted() + {
     createSystemUserRoles();
 
-    IF NOT userRoleSID('rubrova_cajero') THEN
+    IF NOT userRoleSID('rubrova_cajero') THEN {
         NEW rubrovaCashierRole = UserRole {
             sid(rubrovaCashierRole) <- 'rubrova_cajero';
             name(rubrovaCashierRole) <- 'Cajero';
         }
+    }
 
-    IF NOT userRoleSID('rubrova_vendedor') THEN
+    IF NOT userRoleSID('rubrova_vendedor') THEN {
         NEW rubrovaSellerRole = UserRole {
             sid(rubrovaSellerRole) <- 'rubrova_vendedor';
             name(rubrovaSellerRole) <- 'Vendedor';
         }
+    }
 
-    IF NOT userRoleSID('rubrova_encargado') THEN
+    IF NOT userRoleSID('rubrova_encargado') THEN {
         NEW rubrovaSupervisorRole = UserRole {
             sid(rubrovaSupervisorRole) <- 'rubrova_encargado';
             name(rubrovaSupervisorRole) <- 'Encargado';
         }
+    }
 
-    IF NOT userRoleSID('rubrova_gerente') THEN
+    IF NOT userRoleSID('rubrova_gerente') THEN {
         NEW rubrovaManagerRole = UserRole {
             sid(rubrovaManagerRole) <- 'rubrova_gerente';
             name(rubrovaManagerRole) <- 'Gerente';
         }
+    }
 
-    IF NOT userRoleSID('rubrova_administrador') THEN
+    IF NOT userRoleSID('rubrova_administrador') THEN {
         NEW rubrovaBusinessAdminRole = UserRole {
             sid(rubrovaBusinessAdminRole) <- 'rubrova_administrador';
             name(rubrovaBusinessAdminRole) <- 'Administrador de negocio';
         }
+    }
 }
 
 // Central role predicates. Sensitive actions must use these on the server;
