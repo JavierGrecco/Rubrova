@@ -38,6 +38,7 @@ $moduleNames = @(
     "RubrovaRetailCashReconciliation.lsf",
     "RubrovaAuditTrail.lsf",
     "RubrovaCustomerTicket.lsf",
+    "RubrovaRetailRoles.lsf",
     "Retail_printRubrovaCustomerTicket.jrxml",
     "MyCompanyResourceBundle_es_AR.properties"
 )
