@@ -50,6 +50,8 @@ rubrovaCreateDefaultRetailStore (MasterData.Company c) {
 WHEN SET(MasterData.Company c IS MasterData.Company) DO
     rubrovaCreateDefaultRetailStore(c);
 
+rubrovaStore 'Local / sucursal' = DATA RubrovaRetailStore (Pos);
+
 loadDefaultData () + {
     FOR MasterData.Company c IS MasterData.Company DO
         rubrovaCreateDefaultRetailStore(c);
@@ -61,8 +63,6 @@ loadDefaultData () + {
 
 // One store may serve several cash registers. Each register is explicitly linked
 // to its customer-facing branch; it is not inferred from the warehouse ledger.
-rubrovaStore 'Local / sucursal' = DATA RubrovaRetailStore (Pos);
-
 WHEN SET(Pos p IS Pos) AND NOT rubrovaStore(p)
         AND rubrovaRetailStoreCount(company(p)) = 1 DO
     rubrovaStore(p) <- rubrovaDefaultRetailStore(company(p));
