@@ -114,13 +114,14 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
     index.includes("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md") &&
     index.includes("docs/platform-audit/modules/RubrovaCustomerTicket.md") &&
     index.includes("docs/PRODUCT_DIFFERENTIATORS.md"),
+    index.includes("docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md"),
     "Falta la ruta completa de los pasaportes propios y del catálogo de diferenciales."
   );
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
   assert.equal(docsFiles.length, 107, "Cambió el inventario de docs/: actualizar el catálogo.");
-  assert.equal(files.length, 110, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
+  assert.equal(files.length, 111, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
   for (const file of files) {
     assert.ok(index.includes(file), `Documento fuera de vendor sin clasificar en el índice integral: ${file}`);
   }
