@@ -1,3 +1,11 @@
+### 2026-12-08 — REP-162 — conciliar correctamente subtotal e impuestos del ticket comercial
+
+- Se revisó `MetaTax.defineTaxCalc` de MyCompany: `untaxedAmount` es la base/precio ingresado y, cuando el precio ya incluye impuestos, todavía contiene el componente tributario. `nettoAmount` se define como `amount - taxAmount` y representa el neto real sin impuestos.
+- Se corrige `RubrovaCustomerTicket` para capturar `Invoicing.nettoAmount(i)` y se cambia la etiqueta impresa a **Subtotal sin impuestos**. El total sigue usando el importe nativo de la factura y el componente tributario sigue usando `taxAmount`.
+- La conciliación esperada queda explícita: `subtotal sin impuestos + impuestos = total`, sin agregar dos veces el impuesto incluido en los precios.
+- Se amplían las regresiones estáticas y TKT-03 para proteger ambas modalidades de configuración tributaria. La aceptación final requiere ventas reales de prueba en runtime con una línea gravada y otra sin impuesto, en ambos modos.
+- **Pendiente de evidencia:** compilar/arrancar la revisión exacta que contiene este cambio y verificar el comprobante generado en Jasper y en una impresora térmica. La regresión estática no sustituye ese ensayo.
+
 ### 2026-12-08 — REP-161 — completar identificación del local y detalle de artículo en ticket de cliente
 
 - El snapshot de venta incluye ahora el código estable de `RubrovaRetailStore`, separado del nombre visible, para distinguir sucursales con nombres similares.
