@@ -59,8 +59,8 @@ La impresión automática es opt-in y queda inicialmente desactivada hasta confi
 **Operación:** número, fecha y hora, caja/código de caja, turno y operador.  
 **Cliente:** nombre sólo cuando la venta tenga un cliente identificado; no se exige para ventas de mostrador.  
 **Detalle:** artículo, código interno, barcode/EAN cuando exista, cantidad, unidad, precio unitario, precio con descuento, descuento e impuesto del renglón cuando corresponda y total del renglón.  
-**Totales:** subtotal bruto, descuentos, subtotal sin impuestos, impuestos y total. El subtotal sin impuestos se calcula como total menos componente tributario; por eso subtotal sin impuestos + impuestos = total con precios que incluyen tributos y con tributos adicionales.  
-**Pago:** medios e importes aplicados, efectivo entregado y vuelto.  
+**Totales:** subtotal bruto, descuentos, subtotal sin impuestos, impuestos y **total de la compra**. El ticket separa **pagado al emitir** y **saldo pendiente al emitir**, congelados en el snapshot de esa venta. El subtotal sin impuestos se calcula como total menos componente tributario; por eso subtotal sin impuestos + impuestos = total con precios que incluyen tributos y con tributos adicionales.  
+**Pago:** medios e importes aplicados, efectivo entregado y vuelto. Los pagos posteriores del fiado generan recibos independientes y no modifican la foto original del ticket.  
 **Leyenda:** “Registro comercial interno. No es comprobante fiscal ni voucher del medio de pago”.
 
 El precio/importe tiene que mostrar dos decimales monetarios y hasta tres decimales de cantidad. Si el comercio está configurado para precios con impuestos incluidos, la etiqueta lo indicará; si son adicionales, el ticket lo explicitará.
@@ -92,6 +92,7 @@ Las restricciones de la aplicación no protegen contra un administrador con acce
 | TKT-10 | Impresión automática deshabilitada/habilitada por caja | Deshabilitada: no imprime automáticamente pero permite manual; habilitada: intenta imprimir tras el commit |
 | TKT-11 | Factura sin sucursal asignada | Bloquea la confirmación del POS hasta asignar el local |
 | TKT-12 | Reinicio y restauración | El mismo ticket histórico puede reimprimirse con encabezado, líneas y pagos idénticos |
+| TKT-13 | Venta con pago parcial/fiado | El ticket muestra total de compra, pagado y saldo pendiente al emitir; un cobro posterior no modifica la reimpresión del ticket original |
 
 **Evidencia pendiente:** la fuente y el esquema Jasper están incorporados al repositorio. Los casos anteriores siguen siendo criterios de aceptación hasta que CI compile, arranque una base aislada, ejecute ventas reales de prueba y se valide una impresora térmica.
 
