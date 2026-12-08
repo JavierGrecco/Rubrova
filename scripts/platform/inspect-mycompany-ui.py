@@ -7982,6 +7982,90 @@ def inspect_page(url: str) -> int:
                             f"esperado {expected}, recibido {actual}. "
                             f"Respuesta: {json.dumps(sales_payload, ensure_ascii=False)}"
                         )
+                ticket_payload: dict[str, Any] = {}
+                ticket_deadline = time.monotonic() + 15
+                while time.monotonic() < ticket_deadline:
+                    ticket_response = context.request.get(
+                        sales_api_base + "rubrovaTestCustomerTicketSnapshotApi", timeout=12_000
+                    )
+                    if ticket_response.status != 200:
+                        raise RuntimeError(
+                            "La consulta del snapshot del ticket respondió HTTP "
+                            f"{ticket_response.status}: {ticket_response.text()[:1200]}"
+                        )
+                    ticket_payload = ticket_response.json()
+                    if isinstance(ticket_payload, list):
+                        ticket_payload = ticket_payload[0] if ticket_payload else {}
+                    if int(ticket_payload.get("ticketCaptured") or 0) == 1:
+                        break
+                    page.wait_for_timeout(500)
+
+                if int(ticket_payload.get("ticketCaptured") or 0) != 1:
+                    raise RuntimeError(
+                        "La venta se confirmó pero no quedó capturado el snapshot del ticket: "
+                        f"{json.dumps(ticket_payload, ensure_ascii=False)}"
+                    )
+
+                print("UI_CUSTOMER_TICKET_SNAPSHOT=" + json.dumps(ticket_payload, ensure_ascii=False))
+                expected_ticket = {
+                    "ticketLineCount": 1,
+                    "ticketLineQuantity": 1,
+                    "ticketLineTotal": 1250,
+                    "ticketTotal": 1250,
+                    "ticketPaidAtSale": 1250,
+                    "ticketBalanceAtSale": 0,
+                }
+                for field, expected in expected_ticket.items():
+                    try:
+                        actual = float(ticket_payload.get(field) or 0)
+                    except (TypeError, ValueError) as error:
+                        raise RuntimeError(
+                            f"El snapshot del ticket devolvió un valor no numérico para {field}: "
+                            f"{ticket_payload.get(field)!r}"
+                        ) from error
+                    if abs(actual - expected) > 0.001:
+                        raise RuntimeError(
+                            f"El ticket no quedó conciliado en {field}: esperado {expected}, "
+                            f"recibido {actual}. Respuesta: "
+                            f"{json.dumps(ticket_payload, ensure_ascii=False)}"
+                        )
+
+                try:
+                    ticket_net = float(ticket_payload.get("ticketNetSubtotal") or 0)
+                    ticket_tax = float(ticket_payload.get("ticketTaxAmount") or 0)
+                    ticket_total = float(ticket_payload.get("ticketTotal") or 0)
+                except (TypeError, ValueError) as error:
+                    raise RuntimeError("El subtotal/impuesto/total del ticket no son numéricos.") from error
+                if abs(ticket_net + ticket_tax - ticket_total) > 0.011:
+                    raise RuntimeError(
+                        "El ticket no concilia subtotal sin impuestos + impuestos = total: "
+                        f"{json.dumps(ticket_payload, ensure_ascii=False)}"
+                    )
+
+                for field in (
+                    "ticketNumber",
+                    "ticketBranchName",
+                    "ticketBranchCode",
+                    "ticketPosCode",
+                    "ticketSessionNumber",
+                    "ticketCashierName",
+                ):
+                    if not str(ticket_payload.get(field) or "").strip():
+                        raise RuntimeError(
+                            f"El snapshot del ticket no identificó {field}: "
+                            f"{json.dumps(ticket_payload, ensure_ascii=False)}"
+                        )
+                if ticket_payload.get("ticketPosCode") != "rubrova-ci":
+                    raise RuntimeError(
+                        "El ticket no conservó el código de caja esperado: "
+                        f"{json.dumps(ticket_payload, ensure_ascii=False)}"
+                    )
+
+                print("UI_CUSTOMER_TICKET_CAPTURED=true")
+                print("UI_CUSTOMER_TICKET_TOTAL_RECONCILED=true")
+                print("UI_CUSTOMER_TICKET_PAID_BALANCE_RECONCILED=true")
+                print("UI_CUSTOMER_TICKET_CONTEXT_COMPLETE=true")
+
                 print("UI_SALE_DOCUMENT_CREATED=true")
                 print("UI_SALE_PAYMENT_RECONCILED=true")
                 print("UI_SALE_CASH_BALANCE_RECONCILED=true")
