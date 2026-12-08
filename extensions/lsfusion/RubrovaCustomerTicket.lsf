@@ -123,6 +123,7 @@ rubrovaTicketCompanyAddress 'Dirección comercial' = DATA ISTRING[300] (Invoicin
 rubrovaTicketCompanyPhone 'Teléfono comercial' = DATA ISTRING[100] (Invoicing.Invoice);
 rubrovaTicketCompanyEmail 'Email comercial' = DATA ISTRING[200] (Invoicing.Invoice);
 rubrovaTicketBranchName 'Local / sucursal' = DATA ISTRING[100] (Invoicing.Invoice);
+rubrovaTicketBranchCode 'Código del local' = DATA STRING[80] (Invoicing.Invoice);
 rubrovaTicketBranchAddress 'Dirección del local' = DATA ISTRING[300] (Invoicing.Invoice);
 rubrovaTicketBranchPhone 'Teléfono del local' = DATA ISTRING[100] (Invoicing.Invoice);
 rubrovaTicketBranchEmail 'Email del local' = DATA ISTRING[200] (Invoicing.Invoice);
@@ -181,6 +182,7 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
     rubrovaTicketCompanyPhone(i) <- Invoicing.phoneCompany(i);
     rubrovaTicketCompanyEmail(i) <- Invoicing.emailCompany(i);
     rubrovaTicketBranchName(i) <- rubrovaRetailStoreName(rubrovaStore(pos(session(i))));
+    rubrovaTicketBranchCode(i) <- rubrovaRetailStoreId(rubrovaStore(pos(session(i))));
     rubrovaTicketBranchAddress(i) <- rubrovaStoreAddressLines(rubrovaStore(pos(session(i))));
     rubrovaTicketBranchPhone(i) <- rubrovaStorePhone(rubrovaStore(pos(session(i))));
     rubrovaTicketBranchEmail(i) <- rubrovaStoreEmail(rubrovaStore(pos(session(i))));
@@ -274,6 +276,7 @@ FORM printRubrovaCustomerTicket 'Ticket comercial interno'
     PROPERTIES(i) READONLY rubrovaTicketCopyLabel, rubrovaTicketCompanyName,
         rubrovaTicketCompanyAddress, rubrovaTicketCompanyPhone, rubrovaTicketCompanyEmail,
         rubrovaTicketBranchName, rubrovaTicketBranchAddress, rubrovaTicketBranchPhone, rubrovaTicketBranchEmail,
+        rubrovaTicketBranchCode,
         rubrovaTicketNumber, rubrovaTicketCapturedAt, rubrovaTicketPosName, rubrovaTicketPosCode,
         rubrovaTicketSessionNumber, rubrovaTicketCashierName, rubrovaTicketCustomerName,
         rubrovaTicketCurrencyName, rubrovaTicketGrossSubtotal, rubrovaTicketDiscountTotal,
