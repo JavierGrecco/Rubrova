@@ -56,7 +56,7 @@ La matriz RCE-01 se aceptó en [workflow #781](https://github.com/JavierGrecco/R
 
 **Beneficio para el comercio.** El cliente obtiene una constancia clara de lo comprado y pagado; el personal puede responder consultas y reimprimir una copia sin duplicar operaciones. En pagos mixtos, los importes aplicados se muestran por medio y el efectivo entregado se distingue del vuelto.
 
-**Estado.** Las fuentes `RubrovaCustomerTicket.lsf` y `Retail_printRubrovaCustomerTicket.jrxml` ya están en la composición, lock, despliegues nativos y Docker, preview y smoke. Se agregaron tests estáticos y criterios TKT-01…TKT-12. **Todavía no hay aceptación de compilación/runtime de esta iteración ni prueba física en impresora térmica.**
+**Estado.** Las fuentes `RubrovaCustomerTicket.lsf` y `Retail_printRubrovaCustomerTicket.jrxml` ya están en la composición, lock, despliegues nativos y Docker, preview y smoke. Se agregaron tests estáticos y criterios TKT-01…TKT-14, incluido el ticket con saldo pendiente/fiado. **Todavía no hay aceptación de compilación/runtime de esta iteración ni prueba física en impresora térmica.**
 
 **Límites.** Es un ticket comercial interno, no una factura/boleta fiscal, no un comprobante de ARCA y no el voucher de la tarjeta/QR. La primera ruta es la impresora de caja; la impresión desde terminales inteligentes requiere una integración separada. Un fallo de impresión no revierte una venta o pago confirmado.
 
