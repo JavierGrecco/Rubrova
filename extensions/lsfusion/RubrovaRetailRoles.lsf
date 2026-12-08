@@ -48,6 +48,41 @@ onStarted() + {
             name(rubrovaBusinessAdminRole) <- 'Administrador de negocio';
         }
     }
+
+    IF NOT userRoleSID('rubrova_propietario') THEN {
+        NEW rubrovaOwnerRole = UserRole {
+            sid(rubrovaOwnerRole) <- 'rubrova_propietario';
+            name(rubrovaOwnerRole) <- 'Propietario';
+        }
+    }
+
+    IF NOT userRoleSID('rubrova_deposito') THEN {
+        NEW rubrovaWarehouseRole = UserRole {
+            sid(rubrovaWarehouseRole) <- 'rubrova_deposito';
+            name(rubrovaWarehouseRole) <- 'Depósito / Compras';
+        }
+    }
+
+    IF NOT userRoleSID('rubrova_cocina') THEN {
+        NEW rubrovaKitchenRole = UserRole {
+            sid(rubrovaKitchenRole) <- 'rubrova_cocina';
+            name(rubrovaKitchenRole) <- 'Preparación / Cocina';
+        }
+    }
+
+    IF NOT userRoleSID('rubrova_contador') THEN {
+        NEW rubrovaAccountantRole = UserRole {
+            sid(rubrovaAccountantRole) <- 'rubrova_contador';
+            name(rubrovaAccountantRole) <- 'Contador';
+        }
+    }
+
+    IF NOT userRoleSID('rubrova_auditor') THEN {
+        NEW rubrovaAuditorRole = UserRole {
+            sid(rubrovaAuditorRole) <- 'rubrova_auditor';
+            name(rubrovaAuditorRole) <- 'Auditor';
+        }
+    }
 }
 
 // Central role predicates. Sensitive actions must use these on the server;
@@ -57,11 +92,16 @@ rubrovaIsSeller(User u) = has(u, userRoleSID('rubrova_vendedor'));
 rubrovaIsSupervisor(User u) = has(u, userRoleSID('rubrova_encargado'));
 rubrovaIsManager(User u) = has(u, userRoleSID('rubrova_gerente'));
 rubrovaIsBusinessAdministrator(User u) = has(u, userRoleSID('rubrova_administrador'));
+rubrovaIsOwner(User u) = has(u, userRoleSID('rubrova_propietario'));
+rubrovaIsWarehouse(User u) = has(u, userRoleSID('rubrova_deposito'));
+rubrovaIsKitchen(User u) = has(u, userRoleSID('rubrova_cocina'));
+rubrovaIsAccountant(User u) = has(u, userRoleSID('rubrova_contador'));
+rubrovaIsAuditor(User u) = has(u, userRoleSID('rubrova_auditor'));
 
 rubrovaCanRequestCredit(User u) =
     rubrovaIsCashier(u) OR rubrovaIsSeller(u) OR
     rubrovaIsSupervisor(u) OR rubrovaIsManager(u) OR
-    rubrovaIsBusinessAdministrator(u);
+    rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
 
 rubrovaCanApproveCredit(User u) =
     rubrovaIsSupervisor(u) OR rubrovaIsManager(u) OR
@@ -72,7 +112,7 @@ rubrovaCanApproveCredit(User approver, User requester) =
     rubrovaCanApproveCredit(approver) AND NOT approver = requester;
 
 rubrovaCanManageCreditPolicy(User u) =
-    rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u);
+    rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
 
 rubrovaCanManageWholesalePolicy(User u) =
     rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u);
