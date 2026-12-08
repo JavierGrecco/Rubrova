@@ -154,6 +154,9 @@ class NativePreviewTests(unittest.TestCase):
             self.assertIn("rubrovaAppendAuditEvent", staged_audit.read_text(encoding="utf-8"))
             staged_ticket = logics_dir / "RubrovaCustomerTicket.lsf"
             self.assertTrue(staged_ticket.is_file())
+            staged_roles = logics_dir / "RubrovaRetailRoles.lsf"
+            self.assertTrue(staged_roles.is_file())
+            self.assertIn("rubrovaCanApproveCredit", staged_roles.read_text(encoding="utf-8"))
             self.assertIn("rubrovaPrintCustomerTicket", staged_ticket.read_text(encoding="utf-8"))
             staged_ticket_report = logics_dir / "Retail_printRubrovaCustomerTicket.jrxml"
             self.assertTrue(staged_ticket_report.is_file())
@@ -166,7 +169,7 @@ class NativePreviewTests(unittest.TestCase):
             entrypoint = logics_dir / "RubrovaCustom.lsf"
             entrypoint.write_text(
                 "MODULE RubrovaCustom;\\n"
-                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket;\\n",
+                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;\\n",
                 encoding="utf-8",
             )
             previous_port = native.os.environ.get("RUBROVA_CI_MOCK_PROVIDER_PORT")
@@ -187,6 +190,7 @@ class NativePreviewTests(unittest.TestCase):
             self.assertEqual(updated_entrypoint.count("RubrovaRetailRefundLimits"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaAuditTrail"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaCustomerTicket"), 1)
+            self.assertEqual(updated_entrypoint.count("RubrovaRetailRoles"), 1)
             self.assertIn("RubrovaCIIntegrationFixture", updated_entrypoint)
             self.assertIn("RubrovaCICostLedgerFixture", updated_entrypoint)
             cost_fixture = (logics_dir / "RubrovaCICostLedgerFixture.lsf").read_text(encoding="utf-8")
@@ -211,7 +215,7 @@ class NativePreviewTests(unittest.TestCase):
             logics_dir = Path(temporary)
             (logics_dir / "RubrovaCustom.lsf").write_text(
                 "MODULE RubrovaCustom;\\n"
-                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket;\\n",
+                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;\\n",
                 encoding="utf-8",
             )
             previous_port = native.os.environ.get("RUBROVA_CI_MOCK_PROVIDER_PORT")
@@ -231,7 +235,7 @@ class NativePreviewTests(unittest.TestCase):
             entrypoint = logics_dir / "RubrovaCustom.lsf"
             entrypoint.write_text(
                 "MODULE RubrovaCustom;\\n"
-                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket;\\n",
+                "REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;\\n",
                 encoding="utf-8",
             )
 
@@ -245,6 +249,7 @@ class NativePreviewTests(unittest.TestCase):
             self.assertEqual(updated_entrypoint.count("RubrovaRetailRefundLimits"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaAuditTrail"), 1)
             self.assertEqual(updated_entrypoint.count("RubrovaCustomerTicket"), 1)
+            self.assertEqual(updated_entrypoint.count("RubrovaRetailRoles"), 1)
             retail_fixture = (logics_dir / "RubrovaLocalDemoRetail.lsf").read_text(encoding="utf-8")
             inventory_fixture = (logics_dir / "RubrovaLocalDemoInventory.lsf").read_text(encoding="utf-8")
             self.assertIn("Caja de demostración Rubrova", retail_fixture)
