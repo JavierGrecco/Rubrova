@@ -3742,6 +3742,21 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(nativePreviewTests.includes("RubrovaCustomerTicket.lsf"));
   assert.ok(nativePreviewTests.includes("Retail_printRubrovaCustomerTicket.jrxml"));
   assert.ok(runtimeSmoke.includes("RUBROVA_CUSTOMER_TICKET_LOG_EVIDENCE"));
+  assert.match(nativeSalesFixtureSource, /rubrovaTestCustomerTicketSnapshotApi/);
+  assert.match(nativeSalesFixtureSource, /ticketBranchCode = Retail[.]rubrovaTicketBranchCode/);
+  assert.match(nativeSalesFixtureSource, /ticketTotal = Retail[.]rubrovaTicketTotal/);
+  assert.match(nativeSalesFixtureSource, /ticketPaidAtSale = Retail[.]rubrovaTicketPaidAtSale/);
+  assert.match(nativeSalesFixtureSource, /ticketBalanceAtSale = Retail[.]rubrovaTicketBalanceAtSale/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_CAPTURED=true/);
+  assert.match(uiSmokeSource, /rubrovaTestCustomerTicketSnapshotApi/);
+  assert.match(uiSmokeSource, /ticket_net \+ ticket_tax - ticket_total/);
+  const nativeSmoke = read("scripts/platform/test-runtime-native-smoke.sh");
+  for (const marker of [
+    "UI_CUSTOMER_TICKET_CAPTURED=true",
+    "UI_CUSTOMER_TICKET_TOTAL_RECONCILED=true",
+    "UI_CUSTOMER_TICKET_PAID_BALANCE_RECONCILED=true",
+    "UI_CUSTOMER_TICKET_CONTEXT_COMPLETE=true",
+  ]) assert.ok(nativeSmoke.includes(marker), "El smoke nativo debe exigir " + marker);
   assert.ok(routeCli.includes("RubrovaCustomerTicket"));
 });
 
