@@ -642,6 +642,37 @@ rubrovaCITestInvoiceLine() = GROUP MAX Invoicing.InvoiceLine il
     IF Invoicing.invoice(il) = rubrovaCITestInvoice()
        AND Invoicing.item(il) = rubrovaCITestProduct();
 
+rubrovaCITestTicketLineCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.rubrovaTicketInvoice(Retail.RubrovaCustomerTicketLine tl) = rubrovaCITestInvoice()),
+    0);
+rubrovaCITestTicketLineQuantity() = (OVERRIDE
+    (GROUP SUM Retail.rubrovaTicketQuantity(Retail.RubrovaCustomerTicketLine tl)
+        IF Retail.rubrovaTicketInvoice(tl) = rubrovaCITestInvoice()),
+    0.0);
+rubrovaCITestTicketLineTotal() = (OVERRIDE
+    (GROUP SUM Retail.rubrovaTicketLineTotal(Retail.RubrovaCustomerTicketLine tl)
+        IF Retail.rubrovaTicketInvoice(tl) = rubrovaCITestInvoice()),
+    0.0);
+
+rubrovaTestCustomerTicketSnapshotApi () {
+    EXPORT JSON FROM
+        ticketCaptured = CASE WHEN Retail.rubrovaTicketCapturedAt(rubrovaCITestInvoice()) THEN 1 ELSE 0,
+        ticketNumber = Retail.rubrovaTicketNumber(rubrovaCITestInvoice()),
+        ticketBranchName = Retail.rubrovaTicketBranchName(rubrovaCITestInvoice()),
+        ticketBranchCode = Retail.rubrovaTicketBranchCode(rubrovaCITestInvoice()),
+        ticketPosCode = Retail.rubrovaTicketPosCode(rubrovaCITestInvoice()),
+        ticketSessionNumber = Retail.rubrovaTicketSessionNumber(rubrovaCITestInvoice()),
+        ticketCashierName = Retail.rubrovaTicketCashierName(rubrovaCITestInvoice()),
+        ticketLineCount = rubrovaCITestTicketLineCount(),
+        ticketLineQuantity = rubrovaCITestTicketLineQuantity(),
+        ticketLineTotal = rubrovaCITestTicketLineTotal(),
+        ticketNetSubtotal = Retail.rubrovaTicketNetSubtotal(rubrovaCITestInvoice()),
+        ticketTaxAmount = Retail.rubrovaTicketTaxAmount(rubrovaCITestInvoice()),
+        ticketTotal = Retail.rubrovaTicketTotal(rubrovaCITestInvoice()),
+        ticketPaidAtSale = Retail.rubrovaTicketPaidAtSale(rubrovaCITestInvoice()),
+        ticketBalanceAtSale = Retail.rubrovaTicketBalanceAtSale(rubrovaCITestInvoice());
+} @@api;
+
 rubrovaCreateNoShipmentCostFallbackApi () {
     IF NOT rubrovaCINoShipmentInvoice() AND rubrovaCITestInvoice() THEN {
         NEWSESSION {
