@@ -122,6 +122,162 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/PosDashboardCash.md",
     title: "Ficha de integración — PosDashboardCash",
   },
+  InvoiceDebt: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  Debt: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  DebtPartner: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  IncomingPayment: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  IncomingPaymentDebt: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  IncomingPaymentDone: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  PaymentTerms: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  PaymentTermsSales: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  PosDashboardPayment: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SessionPayment: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  InvoiceReady: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesOrderConfirmed: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesOrderDebt: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesOrderPricelist: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesOrderShipment: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesOrderInvoice: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesOrderInvoiceShipment: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesOrderPack: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesOrderDiscount: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPricelist: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPricelistDone: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPricelistValue: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPriceType: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPriceTypeInitial: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPricelistType: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPricelistInitial: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPricelistItem: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  SalesPricelistChange: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  Location: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  Shipment: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  ShipmentType: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  ShipmentInitial: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  ShipmentReady: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  ShipmentDone: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  ShipmentCanceled: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  ShipmentInv: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  ShipmentAcceptanceInv: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  ShipmentAcceptanceReceipt: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
+  InvoiceShipment: {
+    path: "docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md",
+    title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
+  },
   RubrovaCustomerTicket: {
     path: "docs/platform-audit/modules/RubrovaCustomerTicket.md",
     title: "Ficha de integración — RubrovaCustomerTicket",
