@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado:** fuente y despliegue incorporados; el runtime #1071 llegó a ejecutar la acción, pero no persistió el conteo. Se mueve `APPLY SERIALIZABLE` fuera del bloque `NEW` y se verifica `canceled()`; la acción sale sin duplicar el mensaje nativo. El nuevo build/runtime aún está pendiente.
+**Estado:** módulo fuente y despliegue incorporados. El smoke nativo #1076 creó el encabezado DRAFT y sus tres líneas, cargó ARS 190 frente al snapshot ARS 200 y verificó que la confirmación sin revisión se rechaza sin alterar el ledger. La edición UI de las columnas Revisado y Motivo de la diferencia, confirmación final y persistencia tras reinicio siguen en validación.
 
 ## Alcance de esta iteración
 
@@ -88,3 +88,18 @@ El `countedTotal=0` y la diferencia -ARS 200 de esa lectura son anteriores a la 
 La hipótesis es que los agregados globales que dependen sólo de la pertenencia a una clase no se invalidaron tras `NEW`. La fixture ahora agrega dependencias explícitas del timestamp obligatorio de la cabecera y del vínculo obligatorio de la línea para que el motor pueda invalidarlos al persistir esos campos.
 
 **Pendiente:** nueva prevalidación/build/runtime; demostrar deltas globales +1/+1/+3; cargar y conciliar ARS 190 frente a snapshot ARS 200; probar revisión, motivo, confirmación sin movimientos en Payment/ledger y persistencia tras reinicio. La modificación es de instrumentación de CI, no de la lógica del arqueo.
+
+
+## Columnas editables de revisión y motivo — workflow #1076, 9 de diciembre de 2026
+
+El workflow #1076 (https://github.com/JavierGrecco/Rubrova/actions/runs/48378263326), SHA e9f708b2054fb0d05f52e33953bb5cd8b28d05bf, pasó prevalidación, Windows, compilación y diagnóstico Docker/Linux. El smoke nativo Linux llegó a la pantalla de conteos y comprobó:
+
+- Un encabezado DRAFT, tres líneas vinculadas a POS y turno, y deltas globales exactos de una cabecera y tres líneas.
+- Snapshot y saldo contable de ARS 200; cantidades de denominaciones por ARS 190; diferencia -ARS 10.
+- La confirmación sin revisión presenta el mensaje nativo y deja el documento en DRAFT, reviewed=0, con ambos saldos en ARS 200.
+
+El fallo posterior estaba en el inspector: intentaba resolver rubrovaCashCountReviewed(rcc) mediante PROPERTY(...), aunque la fuente declara las propiedades dentro de PROPERTIES(rcc) y la interfaz las muestra como columnas de GRID(rcc). La captura muestra una casilla en la columna de revisión, no un editor independiente. Por eso el resultado no indica un fallo de la regla de revisión ni una alteración del ledger.
+
+Se acorta el encabezado a Revisado y se ajusta el inspector para resolver las celdas por el texto del encabezado, interactuar con el checkbox/celda y abrir el editor nativo de la columna de motivo. Cada edición espera una lectura posterior del API de sólo lectura; la fixture no asigna reviewed ni reason.
+
+**Pendiente de aceptación:** comprobar desde UI la persistencia de reviewed=1; confirmar que la segunda confirmación sin motivo se rechaza; ingresar y persistir el motivo; confirmar CONFIRMED con total ARS 190/diferencia -ARS 10 y saldo/snapshot/ledger ARS 200; reiniciar el servidor/PostgreSQL y releer los mismos valores. El diagnóstico Docker no sustituye el smoke nativo Linux.

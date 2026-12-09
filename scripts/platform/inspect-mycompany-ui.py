@@ -3573,6 +3573,136 @@ def verify_cash_expense_workflow(
 
 
 
+
+def cash_count_grid_column_cell(page: Any, caption: str, marker: str) -> Any:
+    """Resolve one editable cell in GRID(rcc) by its rendered column caption."""
+    grids = page.locator('[lsfusion-container="GRID(rcc)"]')
+    visible_grids = [
+        grids.nth(index) for index in range(grids.count()) if grids.nth(index).is_visible()
+    ]
+    if len(visible_grids) != 1:
+        visible_snapshot(page, marker + "_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{marker}: se esperaba un único GRID(rcc) visible; se encontraron {len(visible_grids)}."
+        )
+
+    grid = visible_grids[0]
+    header_rows = grid.locator("tr.data-grid-column-row")
+    matches: list[dict[str, Any]] = []
+    diagnostics: list[dict[str, Any]] = []
+    expected_caption = " ".join(caption.split()).casefold()
+    for row_index in range(header_rows.count()):
+        header_row = header_rows.nth(row_index)
+        header_cells = header_row.locator("th, td")
+        row_details: dict[str, Any] = {"rowIndex": row_index, "cells": []}
+        for column_index in range(header_cells.count()):
+            header_cell = header_cells.nth(column_index)
+            try:
+                cell_text = " ".join(header_cell.inner_text(timeout=1_000).split())
+                cell_html = header_cell.evaluate("element => element.outerHTML.slice(0, 1200)")
+                row_details["cells"].append({"index": column_index, "text": cell_text, "html": cell_html})
+                if expected_caption in cell_text.casefold():
+                    matches.append({
+                        "rowIndex": row_index,
+                        "columnIndex": column_index,
+                        "text": cell_text,
+                        "headerHTML": cell_html,
+                    })
+            except PlaywrightError as error:
+                row_details["cells"].append({"index": column_index, "error": str(error)[:300]})
+        diagnostics.append(row_details)
+
+    if len(matches) != 1:
+        print(f"{marker}_HEADER_MATCHES=" + json.dumps(matches, ensure_ascii=False))
+        print(f"{marker}_HEADER_DIAGNOSTIC=" + json.dumps(diagnostics, ensure_ascii=False))
+        visible_snapshot(page, marker + "_HEADER_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{marker}: el encabezado {caption!r} no identifica una única columna de GRID(rcc); "
+            f"se encontraron {len(matches)} coincidencias."
+        )
+
+    data_rows = grid.locator("tr.data-grid-row:not(.data-grid-column-row)")
+    if data_rows.count() != 1:
+        visible_snapshot(page, marker + "_DATA_ROW_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{marker}: se esperaba una única fila de conteo; se encontraron {data_rows.count()}."
+        )
+
+    column_index = int(matches[0]["columnIndex"])
+    row_cells = data_rows.first.locator("td")
+    if column_index >= row_cells.count():
+        raise RuntimeError(
+            f"{marker}: la columna {column_index} existe en el encabezado, "
+            f"pero la fila sólo contiene {row_cells.count()} celdas."
+        )
+
+    cell = row_cells.nth(column_index)
+    cell.scroll_into_view_if_needed()
+    state = cell.evaluate(
+        """element => {
+            const rect = element.getBoundingClientRect();
+            const children = [...element.querySelectorAll(
+                'input, textarea, select, button, label, [role="checkbox"], [contenteditable="true"]'
+            )].map(child => ({
+                tag: child.tagName.toLowerCase(),
+                type: child.type || "",
+                role: child.getAttribute("role") || "",
+                visible: !!(child.offsetWidth || child.offsetHeight),
+                checked: "checked" in child ? !!child.checked : null,
+                outerHTML: child.outerHTML.slice(0, 900)
+            }));
+            return {
+                text: (element.innerText || element.textContent || "").trim(),
+                className: typeof element.className === "string" ? element.className : "",
+                visible: !!(element.offsetWidth || element.offsetHeight),
+                rect: {x: rect.x, y: rect.y, width: rect.width, height: rect.height},
+                outerHTML: element.outerHTML.slice(0, 2600),
+                children
+            };
+        }"""
+    )
+    print(
+        f"{marker}_CELL=" + json.dumps(
+            {"caption": caption, "columnIndex": column_index, "header": matches[0], "cell": state},
+            ensure_ascii=False,
+        )
+    )
+    if not cell.is_visible():
+        raise RuntimeError(f"{marker}: la celda editable de {caption!r} no está visible.")
+    return cell
+
+
+def wait_for_cash_count_state(
+    context: Any, url: str, page: Any, label: str, field: str, expected: Any,
+    timeout_seconds: float = 8.0,
+) -> dict[str, Any]:
+    """Wait for a native UI edit to persist, using only the read-only CI state API."""
+    deadline = time.monotonic() + timeout_seconds
+    attempts = 0
+    payload: dict[str, Any] = {}
+    while True:
+        attempts += 1
+        payload = fetch_sales_fixture_payload(
+            context, url, "rubrovaTestCashCountStateApi", label, log_payload=False
+        )
+        if isinstance(expected, str):
+            matches = payload.get(field) == expected
+        else:
+            matches = abs(_cash_expense_number(payload, field, label) - float(expected)) <= 0.001
+        if matches:
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        page.wait_for_timeout(min(250, max(1, int(remaining * 1000))))
+    print(f"UI_CASH_COUNT_{label.upper()}_POLL_ATTEMPTS={attempts}")
+    print(
+        f"UI_CASH_COUNT_{label.upper()}_FINAL_PAYLOAD="
+        + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    )
+    return payload
+
+
 def verify_cash_count_workflow(
     context: Any, url: str, page: Any, screenshot_path: Path
 ) -> None:
@@ -3774,15 +3904,28 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REVIEW_REQUIRED=true")
 
-    reviewed_editor = lsfusion_property_editor(page, "rubrovaCashCountReviewed(rcc)")
-    editor_type = (reviewed_editor.get_attribute("type") or "").lower()
-    if editor_type == "checkbox":
-        if not reviewed_editor.is_checked():
-            reviewed_editor.check()
-    else:
-        reviewed_editor.click(no_wait_after=True)
-    reviewed_editor.press("Tab")
-    page.wait_for_timeout(300)
+    # reviewed is a boolean column of GRID(rcc), not a standalone PROPERTY editor.
+    reviewed_cell = cash_count_grid_column_cell(
+        page, "Revisado", "UI_CASH_COUNT_REVIEWED_COLUMN"
+    )
+    reviewed_cell.click(no_wait_after=True)
+    print("UI_CASH_COUNT_REVIEWED_CELL_CLICKED=true")
+    reviewed_after = wait_for_cash_count_state(
+        context, url, page, "reviewed_persisted", "reviewed", 1
+    )
+    if (
+        reviewed_after.get("status") != "DRAFT"
+        or _cash_expense_number(reviewed_after, "reviewed", "review persisted") != 1
+        or abs(_cash_expense_number(reviewed_after, "difference", "review persisted") + 10) > 0.001
+        or abs(_cash_expense_number(reviewed_after, "cashBalance", "review persisted") - 200) > 0.001
+        or abs(_cash_expense_number(reviewed_after, "ledgerBalance", "review persisted") - 200) > 0.001
+    ):
+        visible_snapshot(page, "UI_CASH_COUNT_REVIEW_PERSISTENCE_FAILED")
+        raise RuntimeError(
+            "La edición nativa de Revisado no persistió o alteró el conteo/ledger: "
+            + json.dumps(reviewed_after, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_REVIEWED_PERSISTED=true")
 
     if not click_lsfusion_property_action(
         page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo sin motivo"
@@ -3805,11 +3948,87 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REASON_REQUIRED=true")
 
-    reason_editor = lsfusion_property_editor(page, "rubrovaCashCountReason(rcc)")
+    # The reason is another editable GRID(rcc) column; open its native cell editor.
     reason_value = "Diferencia de prueba CI"
+    reason_cell = cash_count_grid_column_cell(
+        page, "Motivo de la diferencia", "UI_CASH_COUNT_REASON_COLUMN"
+    )
+    reason_cell.scroll_into_view_if_needed()
+    reason_cell.dblclick(no_wait_after=True)
+    reason_grid = page.locator('[lsfusion-container="GRID(rcc)"]')
+    reason_editor = None
+    editor_deadline = time.monotonic() + 6.0
+    editor_diagnostics: list[dict[str, Any]] = []
+    while time.monotonic() < editor_deadline and reason_editor is None:
+        editor_locators = [
+            reason_cell.locator(
+                'input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]'
+            ),
+            reason_grid.locator(
+                'input:focus:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), textarea:focus, [contenteditable="true"]:focus'
+            ),
+        ]
+        for editor_locator in editor_locators:
+            visible_editors = []
+            for editor_index in range(editor_locator.count()):
+                candidate = editor_locator.nth(editor_index)
+                try:
+                    if candidate.is_visible():
+                        visible_editors.append(candidate)
+                except PlaywrightError:
+                    continue
+            if len(visible_editors) == 1:
+                reason_editor = visible_editors[0]
+                break
+            if visible_editors:
+                editor_diagnostics.append({
+                    "visibleCount": len(visible_editors),
+                    "html": [
+                        candidate.evaluate("element => element.outerHTML.slice(0, 1000)")
+                        for candidate in visible_editors
+                    ],
+                })
+        if reason_editor is None:
+            page.wait_for_timeout(200)
+
+    if reason_editor is None:
+        cell_diagnostic = reason_cell.evaluate("element => element.outerHTML.slice(0, 5000)")
+        active_diagnostic = page.evaluate(
+            """() => ({
+                tag: document.activeElement ? document.activeElement.tagName : "",
+                type: document.activeElement ? document.activeElement.type || "" : "",
+                html: document.activeElement ? document.activeElement.outerHTML.slice(0, 1600) : ""
+            })"""
+        )
+        print(
+            "UI_CASH_COUNT_REASON_EDITOR_DIAGNOSTIC="
+            + json.dumps(
+                {"cell": cell_diagnostic, "active": active_diagnostic, "candidates": editor_diagnostics},
+                ensure_ascii=False,
+            )
+        )
+        visible_snapshot(page, "UI_CASH_COUNT_REASON_EDITOR_MISSING")
+        raise RuntimeError("La columna Motivo de la diferencia no abrió un editor nativo visible.")
+
     reason_editor.fill(reason_value)
     reason_editor.press("Tab")
-    page.wait_for_timeout(300)
+    reason_after = wait_for_cash_count_state(
+        context, url, page, "reason_persisted", "reason", reason_value
+    )
+    if (
+        reason_after.get("status") != "DRAFT"
+        or _cash_expense_number(reason_after, "reviewed", "reason persisted") != 1
+        or reason_after.get("reason") != reason_value
+        or abs(_cash_expense_number(reason_after, "difference", "reason persisted") + 10) > 0.001
+        or abs(_cash_expense_number(reason_after, "cashBalance", "reason persisted") - 200) > 0.001
+        or abs(_cash_expense_number(reason_after, "ledgerBalance", "reason persisted") - 200) > 0.001
+    ):
+        visible_snapshot(page, "UI_CASH_COUNT_REASON_PERSISTENCE_FAILED")
+        raise RuntimeError(
+            "El motivo escrito desde la grilla no persistió o alteró el conteo/ledger: "
+            + json.dumps(reason_after, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_REASON_PERSISTED=true")
 
     if not click_lsfusion_property_action(
         page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo físico"
