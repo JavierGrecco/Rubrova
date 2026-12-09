@@ -454,3 +454,18 @@ La identidad de comprador, pagador y titular del instrumento son conceptos disti
 - RG 1415 actualizada: el texto vigente incluye modificaciones posteriores, entre ellas RG 5678/2025 y RG 5866/2026. El artículo 27 contempla documentación del traslado y entrega aun cuando no sea una compraventa, con el detalle y excepciones que establezca la norma: https://www.argentina.gob.ar/normativa/nacional/resoluci%C3%B3n-1415-2003-81316/actualizacion.
 
 La aplicación concreta de normas fiscales y de privacidad debe revisarse con profesionales responsables antes de producción. Esta documentación no reemplaza asesoramiento legal o contable.
+
+## Estado comprobable de RubrovaRetailRoles — 9 de diciembre de 2026
+
+La extensión `RubrovaRetailRoles.lsf` ya forma parte del `REQUIRE` de `RubrovaCustom`. Su fuente declara diez roles comerciales y los predicados centrales para identificar cajero, vendedor, encargado, gerente, administrador de negocio, propietario, depósito, cocina, contador y auditor. La creación inicial se hace de forma idempotente en `onStarted()` mediante `UserRole` y `userRoleSID`, sin crear una identidad ni credenciales paralelas.
+
+**Límite funcional actual: catálogo y predicados, no RBAC operativo completo.** La fuente de este módulo no contiene una pantalla/acción propia para asignar usuarios a esos roles, ni un modelo de alcance por empresa, sucursal, caja o ubicación, ni delegaciones con vigencia. MyCompany ya aporta `CustomUser`, `UserRole`, membresías y las pantallas base de administración; hay que seguir esas fuentes y validar su uso, no reemplazarlas. La existencia del rol en el catálogo no significa que se haya asignado a una persona, y la presencia del módulo en el log de arranque no prueba que las autorizaciones estén aplicándose.
+
+**Diferencia entre autorización de fiado y otras operaciones sensibles:**
+
+- El predicado específico `rubrovaCanApproveCredit(User)` incluye al encargado, gerente, administrador de negocio y propietario. Esto es coherente con permitir que un encargado autorizado apruebe fiado; no lo convierte en gerente para anulaciones, devoluciones, cortesías o ajustes de inventario.
+- El predicado de dos argumentos `rubrovaCanApproveCredit(approver, requester)` agrega la condición de que aprobador y solicitante sean personas distintas. Todo flujo que requiera separación de funciones debe invocar la variante de dos argumentos con el solicitante real. Usar sólo la variante de un argumento no impide la autoaprobación.
+- Las reglas generales de este documento para anulación de ventas, reintegros, cortesías y diferencias de stock siguen exigiendo gerente o superior, salvo delegación explícita y acotada, cuya vigencia y alcance todavía deben implementarse y probarse.
+- El rol técnico `admin` de lsFusion no forma parte de los predicados de aprobación de negocio y no debe otorgar facultades comerciales por sí solo.
+
+**Pendiente de aceptación:** comprobar en runtime la creación idempotente, asignación y revocación de membresías, permisos negativos, diferencia entre rol técnico y comercial, autoaprobación, separación de funciones, usuarios con varios roles, usuarios deshabilitados y acceso cruzado entre empresas/sucursales/cajas/ubicaciones. También se debe probar que una aprobación no se puede reutilizar luego de cambiar el documento y que autorización, efecto nativo y auditoría quedan confirmados o revertidos juntos. Hasta entonces este módulo no se anuncia como control de acceso completo ni como garantía de prevención de pérdidas.
