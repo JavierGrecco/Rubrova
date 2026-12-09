@@ -1173,11 +1173,17 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
   assert.ok(uiSmokeSource.includes("def verify_cash_count_workflow("));
-  assert.ok(uiSmokeSource.includes("def cash_count_grid_column_cell("));
+  assert.ok(uiSmokeSource.includes("def cash_count_grid_property_cell("));
+  assert.ok(uiSmokeSource.includes('grid_properties = ('));
+  assert.ok(uiSmokeSource.includes('"rubrovaCashCountReviewed"'));
+  assert.ok(uiSmokeSource.includes('"rubrovaCashCountReason"'));
+  assert.ok(uiSmokeSource.includes("data-grid-column-row-pref-cell"));
+  assert.ok(uiSmokeSource.includes('input[type="checkbox"]'));
+  assert.doesNotMatch(uiSmokeSource, /cash_count_grid_column_cell\(/);
   assert.ok(uiSmokeSource.includes("tr.data-grid-column-row"));
   assert.ok(uiSmokeSource.includes("def wait_for_cash_count_state("));
-  assert.ok(uiSmokeSource.includes('cash_count_grid_column_cell(\n        page, "Revisado"'));
-  assert.ok(uiSmokeSource.includes('cash_count_grid_column_cell(\n        page, "Motivo de la diferencia"'));
+  assert.ok(uiSmokeSource.includes('page, "rubrovaCashCountReviewed", "UI_CASH_COUNT_REVIEWED_COLUMN"'));
+  assert.ok(uiSmokeSource.includes('page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_COLUMN"'));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_PERSISTED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_PERSISTED=true"));
   assert.doesNotMatch(uiSmokeSource, /lsfusion_property_editor\(page, "rubrovaCashCountReviewed\(rcc\)"\)/);
@@ -1198,6 +1204,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("MOVE PROPERTY(rubrovaNewCashControlCount(p))"));
   assert.ok(retailCashReconciliationSource.includes("MOVE BOX(rcc)"));
   assert.ok(retailCashReconciliationSource.includes("MOVE BOX(rccl)"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountDifference\n    PROPERTIES(rcc) rubrovaCashCountReviewed, rubrovaCashCountReason"));
   assert.ok(bundle.includes("rubrova.cash_count.reviewed=Revisado"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountStatus(c) <- 'STALE'"));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));

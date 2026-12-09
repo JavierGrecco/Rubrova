@@ -103,3 +103,14 @@ El fallo posterior estaba en el inspector: intentaba resolver rubrovaCashCountRe
 Se acorta el encabezado a Revisado y se ajusta el inspector para resolver las celdas por el texto del encabezado, interactuar con el checkbox/celda y abrir el editor nativo de la columna de motivo. Cada edición espera una lectura posterior del API de sólo lectura; la fixture no asigna reviewed ni reason.
 
 **Pendiente de aceptación:** comprobar desde UI la persistencia de reviewed=1; confirmar que la segunda confirmación sin motivo se rechaza; ingresar y persistir el motivo; confirmar CONFIRMED con total ARS 190/diferencia -ARS 10 y saldo/snapshot/ledger ARS 200; reiniciar el servidor/PostgreSQL y releer los mismos valores. El diagnóstico Docker no sustituye el smoke nativo Linux.
+
+
+## Renderer de GRID(rcc): diagnóstico de encabezados — workflow #1077
+
+El workflow #1077 (https://github.com/JavierGrecco/Rubrova/actions/runs/48383737297), SHA 7d1f7eb8af9da5f041e25f69366741483e79899a, compiló y empaquetó correctamente; Docker/Linux pasó. En el smoke nativo Linux, la UI creó el conteo DRAFT con tres líneas, mostró efectivo contado ARS 190, saldo inicial ARS 200 y diferencia -ARS 10. La confirmación sin revisión se rechazó y la lectura posterior conservó DRAFT y reviewed=0.
+
+La prueba falló antes de editar la revisión porque lsFusion 6.2 deja vacías las celdas DOM \`data-grid-column-row-pref-cell\`; las etiquetas se renderizan fuera de esos nodos aunque sean visibles en pantalla. No se alcanzó a probar el clic sobre la casilla ni el motivo.
+
+La próxima iteración resuelve la octava y novena celdas por el orden del formulario LSF (\`rubrovaCashCountReviewed\`, \`rubrovaCashCountReason\`) y valida el checkbox en la primera. El test estático protege la correspondencia entre la declaración de propiedades y la posición visual. No se modifica el mecanismo de confirmación ni se escriben campos desde la fixture.
+
+**Pendiente:** revisar desde UI, rechazar confirmación sin motivo, ingresar motivo, confirmar y comprobar persistencia tras reinicio con ledger/saldo intactos.

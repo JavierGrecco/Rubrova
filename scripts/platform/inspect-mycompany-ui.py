@@ -3574,102 +3574,177 @@ def verify_cash_expense_workflow(
 
 
 
-def cash_count_grid_column_cell(page: Any, caption: str, marker: str) -> Any:
-    """Resolve one editable cell in GRID(rcc) by its rendered column caption."""
+def cash_count_grid_property_cell(
+    page: Any, property_name: str, marker: str
+) -> tuple[Any, Any | None]:
+    """Resolve an editable GRID(rcc) property by its declared lsFusion order.
+
+    The 6.2 renderer places column captions outside the pref-cell DOM cells;
+    data-grid-column-row text is therefore empty even while captions are
+    visually rendered. The form declaration is the stable source of order.
+    """
+    grid_properties = (
+        "rubrovaCashCountCreatedAt",
+        "rubrovaCashCountKindName",
+        "rubrovaCashCountStatusName",
+        "rubrovaCashCountOperatorName",
+        "rubrovaCashCountLedgerSnapshot",
+        "rubrovaCashCountTotal",
+        "rubrovaCashCountDifference",
+        "rubrovaCashCountReviewed",
+        "rubrovaCashCountReason",
+    )
+    try:
+        property_index = grid_properties.index(property_name)
+    except ValueError as error:
+        raise RuntimeError(
+            f"{marker}: propiedad no declarada en el contrato de GRID(rcc): {property_name}"
+        ) from error
+
     grids = page.locator('[lsfusion-container="GRID(rcc)"]')
     visible_grids = [
-        grids.nth(index) for index in range(grids.count()) if grids.nth(index).is_visible()
+        grids.nth(index)
+        for index in range(grids.count())
+        if grids.nth(index).is_visible()
     ]
     if len(visible_grids) != 1:
         visible_snapshot(page, marker + "_GRID_NOT_UNIQUE")
         raise RuntimeError(
-            f"{marker}: se esperaba un único GRID(rcc) visible; se encontraron {len(visible_grids)}."
+            f"{marker}: se esperaba un único GRID(rcc) visible; "
+            f"se encontraron {len(visible_grids)}."
         )
 
     grid = visible_grids[0]
     header_rows = grid.locator("tr.data-grid-column-row")
-    matches: list[dict[str, Any]] = []
-    diagnostics: list[dict[str, Any]] = []
-    expected_caption = " ".join(caption.split()).casefold()
-    for row_index in range(header_rows.count()):
-        header_row = header_rows.nth(row_index)
-        header_cells = header_row.locator("th, td")
-        row_details: dict[str, Any] = {"rowIndex": row_index, "cells": []}
-        for column_index in range(header_cells.count()):
-            header_cell = header_cells.nth(column_index)
-            try:
-                cell_text = " ".join(header_cell.inner_text(timeout=1_000).split())
-                cell_html = header_cell.evaluate("element => element.outerHTML.slice(0, 1200)")
-                row_details["cells"].append({"index": column_index, "text": cell_text, "html": cell_html})
-                if expected_caption in cell_text.casefold():
-                    matches.append({
-                        "rowIndex": row_index,
-                        "columnIndex": column_index,
-                        "text": cell_text,
-                        "headerHTML": cell_html,
-                    })
-            except PlaywrightError as error:
-                row_details["cells"].append({"index": column_index, "error": str(error)[:300]})
-        diagnostics.append(row_details)
-
-    if len(matches) != 1:
-        print(f"{marker}_HEADER_MATCHES=" + json.dumps(matches, ensure_ascii=False))
-        print(f"{marker}_HEADER_DIAGNOSTIC=" + json.dumps(diagnostics, ensure_ascii=False))
-        visible_snapshot(page, marker + "_HEADER_NOT_UNIQUE")
+    if header_rows.count() != 1:
+        visible_snapshot(page, marker + "_HEADER_ROW_NOT_UNIQUE")
         raise RuntimeError(
-            f"{marker}: el encabezado {caption!r} no identifica una única columna de GRID(rcc); "
-            f"se encontraron {len(matches)} coincidencias."
+            f"{marker}: se esperaba una fila estructural de encabezado; "
+            f"se encontraron {header_rows.count()}."
+        )
+
+    header_row = header_rows.first
+    header_cells = header_row.locator("td")
+    property_cells = header_row.locator("td.data-grid-column-row-pref-cell")
+    if property_cells.count() != len(grid_properties):
+        diagnostic = header_row.evaluate(
+            "element => element.outerHTML.slice(0, 12000)"
+        )
+        print(
+            f"{marker}_HEADER_STRUCTURE="
+            + json.dumps(
+                {
+                    "expectedProperties": len(grid_properties),
+                    "propertyCells": property_cells.count(),
+                    "allCells": header_cells.count(),
+                    "html": diagnostic,
+                },
+                ensure_ascii=False,
+            )
+        )
+        visible_snapshot(page, marker + "_HEADER_STRUCTURE_MISMATCH")
+        raise RuntimeError(
+            f"{marker}: la grilla no expone las {len(grid_properties)} columnas "
+            f"declaradas; se encontraron {property_cells.count()} celdas de propiedad."
+        )
+
+    header_property_cell = property_cells.nth(property_index)
+    dom_column_index = header_property_cell.evaluate(
+        "element => Array.prototype.indexOf.call(element.parentElement.children, element)"
+    )
+    header_control = header_property_cell.locator('input[type="checkbox"]')
+    if property_name == "rubrovaCashCountReviewed" and header_control.count() != 1:
+        raise RuntimeError(
+            f"{marker}: la octava columna dejó de ser una propiedad booleana; "
+            f"headerCell={header_property_cell.evaluate('element => element.outerHTML')}"
         )
 
     data_rows = grid.locator("tr.data-grid-row:not(.data-grid-column-row)")
     if data_rows.count() != 1:
         visible_snapshot(page, marker + "_DATA_ROW_NOT_UNIQUE")
         raise RuntimeError(
-            f"{marker}: se esperaba una única fila de conteo; se encontraron {data_rows.count()}."
+            f"{marker}: se esperaba una única fila de conteo; "
+            f"se encontraron {data_rows.count()}."
         )
 
-    column_index = int(matches[0]["columnIndex"])
-    row_cells = data_rows.first.locator("td")
-    if column_index >= row_cells.count():
+    row = data_rows.first
+    row_cells = row.locator("td")
+    if row_cells.count() != header_cells.count() or dom_column_index >= row_cells.count():
+        details = row.evaluate(
+            "element => element.outerHTML.slice(0, 16000)"
+        )
+        print(
+            f"{marker}_ROW_STRUCTURE="
+            + json.dumps(
+                {
+                    "headerCellCount": header_cells.count(),
+                    "rowCellCount": row_cells.count(),
+                    "propertyIndex": property_index,
+                    "domColumnIndex": dom_column_index,
+                    "html": details,
+                },
+                ensure_ascii=False,
+            )
+        )
         raise RuntimeError(
-            f"{marker}: la columna {column_index} existe en el encabezado, "
-            f"pero la fila sólo contiene {row_cells.count()} celdas."
+            f"{marker}: la fila de datos no conserva las posiciones de las columnas "
+            f"(encabezado={header_cells.count()}, fila={row_cells.count()})."
         )
 
-    cell = row_cells.nth(column_index)
+    cell = row_cells.nth(dom_column_index)
     cell.scroll_into_view_if_needed()
-    state = cell.evaluate(
+    cell_state = cell.evaluate(
         """element => {
             const rect = element.getBoundingClientRect();
-            const children = [...element.querySelectorAll(
-                'input, textarea, select, button, label, [role="checkbox"], [contenteditable="true"]'
-            )].map(child => ({
-                tag: child.tagName.toLowerCase(),
-                type: child.type || "",
-                role: child.getAttribute("role") || "",
-                visible: !!(child.offsetWidth || child.offsetHeight),
-                checked: "checked" in child ? !!child.checked : null,
-                outerHTML: child.outerHTML.slice(0, 900)
-            }));
             return {
                 text: (element.innerText || element.textContent || "").trim(),
                 className: typeof element.className === "string" ? element.className : "",
                 visible: !!(element.offsetWidth || element.offsetHeight),
                 rect: {x: rect.x, y: rect.y, width: rect.width, height: rect.height},
-                outerHTML: element.outerHTML.slice(0, 2600),
-                children
+                outerHTML: element.outerHTML.slice(0, 4500),
+                checkboxes: [...element.querySelectorAll('input[type="checkbox"]')].map(input => ({
+                    checked: !!input.checked,
+                    disabled: !!input.disabled,
+                    visible: !!(input.offsetWidth || input.offsetHeight),
+                    outerHTML: input.outerHTML
+                }))
             };
         }"""
     )
     print(
-        f"{marker}_CELL=" + json.dumps(
-            {"caption": caption, "columnIndex": column_index, "header": matches[0], "cell": state},
+        f"{marker}_CELL="
+        + json.dumps(
+            {
+                "property": property_name,
+                "propertyIndex": property_index,
+                "domColumnIndex": dom_column_index,
+                "cell": cell_state,
+            },
             ensure_ascii=False,
         )
     )
     if not cell.is_visible():
-        raise RuntimeError(f"{marker}: la celda editable de {caption!r} no está visible.")
-    return cell
+        raise RuntimeError(
+            f"{marker}: celda de {property_name} no visible: "
+            + json.dumps(cell_state, ensure_ascii=False)
+        )
+
+    checkbox = None
+    if property_name == "rubrovaCashCountReviewed":
+        checkboxes = cell.locator('input[type="checkbox"]')
+        if checkboxes.count() != 1:
+            raise RuntimeError(
+                f"{marker}: se esperaba un checkbox en la celda Revisado; "
+                f"se encontraron {checkboxes.count()}. "
+                + json.dumps(cell_state, ensure_ascii=False)
+            )
+        checkbox = checkboxes.first
+        if not checkbox.is_visible():
+            raise RuntimeError(
+                f"{marker}: el checkbox Revisado no está visible: "
+                + json.dumps(cell_state, ensure_ascii=False)
+            )
+    return cell, checkbox
 
 
 def wait_for_cash_count_state(
@@ -3904,11 +3979,14 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REVIEW_REQUIRED=true")
 
-    # reviewed is a boolean column of GRID(rcc), not a standalone PROPERTY editor.
-    reviewed_cell = cash_count_grid_column_cell(
-        page, "Revisado", "UI_CASH_COUNT_REVIEWED_COLUMN"
+    # The renderer's visible captions are outside its empty pref-cell DOM.
+    # Resolve the boolean cell from the exact order of PROPERTIES(rcc) in LSF.
+    reviewed_cell, reviewed_checkbox = cash_count_grid_property_cell(
+        page, "rubrovaCashCountReviewed", "UI_CASH_COUNT_REVIEWED_COLUMN"
     )
-    reviewed_cell.click(no_wait_after=True)
+    if reviewed_checkbox is None:
+        raise RuntimeError("No se resolvió el checkbox nativo de Revisado.")
+    reviewed_checkbox.check(no_wait_after=True)
     print("UI_CASH_COUNT_REVIEWED_CELL_CLICKED=true")
     reviewed_after = wait_for_cash_count_state(
         context, url, page, "reviewed_persisted", "reviewed", 1
@@ -3950,8 +4028,8 @@ def verify_cash_count_workflow(
 
     # The reason is another editable GRID(rcc) column; open its native cell editor.
     reason_value = "Diferencia de prueba CI"
-    reason_cell = cash_count_grid_column_cell(
-        page, "Motivo de la diferencia", "UI_CASH_COUNT_REASON_COLUMN"
+    reason_cell, _ = cash_count_grid_property_cell(
+        page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_COLUMN"
     )
     reason_cell.scroll_into_view_if_needed()
     reason_cell.dblclick(no_wait_after=True)
