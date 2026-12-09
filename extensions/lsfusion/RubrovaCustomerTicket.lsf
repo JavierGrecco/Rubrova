@@ -199,13 +199,13 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
     rubrovaTicketCashReceived(i) <- (OVERRIDE paid(i, cashPaymentMethod()), 0) + (OVERRIDE change(i), 0);
     rubrovaTicketCashChange(i) <- OVERRIDE change(i), 0;
     rubrovaTicketGrossSubtotal(i) <- Sales.fullAmount(i);
-    rubrovaTicketDiscountTotal(i) <- Sales.discountAmount(i);
-    rubrovaTicketNetSubtotal(i) <- Invoicing.nettoAmount(i);
-    rubrovaTicketTaxAmount(i) <- Invoicing.taxAmount(i);
+    rubrovaTicketDiscountTotal(i) <- (OVERRIDE Sales.discountAmount(i), 0.0);
+    rubrovaTicketNetSubtotal(i) <- (OVERRIDE Invoicing.nettoAmount(i), 0.0);
+    rubrovaTicketTaxAmount(i) <- (OVERRIDE Invoicing.taxAmount(i), 0.0);
     rubrovaTicketTaxIncluded(i) <- Invoicing.taxIncluded(i);
     rubrovaTicketTotal(i) <- Invoicing.amount(i);
-    rubrovaTicketPaidAtSale(i) <- Invoicing.paid(i);
-    rubrovaTicketBalanceAtSale(i) <- Invoicing.left(i);
+    rubrovaTicketPaidAtSale(i) <- (OVERRIDE Invoicing.paid(i), 0.0);
+    rubrovaTicketBalanceAtSale(i) <- (OVERRIDE Invoicing.left(i), 0.0);
 
     FOR Invoicing.invoice(Invoicing.InvoiceLine l) = i DO
         NEW tl = RubrovaCustomerTicketLine {

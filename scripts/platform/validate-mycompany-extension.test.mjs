@@ -1192,6 +1192,17 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(!retailCashReconciliationSource.includes("CONSTRAINT rubrovaPendingCashCountCount"));
   assert.ok(retailCashReconciliationSource.includes("NEWSESSION {\n            IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN"));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
+  assert.ok(
+    retailCashReconciliationSource.includes(
+      "rubrovaCashCountLineSort(l) <- rubrovaCashDenominationSort(d);\n                        }\n                    }\n                    APPLY SERIALIZABLE;"
+    ),
+    "El encabezado, las líneas y APPLY deben quedar dentro del mismo bloque NEW del conteo."
+  );
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestCashCountGlobalCount()"));
+  assert.ok(nativeSalesFixtureSource.includes("openedSessionMatchesFixture"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_PRECONDITIONS=passed"));
+  assert.ok(uiSmokeSource.includes('"ticketBalanceAtSale": 0'));
+  assert.ok(uiSmokeSource.includes("if raw_value is None:"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0"));
   assert.doesNotMatch(retailCashReconciliationSource, /Invoicing\.(IncomingPayment|OutgoingPayment)|Invoicing\.done\(/);
   assert.ok(moduleSource.includes("RubrovaRetailCashReconciliation"));
@@ -3732,9 +3743,12 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(customerTicketSource.includes("Invoicing.fullNameCustomer(i)"));
   assert.ok(customerTicketSource.includes("Sales.fullAmount(l)"));
   assert.ok(customerTicketSource.includes("Sales.fullAmount(l) (-) Invoicing.amount(l)"));
-  assert.ok(customerTicketSource.includes("rubrovaTicketNetSubtotal(i) <- Invoicing.nettoAmount(i);"));
-  assert.ok(customerTicketSource.includes("rubrovaTicketPaidAtSale(i) <- Invoicing.paid(i);"));
-  assert.ok(customerTicketSource.includes("rubrovaTicketBalanceAtSale(i) <- Invoicing.left(i);"));
+  assert.ok(customerTicketSource.includes("rubrovaTicketDiscountTotal(i) <- (OVERRIDE Sales.discountAmount(i), 0.0);"));
+  assert.ok(customerTicketSource.includes("rubrovaTicketNetSubtotal(i) <- (OVERRIDE Invoicing.nettoAmount(i), 0.0);"));
+  assert.ok(customerTicketSource.includes("rubrovaTicketTaxAmount(i) <- (OVERRIDE Invoicing.taxAmount(i), 0.0);"));
+  assert.ok(customerTicketSource.includes("rubrovaTicketPaidAtSale(i) <- (OVERRIDE Invoicing.paid(i), 0.0);"));
+  assert.ok(customerTicketSource.includes("rubrovaTicketBalanceAtSale(i) <- (OVERRIDE Invoicing.left(i), 0.0);"));
+  assert.ok(uiSmokeSource.includes("if raw_value is None:"));
   assert.doesNotMatch(customerTicketSource, /rubrovaTicketNetSubtotal\(i\) <- Invoicing\.untaxedAmount\(i\)/);
   assert.doesNotMatch(customerTicketSource, /EXTERNAL HTTP|@@api|AFIP|ARCA/);
 

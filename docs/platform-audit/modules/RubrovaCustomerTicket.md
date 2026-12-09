@@ -127,3 +127,11 @@ El workflow [#1068](https://github.com/JavierGrecco/Rubrova/actions/runs/4833160
 La fuente capturaba sólo `name(currentUser())`. En la autenticación nativa 6.2 también está disponible `currentUserLogin()`; el ticket ahora prefiere el nombre del usuario cuando existe y utiliza el login como respaldo. Así el ticket sigue identificando al empleado por su nombre si está cargado, pero no queda sin operador para cuentas técnicas o de prueba sin nombre de contacto.
 
 La regresión estática exige la expresión completa y el smoke de interfaz exige que `ticketCashierName` sea no vacío. **Pendiente:** repetir el workflow, comprobar el valor real en el snapshot, persistencia/reimpresión tras reinicio y TKT-01…TKT-14. La ejecución #1068 no constituye todavía aceptación del ticket ni validación de impresora física.
+
+## 12. Saldo explícito en el snapshot y rechazo de campos ausentes — 9 de diciembre de 2026
+
+El workflow [#1069](https://github.com/JavierGrecco/Rubrova/actions/runs/48335604508) confirmó que el fallback del cajero funciona: el JSON devolvió `ticketCashierName="admin"` tanto en nativo como en Docker y la venta, la línea, la cantidad, el total y el pago conciliaron. Sin embargo, `ticketBalanceAtSale` no apareció en el JSON. La prueba de UI había usado `float(payload.get(field) or 0)`, convirtiendo un campo ausente en el mismo resultado que un cero real; por ello no detectó la omisión.
+
+La captura histórica ahora normaliza explícitamente a cero descuento, subtotal neto, impuesto, pagado y saldo cuando la propiedad nativa correspondiente viene vacía. La prueba exige que cada campo numérico esté presente y no sea `null` antes de convertirlo. Esto es especialmente importante para ventas saldadas y, más adelante, para tickets de fiado con saldo positivo.
+
+**Pendiente:** repetir el smoke, comprobar que el JSON incluya `ticketBalanceAtSale=0` para una venta saldada y un saldo positivo para una factura pendiente, además de reimpresión, persistencia tras reinicio y TKT-01…TKT-14. No declarar aceptado el ticket ni su impresión física todavía.

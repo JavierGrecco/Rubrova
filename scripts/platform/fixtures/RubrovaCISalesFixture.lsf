@@ -473,11 +473,37 @@ rubrovaSetCITestCashCountLinesApi () {
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
 
+rubrovaCITestCashCountGlobalCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.RubrovaCashCount c), 0);
+rubrovaCITestCashCountGlobalDraftCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.RubrovaCashCount c
+        AND Retail.rubrovaCashCountStatus(c) = 'DRAFT'), 0);
+rubrovaCITestCashCountGlobalLineCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.RubrovaCashCountLine l), 0);
+rubrovaCITestCashCountByPosCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.RubrovaCashCount c
+        AND Retail.rubrovaCashCountPos(c) = Retail.pos('rubrova-ci')), 0);
+rubrovaCITestCashCountBySessionCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.RubrovaCashCount c
+        AND Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()), 0);
+
 rubrovaTestCashCountStateApi () {
     EXPORT JSON FROM
         countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
         status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
         sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED',
+        fixtureSessionNumber = Retail.number(rubrovaCITestSession()),
+        openedSessionNumber = Retail.number(Retail.openedSession(Retail.pos('rubrova-ci'))),
+        openedSessionMatchesFixture = CASE WHEN Retail.openedSession(Retail.pos('rubrova-ci')) = rubrovaCITestSession() THEN 1 ELSE 0,
+        cashAccountFound = CASE WHEN Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        cashCurrencyFound = CASE WHEN Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci'))) THEN 1 ELSE 0,
+        activeDenominationCount = Retail.rubrovaActiveCashDenominationCount(Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci')))),
+        pendingCashCountCount = Retail.rubrovaPendingCashCountCount(Retail.openedSession(Retail.pos('rubrova-ci'))),
+        allCashCountCount = rubrovaCITestCashCountGlobalCount(),
+        allDraftCashCountCount = rubrovaCITestCashCountGlobalDraftCount(),
+        allCashCountLineCount = rubrovaCITestCashCountGlobalLineCount(),
+        cashCountByPosCount = rubrovaCITestCashCountByPosCount(),
+        cashCountBySessionCount = rubrovaCITestCashCountBySessionCount(),
         lineCount = rubrovaCITestCashCountLineCount(),
         ledgerSnapshot = Retail.rubrovaCashCountLedgerSnapshot(rubrovaCITestCashCount()),
         observedLedger = Retail.rubrovaCashCountObservedLedger(rubrovaCITestCashCount()),

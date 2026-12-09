@@ -3584,6 +3584,30 @@ def verify_cash_count_workflow(
         )
     session_tabs[0].click(no_wait_after=True)
 
+    before_create = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "before_create"
+    )
+    for field, expected in {
+        "countFound": 0,
+        "sessionStatus": "OPEN",
+        "openedSessionMatchesFixture": 1,
+        "cashAccountFound": 1,
+        "cashCurrencyFound": 1,
+        "activeDenominationCount": 3,
+        "pendingCashCountCount": 0,
+        "allCashCountCount": 0,
+    }.items():
+        if field == "sessionStatus":
+            actual = before_create.get(field)
+        else:
+            actual = _cash_expense_number(before_create, field, "cash count preconditions")
+        if actual != expected:
+            raise RuntimeError(
+                f"El contexto previo del conteo no cumple {field}: esperado {expected}, recibido {actual}. "
+                + json.dumps(before_create, ensure_ascii=False)
+            )
+    print("UI_CASH_COUNT_PRECONDITIONS=passed")
+
     if not click_exact_action(page, "Nuevo conteo físico"):
         visible_snapshot(page, "UI_CASH_COUNT_ACTION_NOT_AVAILABLE")
         raise RuntimeError("No se encontró la acción nativa 'Nuevo conteo físico' en el POS.")
@@ -3597,6 +3621,11 @@ def verify_cash_count_workflow(
         or created.get("status") != "DRAFT"
         or _cash_expense_number(created, "lineCount", "cash count created") != 3
         or _cash_expense_number(created, "ledgerSnapshot", "cash count created") != 200
+        or _cash_expense_number(created, "allCashCountCount", "cash count created") != 1
+        or _cash_expense_number(created, "allDraftCashCountCount", "cash count created") != 1
+        or _cash_expense_number(created, "allCashCountLineCount", "cash count created") != 3
+        or _cash_expense_number(created, "cashCountByPosCount", "cash count created") != 1
+        or _cash_expense_number(created, "cashCountBySessionCount", "cash count created") != 1
     ):
         raise RuntimeError(
             "El alta POS no creó el conteo DRAFT con tres denominaciones y snapshot ARS 200: "
@@ -8016,12 +8045,18 @@ def inspect_page(url: str) -> int:
                     "ticketBalanceAtSale": 0,
                 }
                 for field, expected in expected_ticket.items():
+                    raw_value = ticket_payload.get(field)
+                    if raw_value is None:
+                        raise RuntimeError(
+                            f"El snapshot del ticket omitió el campo obligatorio {field}: "
+                            f"{json.dumps(ticket_payload, ensure_ascii=False)}"
+                        )
                     try:
-                        actual = float(ticket_payload.get(field) or 0)
+                        actual = float(raw_value)
                     except (TypeError, ValueError) as error:
                         raise RuntimeError(
                             f"El snapshot del ticket devolvió un valor no numérico para {field}: "
-                            f"{ticket_payload.get(field)!r}"
+                            f"{raw_value!r}"
                         ) from error
                     if abs(actual - expected) > 0.001:
                         raise RuntimeError(
@@ -8030,10 +8065,16 @@ def inspect_page(url: str) -> int:
                             f"{json.dumps(ticket_payload, ensure_ascii=False)}"
                         )
 
+                for field in ("ticketNetSubtotal", "ticketTaxAmount", "ticketTotal"):
+                    if ticket_payload.get(field) is None:
+                        raise RuntimeError(
+                            f"El snapshot del ticket omitió el campo obligatorio {field}: "
+                            f"{json.dumps(ticket_payload, ensure_ascii=False)}"
+                        )
                 try:
-                    ticket_net = float(ticket_payload.get("ticketNetSubtotal") or 0)
-                    ticket_tax = float(ticket_payload.get("ticketTaxAmount") or 0)
-                    ticket_total = float(ticket_payload.get("ticketTotal") or 0)
+                    ticket_net = float(ticket_payload["ticketNetSubtotal"])
+                    ticket_tax = float(ticket_payload["ticketTaxAmount"])
+                    ticket_total = float(ticket_payload["ticketTotal"])
                 except (TypeError, ValueError) as error:
                     raise RuntimeError("El subtotal/impuesto/total del ticket no son numéricos.") from error
                 if abs(ticket_net + ticket_tax - ticket_total) > 0.011:

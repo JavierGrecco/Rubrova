@@ -110,39 +110,41 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
             IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
                 MESSAGE 'Terminá o anulá el conteo en borrador antes de iniciar otro';
             ELSE {
+                // Keep the header, its denomination snapshots and the commit in one
+                // NEW scope. No partially initialized count may escape this block.
                 NEW c = RubrovaCashCount {
                     rubrovaCashCountSession(c) <- openedSession(p);
-                rubrovaCashCountPos(c) <- p;
-                rubrovaCashCountAccount(c) <- cashAccount(p);
-                rubrovaCashCountCurrency(c) <- Invoicing.currency(cashAccount(p));
-                rubrovaCashCountCreatedAt(c) <- currentDateTime();
-                rubrovaCashCountOperator(c) <- currentUser();
-                rubrovaCashCountLedgerSnapshot(c) <- (OVERRIDE Invoicing.balance(cashAccount(p)), 0.0);
-                rubrovaCashCountReviewed(c) <- NULL;
-                rubrovaCashCountStatus(c) <- 'DRAFT';
-            }
+                    rubrovaCashCountPos(c) <- p;
+                    rubrovaCashCountAccount(c) <- cashAccount(p);
+                    rubrovaCashCountCurrency(c) <- Invoicing.currency(cashAccount(p));
+                    rubrovaCashCountCreatedAt(c) <- currentDateTime();
+                    rubrovaCashCountOperator(c) <- currentUser();
+                    rubrovaCashCountLedgerSnapshot(c) <- (OVERRIDE Invoicing.balance(cashAccount(p)), 0.0);
+                    rubrovaCashCountReviewed(c) <- NULL;
+                    rubrovaCashCountStatus(c) <- 'DRAFT';
 
-            IF rubrovaLastCashCount(openedSession(p)) THEN {
-                rubrovaCashCountPrevious(c) <- rubrovaLastCashCount(openedSession(p));
-                rubrovaCashCountKind(c) <- 'RECOUNT';
-            } ELSE
-                rubrovaCashCountKind(c) <- 'CONTROL';
+                    IF rubrovaLastCashCount(openedSession(p)) THEN {
+                        rubrovaCashCountPrevious(c) <- rubrovaLastCashCount(openedSession(p));
+                        rubrovaCashCountKind(c) <- 'RECOUNT';
+                    } ELSE
+                        rubrovaCashCountKind(c) <- 'CONTROL';
 
-            FOR RubrovaCashDenomination d
-                AND rubrovaCashDenominationCurrency(d) = rubrovaCashCountCurrency(c)
-                AND rubrovaCashDenominationEnabled(d) DO {
-                NEW l = RubrovaCashCountLine {
-                    rubrovaCashCountLineCount(l) <- c;
-                    rubrovaCashCountLineDenomination(l) <- d;
-                    rubrovaCashCountLineKey(l) <- rubrovaCashDenominationKey(d);
-                    rubrovaCashCountLineCode(l) <- rubrovaCashDenominationCode(d);
-                    rubrovaCashCountLineName(l) <- rubrovaCashDenominationName(d);
-                    rubrovaCashCountLineValue(l) <- rubrovaCashDenominationValue(d);
-                    rubrovaCashCountLineVersion(l) <- rubrovaCashDenominationVersion(d);
-                    rubrovaCashCountLineSort(l) <- rubrovaCashDenominationSort(d);
+                    FOR RubrovaCashDenomination d
+                        AND rubrovaCashDenominationCurrency(d) = rubrovaCashCountCurrency(c)
+                        AND rubrovaCashDenominationEnabled(d) DO {
+                        NEW l = RubrovaCashCountLine {
+                            rubrovaCashCountLineCount(l) <- c;
+                            rubrovaCashCountLineDenomination(l) <- d;
+                            rubrovaCashCountLineKey(l) <- rubrovaCashDenominationKey(d);
+                            rubrovaCashCountLineCode(l) <- rubrovaCashDenominationCode(d);
+                            rubrovaCashCountLineName(l) <- rubrovaCashDenominationName(d);
+                            rubrovaCashCountLineValue(l) <- rubrovaCashDenominationValue(d);
+                            rubrovaCashCountLineVersion(l) <- rubrovaCashDenominationVersion(d);
+                            rubrovaCashCountLineSort(l) <- rubrovaCashDenominationSort(d);
+                        }
+                    }
+                    APPLY SERIALIZABLE;
                 }
-                }
-                APPLY SERIALIZABLE;
             }
         }
     }

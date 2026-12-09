@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado:** fuente y despliegue incorporados; compilación y aceptación funcional pendientes.
+**Estado:** fuente y despliegue incorporados; el runtime #1069 reveló que la acción POS se ejecuta pero no deja un conteo visible. Corrección y diagnóstico ampliado pendientes de aceptación.
 
 ## Alcance de esta iteración
 
@@ -35,3 +35,13 @@ La comprobación de borrador se efectúa dentro de la misma `NEWSESSION` de alta
 | RCC-07 | Dos operadores y un movimiento simultáneo | No se confirma contra un saldo obsoleto; serialización verificada |
 
 La configuración inicial de denominaciones es manual. La función no reemplaza un cierre de caja, no aprueba diferencias ni crea movimientos compensatorios.
+
+## Incidencia de persistencia del alta POS — 9 de diciembre de 2026
+
+El workflow [#1069](https://github.com/JavierGrecco/Rubrova/actions/runs/48335604508) reprodujo en Linux nativo y Docker el mismo fallo: tras pulsar `Nuevo conteo físico`, el API devolvió `countFound=0`, aunque el turno seguía abierto y la caja mantenía el saldo contable de ARS 200. Los dos logs registran inicio y fin de `rubrovaNewCashControlCount(p)` sin excepción. El job Docker es no bloqueante y su conclusión `success` no representa aceptación: su paso funcional también terminó en error.
+
+La corrección agrupa la creación del encabezado `RubrovaCashCount`, la asignación de tipo, el snapshot de todas las denominaciones y `APPLY SERIALIZABLE` dentro del mismo bloque `NEW` de la operación. La transacción sigue dentro de `NEWSESSION` y vuelve a verificar que no haya otro borrador antes de crear.
+
+El fixture temporal incorpora contadores globales y por POS/turno, cantidad de denominaciones activas, cuenta/moneda y números de sesión. El smoke verifica que el turno visible corresponda al de la fixture antes del click y exige un encabezado y tres líneas después. Esto permite detectar si el documento se creó fuera del turno esperado en lugar de reducir el fallo a un simple `countFound=0`.
+
+**Pendiente:** build lsFusion 6.2, confirmación de alta en nativo y Docker, carga de denominaciones, conciliación ARS 190 vs snapshot ARS 200, confirmación con motivo, persistencia tras reinicio y prueba negativa de saldo cambiado. El conteo no debe crear ni alterar pagos, recibos ni el ledger.
