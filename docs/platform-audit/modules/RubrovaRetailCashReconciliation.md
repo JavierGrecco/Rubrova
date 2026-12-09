@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado:** fuente y despliegue incorporados; el runtime #1069 reveló que la acción POS se ejecuta pero no deja un conteo visible. Corrección y diagnóstico ampliado pendientes de aceptación.
+**Estado:** fuente y despliegue incorporados; el runtime #1070 no llegó a pulsar la acción de alta porque la precondición de CI exigía incorrectamente una tabla global vacía. Se aisló la consulta por POS/turno y se cambió la aceptación a deltas de encabezados/líneas. Alta funcional aún no aceptada.
 
 ## Alcance de esta iteración
 
@@ -45,3 +45,13 @@ La corrección agrupa la creación del encabezado `RubrovaCashCount`, la asignac
 El fixture temporal incorpora contadores globales y por POS/turno, cantidad de denominaciones activas, cuenta/moneda y números de sesión. El smoke verifica que el turno visible corresponda al de la fixture antes del click y exige un encabezado y tres líneas después. Esto permite detectar si el documento se creó fuera del turno esperado en lugar de reducir el fallo a un simple `countFound=0`.
 
 **Pendiente:** build lsFusion 6.2, confirmación de alta en nativo y Docker, carga de denominaciones, conciliación ARS 190 vs snapshot ARS 200, confirmación con motivo, persistencia tras reinicio y prueba negativa de saldo cambiado. El conteo no debe crear ni alterar pagos, recibos ni el ledger.
+
+## Incidencia de fixture global no aislada — 9 de diciembre de 2026
+
+El workflow [#1070](https://github.com/JavierGrecco/Rubrova/actions/runs/48340096904) mostró antes del click un registro global de conteo y una línea (`allCashCountCount=1`, `allCashCountLineCount=1`), pero sin estado `DRAFT`, sin POS, sin sesión y sin correspondencia con la caja CI. La caja que se estaba probando sí tenía el turno correcto abierto, la cuenta/moneda válida, tres denominaciones y cero conteos asociados.
+
+El smoke falló en la precondición global y **no pulsó** `Nuevo conteo físico`. No se encontró en el log una llamada previa a esa acción; el origen del registro sin vínculos no está demostrado y debe seguir investigándose. No se elimina ni se modifica.
+
+La fixture selecciona ahora un conteo por **sesión y POS**. La aceptación captura el total global preexistente y exige deltas exactos tras la acción: +1 encabezado, +1 borrador y +3 líneas; en paralelo exige un registro asociado al POS/turno correcto. Así no confunde basura/legado ajeno con el conteo que debe crear el cajero, ni oculta el crecimiento inesperado de datos globales.
+
+**Pendiente:** nuevo runtime nativo y Docker, confirmar el click real, encabezado/estado/vínculos, tres líneas, ARS 190 contado frente a ARS 200 del ledger, confirmación con motivo, persistencia tras reinicio y ausencia de efectos contables.

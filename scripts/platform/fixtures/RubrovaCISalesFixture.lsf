@@ -433,6 +433,7 @@ rubrovaTestCashExpenseStateApi () {
 // exist only in the temporary CI fixture; they never enter production deployments.
 rubrovaCITestCashCount() = GROUP MAX Retail.RubrovaCashCount c
     IF Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()
+        AND Retail.rubrovaCashCountPos(c) = Retail.pos('rubrova-ci')
         AND Retail.rubrovaCashCountStatus(c) != 'CANCELLED';
 
 rubrovaCITestCashCountLineCount() = (OVERRIDE

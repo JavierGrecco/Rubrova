@@ -1199,7 +1199,12 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
     "El encabezado, las líneas y APPLY deben quedar dentro del mismo bloque NEW del conteo."
   );
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestCashCountGlobalCount()"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountPos(c) = Retail.pos('rubrova-ci')"));
   assert.ok(nativeSalesFixtureSource.includes("openedSessionMatchesFixture"));
+  assert.ok(uiSmokeSource.includes("baseline_counts = {"));
+  assert.ok(uiSmokeSource.includes('"cashCountByPosCount": 0'));
+  assert.ok(uiSmokeSource.includes('baseline_counts["allCashCountLineCount"] + 3'));
+  assert.doesNotMatch(uiSmokeSource, /"allCashCountCount": 0/);
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_PRECONDITIONS=passed"));
   assert.ok(uiSmokeSource.includes('"ticketBalanceAtSale": 0'));
   assert.ok(uiSmokeSource.includes("if raw_value is None:"));

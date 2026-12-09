@@ -3595,7 +3595,8 @@ def verify_cash_count_workflow(
         "cashCurrencyFound": 1,
         "activeDenominationCount": 3,
         "pendingCashCountCount": 0,
-        "allCashCountCount": 0,
+        "cashCountByPosCount": 0,
+        "cashCountBySessionCount": 0,
     }.items():
         if field == "sessionStatus":
             actual = before_create.get(field)
@@ -3606,6 +3607,18 @@ def verify_cash_count_workflow(
                 f"El contexto previo del conteo no cumple {field}: esperado {expected}, recibido {actual}. "
                 + json.dumps(before_create, ensure_ascii=False)
             )
+
+    # The disposable runtime may contain legacy/unrelated records without POS/session
+    # links. Preserve them and compare global totals to this exact pre-action baseline.
+    baseline_counts = {
+        field: _cash_expense_number(before_create, field, "cash count baseline")
+        for field in (
+            "allCashCountCount",
+            "allDraftCashCountCount",
+            "allCashCountLineCount",
+        )
+    }
+    print("UI_CASH_COUNT_BASELINE=" + json.dumps(baseline_counts, ensure_ascii=False))
     print("UI_CASH_COUNT_PRECONDITIONS=passed")
 
     if not click_exact_action(page, "Nuevo conteo físico"):
@@ -3621,9 +3634,12 @@ def verify_cash_count_workflow(
         or created.get("status") != "DRAFT"
         or _cash_expense_number(created, "lineCount", "cash count created") != 3
         or _cash_expense_number(created, "ledgerSnapshot", "cash count created") != 200
-        or _cash_expense_number(created, "allCashCountCount", "cash count created") != 1
-        or _cash_expense_number(created, "allDraftCashCountCount", "cash count created") != 1
-        or _cash_expense_number(created, "allCashCountLineCount", "cash count created") != 3
+        or _cash_expense_number(created, "allCashCountCount", "cash count created")
+            != baseline_counts["allCashCountCount"] + 1
+        or _cash_expense_number(created, "allDraftCashCountCount", "cash count created")
+            != baseline_counts["allDraftCashCountCount"] + 1
+        or _cash_expense_number(created, "allCashCountLineCount", "cash count created")
+            != baseline_counts["allCashCountLineCount"] + 3
         or _cash_expense_number(created, "cashCountByPosCount", "cash count created") != 1
         or _cash_expense_number(created, "cashCountBySessionCount", "cash count created") != 1
     ):
