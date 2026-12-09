@@ -687,4 +687,9 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Patrón transaccional revisado:** los flujos de Rubrova/MyCompany mantienen `NEWSESSION`, crean cabecera/líneas en el buffer y aplican después de cerrar el bloque `NEW`; verifican `canceled()` tras `APPLY`. La acción de arqueo tenía `APPLY SERIALIZABLE` dentro del bloque `NEW c` y no inspeccionaba la cancelación.
 - **Corrección:** mover el único `APPLY SERIALIZABLE` fuera del bloque `NEW c`, después de crear todas las líneas, sin cambiar el modelo ni los datos obligatorios. Añadir un mensaje explícito ante `canceled()` indicando que no se alteró la caja. La UI conservará una captura `UI_CASH_COUNT_CREATE_FAILED` cuando la consulta posterior no encuentre el conteo.
 - **Estado:** cambio enviado a `main`; pendiente de nueva prevalidación, compilación y runtime. Aún no se declara aceptada la creación ni la conciliación del conteo.
- 
+### 2026-12-09 — REP-174 — salir limpiamente cuando el APPLY del conteo se cancela
+
+- **Motivo:** la documentación de sesiones de lsFusion distingue el resultado de `APPLY`: si una restricción o un handler lo cancela, el buffer permanece sin guardar y `canceled()` pasa a verdadero. En acciones interactivas, los mensajes del propio APPLY ya se muestran al operador; añadir otro `MESSAGE` sólo duplicaría el aviso.
+- **Ajuste:** después de `APPLY SERIALIZABLE`, la acción del conteo ahora ejecuta `IF canceled() THEN RETURN`. El llamador UI conserva una captura de diagnóstico cuando el API posterior no encuentra el conteo. No se cambia el saldo contable ni se agrega compensación.
+- **Validación:** pendiente de prevalidación, build y runtime en Linux/Docker. No se considera resuelto el alta hasta ver encabezado, tres líneas, diferencias y persistencia tras reinicio.
+

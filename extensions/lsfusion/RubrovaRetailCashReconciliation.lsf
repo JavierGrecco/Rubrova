@@ -146,8 +146,7 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
                     }
                 }
                 APPLY SERIALIZABLE;
-                IF canceled() THEN
-                    MESSAGE 'No se pudo guardar el conteo físico. La transacción fue cancelada; no se modificó la caja';
+                IF canceled() THEN RETURN;
             }
         }
     }

@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado:** la aceptación #1071 ya llegó a ejecutar la acción tanto en nativo como en Docker, pero no persistió un conteo asociado. Se mueve `APPLY SERIALIZABLE` fuera del bloque `NEW` y se añade mensaje visible si se cancela; el cambio aún espera aceptación runtime.
+**Estado:** fuente y despliegue incorporados; el runtime #1071 llegó a ejecutar la acción, pero no persistió el conteo. Se mueve `APPLY SERIALIZABLE` fuera del bloque `NEW` y se verifica `canceled()`; la acción sale sin duplicar el mensaje nativo. El nuevo build/runtime aún está pendiente.
 
 ## Alcance de esta iteración
 
