@@ -227,6 +227,31 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
         }
 }
 
+FORM printRubrovaCustomerTicket 'Ticket comercial interno'
+    OBJECTS i = Invoicing.Invoice PANEL
+    PROPERTIES(i) READONLY rubrovaTicketCopyLabel, rubrovaTicketCompanyName,
+        rubrovaTicketCompanyAddress, rubrovaTicketCompanyPhone, rubrovaTicketCompanyEmail,
+        rubrovaTicketBranchName, rubrovaTicketBranchAddress, rubrovaTicketBranchPhone, rubrovaTicketBranchEmail,
+        rubrovaTicketBranchCode,
+        rubrovaTicketNumber, rubrovaTicketCapturedAt, rubrovaTicketPosName, rubrovaTicketPosCode,
+        rubrovaTicketSessionNumber, rubrovaTicketCashierName, rubrovaTicketCustomerName,
+        rubrovaTicketCurrencyName, rubrovaTicketGrossSubtotal, rubrovaTicketDiscountTotal,
+        rubrovaTicketNetSubtotal, rubrovaTicketTaxAmount, rubrovaTicketTaxIncluded,
+        rubrovaTicketTotal, rubrovaTicketPaidAtSale, rubrovaTicketBalanceAtSale,
+        rubrovaTicketPaymentSummary,
+        rubrovaTicketCashReceived, rubrovaTicketCashChange
+
+    OBJECTS l = RubrovaCustomerTicketLine
+    PROPERTIES(l) READONLY rubrovaTicketLineIndex, rubrovaTicketItemName,
+        rubrovaTicketItemCode, rubrovaTicketBarcode, rubrovaTicketUom,
+        rubrovaTicketQuantity, rubrovaTicketUnitPrice, rubrovaTicketDiscountPercent,
+        rubrovaTicketDiscountUnitPrice, rubrovaTicketLineGross,
+        rubrovaTicketLineDiscount, rubrovaTicketLineTaxPercent,
+        rubrovaTicketLineTax, rubrovaTicketLineTotal
+    FILTERS rubrovaTicketInvoice(l) = i
+    ORDERS rubrovaTicketLineIndex(l)
+;
+
 // The print action only requests a print. It never changes the sale, payment or stock.
 // A failed printer must not roll back a confirmed customer sale.
 rubrovaPrintCustomerTicket '{rubrova.ticket.print}' (Invoicing.Invoice i) {
@@ -273,31 +298,6 @@ EXTEND FORM invoice
 
 EXTEND FORM posDashboard
     PROPERTIES(si) rubrovaPrintCustomerTicket TOOLBAR SHOWIF session(si)
-;
-
-FORM printRubrovaCustomerTicket 'Ticket comercial interno'
-    OBJECTS i = Invoicing.Invoice PANEL
-    PROPERTIES(i) READONLY rubrovaTicketCopyLabel, rubrovaTicketCompanyName,
-        rubrovaTicketCompanyAddress, rubrovaTicketCompanyPhone, rubrovaTicketCompanyEmail,
-        rubrovaTicketBranchName, rubrovaTicketBranchAddress, rubrovaTicketBranchPhone, rubrovaTicketBranchEmail,
-        rubrovaTicketBranchCode,
-        rubrovaTicketNumber, rubrovaTicketCapturedAt, rubrovaTicketPosName, rubrovaTicketPosCode,
-        rubrovaTicketSessionNumber, rubrovaTicketCashierName, rubrovaTicketCustomerName,
-        rubrovaTicketCurrencyName, rubrovaTicketGrossSubtotal, rubrovaTicketDiscountTotal,
-        rubrovaTicketNetSubtotal, rubrovaTicketTaxAmount, rubrovaTicketTaxIncluded,
-        rubrovaTicketTotal, rubrovaTicketPaidAtSale, rubrovaTicketBalanceAtSale,
-        rubrovaTicketPaymentSummary,
-        rubrovaTicketCashReceived, rubrovaTicketCashChange
-
-    OBJECTS l = RubrovaCustomerTicketLine
-    PROPERTIES(l) READONLY rubrovaTicketLineIndex, rubrovaTicketItemName,
-        rubrovaTicketItemCode, rubrovaTicketBarcode, rubrovaTicketUom,
-        rubrovaTicketQuantity, rubrovaTicketUnitPrice, rubrovaTicketDiscountPercent,
-        rubrovaTicketDiscountUnitPrice, rubrovaTicketLineGross,
-        rubrovaTicketLineDiscount, rubrovaTicketLineTaxPercent,
-        rubrovaTicketLineTax, rubrovaTicketLineTotal
-    FILTERS rubrovaTicketInvoice(l) = i
-    ORDERS rubrovaTicketLineIndex(l)
 ;
 
 CONSTRAINT DROPPED(RubrovaCustomerTicketLine l IS RubrovaCustomerTicketLine)

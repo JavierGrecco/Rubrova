@@ -3702,6 +3702,12 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   ]) {
     assert.ok(customerTicketSource.includes(expected), "Falta contrato de ticket: " + expected);
   }
+  const printFormPosition = customerTicketSource.indexOf("FORM printRubrovaCustomerTicket");
+  const printActionPosition = customerTicketSource.indexOf("PRINT printRubrovaCustomerTicket OBJECTS i = i NOPREVIEW");
+  assert.ok(
+    printFormPosition >= 0 && printActionPosition > printFormPosition,
+    "El formulario del ticket debe declararse antes de su primera referencia PRINT."
+  );
   assert.ok(customerTicketSource.includes(
     "CONSTRAINT SETCHANGED(Invoicing.ready(Invoicing.Invoice i)) AND"
   ), "Una venta POS no puede confirmarse si la caja carece de sucursal.");

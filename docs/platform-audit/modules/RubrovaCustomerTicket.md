@@ -103,3 +103,10 @@ Las restricciones de la aplicación no protegen contra un administrador con acce
 - No controla por sí solo el estado físico de papel, corte o conectividad de cada impresora.
 - El soporte de terminales inteligentes que impriman el ticket Rubrova requiere integración y homologación separadas; la primera ruta es la impresora de la caja.
 - El cliente es opcional en ventas de mostrador y no se le deben pedir datos personales para imprimir el ticket.
+
+## 9. Incidencia de arranque — 9 de diciembre de 2026
+
+El smoke nativo Linux del workflow [#1066](https://github.com/JavierGrecco/Rubrova/actions/runs/48312530078) alcanzó la inicialización de los módulos de la aplicación, pero la instancia se detuvo al resolver `PRINT printRubrovaCustomerTicket`: el formulario no estaba declarado todavía en ese punto de lectura del módulo. El error subsiguiente de la fixture CI al resolver `Retail.RubrovaCustomerTicketLine` no demuestra que la clase falte en el archivo; sí existe en este módulo y debe volver a comprobarse tras resolver el primer error.
+
+La corrección mueve `FORM printRubrovaCustomerTicket` antes de la acción que lo utiliza y protege ese orden mediante el test `RubrovaCustomerTicket conserva una foto histórica detallada...`. **Pendiente:** compilar y ejecutar el smoke nativo; luego comprobar persistencia, reimpresión, tickets con saldo parcial y TKT-01…TKT-14. Esta corrección no equivale a aceptación funcional ni a validación física de impresora.
+
