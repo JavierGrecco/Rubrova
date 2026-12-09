@@ -937,7 +937,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /UI_RECEIPT_LINE_COUNT/);
   assert.match(runtimeSmokeSource, /RUBROVA_RESILIENCE_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /RUBROVA_REPLENISHMENT_EXPORT_LOG_EVIDENCE/);
-  assert.match(runtimeSmokeSource, /RubrovaIntegrationResilience\|RubrovaPaymentTerminals\|RubrovaReplenishmentExport\|RubrovaRetailReturns\|RubrovaRetailRefundLimits\|RubrovaRetailCashExpenses\|RubrovaRetailCashReconciliation\|RubrovaAuditTrail\|RubrovaCustomerTicket\|RubrovaCIRetailFixture\|RubrovaCISalesFixture\|RubrovaCIReplenishmentFixture\|RubrovaCICostLedgerFixture\|topModule/);
+  assert.match(runtimeSmokeSource, /RubrovaIntegrationResilience\|RubrovaPaymentTerminals\|RubrovaReplenishmentExport\|RubrovaRetailReturns\|RubrovaRetailRefundLimits\|RubrovaRetailCashExpenses\|RubrovaRetailCashReconciliation\|RubrovaAuditTrail\|RubrovaCustomerTicket\|RubrovaRetailRoles\|RubrovaCIRetailFixture\|RubrovaCISalesFixture\|RubrovaCIReplenishmentFixture\|RubrovaCICostLedgerFixture\|topModule/);
   assert.match(runtimeSmokeSource, /RUBROVA_UI_INSPECTION_LOG=.*mycompany-ui-inspection[.]log/);
   assert.ok(runtimeSmokeSource.includes('2>&1 | tee "$RUBROVA_UI_INSPECTION_LOG"'));
   const retailReturnsRuntimeEvidence = runtimeSmokeSource
