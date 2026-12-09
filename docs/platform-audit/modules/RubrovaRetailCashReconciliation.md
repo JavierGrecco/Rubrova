@@ -65,3 +65,13 @@ No se registró una excepción ni un mensaje de validación asociado al evento. 
 La nueva estructura conserva `NEWSESSION` y todos los campos/snapshots, pero cierra el bloque `NEW c` antes del único `APPLY SERIALIZABLE`; después verifica `canceled()` y muestra un mensaje claro. El smoke captura el estado de la UI como `UI_CASH_COUNT_CREATE_FAILED` cuando no se ve el documento.
 
 **Pendiente:** comprobar un encabezado + tres líneas persistidos, asociación a POS/turno, estado DRAFT, snapshot ARS 200, contado ARS 190/diferencia -ARS 10, revisión/motivo/confirmación, persistencia tras reinicio y ausencia de efectos sobre Payment/ledger.
+
+## Carrera de observación del alta POS — workflow #1074, 9 de diciembre de 2026
+
+El run [#1074](https://github.com/JavierGrecco/Rubrova/actions/runs/48364041554), SHA `4f5d9fa8fc6870a2a11261d586762ab476305d96`, permitió identificar por qué el test veía el baseline inmediatamente después del clic. En el log nativo Linux, `rubrovaNewCashControlCount(p)` comenzó a las 17:57:39.235 UTC; el smoke consultó el endpoint de estado y leyó `countFound=0` a las 17:57:39.439; el evento terminó a las 17:57:39.546. La lectura se adelantó al final de la acción del servidor.
+
+El clic de Playwright usa `no_wait_after=True`; no constituye confirmación de que el evento remoto haya terminado ni de que el `APPLY` haya hecho commit. En consecuencia, #1074 **no demuestra** que el `APPLY` se cancelara ni que el alta haya fallado definitivamente. La hipótesis de cancelación de #1071/#1073 queda sin confirmar.
+
+El smoke ahora espera de forma condicionada: vuelve a consultar el API de sólo lectura cada 250 ms, hasta 10 segundos, y sólo avanza al observar un encabezado DRAFT. No relaja los controles de tres líneas, snapshot ARS 200, deltas globales exactos, vínculos de sesión/POS ni saldo contable. El timeout conserva el payload final y continúa siendo un fallo.
+
+**Pendiente:** repetir build y runtime. Sólo aceptar el alta cuando el encabezado y las tres líneas se vean, el conteo pueda editarse/revisarse/confirmarse con diferencia -ARS 10 sin alterar Payment/ledger, y el documento sobreviva al reinicio. El diagnóstico Docker no sustituye la aceptación nativa.

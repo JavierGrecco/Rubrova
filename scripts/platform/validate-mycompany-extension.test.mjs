@@ -1174,6 +1174,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
   assert.ok(uiSmokeSource.includes("def verify_cash_count_workflow("));
   assert.ok(uiSmokeSource.includes("def verify_cash_count_persistence("));
+  assert.ok(uiSmokeSource.includes("creation_deadline = time.monotonic() + 10.0"));
+  assert.ok(uiSmokeSource.includes("log_payload=False"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CREATE_POLL_ATTEMPTS="));
+  assert.ok(uiSmokeSource.includes("page.wait_for_timeout(min(250, max(1, int(remaining * 1000))))"));
   assert.ok(nativeSmokeSource.includes("UI_CASH_COUNT_RECONCILED=true"));
   assert.ok(nativeSmokeSource.includes("UI_RESTART_PERSISTENCE_CASH_COUNT=true"));
   assert.ok(retailCashReconciliationSource.includes("(OVERRIDE Invoicing.balance(cashAccount(p)), 0.0)"));

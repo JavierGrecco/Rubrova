@@ -946,7 +946,7 @@ def click_lsfusion_property_action(
 
 
 def fetch_sales_fixture_payload(
-    context: Any, url: str, api_name: str, label: str
+    context: Any, url: str, api_name: str, label: str, *, log_payload: bool = True
 ) -> dict[str, Any]:
     endpoint = application_endpoint_url(url, "exec/Sales.") + api_name
     response = context.request.get(endpoint, timeout=30_000)
@@ -968,8 +968,9 @@ def fetch_sales_fixture_payload(
         raise RuntimeError(
             f"La fixture de gastos ({label}) devolvió {type(payload).__name__}, no un objeto JSON."
         )
-    print(f"UI_CASH_EXPENSE_{label.upper().replace(' ', '_')}_PAYLOAD="
-          + json.dumps(payload, ensure_ascii=False))
+    if log_payload:
+        print(f"UI_CASH_EXPENSE_{label.upper().replace(' ', '_')}_PAYLOAD="
+              + json.dumps(payload, ensure_ascii=False))
     return payload
 
 
@@ -3626,8 +3627,35 @@ def verify_cash_count_workflow(
         raise RuntimeError("No se encontró la acción nativa 'Nuevo conteo físico' en el POS.")
     print("UI_CASH_COUNT_ACTION_CLICKED=true")
 
-    created = fetch_sales_fixture_payload(
-        context, url, "rubrovaTestCashCountStateApi", "created"
+    # A GWT action click returns before the RemoteForm event necessarily commits.
+    # Poll the read-only fixture API until the server exposes the new DRAFT, rather than
+    # treating a snapshot taken while executeEventAction is still running as a failed APPLY.
+    creation_deadline = time.monotonic() + 10.0
+    create_attempts = 0
+    created: dict[str, Any] = {}
+    while True:
+        create_attempts += 1
+        created = fetch_sales_fixture_payload(
+            context,
+            url,
+            "rubrovaTestCashCountStateApi",
+            "created",
+            log_payload=False,
+        )
+        if (
+            _cash_expense_number(created, "countFound", "cash count created") == 1
+            and created.get("status") == "DRAFT"
+        ):
+            break
+        remaining = creation_deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        page.wait_for_timeout(min(250, max(1, int(remaining * 1000))))
+
+    print(f"UI_CASH_COUNT_CREATE_POLL_ATTEMPTS={create_attempts}")
+    print(
+        "UI_CASH_COUNT_CREATE_FINAL_PAYLOAD="
+        + json.dumps(created, ensure_ascii=False, sort_keys=True)
     )
     if (
         _cash_expense_number(created, "countFound", "cash count created") != 1
