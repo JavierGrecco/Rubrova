@@ -110,3 +110,12 @@ El smoke nativo Linux del workflow [#1066](https://github.com/JavierGrecco/Rubro
 
 La corrección mueve `FORM printRubrovaCustomerTicket` antes de la acción que lo utiliza y protege ese orden mediante el test `RubrovaCustomerTicket conserva una foto histórica detallada...`. **Pendiente:** compilar y ejecutar el smoke nativo; luego comprobar persistencia, reimpresión, tickets con saldo parcial y TKT-01…TKT-14. Esta corrección no equivale a aceptación funcional ni a validación física de impresora.
 
+## 10. Dependencia directa de la fixture CI — 9 de diciembre de 2026
+
+En el workflow [#1067](https://github.com/JavierGrecco/Rubrova/actions/runs/48329263065), después de mover `FORM printRubrovaCustomerTicket` delante de su acción `PRINT`, desapareció el error de formulario ausente. El arranque continuó fallando en `RubrovaCISalesFixture:646:84` porque no resolvía `Retail.RubrovaCustomerTicketLine`.
+
+La clase existe en este módulo. La causa estaba en el consumidor: `scripts/platform/fixtures/RubrovaCISalesFixture.lsf` pertenece al namespace `Sales` y usa tipos/propiedades de `RubrovaCustomerTicket`, pero su declaración `REQUIRE` sólo incluía `MyCompany`, `RubrovaPOSLocalization` y `RubrovaCIRetailFixture`. La dependencia de un módulo no debe quedar implícita por compartir un módulo raíz; el consumidor debe declarar directamente el módulo que aporta los símbolos usados.
+
+La plantilla compartida ahora declara `RubrovaCustomerTicket` como dependencia directa. La usa tanto el runtime nativo (`ensure_ci_sales_fixture()`) como el diagnóstico Docker. Las pruebas Python y JavaScript de staging fijan esa relación para evitar que una futura edición elimine el vínculo.
+
+**Pendiente:** repetir prevalidación y arranque nativo; comprobar que se carguen la clase y las propiedades del snapshot, que la fixture comercial finalice y que los casos TKT-01…TKT-14 pasen. La ejecución Docker anterior reportó la misma clase ausente aunque su job terminara `success` por ser no bloqueante; no se considera aceptación.
