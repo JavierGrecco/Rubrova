@@ -75,3 +75,16 @@ El clic de Playwright usa `no_wait_after=True`; no constituye confirmación de q
 El smoke ahora espera de forma condicionada: vuelve a consultar el API de sólo lectura cada 250 ms, hasta 10 segundos, y sólo avanza al observar un encabezado DRAFT. No relaja los controles de tres líneas, snapshot ARS 200, deltas globales exactos, vínculos de sesión/POS ni saldo contable. El timeout conserva el payload final y continúa siendo un fallo.
 
 **Pendiente:** repetir build y runtime. Sólo aceptar el alta cuando el encabezado y las tres líneas se vean, el conteo pueda editarse/revisarse/confirmarse con diferencia -ARS 10 sin alterar Payment/ledger, y el documento sobreviva al reinicio. El diagnóstico Docker no sustituye la aceptación nativa.
+
+
+## Alta creada; agregados globales desactualizados — workflow #1075, 9 de diciembre de 2026
+
+El workflow [#1075](https://github.com/JavierGrecco/Rubrova/actions/runs/48371813552), SHA `19b1a29421439f2310d21083e102015a59c2de75`, validó el polling de la acción. En Linux nativo y Docker, la consulta observó `countFound=1`, `status=DRAFT`, `lineCount=3`, `ledgerSnapshot=200`, y un conteo asociado a la caja POS y a `SM/000001`. El saldo contable siguió en ARS 200. Por tanto, la creación de la cabecera y las tres líneas quedó demostrada en ese escenario.
+
+La ejecución todavía falló porque dos agregados de la fixture no reflejaron el incremento: el total global de cabeceras se mantuvo en 1 y el total global de líneas en 1, aunque el filtro por POS/sesión devolvió 1, el total de borradores pasó a 1 y el conteo seleccionado devolvió tres líneas. Los valores globales iniciales eran 1 cabecera y 1 línea. Se conserva el chequeo exacto; no se acepta ni se oculta el desfase.
+
+El `countedTotal=0` y la diferencia -ARS 200 de esa lectura son anteriores a la carga de cantidades de prueba (ARS 100 + 50 + 2×20 = ARS 190), que se realiza en la siguiente etapa del smoke y todavía no llegó a ejecutarse.
+
+La hipótesis es que los agregados globales que dependen sólo de la pertenencia a una clase no se invalidaron tras `NEW`. La fixture ahora agrega dependencias explícitas del timestamp obligatorio de la cabecera y del vínculo obligatorio de la línea para que el motor pueda invalidarlos al persistir esos campos.
+
+**Pendiente:** nueva prevalidación/build/runtime; demostrar deltas globales +1/+1/+3; cargar y conciliar ARS 190 frente a snapshot ARS 200; probar revisión, motivo, confirmación sin movimientos en Payment/ledger y persistencia tras reinicio. La modificación es de instrumentación de CI, no de la lógica del arqueo.

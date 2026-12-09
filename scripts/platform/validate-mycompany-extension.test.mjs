@@ -1204,6 +1204,8 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   );
   assert.ok(uiSmokeSource.includes('visible_snapshot(page, "UI_CASH_COUNT_CREATE_FAILED")'));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestCashCountGlobalCount()"));
+  assert.ok(nativeSalesFixtureSource.includes("AND Retail.rubrovaCashCountCreatedAt(c)"));
+  assert.ok(nativeSalesFixtureSource.includes("AND Retail.rubrovaCashCountLineCount(l)"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountPos(c) = Retail.pos('rubrova-ci')"));
   assert.ok(nativeSalesFixtureSource.includes("openedSessionMatchesFixture"));
   assert.ok(uiSmokeSource.includes("baseline_counts = {"));
