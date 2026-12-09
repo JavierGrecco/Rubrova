@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado:** fuente y despliegue incorporados; el runtime #1070 no llegó a pulsar la acción de alta porque la precondición de CI exigía incorrectamente una tabla global vacía. Se aisló la consulta por POS/turno y se cambió la aceptación a deltas de encabezados/líneas. Alta funcional aún no aceptada.
+**Estado:** la aceptación #1071 ya llegó a ejecutar la acción tanto en nativo como en Docker, pero no persistió un conteo asociado. Se mueve `APPLY SERIALIZABLE` fuera del bloque `NEW` y se añade mensaje visible si se cancela; el cambio aún espera aceptación runtime.
 
 ## Alcance de esta iteración
 
@@ -55,3 +55,13 @@ El smoke falló en la precondición global y **no pulsó** `Nuevo conteo físico
 La fixture selecciona ahora un conteo por **sesión y POS**. La aceptación captura el total global preexistente y exige deltas exactos tras la acción: +1 encabezado, +1 borrador y +3 líneas; en paralelo exige un registro asociado al POS/turno correcto. Así no confunde basura/legado ajeno con el conteo que debe crear el cajero, ni oculta el crecimiento inesperado de datos globales.
 
 **Pendiente:** nuevo runtime nativo y Docker, confirmar el click real, encabezado/estado/vínculos, tres líneas, ARS 190 contado frente a ARS 200 del ledger, confirmación con motivo, persistencia tras reinicio y ausencia de efectos contables.
+
+## APPLY cancelado o no aplicado — 9 de diciembre de 2026
+
+El workflow [#1071](https://github.com/JavierGrecco/Rubrova/actions/runs/48359564967) superó la precondición de CI y pulsó la acción. El servidor registró inicio y fin de `rubrovaNewCashControlCount(p)`, pero inmediatamente después el API seguía viendo sólo el baseline global anterior, cero conteos para POS/sesión y cero líneas nuevas. El mismo resultado ocurrió en Linux nativo y Docker. La tarea Docker es no bloqueante y su `success` no se interpreta como aceptación.
+
+No se registró una excepción ni un mensaje de validación asociado al evento. Los SQLTimeout/SQLConflict observados en el mismo runtime pertenecen a otras operaciones/instantes; no se atribuye causalidad sin más evidencia. Una hipótesis plausible es que el `APPLY SERIALIZABLE` anterior, ubicado dentro del bloque `NEW c`, se cancele sin que la acción exponga `canceled()`.
+
+La nueva estructura conserva `NEWSESSION` y todos los campos/snapshots, pero cierra el bloque `NEW c` antes del único `APPLY SERIALIZABLE`; después verifica `canceled()` y muestra un mensaje claro. El smoke captura el estado de la UI como `UI_CASH_COUNT_CREATE_FAILED` cuando no se ve el documento.
+
+**Pendiente:** comprobar un encabezado + tres líneas persistidos, asociación a POS/turno, estado DRAFT, snapshot ARS 200, contado ARS 190/diferencia -ARS 10, revisión/motivo/confirmación, persistencia tras reinicio y ausencia de efectos sobre Payment/ledger.

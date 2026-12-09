@@ -1194,10 +1194,17 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
   assert.ok(
     retailCashReconciliationSource.includes(
-      "rubrovaCashCountLineSort(l) <- rubrovaCashDenominationSort(d);\n                        }\n                    }\n                    APPLY SERIALIZABLE;"
+      "rubrovaCashCountSession(c) <- openedSession(p);\n                }\n                APPLY SERIALIZABLE;\n                IF canceled() THEN\n                    MESSAGE 'No se pudo guardar el conteo físico. La transacción fue cancelada; no se modificó la caja';"
     ),
-    "El encabezado, las líneas y APPLY deben quedar dentro del mismo bloque NEW del conteo."
+    "APPLY debe ejecutarse después de cerrar NEW y la cancelación debe ser visible para el operador."
   );
+  assert.ok(
+    retailCashReconciliationSource.includes(
+      "rubrovaCashCountLineSort(l) <- rubrovaCashDenominationSort(d);\n                        }\n                    }\n                }\n                APPLY SERIALIZABLE;"
+    ),
+    "El APPLY debe quedar fuera del bloque NEW del encabezado y después de crear todas las líneas."
+  );
+  assert.ok(uiSmokeSource.includes('visible_snapshot(page, "UI_CASH_COUNT_CREATE_FAILED")'));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestCashCountGlobalCount()"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountPos(c) = Retail.pos('rubrova-ci')"));
   assert.ok(nativeSalesFixtureSource.includes("openedSessionMatchesFixture"));

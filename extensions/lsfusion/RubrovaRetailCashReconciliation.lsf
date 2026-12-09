@@ -110,8 +110,9 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
             IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
                 MESSAGE 'Terminá o anulá el conteo en borrador antes de iniciar otro';
             ELSE {
-                // Keep the header, its denomination snapshots and the commit in one
-                // NEW scope. No partially initialized count may escape this block.
+                // Build the header and all denomination snapshots in the same
+                // NEWSESSION buffer. APPLY stays outside NEW so lsFusion can commit
+                // the completed object graph as one serializable transaction.
                 NEW c = RubrovaCashCount {
                     rubrovaCashCountSession(c) <- openedSession(p);
                     rubrovaCashCountPos(c) <- p;
@@ -143,8 +144,10 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
                             rubrovaCashCountLineSort(l) <- rubrovaCashDenominationSort(d);
                         }
                     }
-                    APPLY SERIALIZABLE;
                 }
+                APPLY SERIALIZABLE;
+                IF canceled() THEN
+                    MESSAGE 'No se pudo guardar el conteo físico. La transacción fue cancelada; no se modificó la caja';
             }
         }
     }

@@ -3643,6 +3643,7 @@ def verify_cash_count_workflow(
         or _cash_expense_number(created, "cashCountByPosCount", "cash count created") != 1
         or _cash_expense_number(created, "cashCountBySessionCount", "cash count created") != 1
     ):
+        visible_snapshot(page, "UI_CASH_COUNT_CREATE_FAILED")
         raise RuntimeError(
             "El alta POS no creó el conteo DRAFT con tres denominaciones y snapshot ARS 200: "
             + json.dumps(created, ensure_ascii=False)
