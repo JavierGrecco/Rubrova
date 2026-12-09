@@ -650,3 +650,11 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Roles técnicos:** `createSystemUserRoles()` crea `admin`, `readonly`, `default` y `selfRegister`; los roles de Rubrova no reciben una matriz explícita equivalente. El `admin` técnico no debe mapearse implícitamente a propietario/gerente.
 - **Riesgo y bloqueo:** no asignar los perfiles nuevos a operadores reales ni considerarlos RBAC listo para producción hasta crear y probar la matriz de mínimo privilegio para navegación, acciones, propiedades y datos; probar el efecto combinado de varios roles, `permit/forbid`, acceso directo/API y alcance por empresa/sucursal/caja/ubicación. La asignación debe reutilizar el formulario nativo `Employee`; los cambios deben auditarse.
 - **Estado:** hallazgo documentado como riesgo pendiente bajo la puerta 9.7 (#18). No se amplió el acceso ni se alteraron las reglas actuales.
+
+### 2026-12-09 — REP-169 — verificar consumidores efectivos de predicados comerciales
+
+- **Búsqueda de referencias:** se buscaron `rubrovaCanRequestCredit`, `rubrovaCanApproveCredit`, `rubrovaCanManageCreditPolicy`, `rubrovaCanManageWholesalePolicy` y `rubrovaCanManageConsignment` en el repositorio.
+- **Resultado observado:** los resultados de cada nombre apuntan a definiciones en `extensions/lsfusion/RubrovaRetailRoles.lsf`; para `rubrovaCanApproveCredit` la otra referencia es la aserción Python que verifica staging del módulo. No se localizaron llamadores desde acciones, restricciones o procesos comerciales.
+- **Conclusión:** los predicados son contratos declarados, pero hoy no aplican control efectivo a fiado, política de crédito, mayorista o consignación. No anunciar esas autorizaciones como implementadas, ni activar perfiles en usuarios operativos. La futura integración debe llamar los predicados en acciones de servidor, aplicar el ámbito y la separación de funciones, y registrar permiso/efecto/auditoría transaccionalmente.
+- **Relación con REP-168:** incluso al incorporar llamadores, primero debe existir una matriz explícita de mínimo privilegio para los roles; la asignación nativa en `Employee` no restringe por sí sola los permisos.
+- **Estado:** brecha documentada bajo la puerta 9.7 (#18); sin alterar autorizaciones ni operaciones comerciales.
