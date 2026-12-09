@@ -917,7 +917,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeSmokeSource, /Argumento Java activo/);
   assert.match(runtimeSmokeSource, /RUBROVA_CUSTOM_LOG_EVIDENCE/);
   assert.match(runtimeSmokeSource, /RUBROVA_LOCALIZATION_LOG_EVIDENCE/);
-  assert.match(runtimeSmokeSource, /Los registros confirman los módulos Rubrova, incluidos el historial de auditoría, el ticket comercial y el conteo físico de efectivo, y las cuatro fixtures CI canónicas/);
+  assert.match(runtimeSmokeSource, /Los registros confirman los módulos Rubrova, incluidos los roles comerciales, el historial de auditoría, el ticket comercial y el conteo físico de efectivo, y las cuatro fixtures CI canónicas/);
   assert.match(runtimeSmokeSource, /RUBROVA_CI_SALES_LOG_EVIDENCE/);
   assert.match(uiSmokeSource, /UI_RECEIPT_PRODUCT_LINES/);
   assert.match(uiSmokeSource, /UI_RECEIPT_LINE_COUNT/);
@@ -1022,7 +1022,7 @@ test("la vista previa macOS prepara Chromium y conserva una base sintética para
   assert.match(localPreviewSource, /RUBROVA_KEEP_RUNTIME_STACK=true/);
   assert.match(localPreviewSource, /RUBROVA_KEEP_RUNTIME_WORK_DIR=true/);
   assert.match(localPreviewSource, /RUBROVA_UI_TEST_LOGIN=true/);
-  assert.ok(nativePreviewSource.includes("RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket;"));
+  assert.ok(nativePreviewSource.includes("RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"));
   assert.doesNotMatch(nativePreviewSource, /RubrovaRetailRefundLimits, RubrovaRetailRefundLimits;/);
   assert.match(localPreviewSource, /bash .*test-runtime-smoke[.]sh/);
   assert.match(localPreviewSource, /http:\/\/127[.]0[.]0[.]1:8080\/login/);
@@ -1220,7 +1220,7 @@ test("el guard acumulado es visible para el POS sin crear un ciclo con MyCompany
 
 test("la extensión superior requiere MyCompany sin copiar sus módulos", () => {
   assert.match(entrypointSource, /^MODULE RubrovaCustom;/m);
-  assert.match(entrypointSource, /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket;$/m);
+  assert.match(entrypointSource, /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;$/m);
   assert.match(moduleSource, /^MODULE RubrovaPOSLocalization;/m);
   assert.match(moduleSource, /^REQUIRE MyCompany, RubrovaRetailRefundLimits, RubrovaRetailCashExpenses, RubrovaRetailCashReconciliation;/m);
   assert.match(resilienceSource, /^MODULE RubrovaIntegrationResilience;/m);
@@ -2695,25 +2695,37 @@ test("la configuración de terminales se despliega en todas las rutas de ejecuci
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.sh").includes("RubrovaRetailRefundLimits.lsf"));
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.sh").includes("RubrovaRetailCashExpenses.lsf"));
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.sh").includes("RubrovaAuditTrail.lsf"));
+  assert.ok(read("scripts/platform/deploy-mycompany-6.2.sh").includes("RubrovaCustomerTicket.lsf"));
+  assert.ok(read("scripts/platform/deploy-mycompany-6.2.sh").includes("RubrovaRetailRoles.lsf"));
+  assert.ok(read("scripts/platform/deploy-mycompany-6.2.sh").includes("Retail_printRubrovaCustomerTicket.jrxml"));
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("RubrovaPaymentTerminals.lsf"));
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("RubrovaRetailReturns.lsf"));
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("RubrovaRetailRefundLimits.lsf"));
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("RubrovaRetailCashExpenses.lsf"));
   assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("RubrovaAuditTrail.lsf"));
+  assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("RubrovaCustomerTicket.lsf"));
+  assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("RubrovaRetailRoles.lsf"));
+  assert.ok(read("scripts/platform/deploy-mycompany-6.2.ps1").includes("Retail_printRubrovaCustomerTicket.jrxml"));
   assert.ok(nativePreviewSource.includes("RubrovaPaymentTerminals.lsf"));
   assert.ok(nativePreviewSource.includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(nativePreviewSource.includes("RubrovaRetailReturns.lsf"));
   assert.ok(nativePreviewSource.includes("RubrovaRetailRefundLimits.lsf"));
   assert.ok(nativePreviewSource.includes("RubrovaRetailCashExpenses.lsf"));
   assert.ok(nativePreviewSource.includes("RubrovaAuditTrail.lsf"));
+  assert.ok(nativePreviewSource.includes("RubrovaCustomerTicket.lsf"));
+  assert.ok(nativePreviewSource.includes("RubrovaRetailRoles.lsf"));
+  assert.ok(nativePreviewSource.includes("Retail_printRubrovaCustomerTicket.jrxml"));
   assert.ok(runtimeSmokeSource.includes("RubrovaPaymentTerminals.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailReturns.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaRetailRefundLimits.lsf"));
   assert.ok(runtimeSmokeSource.includes("RubrovaAuditTrail.lsf"));
-  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 14))"));
-  assert.ok(runtimeSmokeSource.includes("10 módulos propios de Rubrova + 4 fixtures temporales de CI"));
+  assert.ok(runtimeSmokeSource.includes("RubrovaCustomerTicket.lsf"));
+  assert.ok(runtimeSmokeSource.includes("RubrovaRetailRoles.lsf"));
+  assert.ok(runtimeSmokeSource.includes("Retail_printRubrovaCustomerTicket.jrxml"));
+  assert.ok(runtimeSmokeSource.includes("EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 15))"));
+  assert.ok(runtimeSmokeSource.includes("11 módulos propios de Rubrova + 4 fixtures temporales de CI"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture.lsf"));
   assert.ok(runtimeSmokeSource.includes("RUBROVA_CI_REPLENISHMENT_LOG_EVIDENCE"));
   assert.ok(runtimeSmokeSource.includes("RubrovaCIReplenishmentFixture"));
@@ -2726,6 +2738,9 @@ test("la configuración de terminales se despliega en todas las rutas de ejecuci
   assert.ok(deploySmokeSource.includes("RubrovaPaymentTerminals.lsf"));
   assert.ok(deploySmokeSource.includes("RubrovaReplenishmentExport.lsf"));
   assert.ok(deploySmokeSource.includes("RubrovaAuditTrail.lsf"));
+  assert.ok(deploySmokeSource.includes("RubrovaCustomerTicket.lsf"));
+  assert.ok(deploySmokeSource.includes("RubrovaRetailRoles.lsf"));
+  assert.ok(deploySmokeSource.includes("Retail_printRubrovaCustomerTicket.jrxml"));
   assert.ok(deploySmokeSource.includes("replenishment_export_backup_count"));
   assert.ok(deploySmokeSource.includes("payment_terminal_backup_count"));
 });
@@ -3449,7 +3464,7 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCISalesFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCIReplenishmentFixture.lsf"'));
   assert.ok(runtimeSmokeSource.includes('cp "$SCRIPT_DIR/fixtures/RubrovaCICostLedgerFixture.lsf"'));
-  assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture, RubrovaCICostLedgerFixture;'));
+  assert.ok(runtimeSmokeSource.includes('RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIReplenishmentFixture, RubrovaCICostLedgerFixture;'));
   assert.ok(runtimeSmokeSource.includes('RubrovaCIRetailFixture.lsf RubrovaCISalesFixture.lsf RubrovaCIReplenishmentFixture.lsf RubrovaCICostLedgerFixture.lsf'));
   assert.ok(runtimeSmokeSource.includes('EXPECTED_TOTAL_MODULES=$((EXPECTED_UPSTREAM_MODULES + 14))'));
   assert.ok(runtimeSmokeSource.includes('RUBROVA_CI_COST_LEDGER_LOG_EVIDENCE=false'));
@@ -3631,7 +3646,7 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.match(customerTicketSource, /^MODULE RubrovaCustomerTicket;/m);
   assert.match(customerTicketSource, /^REQUIRE MyCompany, RubrovaAuditTrail;$/m);
   assert.match(customerTicketSource, /^NAMESPACE Retail;/m);
-  assert.ok(entrypointSource.includes("RubrovaAuditTrail, RubrovaCustomerTicket;"));
+  assert.ok(entrypointSource.includes("RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"));
   assert.ok(lock.extension.modules.some((item) =>
     item.name === "RubrovaCustomerTicket" &&
     item.path === "extensions/lsfusion/RubrovaCustomerTicket.lsf" &&
@@ -3766,7 +3781,7 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
 
   assert.match(audit, /^MODULE RubrovaAuditTrail;/m);
   assert.match(audit, /^REQUIRE MyCompany;/m);
-  assert.ok(root.includes("RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket;"));
+  assert.ok(root.includes("RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"));
   assert.ok(audit.includes("CLASS RubrovaAuditEvent"));
   assert.ok(audit.includes("eventAt 'Fecha y hora'"));
   assert.ok(audit.includes("actor 'Usuario' = DATA User"));
