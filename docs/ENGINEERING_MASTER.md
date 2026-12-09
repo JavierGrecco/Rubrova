@@ -640,7 +640,7 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Corrección:** agregar `RubrovaCustomerTicket` al `REQUIRE` de la plantilla canónica `scripts/platform/fixtures/RubrovaCISalesFixture.lsf`. `ensure_ci_sales_fixture()` y el diagnóstico Docker copian esta misma plantilla, por lo que la corrección cubre ambos entornos sin mantener variantes.
 - **Regresión:** la validación JavaScript y la prueba Python de staging ahora exigen el `REQUIRE` exacto, no sólo la presencia de la fixture o del texto de la clase.
 - **Evidencia Docker:** el diagnóstico no bloqueante también registró la misma clase ausente; su conclusión de job `success` no cuenta como aceptación porque el workflow lo ejecuta con `continue-on-error`.
-- **Estado:** corrección enviada a `main`; pendiente de prevalidación, compilación y smoke nativo. No declarar aceptado el módulo Ticket ni la suite comercial hasta que el runtime inicialice las fixtures y complete sus pruebas.
+- **Estado actualizado por #1068:** la compilación, el arranque nativo y la resolución de la clase/fixture ya pasan; el flujo comercial llegó a consultar el snapshot. El smoke quedó detenido después por el dato de cajero vacío, registrado en REP-170. La dependencia directa se considera corregida, pero el módulo Ticket y la suite comercial aún no están aceptados.
 
 ### 2026-12-09 — REP-168 — auditar la política de permisos predeterminados para roles Retail
 
@@ -658,3 +658,11 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Conclusión:** los predicados son contratos declarados, pero hoy no aplican control efectivo a fiado, política de crédito, mayorista o consignación. No anunciar esas autorizaciones como implementadas, ni activar perfiles en usuarios operativos. La futura integración debe llamar los predicados en acciones de servidor, aplicar el ámbito y la separación de funciones, y registrar permiso/efecto/auditoría transaccionalmente.
 - **Relación con REP-168:** incluso al incorporar llamadores, primero debe existir una matriz explícita de mínimo privilegio para los roles; la asignación nativa en `Employee` no restringe por sí sola los permisos.
 - **Estado:** brecha documentada bajo la puerta 9.7 (#18); sin alterar autorizaciones ni operaciones comerciales.
+### 2026-12-09 — REP-170 — conservar la identificación del cajero en el snapshot del ticket
+
+- **Evidencia:** workflow [#1068](https://github.com/JavierGrecco/Rubrova/actions/runs/48331601607), commit `341f4e65414a9b181d7b35516ba418547943535e`. El build y el empaquetado pasaron; el servidor nativo llegó a `Server has successfully started`, la clase `Retail.RubrovaCustomerTicketLine` resolvió, la venta CI creó una línea y el endpoint devolvió ticket, sucursal, caja, turno, cantidad e importes. El smoke de UI falló porque el JSON no incluyó `ticketCashierName`.
+- **Causa inmediata:** la captura histórica asignaba sólo `name(currentUser())`. En MyCompany 6.2, `Authentication` expone `currentUserLogin()` como identificador de acceso; cuando el usuario autenticado no tiene un nombre de contacto informado, el nombre visible no produce un valor exportable y la clave queda omitida en el JSON. El API ya exportaba el campo y la prueba UI ya lo exigía; no era un problema de transporte ni de Jasper.
+- **Corrección:** conservar `name(currentUser())` cuando existe y usar `currentUserLogin()` como respaldo. El nombre de empleado prevalece, y el login sólo se utiliza si falta el nombre personal. La captura sigue siendo histórica y ocurre en la misma transacción de confirmación.
+- **Regresión:** la prueba de contrato de `RubrovaCustomerTicket` exige explícitamente el fallback; el smoke funcional ya exige un valor no vacío en `ticketCashierName`.
+- **Estado:** corrección enviada a `main`; pendiente de prevalidación, compilación y repetición del smoke nativo/Docker. No declarar aceptado el Ticket hasta verificar snapshot completo, reimpresión, persistencia tras reinicio y escenarios TKT-01…TKT-14.
+

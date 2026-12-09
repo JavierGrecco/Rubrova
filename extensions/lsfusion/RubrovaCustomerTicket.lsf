@@ -191,7 +191,7 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
     rubrovaTicketPosName(i) <- name(pos(session(i)));
     rubrovaTicketPosCode(i) <- id(pos(session(i)));
     rubrovaTicketSessionNumber(i) <- number(session(i));
-    rubrovaTicketCashierName(i) <- name(currentUser());
+    rubrovaTicketCashierName(i) <- IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin();
     rubrovaTicketCustomerName(i) <- Invoicing.fullNameCustomer(i);
     rubrovaTicketCurrencyName(i) <- Invoicing.nameCurrency(i);
     rubrovaTicketPaymentSummary(i) <- GROUP CONCAT name(PaymentMethod pm) + ': ' + paid(i, pm)

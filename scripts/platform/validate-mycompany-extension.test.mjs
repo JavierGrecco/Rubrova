@@ -3672,6 +3672,7 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     "rubrovaTicketBranchCode(i) <- rubrovaRetailStoreId(rubrovaStore(pos(session(i))))",
     "rubrovaTicketPosName 'Caja'",
     "rubrovaTicketSessionNumber 'Turno'",
+    "rubrovaTicketCashierName(i) <- IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin();",
     "rubrovaTicketCashierName 'Atendido por'",
     "rubrovaTicketPaymentSummary 'Medios de pago'",
     "rubrovaTicketCashReceived 'Efectivo recibido'",
@@ -3715,6 +3716,10 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(customerTicketSource.includes(
     "CONSTRAINT SETCHANGED(Invoicing.ready(Invoicing.Invoice i)) AND"
   ), "Una venta POS no puede confirmarse si la caja carece de sucursal.");
+  assert.ok(
+    customerTicketSource.includes("rubrovaTicketCashierName(i) <- IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin();"),
+    "El ticket debe conservar el nombre del empleado y usar el login como respaldo si el nombre no está informado."
+  );
   assert.ok(customerTicketSource.includes("name(pos(session(i)))"));
   assert.ok(
     customerTicketSource.indexOf("rubrovaStore 'Local / sucursal' = DATA RubrovaRetailStore (Pos);") <

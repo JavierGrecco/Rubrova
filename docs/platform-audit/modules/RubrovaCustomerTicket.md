@@ -119,3 +119,11 @@ La clase existe en este módulo. La causa estaba en el consumidor: `scripts/plat
 La plantilla compartida ahora declara `RubrovaCustomerTicket` como dependencia directa. La usa tanto el runtime nativo (`ensure_ci_sales_fixture()`) como el diagnóstico Docker. Las pruebas Python y JavaScript de staging fijan esa relación para evitar que una futura edición elimine el vínculo.
 
 **Pendiente:** repetir prevalidación y arranque nativo; comprobar que se carguen la clase y las propiedades del snapshot, que la fixture comercial finalice y que los casos TKT-01…TKT-14 pasen. La ejecución Docker anterior reportó la misma clase ausente aunque su job terminara `success` por ser no bloqueante; no se considera aceptación.
+
+## 11. Identificación del cajero en el snapshot — 9 de diciembre de 2026
+
+El workflow [#1068](https://github.com/JavierGrecco/Rubrova/actions/runs/48331601607) confirmó que, tras declarar la dependencia directa `RubrovaCustomerTicket` en la fixture CI, el servidor nativo llegó a inicializar toda la lógica, la clase de detalle del ticket se resolvió y el snapshot devolvió la venta, la sucursal, la caja, el turno, una línea, la cantidad y los importes. El smoke de interfaz se detuvo al faltar `ticketCashierName` en el JSON.
+
+La fuente capturaba sólo `name(currentUser())`. En la autenticación nativa 6.2 también está disponible `currentUserLogin()`; el ticket ahora prefiere el nombre del usuario cuando existe y utiliza el login como respaldo. Así el ticket sigue identificando al empleado por su nombre si está cargado, pero no queda sin operador para cuentas técnicas o de prueba sin nombre de contacto.
+
+La regresión estática exige la expresión completa y el smoke de interfaz exige que `ticketCashierName` sea no vacío. **Pendiente:** repetir el workflow, comprobar el valor real en el snapshot, persistencia/reimpresión tras reinicio y TKT-01…TKT-14. La ejecución #1068 no constituye todavía aceptación del ticket ni validación de impresora física.
