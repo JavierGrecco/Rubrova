@@ -62,7 +62,7 @@ El workflow [#1071](https://github.com/JavierGrecco/Rubrova/actions/runs/4835956
 
 No se registró una excepción ni un mensaje de validación asociado al evento. Los SQLTimeout/SQLConflict observados en el mismo runtime pertenecen a otras operaciones/instantes; no se atribuye causalidad sin más evidencia. Una hipótesis plausible es que el `APPLY SERIALIZABLE` anterior, ubicado dentro del bloque `NEW c`, se cancele sin que la acción exponga `canceled()`.
 
-La nueva estructura conserva `NEWSESSION` y todos los campos/snapshots, pero cierra el bloque `NEW c` antes del único `APPLY SERIALIZABLE`; después verifica `canceled()` y muestra un mensaje claro. El smoke captura el estado de la UI como `UI_CASH_COUNT_CREATE_FAILED` cuando no se ve el documento.
+La nueva estructura conserva `NEWSESSION` y todos los campos/snapshots, pero cierra el bloque `NEW c` antes del único `APPLY SERIALIZABLE`; después verifica `canceled()` y termina la acción si el APPLY fue cancelado; no agrega un `MESSAGE` redundante, porque la interacción conserva el aviso propio del APPLY. El smoke captura el estado de la UI como `UI_CASH_COUNT_CREATE_FAILED` cuando no se ve el documento.
 
 **Pendiente:** comprobar un encabezado + tres líneas persistidos, asociación a POS/turno, estado DRAFT, snapshot ARS 200, contado ARS 190/diferencia -ARS 10, revisión/motivo/confirmación, persistencia tras reinicio y ausencia de efectos sobre Payment/ledger.
 
