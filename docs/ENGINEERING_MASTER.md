@@ -801,3 +801,10 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Fallo exacto:** el inspector intentó abrir `rubrovaSetCashControlCountReason(rcc)`. El helper reportó cero acciones, pero el diagnóstico del mismo helper encontró un contenedor único visible: `div[tabindex="0"]` con clase `btn` y el atributo exacto `lsfusion-container="PROPERTY(rubrovaSetCashControlCountReason(rcc))"`. No era un problema de disponibilidad de la acción ni de dominio: el helper sólo aceptaba BUTTON e INPUT submit.
 - **Corrección:** permitir superficies nativas DIV/SPAN sólo cuando son focusables (`tabindex=0`) y llevan clase `btn` o `role=button`, siempre dentro del contenedor PROPERTY exacto. Se mantienen hit-test y click físico. Test estático protege la variante para que los botones no se consideren la única representación válida de DRAW.
 - **Estado:** pendiente prevalidación/build y smoke nativo del diálogo INPUT motivo, persistencia server-side, CONFIRMED y reinicio. No aceptar por el hecho de que el helper encuentre el control.
+
+### 2026-12-10 — REP-186 — bloquear cantidades de un conteo revisado
+
+- **Regla de dominio:** `rubrovaCashCountLinesEditable(c)` permite modificar denominaciones únicamente mientras el conteo siga en DRAFT y todavía no esté revisado. La misma regla gobierna `DISABLEIF` en POS y la constraint `SET(rubrovaCashCountLineQuantity)` del servidor.
+- **Secuencia:** la identidad histórica del revisor y la captura del motivo mediante acción nativa `INPUT` se conservan desde PR #21. El nuevo bloqueo de cantidades se porta encima de esa base para que la revisión no pueda invalidarse antes de documentar la diferencia.
+- **Pruebas agregadas:** el smoke intenta abrir cada editor de cantidad y un endpoint efímero intenta cambiar ARS 100 de 1 a 99 tras la revisión; la lectura independiente debe conservar ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
+- **Estado:** cambios integrados en la rama `work/cash-count-review-lock-integration`; pendiente ejecutar CI nativo integrado. No aceptar por compilación solamente. Segregación de funciones y RBAC comercial siguen pendientes.
