@@ -4036,172 +4036,51 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REASON_REQUIRED=true")
 
-    # The reason is another editable GRID(rcc) column; open its native cell editor.
+    # The inline ISTRING editor closed visually but did not persist the value in
+    # the independent server state API. Use a native INPUT action instead: the
+    # operator enters the reason in a standard lsFusion dialog, and the action
+    # applies it transactionally before returning.
     reason_value = "Diferencia de prueba CI"
-    reason_cell, _ = cash_count_grid_property_cell(
-        page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_COLUMN"
-    )
-    reason_cell.scroll_into_view_if_needed()
-    reason_cell.dblclick(no_wait_after=True)
-    reason_grid = page.locator('[lsfusion-container="GRID(rcc)"]')
-    reason_editor = None
-    editor_deadline = time.monotonic() + 6.0
-    editor_diagnostics: list[dict[str, Any]] = []
-    while time.monotonic() < editor_deadline and reason_editor is None:
-        editor_locators = [
-            reason_cell.locator(
-                'input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]'
-            ),
-            reason_grid.locator(
-                'input:focus:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), textarea:focus, [contenteditable="true"]:focus'
-            ),
+    if not click_lsfusion_property_action(
+        page, "rubrovaSetCashControlCountReason(rcc)", "Registrar motivo de diferencia"
+    ):
+        visible_snapshot(page, "UI_CASH_COUNT_REASON_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("No se pudo abrir la acción nativa para registrar el motivo.")
+
+    reason_input = lsfusion_property_editor(page, "motivo")
+    reason_input.fill(reason_value)
+    entered_reason = reason_input.input_value()
+    print("UI_CASH_COUNT_REASON_NATIVE_INPUT_VALUE=" + json.dumps(entered_reason, ensure_ascii=False))
+    if entered_reason != reason_value:
+        raise RuntimeError(
+            "El diálogo nativo no recibió el motivo completo: "
+            + json.dumps({"expected": reason_value, "actual": entered_reason}, ensure_ascii=False)
+        )
+
+    if not click_lsfusion_property_action(page, "formOk()", "Guardar motivo de diferencia"):
+        visible_snapshot(page, "UI_CASH_COUNT_REASON_DIALOG_CONFIRM_FAILED")
+        raise RuntimeError("No se pudo confirmar el diálogo nativo del motivo.")
+    reason_dialog_ok = page.locator('[lsfusion-container="PROPERTY(formOk())"]')
+    reason_dialog_deadline = time.monotonic() + 15
+    while time.monotonic() < reason_dialog_deadline:
+        visible_reason_ok = [
+            reason_dialog_ok.nth(index)
+            for index in range(reason_dialog_ok.count())
+            if reason_dialog_ok.nth(index).is_visible()
         ]
-        for editor_locator in editor_locators:
-            visible_editors = []
-            for editor_index in range(editor_locator.count()):
-                candidate = editor_locator.nth(editor_index)
-                try:
-                    if candidate.is_visible():
-                        visible_editors.append(candidate)
-                except PlaywrightError:
-                    continue
-            if len(visible_editors) == 1:
-                reason_editor = visible_editors[0]
-                break
-            if visible_editors:
-                editor_diagnostics.append({
-                    "visibleCount": len(visible_editors),
-                    "html": [
-                        candidate.evaluate("element => element.outerHTML.slice(0, 1000)")
-                        for candidate in visible_editors
-                    ],
-                })
-        if reason_editor is None:
-            page.wait_for_timeout(200)
+        if not visible_reason_ok:
+            break
+        page.wait_for_timeout(250)
+    else:
+        visible_snapshot(page, "UI_CASH_COUNT_REASON_DIALOG_STILL_OPEN")
+        raise RuntimeError("El diálogo del motivo no se cerró mediante formOk().")
+    print("UI_CASH_COUNT_REASON_DIALOG_CLOSED=true")
 
-    if reason_editor is None:
-        cell_diagnostic = reason_cell.evaluate("element => element.outerHTML.slice(0, 5000)")
-        active_diagnostic = page.evaluate(
-            """() => ({
-                tag: document.activeElement ? document.activeElement.tagName : "",
-                type: document.activeElement ? document.activeElement.type || "" : "",
-                html: document.activeElement ? document.activeElement.outerHTML.slice(0, 1600) : ""
-            })"""
-        )
-        print(
-            "UI_CASH_COUNT_REASON_EDITOR_DIAGNOSTIC="
-            + json.dumps(
-                {"cell": cell_diagnostic, "active": active_diagnostic, "candidates": editor_diagnostics},
-                ensure_ascii=False,
-            )
-        )
-        visible_snapshot(page, "UI_CASH_COUNT_REASON_EDITOR_MISSING")
-        raise RuntimeError("La columna Motivo de la diferencia no abrió un editor nativo visible.")
-
-    # Use real keyboard input so GWT receives the same key/input sequence as an operator.
-    reason_editor.click(no_wait_after=True)
-    reason_editor.press("Control+A")
-    reason_editor.press_sequentially(reason_value, delay=15)
-    editor_value = reason_editor.input_value()
-    if editor_value != reason_value:
+    reason_message = dismiss_ls_fusion_message(page, "Motivo de la diferencia guardado")
+    if "Motivo de la diferencia guardado" not in reason_message:
         raise RuntimeError(
-            "El editor nativo no recibió el motivo completo: "
-            + json.dumps({"expected": reason_value, "actual": editor_value}, ensure_ascii=False)
+            "La acción nativa no confirmó el guardado del motivo: " + reason_message
         )
-    editor_diagnostic = reason_editor.evaluate(
-        """element => ({
-            tag: element.tagName,
-            type: element.type || "",
-            value: element.value || "",
-            className: element.className || "",
-            html: element.outerHTML.slice(0, 1600)
-        })"""
-    )
-    print("UI_CASH_COUNT_REASON_EDITOR_FILLED=" + json.dumps(editor_diagnostic, ensure_ascii=False))
-    # Do not infer a commit from a key dispatch. Leave the editable grid through
-    # a different native POS tab so lsFusion's DataGrid receives a real FOCUSOUT.
-    denomination_tabs = visible_tab_bar_items(page, "Denominaciones del conteo seleccionado")
-    if len(denomination_tabs) != 1:
-        raise RuntimeError(
-            "No se pudo resolver la pestaña nativa para provocar el blur del motivo: "
-            f"se encontraron {len(denomination_tabs)}."
-        )
-    denomination_tabs[0].click(no_wait_after=True)
-    print("UI_CASH_COUNT_REASON_BLUR_TARGET=Denominaciones del conteo seleccionado")
-    page.wait_for_function(
-        """() => {
-            const grid = document.querySelector('[lsfusion-container="GRID(rcc)"]');
-            return !grid || !grid.querySelector(".is-editing");
-        }""",
-        timeout=6_000,
-    )
-    editor_blur_state = page.evaluate(
-        """() => {
-            const grid = document.querySelector('[lsfusion-container="GRID(rcc)"]');
-            const editor = grid && grid.querySelector(".is-editing");
-            const active = document.activeElement;
-            return {
-                editorStillEditing: !!editor,
-                activeElementTag: active ? active.tagName : "",
-                activeElementType: active ? active.type || "" : "",
-                activeElementInsideCountGrid: !!(grid && active && grid.contains(active))
-            };
-        }"""
-    )
-    print("UI_CASH_COUNT_REASON_BLUR_COMMIT_STATE=" + json.dumps(editor_blur_state, ensure_ascii=False))
-    if editor_blur_state.get("editorStillEditing"):
-        raise RuntimeError("El editor del motivo siguió activo después de abandonar GRID(rcc).")
-
-    count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
-    if len(count_tabs) != 1:
-        raise RuntimeError(
-            "No se pudo volver a la pestaña de conteos para verificar el motivo: "
-            f"se encontraron {len(count_tabs)}."
-        )
-    count_tabs[0].click(no_wait_after=True)
-    # FormsController can keep another GRID(rcc) node in the DOM for an
-    # inactive nested pane. Resolve the persisted value by its unique visible
-    # data cell instead of waiting on an ambiguous global GRID(rcc) locator.
-    page.wait_for_function(
-        """expected => {
-            const isVisible = element => {
-                for (let current = element; current; current = current.parentElement) {
-                    const style = getComputedStyle(current);
-                    const rect = current.getBoundingClientRect();
-                    if (style.display === "none" || style.visibility === "hidden" ||
-                        rect.width <= 0 || rect.height <= 0) return false;
-                }
-                return true;
-            };
-            return [...document.querySelectorAll("td.data-grid-cell")].filter(cell =>
-                (cell.innerText || cell.textContent || "").trim() === expected && isVisible(cell)
-            ).length === 1;
-        }""",
-        arg=reason_value,
-        timeout=6_000,
-    )
-    reason_cell_matches = page.locator("td.data-grid-cell").filter(has_text=reason_value)
-    visible_reason_cells = []
-    for index in range(reason_cell_matches.count()):
-        candidate = reason_cell_matches.nth(index)
-        try:
-            if candidate.is_visible() and candidate.inner_text().strip() == reason_value:
-                visible_reason_cells.append(candidate)
-        except PlaywrightError:
-            continue
-    if len(visible_reason_cells) != 1:
-        raise RuntimeError(
-            "Se esperaba una única celda visible con el motivo exacto después del blur; "
-            f"se encontraron {len(visible_reason_cells)}."
-        )
-    rendered_reason = visible_reason_cells[0].inner_text().strip()
-    print("UI_CASH_COUNT_REASON_RENDERED_AFTER_BLUR=" + json.dumps(rendered_reason, ensure_ascii=False))
-    if rendered_reason != reason_value:
-        raise RuntimeError(
-            "El motivo no quedó renderizado exactamente después del cierre del editor: "
-            + json.dumps(rendered_reason, ensure_ascii=False)
-        )
-    print("UI_CASH_COUNT_REASON_EDITOR_CLOSED=true")
     reason_after = wait_for_cash_count_state(
         context, url, page, "reason_persisted", "reason", reason_value
     )
@@ -4215,8 +4094,18 @@ def verify_cash_count_workflow(
     ):
         visible_snapshot(page, "UI_CASH_COUNT_REASON_PERSISTENCE_FAILED")
         raise RuntimeError(
-            "El motivo escrito desde la grilla no persistió o alteró el conteo/ledger: "
+            "El motivo ingresado desde la acción nativa no persistió o alteró el conteo/ledger: "
             + json.dumps(reason_after, ensure_ascii=False)
+        )
+    reason_cell_after_save, _ = cash_count_grid_property_cell(
+        page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_AFTER_NATIVE_ACTION"
+    )
+    rendered_reason = reason_cell_after_save.inner_text().strip()
+    print("UI_CASH_COUNT_REASON_RENDERED_AFTER_SAVE=" + json.dumps(rendered_reason, ensure_ascii=False))
+    if rendered_reason != reason_value:
+        raise RuntimeError(
+            "La grilla no muestra el motivo confirmado: "
+            + json.dumps(rendered_reason, ensure_ascii=False)
         )
     print("UI_CASH_COUNT_REASON_PERSISTED=true")
 
