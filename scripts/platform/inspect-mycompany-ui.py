@@ -4099,7 +4099,27 @@ def verify_cash_count_workflow(
         raise RuntimeError("La columna Motivo de la diferencia no abrió un editor nativo visible.")
 
     reason_editor.fill(reason_value)
-    reason_editor.press("Tab")
+    editor_value = reason_editor.input_value()
+    if editor_value != reason_value:
+        raise RuntimeError(
+            "El editor nativo no recibió el motivo completo: "
+            + json.dumps({"expected": reason_value, "actual": editor_value}, ensure_ascii=False)
+        )
+    editor_diagnostic = reason_editor.evaluate(
+        """element => ({
+            tag: element.tagName,
+            type: element.type || "",
+            value: element.value || "",
+            className: element.className || "",
+            html: element.outerHTML.slice(0, 1600)
+        })"""
+    )
+    print("UI_CASH_COUNT_REASON_EDITOR_FILLED=" + json.dumps(editor_diagnostic, ensure_ascii=False))
+    # rubrovaCashCountReason is ISTRING: MyCompany 6.2 creates a StringCellEditor.
+    # Its native commit shortcut is Enter; Tab can move focus without committing
+    # the pending value in this GWT grid renderer.
+    reason_editor.press("Enter")
+    print("UI_CASH_COUNT_REASON_COMMIT_KEY=Enter")
     reason_after = wait_for_cash_count_state(
         context, url, page, "reason_persisted", "reason", reason_value
     )
