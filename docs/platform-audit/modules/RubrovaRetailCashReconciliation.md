@@ -207,3 +207,15 @@ La prueba llegó a la nueva acción `rubrovaSetCashControlCountReason(rcc)`, per
 **Corrección en PR #21:** aceptar también `div/span` enfocable con `tabindex="0"` y clase `btn` (o role button) dentro del contenedor exacto de la propiedad. Se conservan scroll, hit-test físico y click de puntero; no se usa un selector global por texto. La regresión estática protege este contrato.
 
 **Estado:** el smoke nativo aún no probó el editor `motivo` de la acción ni su persistencia. Falta prevalidación, build y una pasada nativa que compruebe motivo exacto, `CONFIRMED`, ARS 190/-ARS 10, ledger/saldo ARS 200 y persistencia después del reinicio.
+
+## Bloqueo de cantidades después de la revisión — REP-186
+
+Una revisión no puede ser sólo una marca informativa. Mientras el conteo permanezca en DRAFT, las cantidades determinan el total y la diferencia que el responsable acaba de revisar; permitir cambiarlas después invalidaría esa revisión.
+
+La regla compartida `rubrovaCashCountLinesEditable(c)` sólo permite editar cuando el conteo está en DRAFT y todavía no fue revisado. Se reutiliza en dos capas: `DISABLEIF` para deshabilitar la cantidad en la grilla POS y una constraint `SET(rubrovaCashCountLineQuantity)` para rechazar escrituras de servidor una vez revisado o finalizado. El motivo permanece editable mientras el conteo revisado siga en DRAFT, ya que aún debe documentarse la diferencia antes de confirmar.
+
+El smoke nativo vuelve a abrir la pestaña de denominaciones después de revisar, intenta editar cada una de las tres cantidades, exige que no aparezca ningún editor nativo y verifica por API de sólo lectura que el total sigue en ARS 190, la diferencia en -ARS 10 y el saldo/ledger en ARS 200.
+
+**Prueba server-side adversarial:** la fixture temporal de CI expone `rubrovaAttemptReviewedCashCountQuantityMutationApi`, que intenta cambiar la cantidad de la denominación ARS 100 de 1 a 99 después de la revisión. Tras `APPLY SERIALIZABLE`, comprueba `canceled()` y sale antes de exportar el marcador de éxito cuando la constraint rechaza el cambio. Así la prueba no confunde un `APPLY` cancelado con una escritura completada. Sólo existe en el runtime descartable; no se despliega a producción. El smoke debe observar el rechazo y volver a comprobar por API que el total y el ledger permanecen intactos. Esto permite diferenciar la protección de servidor de la mera deshabilitación visual del editor.
+
+**Estado de integración:** regla de dominio, bloqueo UI, probe server-side y regresiones estáticas portados a `work/cash-count-review-lock-integration` sobre la base de PR #21. Falta prevalidación/build y smoke nativo integrado. No se declarará aceptado hasta probar ambas protecciones en runtime, junto con identidad histórica, motivo, confirmación y reinicio. La segregación de funciones y RBAC comercial siguen pendientes.
