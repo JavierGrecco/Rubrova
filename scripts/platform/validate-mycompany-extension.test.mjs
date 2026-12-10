@@ -1230,6 +1230,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineValue"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineVersion"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountDifference"));
+  assert.ok(retailCashReconciliationSource.includes("STRING[120](c)"),
+    "La auditoría identifica conteos mediante la conversión del objeto, no una propiedad id inexistente.");
+  assert.ok(!retailCashReconciliationSource.includes("id(c)"),
+    "RubrovaCashCount no declara un atributo id y no debe resolver id[Retail.RubrovaCashCount].");
   assert.ok(retailCashReconciliationSource.includes("MOVE PROPERTY(rubrovaNewCashControlCount(p))"));
   assert.ok(retailCashReconciliationSource.includes("MOVE BOX(rcc)"));
   assert.ok(retailCashReconciliationSource.includes("MOVE BOX(rccl)"));
