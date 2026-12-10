@@ -1233,6 +1233,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("quantity_cell = cells.nth(5)"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaAttemptReviewedCashCountQuantityMutationApi"));
   assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaCashCountLineQuantity(l) <- 99;"));
+  assert.ok(nativeSalesFixtureSource.includes("IF canceled() THEN RETURN;"));
   assert.ok(uiSmokeSource.includes("rubrovaAttemptReviewedCashCountQuantityMutationApi"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_REJECTED=true"));
   assert.ok(uiSmokeSource.includes('server_quantity_payload.get("mutationAttemptCompleted") == 1'));
