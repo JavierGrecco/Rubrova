@@ -866,8 +866,7 @@ def lsfusion_property_editor(
                 };
                 const titleNodes = Array.from(document.querySelectorAll("body *"))
                     .filter(element =>
-                        element.children.length === 0 &&
-                        (element.textContent || "").trim() === title &&
+                        (element.innerText || element.textContent || "").trim() === title &&
                         isVisible(element)
                     );
                 const candidates = [];
