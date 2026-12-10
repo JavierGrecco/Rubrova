@@ -759,3 +759,10 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Causa:** `name(User)` puede no devolver texto para un usuario sin nombre de contacto. `Authentication.lsf` ofrece `currentUserLogin()`; el ticket comercial ya usa el login como respaldo cuando falta el nombre.
 - **Corrección en rama `fix/cash-count-reviewer-identity`:** guardar `rubrovaCashCountReviewedByNameSnapshot` al revisar, con nombre preferido y login de respaldo; la presentación histórica usa la instantánea y conserva `name(User)` como compatibilidad para registros anteriores. Se añade un test estático para impedir la regresión.
 - **Estado:** pendiente de prevalidación, compilación lsFusion/MyCompany y smoke nativo Linux. No declarar aceptado hasta verificar la etiqueta, la grilla, el guard de motivo, la confirmación `CONFIRMED` y la persistencia tras reinicio. No se atribuye el `SQL serialization conflict` observado en los logs a este conteo sin evidencia causal.
+
+### REP-183 — commit explícito del motivo de conteo desde la grilla
+
+- **Evidencia:** workflow #1084 confirmó la instantánea de revisor (`admin`), la fecha, `reviewed=1` y el estado visual; también rechazó confirmar sin motivo. La grilla llegó a mostrar `Diferencia de prueba CI`, pero la lectura server-side devolvió `reason=null` y el conteo permaneció DRAFT.
+- **Causa:** el smoke usaba Tab para terminar la edición. La fuente upstream lsFusion 6.2 demuestra que `ISTRING` se edita con `StringCellEditor`, cuyo atajo de commit es Enter; el cambio de foco con Tab no confirmó el valor en esta interacción.
+- **Corrección:** el harness comprueba el valor real del editor y utiliza Enter. Se registra tipo/HTML del editor como evidencia. La prueba sigue exigiendo el motivo exacto desde el API de lectura, sin mutar el dato mediante fixture/API.
+- **Estado:** pendiente de repetir prevalidación/build y smoke nativo Linux. No aceptar hasta comprobar motivo persistido, CONFIRMED, saldo/ledger inalterados y persistencia tras reinicio.
