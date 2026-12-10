@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado:** módulo fuente y despliegue incorporados. El smoke nativo #1076 creó el encabezado DRAFT y sus tres líneas, cargó ARS 190 frente al snapshot ARS 200 y verificó que la confirmación sin revisión se rechaza sin alterar el ledger. La edición UI de las columnas Revisado y Motivo de la diferencia, confirmación final y persistencia tras reinicio siguen en validación.
+**Estado:** módulo fuente y despliegue incorporados. El smoke nativo #1135 aceptó el flujo probado de alta, revisión, bloqueo de cantidades, motivo, confirmación y persistencia tras reinicio. Siguen pendientes de aceptación independiente la autorización comercial/RBAC, la segregación de funciones, la carrera de conteos simultáneos y la revalidación ante movimientos concurrentes de caja.
 
 ## Alcance de esta iteración
 
@@ -244,3 +244,21 @@ La misma corrida detectó que el botón «Registrar motivo de diferencia» recib
 **Corrección del smoke:** resolver primero el contenedor de propiedad cuando exista y, para este caso, localizar el editor único bajo el ancestro visible que contiene el título del diálogo. La búsqueda queda acotada al modal para no confundir el campo con los editores de fondo del POS; si no encuentra un único control, registra cadena de ancestros y `outerHTML` para diagnóstico.
 
 **Estado:** el DIALOG ya se abre en runtime. Falta validar entrada, guardado, confirmación y persistencia tras reinicio con el selector corregido.
+
+
+## Aceptación funcional en runtime nativo — workflow #1135, 10 de diciembre de 2026
+
+- **Revisión probada:** rama `work/cash-count-review-lock-integration`, commit `37c30c19755ad257f51f4e0b92ab5581270e1972`, merge ref probado `6b13713284e15491925d733671ded57b096dede2`. Workflow [#1135](https://github.com/JavierGrecco/Rubrova/actions/runs/48559558789), intento 2. Linux x86_64 nativo sin Docker: build, arranque, inspección de interfaz, apagado ordenado y conservación del artefacto completados correctamente.
+- **Escenario de conteo:** turno POS `SM/000001`; el conteo se creó en DRAFT con tres denominaciones y snapshot/ledger inicial ARS 200. Se cargó un total físico de ARS 190, diferencia -ARS 10. La revisión persistió con fecha y usuario histórico `admin`.
+- **Inmutabilidad:** el intento server-side de cambiar una cantidad de 1 a 99 y el intento de borrarla a NULL fueron rechazados por la constraint nativa; los datos del conteo permanecieron iguales. La UI también mantuvo las cantidades sólo lectura después de revisar.
+- **Motivo:** se rechazó confirmar sin motivo. La acción nativa abrió el formulario DIALOG; el smoke introdujo `Diferencia de prueba CI`, verificó su lectura independiente por el endpoint de sólo lectura y encontró el mismo texto renderizado en la grilla.
+- **Confirmación:** el registro pasó a `CONFIRMED`; conservó snapshot/ledger ARS 200, total ARS 190, diferencia -ARS 10, revisión, revisor y motivo. En el instante de confirmar, saldo y ledger eran ARS 200; el conteo no generó movimientos financieros.
+- **Reinicio:** tras reiniciar runtime y PostgreSQL, la lectura volvió a encontrar el conteo `CONFIRMED`, sus tres líneas, snapshot y saldo observado ARS 200, total ARS 190, diferencia -ARS 10, revisión, fecha, revisor `admin` y motivo exacto. Al momento de esta consulta, el saldo global y ledger eran ambos ARS 3.200 porque otras operaciones del smoke ya habían ocurrido después del conteo; no debe confundirse ese saldo posterior con el snapshot histórico de ARS 200.
+- **Artefacto:** [rubrova-native-runtime-smoke — workflow #1135](https://github.com/JavierGrecco/Rubrova/actions/runs/48559558789/artifacts/16415525008) conserva logs y capturas del servidor nativo.
+
+### Alcance y pendientes que no se consideran aprobados por #1135
+
+1. La acción que marca como revisado todavía no exige en servidor el rol comercial de gerente/propietario ni comprueba que revisor y operador sean identidades distintas. El usuario `admin` del escenario CI demuestra identidad histórica, no autorización comercial. **No declarar este flujo listo para operación real ni fusionar el PR mientras ese control siga abierto.**
+2. No se ejecutó aún una carrera con dos altas simultáneas para una misma sesión/caja.
+3. El escenario no forzó un movimiento de caja concurrente entre snapshot y confirmación para aceptar el cambio a `STALE`.
+4. La persistencia del reinicio queda probada para el escenario sintético descrito; no sustituye pruebas de concurrencia, autorización, alcance por sucursal/caja ni revisión independiente de permisos.
