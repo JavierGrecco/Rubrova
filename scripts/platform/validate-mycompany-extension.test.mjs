@@ -1258,9 +1258,11 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes(
     "rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =\n    rubrovaCashCountStatus(c) = 'DRAFT'\n    AND NOT rubrovaCashCountReviewed(c);"
   ));
-  assert.ok(retailCashReconciliationSource.includes(
-    "CONSTRAINT CHANGED(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))\\n    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))"
-  ), "CHANGED debe bloquear tanto cambios valor→valor como borrados a NULL.");
+  assert.match(
+    retailCashReconciliationSource,
+    /CONSTRAINT CHANGED\\(rubrovaCashCountLineQuantity\\(RubrovaCashCountLine l\\)\\)\\s+AND NOT rubrovaCashCountLinesEditable\\(rubrovaCashCountLineCount\\(l\\)\\)/,
+    "CHANGED debe bloquear tanto cambios valor→valor como borrados a NULL."
+  );
   assert.ok(retailCashReconciliationSource.includes("CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))"));
   assert.ok(retailCashReconciliationSource.includes("CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))"));
   assert.ok(retailCashReconciliationSource.includes(
