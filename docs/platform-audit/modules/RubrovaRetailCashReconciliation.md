@@ -197,3 +197,13 @@ La nueva secuencia sí cerró el editor inline (`editorStillEditing=false`) y en
 El smoke abre la acción desde la interfaz POS, resuelve el editor nativo `PROPERTY(motivo)`, confirma el diálogo mediante `formOk()` y exige el texto exacto desde el endpoint de sólo lectura. Después debe confirmar `CONFIRMED` y probar persistencia tras reinicio.
 
 **Estado:** la nueva interacción nativa y las regresiones estáticas están preparadas en el PR #21; falta prevalidación/build y smoke nativo. No se considera aceptado hasta demostrar motivo persistido, confirmación, identidad, ARS 190/-ARS 10 y ledger/saldo ARS 200 tras reinicio.
+
+## La acción de motivo se renderiza como div enfocable y no como button — workflow #1112
+
+El workflow [#1112](https://github.com/JavierGrecco/Rubrova/actions/runs/48463336413), SHA `342b9400e70a5096692a355e868f740df4698fe1`, pasó prevalidación, Windows, compilación/empaquetado y diagnóstico Docker/Linux. El smoke nativo creó el conteo con tres denominaciones, total ARS 190, snapshot/ledger ARS 200 y diferencia -ARS 10. La revisión persistió con `reviewed=1`, fecha, usuario y `reviewedByName="admin"`; la confirmación sin motivo siguió bloqueada.
+
+La prueba llegó a la nueva acción `rubrovaSetCashControlCountReason(rcc)`, pero el helper la rechazó con cero acciones aunque su propio diagnóstico encontró un único contenedor visible. El HTML real era un `div` con `tabindex="0"`, clase `btn` y `lsfusion-container="PROPERTY(rubrovaSetCashControlCountReason(rcc))"`. El helper sólo aceptaba `button` o `input[type=submit]`; la acción estaba presente y habilitada, pero el selector no contemplaba la representación nativa de lsFusion 6.2.
+
+**Corrección en PR #21:** aceptar también `div/span` enfocable con `tabindex="0"` y clase `btn` (o role button) dentro del contenedor exacto de la propiedad. Se conservan scroll, hit-test físico y click de puntero; no se usa un selector global por texto. La regresión estática protege este contrato.
+
+**Estado:** el smoke nativo aún no probó el editor `motivo` de la acción ni su persistencia. Falta prevalidación, build y una pasada nativa que compruebe motivo exacto, `CONFIRMED`, ARS 190/-ARS 10, ledger/saldo ARS 200 y persistencia después del reinicio.
