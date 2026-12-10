@@ -184,3 +184,16 @@ La nueva secuencia produjo evidencia concreta de salida del editor: `editorStill
 **Corrección siguiente:** esperar y seleccionar la celda de datos visible que contiene el motivo exacto, evitando esperar sobre un locator global ambiguo. La lectura server-side sigue siendo la prueba final del guardado.
 
 **Estado:** selector ajustado en la rama del PR #21; pendiente repetir el smoke nativo y verificar motivo, `CONFIRMED`, ledger/saldo y reinicio.
+
+
+## El motivo se veía tras el blur pero no llegaba al estado de dominio — workflow #1092
+
+El workflow [#1092](https://github.com/JavierGrecco/Rubrova/actions/runs/48460331324), SHA `d408e89768059570081cfbcb7b0543954a277000`, pasó prevalidación, Windows, compilación/empaquetado y diagnóstico Docker/Linux. El smoke nativo volvió a demostrar revisión persistida por `admin`, el rechazo al confirmar sin motivo, total ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
+
+La nueva secuencia sí cerró el editor inline (`editorStillEditing=false`) y encontró el texto exacto `Diferencia de prueba CI` renderizado en la celda después de volver a la pestaña. Sin embargo, 32 lecturas posteriores del endpoint de estado devolvieron `reason=null`. El log del servidor mostró consultas `getAsyncValues` mientras se escribían prefijos de texto y un evento remoto `rubrovaCashCountReason(rcc)`, pero no una actualización de la propiedad en el estado persistido. La captura y el cierre visual del editor no prueban persistencia.
+
+**Conclusión técnica:** no seguir afinando teclas o blur en esta celda. Para documentar la diferencia, el POS ahora ofrece una acción nativa `rubrovaSetCashControlCountReason(rcc)` con `INPUT motivo = ISTRING[300]`. La acción valida DRAFT, turno abierto, revisión y diferencia no nula; escribe el motivo dentro de `NEWSESSION`, aplica `APPLY SERIALIZABLE` y confirma el resultado con un mensaje. La columna se conserva en la grilla como READONLY. El botón aparece sólo para un conteo revisado en DRAFT con diferencia distinta de cero.
+
+El smoke abre la acción desde la interfaz POS, resuelve el editor nativo `PROPERTY(motivo)`, confirma el diálogo mediante `formOk()` y exige el texto exacto desde el endpoint de sólo lectura. Después debe confirmar `CONFIRMED` y probar persistencia tras reinicio.
+
+**Estado:** la nueva interacción nativa y las regresiones estáticas están preparadas en el PR #21; falta prevalidación/build y smoke nativo. No se considera aceptado hasta demostrar motivo persistido, confirmación, identidad, ARS 190/-ARS 10 y ledger/saldo ARS 200 tras reinicio.
