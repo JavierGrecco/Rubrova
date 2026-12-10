@@ -1171,6 +1171,13 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination50()"));
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination20()"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashCountLinesApi"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))\\n    AND rubrovaCashCountStatus(c) = 'DRAFT'\\n    AND rubrovaPendingCashCountCount(rubrovaCashCountSession(c)) > 1"
+  ), "Una constraint del servidor debe impedir más de un borrador activo por turno.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CONCURRENT_CREATE_REQUESTS_DISPATCHED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true"));
+  assert.ok(uiSmokeSource.includes("concurrent_cashier_context"));
+  assert.ok(uiSmokeSource.includes("pendingCashCountCount"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountAuthorizationApi"));
   for (const roleField of [
     "sellerFound", "ownerFound", "warehouseFound", "kitchenFound", "accountantFound", "auditorFound",
