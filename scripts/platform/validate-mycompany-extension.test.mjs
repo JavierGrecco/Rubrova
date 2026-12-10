@@ -282,7 +282,7 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(uiSmokeSource.includes("testLocationId") && uiSmokeSource.includes('"rubrova-ci-location"'));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
   assert.equal((nativeSmokeSource.match(/UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE=/g) || []).length, 2);
-  const restartMarkers = nativeSmokeSource.split("RESTART_REQUIRED_MARKERS=(")[1]?.split("\\n)")[0] || "";
+  const restartMarkers = nativeSmokeSource.split("RESTART_REQUIRED_MARKERS=(")[1]?.split("\n)")[0] || "";
   assert.ok(restartMarkers.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
   assert.doesNotMatch(
     restartMarkers,
@@ -1172,7 +1172,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination20()"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashCountLinesApi"));
   assert.ok(retailCashReconciliationSource.includes(
-    "CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))\\n    AND rubrovaCashCountStatus(c) = 'DRAFT'\\n    AND rubrovaPendingCashCountCount(rubrovaCashCountSession(c)) > 1"
+    "CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))\n    AND rubrovaCashCountStatus(c) = 'DRAFT'\n    AND rubrovaPendingCashCountCount(rubrovaCashCountSession(c)) > 1"
   ), "Una constraint del servidor debe impedir más de un borrador activo por turno.");
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CONCURRENT_CREATE_REQUESTS_DISPATCHED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true"));
@@ -1785,7 +1785,7 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.doesNotMatch(uiSmokeSource, /def wait_for_exact_link\(/);
   assert.ok(uiSmokeSource.includes('search_tab.click(no_wait_after=True)'));
   assert.ok(uiSmokeSource.includes('UI_ITEM_SEARCH_TAB_CLICKED=true'));
-  assert.doesNotMatch(uiSmokeSource, /search_tab[.]click\(no_wait_after=True\)\\s*\\n\\s*page[.]wait_for_timeout\(750\)/);
+  assert.doesNotMatch(uiSmokeSource, /search_tab[.]click\(no_wait_after=True\)\\s*\n\\s*page[.]wait_for_timeout\(750\)/);
   assert.match(uiSmokeSource, /button[.]click\(no_wait_after=True\)/);
   assert.doesNotMatch(uiSmokeSource, /page[.]locator\(selector\)[.]nth\(index\)[.]click/);
   assert.match(uiSmokeSource, /NAVIGATOR_CONTAINER_BY_LABEL = \{/);
@@ -1889,7 +1889,7 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.ok(uiSmokeSource.includes('click_exact_link(page, "Comercio", submenu_label="Punto de venta")'));
   assert.match(uiSmokeSource, /UI_PAYMENT_FORM_RENDERED=true/);
   assert.match(uiSmokeSource, /wait_for_payment_dialog\(page, timeout_seconds=20\)/);
-  assert.doesNotMatch(uiSmokeSource, /page[.]wait_for_timeout\(1200\)\\s*\\n\\s*payment_text/);
+  assert.doesNotMatch(uiSmokeSource, /page[.]wait_for_timeout\(1200\)\\s*\n\\s*payment_text/);
   assert.ok(uiSmokeSource.includes('UI_INTEGRATION_{status_code}_CLASSIFIED=true'));
   assert.match(uiSmokeSource, /rubrovaTestPosConfigurationApi/);
   assert.match(uiSmokeSource, /UI_INTEGRATION_TIMEOUT_CAPTURED=true/);
@@ -3477,7 +3477,7 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
   assert.match(cancellationApiSource, /billCanceledObserved = Invoicing[.]canceled/);
   assert.match(cancellationApiSource, /billExistsObserved = IF rubrovaCIBillLifecycleOriginal[\\(\\)]* THEN TRUE ELSE NULL/);
-  assert.doesNotMatch(cancellationApiSource, /billExistsObserved = IF [^\\n]* ELSE FALSE/,
+  assert.doesNotMatch(cancellationApiSource, /billExistsObserved = IF [^\n]* ELSE FALSE/,
     "lsFusion 6.2 usa NULL como ausencia; FALSE no es un literal booleano válido.");
   assert.match(cancellationApiSource, /billActiveObserved = Invoicing[.]active/);
   assert.match(cancellationApiSource, /billLineReceiptLinkedObserved = Invoicing[.]billLine/);
