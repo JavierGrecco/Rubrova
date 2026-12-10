@@ -4159,15 +4159,46 @@ def verify_cash_count_workflow(
             f"se encontraron {len(count_tabs)}."
         )
     count_tabs[0].click(no_wait_after=True)
-    reason_grid.wait_for(state="visible", timeout=6_000)
-    reason_cell_after_blur, _ = cash_count_grid_property_cell(
-        page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_AFTER_BLUR"
+    # FormsController can keep another GRID(rcc) node in the DOM for an
+    # inactive nested pane. Resolve the persisted value by its unique visible
+    # data cell instead of waiting on an ambiguous global GRID(rcc) locator.
+    page.wait_for_function(
+        """expected => {
+            const isVisible = element => {
+                for (let current = element; current; current = current.parentElement) {
+                    const style = getComputedStyle(current);
+                    const rect = current.getBoundingClientRect();
+                    if (style.display === "none" || style.visibility === "hidden" ||
+                        rect.width <= 0 || rect.height <= 0) return false;
+                }
+                return true;
+            };
+            return [...document.querySelectorAll("td.data-grid-cell")].filter(cell =>
+                (cell.innerText || cell.textContent || "").trim() === expected && isVisible(cell)
+            ).length === 1;
+        }""",
+        arg=reason_value,
+        timeout=6_000,
     )
-    rendered_reason = reason_cell_after_blur.inner_text().strip()
-    print("UI_CASH_COUNT_REASON_RENDERED_AFTER_BLUR=" + json.dumps(rendered_reason, ensure_ascii=False))
-    if reason_value not in rendered_reason:
+    reason_cell_matches = page.locator("td.data-grid-cell").filter(has_text=reason_value)
+    visible_reason_cells = []
+    for index in range(reason_cell_matches.count()):
+        candidate = reason_cell_matches.nth(index)
+        try:
+            if candidate.is_visible() and candidate.inner_text().strip() == reason_value:
+                visible_reason_cells.append(candidate)
+        except PlaywrightError:
+            continue
+    if len(visible_reason_cells) != 1:
         raise RuntimeError(
-            "El motivo no quedó renderizado en la celda después del cierre del editor: "
+            "Se esperaba una única celda visible con el motivo exacto después del blur; "
+            f"se encontraron {len(visible_reason_cells)}."
+        )
+    rendered_reason = visible_reason_cells[0].inner_text().strip()
+    print("UI_CASH_COUNT_REASON_RENDERED_AFTER_BLUR=" + json.dumps(rendered_reason, ensure_ascii=False))
+    if rendered_reason != reason_value:
+        raise RuntimeError(
+            "El motivo no quedó renderizado exactamente después del cierre del editor: "
             + json.dumps(rendered_reason, ensure_ascii=False)
         )
     print("UI_CASH_COUNT_REASON_EDITOR_CLOSED=true")
