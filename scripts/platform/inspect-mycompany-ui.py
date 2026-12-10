@@ -4238,6 +4238,7 @@ def verify_cash_count_workflow(
             != baseline_counts["allCashCountLineCount"] + 3
         or _cash_expense_number(created, "cashCountByPosCount", "cash count created") != 1
         or _cash_expense_number(created, "cashCountBySessionCount", "cash count created") != 1
+        or _cash_expense_number(created, "pendingCashCountCount", "cash count created") != 1
     ):
         visible_snapshot(page, "UI_CASH_COUNT_CREATE_FAILED")
         raise RuntimeError(
