@@ -4024,6 +4024,156 @@ def verify_cash_count_workflow(
     print("UI_CASH_COUNT_REVIEWED_UI_STATE=true")
     print("UI_CASH_COUNT_REVIEWED_PERSISTED=true")
 
+    # A reviewed DRAFT is immutable in its denomination quantities. Verify the
+    # native grid disables every quantity cell and that the read-only state API
+    # still reports the exact reconciled total after attempted edits.
+    reviewed_denomination_tabs = visible_tab_bar_items(
+        page, "Denominaciones del conteo seleccionado"
+    )
+    if len(reviewed_denomination_tabs) != 1:
+        raise RuntimeError(
+            "No se encontró una única pestaña de denominaciones después de revisar."
+        )
+    reviewed_denomination_tabs[0].click(no_wait_after=True)
+    reviewed_line_grids = page.locator('[lsfusion-container="GRID(rccl)"]')
+    visible_reviewed_line_grids = [
+        reviewed_line_grids.nth(index)
+        for index in range(reviewed_line_grids.count())
+        if reviewed_line_grids.nth(index).is_visible()
+    ]
+    if len(visible_reviewed_line_grids) != 1:
+        raise RuntimeError(
+            "No se pudo resolver una única grilla de denominaciones revisadas: "
+            f"{len(visible_reviewed_line_grids)}."
+        )
+    reviewed_line_grid = visible_reviewed_line_grids[0]
+    reviewed_line_rows = reviewed_line_grid.locator(
+        "tr.data-grid-row:not(.data-grid-column-row)"
+    )
+    reviewed_line_rows.first.wait_for(state="visible", timeout=10_000)
+    if reviewed_line_rows.count() != 3:
+        raise RuntimeError(
+            "El conteo revisado no conserva sus tres líneas: "
+            + json.dumps(reviewed_line_rows.all_inner_texts(), ensure_ascii=False)
+        )
+    reviewed_quantity_values: list[str] = []
+    for row_index in range(reviewed_line_rows.count()):
+        row = reviewed_line_rows.nth(row_index)
+        cells = row.locator("td")
+        if cells.count() != 6:
+            raise RuntimeError(
+                "Cambió el contrato de seis columnas de GRID(rccl) al probar el bloqueo: "
+                f"fila={row_index}, celdas={cells.count()}."
+            )
+        quantity_cell = cells.nth(5)
+        before_value = quantity_cell.inner_text().strip()
+        quantity_cell.dblclick(no_wait_after=True)
+        page.wait_for_timeout(150)
+        # lsFusion attaches the is-editing class directly to the editor input.
+        active_editors = reviewed_line_grid.locator(".is-editing")
+        if active_editors.count() != 0:
+            visible_snapshot(page, "UI_CASH_COUNT_REVIEWED_QUANTITY_EDITOR_OPENED")
+            raise RuntimeError(
+                "Una cantidad siguió siendo editable después de marcar el conteo como revisado."
+            )
+        after_value = quantity_cell.inner_text().strip()
+        if after_value != before_value:
+            raise RuntimeError(
+                "Un intento de edición modificó una cantidad revisada: "
+                + json.dumps(
+                    {"row": row_index, "before": before_value, "after": after_value},
+                    ensure_ascii=False,
+                )
+            )
+        reviewed_quantity_values.append(after_value)
+    print(
+        "UI_CASH_COUNT_REVIEWED_QUANTITIES_READONLY="
+        + json.dumps(reviewed_quantity_values, ensure_ascii=False)
+    )
+    locked_state = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "reviewed_quantities_locked"
+    )
+    if (
+        locked_state.get("status") != "DRAFT"
+        or _cash_expense_number(locked_state, "reviewed", "reviewed quantities locked") != 1
+        or abs(_cash_expense_number(locked_state, "countedTotal", "reviewed quantities locked") - 190) > 0.001
+        or abs(_cash_expense_number(locked_state, "difference", "reviewed quantities locked") + 10) > 0.001
+        or abs(_cash_expense_number(locked_state, "cashBalance", "reviewed quantities locked") - 200) > 0.001
+        or abs(_cash_expense_number(locked_state, "ledgerBalance", "reviewed quantities locked") - 200) > 0.001
+    ):
+        raise RuntimeError(
+            "El intento de editar cantidades revisadas alteró conteo o ledger: "
+            + json.dumps(locked_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_REVIEWED_QUANTITIES_LOCKED=true")
+
+    # Independently exercise the server-side SET constraint through a disposable
+    # fixture endpoint. It tries to change the ARS 100 line from 1 to 99 after
+    # review; only the temporary CI fixture exposes this adversarial action.
+    server_quantity_attempt = context.request.get(
+        application_endpoint_url(url, "exec/Sales.")
+        + "rubrovaAttemptReviewedCashCountQuantityMutationApi",
+        timeout=30_000,
+    )
+    server_quantity_body = server_quantity_attempt.text()[:2500]
+    print(f"UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_HTTP={server_quantity_attempt.status}")
+    print(
+        "UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_BODY="
+        + json.dumps(server_quantity_body, ensure_ascii=False)
+    )
+    if server_quantity_attempt.status == 404:
+        raise RuntimeError("No se encontró el probe temporal de constraint de cantidades revisadas.")
+    server_quantity_payload: dict[str, Any] = {}
+    try:
+        response_payload = server_quantity_attempt.json()
+        if isinstance(response_payload, list):
+            response_payload = response_payload[0] if response_payload else {}
+        if isinstance(response_payload, dict):
+            server_quantity_payload = response_payload
+    except ValueError:
+        pass
+    if server_quantity_payload.get("mutationAttemptCompleted") == 1:
+        raise RuntimeError(
+            "El servidor permitió completar la escritura de una cantidad revisada: "
+            + json.dumps(server_quantity_payload, ensure_ascii=False)
+        )
+    expected_constraint_message = (
+        "Un conteo revisado o finalizado no se puede modificar"
+    )
+    if (
+        server_quantity_attempt.status != 200
+        and expected_constraint_message not in server_quantity_body
+        and "constraint" not in server_quantity_body.casefold()
+    ):
+        raise RuntimeError(
+            "El probe de escritura fue rechazado, pero no hay evidencia de que lo hiciera "
+            "la constraint de cantidad revisada: "
+            + json.dumps(
+                {"http": server_quantity_attempt.status, "body": server_quantity_body},
+                ensure_ascii=False,
+            )
+        )
+    server_locked_state = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "reviewed_server_constraint"
+    )
+    if (
+        server_locked_state.get("status") != "DRAFT"
+        or _cash_expense_number(server_locked_state, "reviewed", "reviewed server constraint") != 1
+        or abs(_cash_expense_number(server_locked_state, "countedTotal", "reviewed server constraint") - 190) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "difference", "reviewed server constraint") + 10) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "cashBalance", "reviewed server constraint") - 200) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "ledgerBalance", "reviewed server constraint") - 200) > 0.001
+    ):
+        raise RuntimeError(
+            "La escritura adversarial alteró el conteo revisado o el ledger: "
+            + json.dumps(server_locked_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_REJECTED=true")
+    reviewed_count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
+    if len(reviewed_count_tabs) != 1:
+        raise RuntimeError("No se pudo volver a la pestaña de cabecera después de revisar cantidades.")
+    reviewed_count_tabs[0].click(no_wait_after=True)
+
     if not click_lsfusion_property_action(
         page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo sin motivo"
     ):
