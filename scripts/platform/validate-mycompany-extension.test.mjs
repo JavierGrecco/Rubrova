@@ -1216,6 +1216,22 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("PROPERTIES(rcc) rubrovaMarkCashControlCountReviewed DRAW rcc TOOLBAR"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedAt,"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedByName"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =\n    rubrovaCashCountStatus(c) = 'DRAFT'\n    AND NOT rubrovaCashCountReviewed(c);"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))\n    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "PROPERTIES(rccl) rubrovaCashCountLineQuantity\n        DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "PROPERTIES(rcc) rubrovaCashCountReason\n        DISABLEIF rubrovaCashCountStatus(rcc) != 'DRAFT'"
+  ), "El motivo debe seguir editable mientras el conteo revisado permanece en DRAFT.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_QUANTITIES_READONLY="));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_QUANTITIES_LOCKED=true"));
+  assert.ok(uiSmokeSource.includes("quantity_cell = cells.nth(5)"));
+  assert.ok(uiSmokeSource.includes("active_editors.count() != 0"));
   assert.doesNotMatch(retailCashReconciliationSource, /changeOnSingleClick/);
   assert.ok(uiSmokeSource.includes('"rubrovaMarkCashControlCountReviewed(rcc)"'));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_ACTION_CLICKED=true"));
