@@ -264,3 +264,17 @@ La misma corrida detectó que el botón «Registrar motivo de diferencia» recib
 2. No se ejecutó aún una carrera con dos altas simultáneas para una misma sesión/caja.
 3. El escenario no forzó un movimiento de caja concurrente entre snapshot y confirmación para aceptar el cambio a `STALE`.
 4. La persistencia del reinicio queda probada para el escenario sintético descrito; no sustituye pruebas de concurrencia, autorización, alcance por sucursal/caja ni revisión independiente de permisos.
+
+## Autorización comercial y separación de funciones — REP-194
+
+La revisión del código en work/cash-count-review-lock-integration incorpora autorización server-side para el flujo de conteo:
+
+- El predicado rubrovaCanRequestCashCount(User) permite solicitar a cajero, vendedor, encargado, gerente y propietario.
+- El predicado rubrovaCanApproveCashCount(User) permite aprobar únicamente a gerente o propietario. La variante de dos usuarios exige que aprobador y operador sean identidades distintas; no usa el rol técnico admin ni hereda permisos del encargado o administrador de negocio.
+- rubrovaMarkCashControlCountReviewed registra usuario y fecha auténticos. rubrovaConfirmCashControlCount vuelve a validar el rol, exige que confirme el mismo responsable que revisó y revalida el snapshot contra el ledger. Motivo y anulación posterior a la revisión quedan limitados al revisor autorizado.
+- Constraints CHANGED vuelven a proteger revisión, identidad histórica, motivo, cantidades y estado ante escrituras que no pasen por los botones de la interfaz. Los eventos de aprobación y denegación se agregan al historial de auditoría dentro de la transacción correspondiente.
+- La fixture efímera de CI crea CustomUser reales para los diez perfiles comerciales y verifica la matriz de solicitudes/aprobaciones. El smoke también inicia un conteo como cajero, intenta revisión con el admin técnico y exige denegación sin cambio del documento; luego revisa con un gerente autenticado distinto del operador.
+
+**Estado de aceptación:** la matriz y el smoke están implementados en código, pero su ejecución runtime debe quedar verde en la nueva corrida después de las correcciones de las expectativas de integración. #1135 no demuestra este RBAC: allí el revisor fue admin antes de incorporar el control comercial.
+
+**Pendientes reales:** (1) terminar la ejecución del smoke con esta versión del RBAC; (2) verificar alcance por empresa/sucursal/caja/turno, no sólo el rol global; (3) probar dos altas concurrentes para la misma sesión/caja; y (4) provocar un movimiento contable concurrente entre snapshot y confirmación para demostrar STALE. No fusionar el PR mientras falte cualquiera de estas pruebas.
