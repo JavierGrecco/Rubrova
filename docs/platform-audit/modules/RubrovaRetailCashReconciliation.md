@@ -20,7 +20,9 @@ Registra un conteo físico de control durante un turno POS abierto. No es aún e
 
 ## Estado de aceptación
 
-La comprobación de borrador se efectúa dentro de la misma `NEWSESSION` de alta y la escritura solicita `APPLY SERIALIZABLE`. El aislamiento efectivo frente a dos altas concurrentes y frente a cobros/movimientos de caja aún debe aceptarse en runtime. Compilación lsFusion, UI real, reinicio/persistencia y autorización negativa por rol siguen pendientes. No integrar todavía con `beforeClose(Session)`: el cierre se ejecuta dentro de `NEWSESSION` y no es seguro abrir allí un conteo interactivo.
+El workflow nativo #1135 aceptó compilación, arranque, interacción UI, alta del conteo, revisión, bloqueo de cambios server-side, captura y lectura independiente del motivo, confirmación sin efecto contable y persistencia tras reinicio en el escenario sintético descrito abajo. La aceptación es funcional para ese flujo y no se extiende a concurrencia ni autorización comercial.
+
+El aislamiento efectivo frente a dos altas simultáneas y frente a cobros/movimientos de caja concurrentes aún debe probarse. La denegación server-side por rol, la segregación de funciones y la diferencia obligatoria entre operador y revisor también siguen pendientes. No integrar todavía con `beforeClose(Session)`: el cierre se ejecuta dentro de `NEWSESSION` y no es seguro abrir allí un conteo interactivo.
 
 ## Diseño de pruebas RCC
 
