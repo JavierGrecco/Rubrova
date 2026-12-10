@@ -156,3 +156,12 @@ El workflow [#1083](https://github.com/JavierGrecco/Rubrova/actions/runs/4844810
 **Corrección en rama `fix/cash-count-reviewer-identity`:** guardar una instantánea del nombre del revisor al marcar el conteo. Se prefiere el nombre personal y se usa el login sólo cuando falta. La vista histórica usa esa instantánea, con `name(User)` como compatibilidad para registros previos. La regresión estática protege el fallback.
 
 **Estado:** corrección preparada; falta ejecutar prevalidación, compilación y smoke nativo Linux. La aceptación funcional completa sigue pendiente: nombre del revisor no vacío, revisión reflejada en UI, rechazo por falta de motivo, motivo persistido, confirmación `CONFIRMED` y persistencia tras reinicio con el ledger en ARS 200.
+## El motivo de la diferencia quedaba visible pero no se confirmaba — workflow #1084
+
+El workflow [#1084](https://github.com/JavierGrecco/Rubrova/actions/runs/48450228568) validó la instantánea de identidad del revisor: el endpoint devolvió `reviewed=1`, `reviewedAtFound=1`, `reviewedByFound=1` y `reviewedByName="admin"`; la grilla mostró la casilla marcada. También bloqueó confirmar sin motivo.
+
+El smoke escribió `Diferencia de prueba CI` y la captura la mostró en la celda, pero la lectura independiente siguió devolviendo `reason` vacío. El fallo estaba en el harness: `rubrovaCashCountReason` es `ISTRING`; MyCompany 6.2 crea `StringCellEditor`, cuyo commit se dispara con Enter. El test usaba Tab, que puede cambiar el foco sin confirmar el valor pendiente en esta grilla.
+
+**Corrección en `fix/cash-count-reviewer-identity`:** el smoke verifica el valor del editor, registra su tipo/HTML para diagnóstico y envía Enter como commit explícito. La API sigue siendo la autoridad: el test sólo avanza si el servidor devuelve exactamente el motivo guardado. No se cambia la lógica de negocio ni se escribe el campo desde la fixture.
+
+**Estado:** pendiente de prevalidación, compilación y repetición del smoke nativo. Después de persistir el motivo deben pasar confirmación `CONFIRMED`, saldo/ledger ARS 200, reinicio y lectura histórica.
