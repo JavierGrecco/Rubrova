@@ -1256,13 +1256,13 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(bundle.includes("rubrova.cash_count.mark_reviewed=Marcar como revisado"));
   assert.ok(bundle.includes("rubrova.cash_count.set_reason=Registrar motivo de diferencia"));
   assert.ok(retailCashReconciliationSource.includes(
-    "rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =\\n    rubrovaCashCountStatus(c) = 'DRAFT'\\n    AND NOT rubrovaCashCountReviewed(c);"
+    "rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =\n    rubrovaCashCountStatus(c) = 'DRAFT'\n    AND NOT rubrovaCashCountReviewed(c);"
   ));
   assert.ok(retailCashReconciliationSource.includes(
-    "CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))\\n    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))"
+    "CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))\n    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))"
   ));
   assert.ok(retailCashReconciliationSource.includes(
-    "PROPERTIES(rccl) rubrovaCashCountLineQuantity\\n        DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)"
+    "PROPERTIES(rccl) rubrovaCashCountLineQuantity\n        DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)"
   ));
   assert.ok(retailCashReconciliationSource.includes(
     "PROPERTIES(rcc) READONLY rubrovaCashCountReason"
