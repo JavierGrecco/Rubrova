@@ -1259,8 +1259,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
     "rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =\n    rubrovaCashCountStatus(c) = 'DRAFT'\n    AND NOT rubrovaCashCountReviewed(c);"
   ));
   assert.ok(retailCashReconciliationSource.includes(
-    "CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))\n    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))"
-  ));
+    "CONSTRAINT CHANGED(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))\\n    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))"
+  ), "CHANGED debe bloquear tanto cambios valor→valor como borrados a NULL.");
+  assert.ok(retailCashReconciliationSource.includes("CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))"));
+  assert.ok(retailCashReconciliationSource.includes("CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))"));
   assert.ok(retailCashReconciliationSource.includes(
     "PROPERTIES(rccl) rubrovaCashCountLineQuantity\n        DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)"
   ));
@@ -1272,11 +1274,15 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("quantity_cell = cells.nth(5)"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaAttemptReviewedCashCountQuantityMutationApi"));
   assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaCashCountLineQuantity(l) <- 99;"));
-  assert.ok(nativeSalesFixtureSource.includes("IF canceled() THEN RETURN;"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaAttemptReviewedCashCountQuantityDropApi"));
+  assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaCashCountLineQuantity(l) <- NULL;"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCICashCountQuantityMutationApplyMessage() <- applyMessage();"));
   assert.ok(uiSmokeSource.includes("rubrovaAttemptReviewedCashCountQuantityMutationApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaAttemptReviewedCashCountQuantityDropApi"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_REJECTED=true"));
-  assert.ok(uiSmokeSource.includes('server_quantity_payload.get("mutationAttemptCompleted") == 1'));
-  assert.ok(uiSmokeSource.includes('"reviewed_server_constraint"'));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SERVER_QUANTITY_DROP_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes('payload.get("applyMessage")'));
+  assert.ok(uiSmokeSource.includes("Un conteo revisado o finalizado no se puede modificar"));
   assert.ok(uiSmokeSource.includes("active_editors.count() != 0"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountStatus(c) <- 'STALE'"));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
