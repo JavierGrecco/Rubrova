@@ -1238,6 +1238,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(\n        page, "rubrovaSetCashControlCountReason(rcc)", "Registrar motivo de diferencia"'));
   assert.ok(uiSmokeSource.includes('lsfusion_property_editor(page, "motivo")'));
   assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(page, "formOk()", "Guardar motivo de diferencia")'));
+  assert.ok(uiSmokeSource.includes("is_focusable_native_action"));
+  assert.ok(uiSmokeSource.includes('tag_name in {"div", "span"}'));
+  assert.ok(uiSmokeSource.includes('str(container.get_attribute("tabindex") or "") == "0"'));
+  assert.ok(uiSmokeSource.includes('"btn" in class_tokens or container.get_attribute("role") == "button"'));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_NATIVE_INPUT_VALUE="));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_DIALOG_CLOSED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_RENDERED_AFTER_SAVE="));
