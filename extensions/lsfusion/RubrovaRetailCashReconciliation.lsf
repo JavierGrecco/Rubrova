@@ -71,7 +71,11 @@ rubrovaCashCountSessionNumber 'Número de turno' (RubrovaCashCount c) = number(r
 rubrovaCashCountPosName 'Caja' (RubrovaCashCount c) = namePos(rubrovaCashCountSession(c));
 rubrovaCashCountCurrencyName 'Moneda' (RubrovaCashCount c) = name(rubrovaCashCountCurrency(c));
 rubrovaCashCountOperatorName 'Operador' (RubrovaCashCount c) = name(rubrovaCashCountOperator(c));
-rubrovaCashCountReviewedByName 'Revisado por' (RubrovaCashCount c) = name(rubrovaCashCountReviewedBy(c));
+rubrovaCashCountReviewedByNameSnapshot 'Nombre del revisor (histórico)' = DATA ISTRING[100] (RubrovaCashCount);
+rubrovaCashCountReviewedByName 'Revisado por' (RubrovaCashCount c) =
+    IF rubrovaCashCountReviewedByNameSnapshot(c)
+    THEN rubrovaCashCountReviewedByNameSnapshot(c)
+    ELSE name(rubrovaCashCountReviewedBy(c));
 rubrovaCashCountConfirmedByName 'Confirmado por' (RubrovaCashCount c) = name(rubrovaCashCountConfirmedBy(c));
 rubrovaCashCountKindName 'Tipo' (RubrovaCashCount c) =
     IF rubrovaCashCountKind(c) = 'RECOUNT' THEN 'Recuento' ELSE 'Control';
@@ -167,6 +171,7 @@ rubrovaMarkCashControlCountReviewed '{rubrova.cash_count.mark_reviewed}' (Rubrov
             rubrovaCashCountReviewed(c) <- TRUE;
             rubrovaCashCountReviewedAt(c) <- currentDateTime();
             rubrovaCashCountReviewedBy(c) <- currentUser();
+rubrovaCashCountReviewedByNameSnapshot(c) <- IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin();
             APPLY SERIALIZABLE;
             IF canceled() THEN RETURN;
             MESSAGE 'Conteo marcado como revisado';
