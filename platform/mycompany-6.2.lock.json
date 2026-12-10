@@ -160,12 +160,12 @@
       "sourceBundle": "vendor/mycompany/src/main/resources/MyCompanyResourceBundle.properties",
       "localeBundle": "extensions/lsfusion/MyCompanyResourceBundle_es_AR.properties",
       "sourceEntries": 1559,
-      "localeEntries": 201,
+      "localeEntries": 202,
       "upstreamKeysPresent": 125,
       "upstreamValuesChanged": 124,
       "upstreamValuesUnchanged": 1,
       "upstreamKeysMissing": 1434,
-      "rubrovaSpecificEntries": 76,
+      "rubrovaSpecificEntries": 77,
       "verification": "static key/value comparison only; user-visible runtime localization is validated separately"
     }
   },
