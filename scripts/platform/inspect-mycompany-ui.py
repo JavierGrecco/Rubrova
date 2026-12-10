@@ -768,10 +768,12 @@ def click_exact_action(page: Any, label: str, *, require_spanish: bool = False) 
 
 
 
-def lsfusion_property_editor(page: Any, property_expression: str) -> Any:
-    """Resolve one visible native editor by its exact lsFusion property container."""
+def lsfusion_property_editor(
+    page: Any, property_expression: str, *, dialog_title: str | None = None
+) -> Any:
+    """Resolve one native editor by its property container or scoped DIALOG title."""
     container_id = f"PROPERTY({property_expression})"
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + (3 if dialog_title else 20)
     diagnostics: list[dict[str, Any]] = []
     visible_count = 0
 
@@ -821,6 +823,134 @@ def lsfusion_property_editor(page: Any, property_expression: str) -> Any:
             return editors[0]
         page.wait_for_timeout(250)
 
+    # A built-in value object inside a DIALOG may render as a native GWT editor
+    # without the PROPERTY(VALUE(...)) container used by ordinary properties.
+    # Resolve it only inside the visible dialog titled by the caller, not among
+    # the POS page's background barcode/search fields.
+    if dialog_title:
+        dialog_diagnostic = page.evaluate(
+            """title => {
+                const isVisible = element => {
+                    const rect = element.getBoundingClientRect();
+                    const style = window.getComputedStyle(element);
+                    return rect.width > 0 && rect.height > 0 &&
+                        style.display !== "none" && style.visibility !== "hidden" &&
+                        style.opacity !== "0";
+                };
+                const editableSelector =
+                    'input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), ' +
+                    'textarea, [contenteditable="true"], [role="textbox"]';
+                const getEditors = root => Array.from(
+                    root.querySelectorAll(editableSelector)
+                ).filter(element =>
+                    isVisible(element) && !element.disabled && !element.readOnly
+                );
+                const cssPath = element => {
+                    const parts = [];
+                    let current = element;
+                    while (current && current !== document.body) {
+                        let part = current.tagName.toLowerCase();
+                        if (current.id) {
+                            part += "#" + CSS.escape(current.id);
+                        } else if (current.parentElement) {
+                            const siblings = Array.from(current.parentElement.children)
+                                .filter(sibling => sibling.tagName === current.tagName);
+                            if (siblings.length > 1) {
+                                part += ":nth-of-type(" + (siblings.indexOf(current) + 1) + ")";
+                            }
+                        }
+                        parts.unshift(part);
+                        current = current.parentElement;
+                    }
+                    return "body > " + parts.join(" > ");
+                };
+                const titleNodes = Array.from(document.querySelectorAll("body *"))
+                    .filter(element =>
+                        element.children.length === 0 &&
+                        (element.textContent || "").trim() === title &&
+                        isVisible(element)
+                    );
+                const candidates = [];
+                const chains = [];
+                for (const titleNode of titleNodes) {
+                    let ancestor = titleNode.parentElement;
+                    const chain = [];
+                    while (ancestor && ancestor !== document.body) {
+                        const editors = getEditors(ancestor);
+                        const rect = ancestor.getBoundingClientRect();
+                        chain.push({
+                            tag: ancestor.tagName.toLowerCase(),
+                            className: typeof ancestor.className === "string" ? ancestor.className : "",
+                            role: ancestor.getAttribute("role") || "",
+                            lsfusionContainer: ancestor.getAttribute("lsfusion-container") || "",
+                            text: (ancestor.innerText || "").trim().slice(0, 260),
+                            editorCount: editors.length,
+                            editorDetails: editors.map(editor => ({
+                                tag: editor.tagName.toLowerCase(),
+                                type: editor.type || "",
+                                role: editor.getAttribute("role") || "",
+                                placeholder: editor.getAttribute("placeholder") || "",
+                                value: editor.value || "",
+                                contentEditable: editor.getAttribute("contenteditable") || "",
+                                lsfusionContainer: editor.getAttribute("lsfusion-container") || "",
+                                outerHTML: editor.outerHTML.slice(0, 900)
+                            })),
+                            area: rect.width * rect.height,
+                            outerHTML: ancestor.outerHTML.slice(0, 1800)
+                        });
+                        if (editors.length === 1 &&
+                            (ancestor.innerText || "").includes(title)) {
+                            candidates.push({
+                                selector: cssPath(editors[0]),
+                                rootSelector: cssPath(ancestor),
+                                rootArea: rect.width * rect.height,
+                                editor: {
+                                    tag: editors[0].tagName.toLowerCase(),
+                                    type: editors[0].type || "",
+                                    role: editors[0].getAttribute("role") || "",
+                                    placeholder: editors[0].getAttribute("placeholder") || "",
+                                    value: editors[0].value || "",
+                                    lsfusionContainer: editors[0].getAttribute("lsfusion-container") || "",
+                                    outerHTML: editors[0].outerHTML.slice(0, 1200)
+                                }
+                            });
+                            break;
+                        }
+                        ancestor = ancestor.parentElement;
+                    }
+                    chains.push(chain);
+                }
+                candidates.sort((a, b) => a.rootArea - b.rootArea);
+                return {
+                    titleNodeCount: titleNodes.length,
+                    candidates,
+                    ancestorChains: chains.slice(0, 4)
+                };
+            }""",
+            dialog_title,
+        )
+        selector = (
+            dialog_diagnostic.get("candidates", [{}])[0].get("selector")
+            if dialog_diagnostic.get("candidates")
+            else None
+        )
+        if selector:
+            candidate = page.locator(selector)
+            try:
+                if candidate.count() == 1 and candidate.is_visible() and candidate.is_enabled():
+                    print("UI_LSFUSION_DIALOG_EDITOR_FALLBACK=true")
+                    print(
+                        "UI_LSFUSION_DIALOG_EDITOR_INFO="
+                        + json.dumps(dialog_diagnostic["candidates"][0], ensure_ascii=False)
+                    )
+                    return candidate
+            except PlaywrightError:
+                pass
+        print(
+            "UI_LSFUSION_DIALOG_EDITOR_DIAGNOSTIC="
+            + json.dumps(dialog_diagnostic, ensure_ascii=False)
+        )
+
     print(f"UI_LSFUSION_EDITOR_{property_expression}_MATCH_COUNT={visible_count}")
     print(
         f"UI_LSFUSION_EDITOR_{property_expression}_DIAGNOSTIC="
@@ -831,7 +961,6 @@ def lsfusion_property_editor(page: Any, property_expression: str) -> Any:
         f"Se esperaba un único editor visible para PROPERTY({property_expression}); "
         f"se encontraron {visible_count} tras esperar el renderizado nativo."
     )
-
 
 def click_lsfusion_property_action(
     page: Any, property_expression: str, label: str
@@ -4227,7 +4356,7 @@ def verify_cash_count_workflow(
         visible_snapshot(page, "UI_CASH_COUNT_REASON_ACTION_NOT_AVAILABLE")
         raise RuntimeError("No se pudo abrir la acción nativa para registrar el motivo.")
 
-    reason_input = lsfusion_property_editor(page, "VALUE(motivo)")
+    reason_input = lsfusion_property_editor(\n        page, "VALUE(motivo)", dialog_title="Motivo de la diferencia"\n    )
     reason_input.fill(reason_value)
     entered_reason = reason_input.input_value()
     print("UI_CASH_COUNT_REASON_DIALOG_VALUE_INPUT=" + json.dumps(entered_reason, ensure_ascii=False))
