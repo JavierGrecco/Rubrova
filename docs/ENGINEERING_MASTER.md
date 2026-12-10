@@ -751,3 +751,13 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Prueba:** el smoke pulsa la acción nativa, cierra su mensaje, espera reviewed=1, comprueba usuario/hora y el indicador visual; después mantiene las pruebas de rechazo sin motivo, motivo, confirmación y reinicio. No se escribe la revisión desde la fixture ni por HTTP.
 - **Límite de seguridad:** se registra el usuario autenticado que ejecuta la revisión, pero esto no implementa por sí solo aprobación gerencial, doble control ni RBAC comercial; esas autorizaciones siguen pendientes de aceptación según `SECURITY_AND_AUDIT.md`.
 - **Estado:** pendiente de compilar y ejecutar el nuevo smoke nativo Linux. El conteo no se acepta hasta persistencia de la revisión, motivo, CONFIRMED, identidad/fecha y ledger intacto tras reinicio.
+
+
+### 2026-12-10 — REP-186 — congelar denominaciones después de revisar un conteo
+
+- **Riesgo de negocio:** el conteo permanece DRAFT entre revisión y confirmación porque aún requiere documentar el motivo. En ese intervalo, permitir editar cantidades deja obsoleta la revisión y puede cambiar el total/diferencia que ya se verificó.
+- **Regla común:** `rubrovaCashCountLinesEditable(c)` sólo es verdadera mientras el documento sea DRAFT y `reviewed=false`. UI y servidor reutilizan la misma regla.
+- **Protección de servidor:** una constraint sobre SET de `rubrovaCashCountLineQuantity` rechaza cambios si la condición común ya no se cumple; no depende de que el navegador oculte/deshabilite el editor.
+- **Protección visual:** la cantidad queda deshabilitada por DISABLEIF después de la revisión. El campo Motivo de la diferencia conserva la edición durante DRAFT para permitir completar la documentación antes de confirmar.
+- **Regresión de UI:** después de marcar Revisado, el smoke abre la grilla de denominaciones e intenta editar cada fila. No debe abrir ningún editor; luego el endpoint read-only debe conservar total ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
+- **Estado:** implementado en rama separada `fix/cash-count-lock-after-review`; prevalidación, build y smoke nativo pendientes. La constraint ya está en fuente, pero la aceptación requiere que la ejecución runtime confirme ausencia de cambios.
