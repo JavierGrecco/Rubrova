@@ -805,7 +805,7 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 ### 2026-12-10 — REP-186 — bloquear cantidades de un conteo revisado
 
 - **Regla de dominio:** `rubrovaCashCountLinesEditable(c)` permite modificar denominaciones únicamente mientras el conteo siga en DRAFT y todavía no esté revisado. La misma regla gobierna `DISABLEIF` en POS y la constraint `SET(rubrovaCashCountLineQuantity)` del servidor.
-- **Secuencia:** la identidad histórica del revisor y la captura del motivo mediante acción nativa `INPUT` se conservan desde PR #21. El nuevo bloqueo de cantidades se porta encima de esa base para que la revisión no pueda invalidarse antes de documentar la diferencia.
+- **Secuencia:** la identidad histórica del revisor y la captura del motivo mediante formulario `DIALOG` se conservan desde PR #21. El nuevo bloqueo de cantidades se porta encima de esa base para que la revisión no pueda invalidarse antes de documentar la diferencia.
 - **Pruebas agregadas:** el smoke intenta abrir cada editor de cantidad y un endpoint efímero intenta cambiar ARS 100 de 1 a 99 tras la revisión; la lectura independiente debe conservar ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
 - **Estado:** cambios integrados en la rama `work/cash-count-review-lock-integration`; pendiente ejecutar CI nativo integrado. No aceptar por compilación solamente. Segregación de funciones y RBAC comercial siguen pendientes.
 
@@ -815,3 +815,11 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Corrección:** sustituir por `CHANGED(rubrovaCashCountLineQuantity(l))` y usar también `CHANGED` en las restricciones de motivo y marca de revisión para proteger reemplazos y borrados. La regla visual `rubrovaCashCountLinesEditable(c)` se conserva.
 - **Pruebas:** el fixture efímero captura `applyMessage()` y expone dos intentos aislados: cambiar 1→99 y borrar 1→NULL. Cada intento debe devolver el mensaje exacto de la constraint y dejar ARS 190/-ARS 10 y ledger/saldo ARS 200.
 - **Estado:** cambios integrados en `work/cash-count-review-lock-integration`; pendiente de smoke nativo posterior a la corrección. No aceptar por la protección UI solamente.
+
+
+### 2026-12-10 — REP-190 — abrir un DIALOG para capturar el motivo desde la toolbar
+
+- **Hallazgo del smoke #1126:** el botón «Registrar motivo de diferencia» recibía el clic, pero la pantalla no mostraba ningún editor. La inspección y la documentación v6 confirman que `INPUT` para un built-in como `ISTRING[300]` no puede invocarse desde una acción independiente de toolbar; está pensado para manejadores de cambio de una propiedad de formulario.
+- **Corrección:** crear el formulario `rubrovaCashCountReasonInput` con objeto `motivo = ISTRING[300] PANEL` y `PROPERTIES(motivo) VALUE`. La acción usa `DIALOG ... OBJECTS motivo INPUT`, y luego conserva `NEWSESSION`, `APPLY SERIALIZABLE` y los controles de estado/turno/revisión.
+- **Regresión:** el smoke lee `PROPERTY(VALUE(motivo))`, introduce el texto desde el diálogo, confirma con `formOk()` y exige comprobar por API la persistencia del motivo, confirmación y reinicio.
+- **Estado:** las dos probes server-side de cantidades revisadas pasaron en #1126. La nueva ruta DIALOG debe volver a compilarse y ejecutarse en smoke; no marcar todavía como aceptadas confirmación y persistencia.
