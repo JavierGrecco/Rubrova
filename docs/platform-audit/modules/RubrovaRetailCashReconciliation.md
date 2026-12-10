@@ -160,8 +160,16 @@ El workflow [#1083](https://github.com/JavierGrecco/Rubrova/actions/runs/4844810
 
 El workflow [#1084](https://github.com/JavierGrecco/Rubrova/actions/runs/48450228568) validó la instantánea de identidad del revisor: el endpoint devolvió `reviewed=1`, `reviewedAtFound=1`, `reviewedByFound=1` y `reviewedByName="admin"`; la grilla mostró la casilla marcada. También bloqueó confirmar sin motivo.
 
-El smoke escribió `Diferencia de prueba CI` y la captura la mostró en la celda, pero la lectura independiente siguió devolviendo `reason` vacío. El fallo estaba en el harness: `rubrovaCashCountReason` es `ISTRING`; MyCompany 6.2 crea `StringCellEditor`, cuyo commit se dispara con Enter. El test usaba Tab, que puede cambiar el foco sin confirmar el valor pendiente en esta grilla.
+El smoke escribió `Diferencia de prueba CI` y la captura la mostró en la celda, pero la lectura independiente siguió devolviendo `reason` vacío. En ese punto todavía no estaba probado si el editor había cerrado ni si el servidor había recibido un valor persistible. La fuente de lsFusion 6.2 muestra un handler para Enter y para pérdida de foco, pero eso por sí solo no demuestra que la interacción concreta del smoke haya completado el ciclo.
 
-**Corrección en `fix/cash-count-reviewer-identity`:** el smoke verifica el valor del editor, registra su tipo/HTML para diagnóstico y envía Enter como commit explícito. La API sigue siendo la autoridad: el test sólo avanza si el servidor devuelve exactamente el motivo guardado. No se cambia la lógica de negocio ni se escribe el campo desde la fixture.
+**Estado tras #1084:** la identidad del revisor quedó verificada; persistencia del motivo, confirmación y reinicio seguían pendientes. No atribuir el fallo a Tab sin una observación del cierre real del editor.
 
-**Estado:** pendiente de prevalidación, compilación y repetición del smoke nativo. Después de persistir el motivo deben pasar confirmación `CONFIRMED`, saldo/ledger ARS 200, reinicio y lectura histórica.
+## El intento con Enter tampoco cerró el ciclo de edición — workflow #1085
+
+El workflow [#1085](https://github.com/JavierGrecco/Rubrova/actions/runs/48454359499), SHA `fb5775e5f6f4352576e8f45a86d2b8dfbf67e113`, pasó prevalidación, Windows y compilación lsFusion/MyCompany. El diagnóstico Docker/Linux también pasó. El smoke nativo Linux volvió a demostrar creación del borrador, tres denominaciones, total contado ARS 190, snapshot/ledger ARS 200, diferencia -ARS 10, identidad `admin` y rechazo de confirmación sin motivo.
+
+Al escribir `Diferencia de prueba CI`, el endpoint de lectura siguió devolviendo `reason=null` durante 32 consultas. El log nativo registra el evento remoto `rubrovaCashCountReason(rcc)` iniciado y finalizado, pero el resultado de dominio no refleja el motivo. La captura final conserva el texto en la celda; por tanto, ni el texto visible ni la recepción del evento bastan para declarar guardado. El smoke no alcanzó confirmación `CONFIRMED` ni reinicio.
+
+**Corrección siguiente en `fix/cash-count-reviewer-identity`:** reemplazar la suposición de que Enter confirma por una secuencia de teclado real y una salida explícita de `GRID(rcc)` hacia la pestaña nativa `Denominaciones del conteo seleccionado`. El smoke exige que desaparezca el estado `is-editing`, vuelve a la pestaña de conteos, comprueba el texto renderizado y sólo después consulta el API de lectura. No se modifica la fixture para escribir el motivo.
+
+**Estado:** la corrección del harness está preparada, aún sin ejecución CI. Sigue prohibido aceptar o fusionar el flujo hasta demostrar motivo persistido, confirmación `CONFIRMED`, total ARS 190, diferencia -ARS 10, ledger/saldo ARS 200 y lectura idéntica después de reiniciar servidor y PostgreSQL.
