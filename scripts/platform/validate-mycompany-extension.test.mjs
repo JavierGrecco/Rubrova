@@ -689,7 +689,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativePreviewSource, /RUBROVA_CI_SALES_FIXTURE/);
   assert.match(
     nativeSalesFixtureSource,
-    /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket;$/m,
+    /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;$/m,
     "La fixture de ventas debe declarar la dependencia directa del módulo que aporta los tipos del ticket comercial."
   );
   assert.match(nativeSalesFixtureSource, /rubrovaTestSalesReconciliationApi/);
@@ -3590,7 +3590,7 @@ test("las pestañas POS distinguen la navegación real de tooltips y paneles ret
   assert.ok(uiSmokeSource.includes('candidate.inner_text(timeout=1_000).strip() == label'));
   assert.equal(
     uiSmokeSource.split('visible_tab_bar_items(page, "Turno")').length - 1,
-    6,
+    7,
     "Todos los flujos que seleccionan la pestaña Turno deben usar el selector de navegación."
   );
 });
