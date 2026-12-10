@@ -173,3 +173,14 @@ Al escribir `Diferencia de prueba CI`, el endpoint de lectura siguió devolviend
 **Corrección siguiente en `fix/cash-count-reviewer-identity`:** reemplazar la suposición de que Enter confirma por una secuencia de teclado real y una salida explícita de `GRID(rcc)` hacia la pestaña nativa `Denominaciones del conteo seleccionado`. El smoke exige que desaparezca el estado `is-editing`, vuelve a la pestaña de conteos, comprueba el texto renderizado y sólo después consulta el API de lectura. No se modifica la fixture para escribir el motivo.
 
 **Estado:** la corrección del harness está preparada, aún sin ejecución CI. Sigue prohibido aceptar o fusionar el flujo hasta demostrar motivo persistido, confirmación `CONFIRMED`, total ARS 190, diferencia -ARS 10, ledger/saldo ARS 200 y lectura idéntica después de reiniciar servidor y PostgreSQL.
+
+
+## El blur cerró el editor, pero el selector de grilla quedó ambiguo — workflow #1090
+
+El workflow [#1090](https://github.com/JavierGrecco/Rubrova/actions/runs/48457447910), SHA `8ea53c6317f3b5ab16c46f4dccd729138650fc3f`, pasó prevalidación, validación Windows, compilación lsFusion/MyCompany y diagnóstico Docker/Linux. El smoke nativo volvió a demostrar la creación del conteo, la revisión persistida con usuario `admin`, el bloqueo de confirmar sin motivo y la preservación del ledger.
+
+La nueva secuencia produjo evidencia concreta de salida del editor: `editorStillEditing=false` y el foco quedó fuera del grid. Al regresar a Conteos físicos, la captura mostró `Diferencia de prueba CI` en la celda. Sin embargo, el inspector falló antes de consultar el endpoint porque `reason_grid.wait_for()` usaba un locator global que coincidía con dos nodos `GRID(rcc)` conservados por paneles anidados. Por eso #1090 **no demuestra todavía** que el motivo haya sido persistido en el servidor: el API no llegó a consultarse después del blur.
+
+**Corrección siguiente:** esperar y seleccionar la celda de datos visible que contiene el motivo exacto, evitando esperar sobre un locator global ambiguo. La lectura server-side sigue siendo la prueba final del guardado.
+
+**Estado:** selector ajustado en la rama del PR #21; pendiente repetir el smoke nativo y verificar motivo, `CONFIRMED`, ledger/saldo y reinicio.
