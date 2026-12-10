@@ -114,3 +114,14 @@ La prueba falló antes de editar la revisión porque lsFusion 6.2 deja vacías l
 La próxima iteración resuelve la octava y novena celdas por el orden del formulario LSF (\`rubrovaCashCountReviewed\`, \`rubrovaCashCountReason\`) y valida el checkbox en la primera. El test estático protege la correspondencia entre la declaración de propiedades y la posición visual. No se modifica el mecanismo de confirmación ni se escriben campos desde la fixture.
 
 **Pendiente:** revisar desde UI, rechazar confirmación sin motivo, ingresar motivo, confirmar y comprobar persistencia tras reinicio con ledger/saldo intactos.
+
+
+## Renderer de GRID(rcc): correspondencia de celdas de datos — workflow #1078
+
+En el workflow #1078 (https://github.com/JavierGrecco/Rubrova/actions/runs/48387450129), la compilación y el diagnóstico Docker/Linux finalizaron correctamente. El smoke nativo Linux creó desde la UI un conteo DRAFT con tres denominaciones; la lectura de sólo lectura mostró total contado ARS 190, snapshot y ledger ARS 200 y diferencia -ARS 10. También se comprobó que confirmar sin revisión queda bloqueado y conserva el documento DRAFT, reviewed=0 y los saldos ARS 200.
+
+El error siguiente era del inspector, no de la lógica del conteo. En el renderer lsFusion 6.2, la fila de encabezado contiene 18 celdas TD porque intercala las nueve celdas de propiedad con nueve celdas auxiliares. La fila de datos contiene sólo nueve celdas, una por propiedad y con `colspan=2`. No existe una correspondencia de índice DOM entre ambas filas.
+
+La corrección usa el orden explícito de las nueve propiedades del formulario: comprueba nueve celdas de encabezado de propiedad, exige nueve celdas en la fila de datos y resuelve la celda editable mediante el índice de propiedad. Se elimina el índice DOM del encabezado y se agrega una regresión estática para proteger esta estructura.
+
+**Pendiente:** volver a ejecutar el smoke nativo Linux y probar el checkbox desde UI con persistencia `reviewed=1`; rechazo por falta de motivo; edición y persistencia del motivo; confirmación `CONFIRMED`; y lectura posterior al reinicio con ARS 190 contados, diferencia -ARS 10 y ledger/saldo ARS 200. No aceptar el flujo hasta completar esas verificaciones.

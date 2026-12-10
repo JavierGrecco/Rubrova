@@ -1178,6 +1178,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes('"rubrovaCashCountReviewed"'));
   assert.ok(uiSmokeSource.includes('"rubrovaCashCountReason"'));
   assert.ok(uiSmokeSource.includes("data-grid-column-row-pref-cell"));
+  assert.ok(uiSmokeSource.includes("if row_cells.count() != len(grid_properties):"));
+  assert.ok(uiSmokeSource.includes("cell = row_cells.nth(property_index)"));
+  assert.ok(uiSmokeSource.includes("each rendered with colspan=2"));
+  assert.doesNotMatch(uiSmokeSource, /dom_column_index/);
   assert.ok(uiSmokeSource.includes('input[type="checkbox"]'));
   assert.doesNotMatch(uiSmokeSource, /cash_count_grid_column_cell\(/);
   assert.ok(uiSmokeSource.includes("tr.data-grid-column-row"));

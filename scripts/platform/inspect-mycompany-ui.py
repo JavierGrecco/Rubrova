@@ -3649,9 +3649,6 @@ def cash_count_grid_property_cell(
         )
 
     header_property_cell = property_cells.nth(property_index)
-    dom_column_index = header_property_cell.evaluate(
-        "element => Array.prototype.indexOf.call(element.parentElement.children, element)"
-    )
     header_control = header_property_cell.locator('input[type="checkbox"]')
     if property_name == "rubrovaCashCountReviewed" and header_control.count() != 1:
         raise RuntimeError(
@@ -3669,7 +3666,11 @@ def cash_count_grid_property_cell(
 
     row = data_rows.first
     row_cells = row.locator("td")
-    if row_cells.count() != header_cells.count() or dom_column_index >= row_cells.count():
+    # lsFusion 6.2 interleaves nine property cells with nine layout-only
+    # cells in the header (18 header TDs total). A data row contains only
+    # the nine property TDs, each rendered with colspan=2. Match both
+    # structures by the declared property order, never by raw DOM index.
+    if row_cells.count() != len(grid_properties):
         details = row.evaluate(
             "element => element.outerHTML.slice(0, 16000)"
         )
@@ -3678,20 +3679,23 @@ def cash_count_grid_property_cell(
             + json.dumps(
                 {
                     "headerCellCount": header_cells.count(),
+                    "headerPropertyCellCount": property_cells.count(),
                     "rowCellCount": row_cells.count(),
                     "propertyIndex": property_index,
-                    "domColumnIndex": dom_column_index,
+                    "propertyName": property_name,
                     "html": details,
                 },
                 ensure_ascii=False,
             )
         )
         raise RuntimeError(
-            f"{marker}: la fila de datos no conserva las posiciones de las columnas "
-            f"(encabezado={header_cells.count()}, fila={row_cells.count()})."
+            f"{marker}: la fila de datos no conserva las {len(grid_properties)} "
+            f"propiedades declaradas (encabezado DOM={header_cells.count()}, "
+            f"propiedades encabezado={property_cells.count()}, "
+            f"celdas de datos={row_cells.count()})."
         )
 
-    cell = row_cells.nth(dom_column_index)
+    cell = row_cells.nth(property_index)
     cell.scroll_into_view_if_needed()
     cell_state = cell.evaluate(
         """element => {
