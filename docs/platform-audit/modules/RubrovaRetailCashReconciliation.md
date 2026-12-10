@@ -147,3 +147,12 @@ La siguiente iteración elimina la edición directa de la columna. `rubrovaCashC
 **Límite:** registrar identidad/hora no equivale a aprobación gerencial ni a separación de funciones. La matriz de RBAC comercial, denegaciones por rol y doble control siguen pendientes.
 
 **Pendiente de aceptación:** reviewed=1, hora/usuario persistidos, rechazo sin motivo, motivo persistido, CONFIRMED, y persistencia de estado, identidad, fecha, importes y ledger ARS 200 tras reinicio.
+## Identidad histórica del revisor — workflow #1083
+
+El workflow [#1083](https://github.com/JavierGrecco/Rubrova/actions/runs/48448109161), SHA `5e312ba5c6aca961aef5638cc878039470559f2c`, compiló el módulo y llegó a ejecutar el conteo nativo. El smoke creó el borrador, concilió las tres denominaciones (ARS 190), el snapshot/ledger (ARS 200), rechazó confirmar sin revisión y luego persistió `reviewed=1`, fecha y usuario. La prueba se detuvo porque `reviewedByName` no llegó en el JSON.
+
+**Causa confirmada:** el nombre del usuario depende de `name(User)`, que puede estar vacío para cuentas de acceso sin nombre de contacto. MyCompany `Authentication.lsf` define `currentUserLogin()` y Rubrova ya usa el patrón `IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin()` al capturar el cajero del ticket.
+
+**Corrección en rama `fix/cash-count-reviewer-identity`:** guardar una instantánea del nombre del revisor al marcar el conteo. Se prefiere el nombre personal y se usa el login sólo cuando falta. La vista histórica usa esa instantánea, con `name(User)` como compatibilidad para registros previos. La regresión estática protege el fallback.
+
+**Estado:** corrección preparada; falta ejecutar prevalidación, compilación y smoke nativo Linux. La aceptación funcional completa sigue pendiente: nombre del revisor no vacío, revisión reflejada en UI, rechazo por falta de motivo, motivo persistido, confirmación `CONFIRMED` y persistencia tras reinicio con el ledger en ARS 200.
