@@ -4358,7 +4358,14 @@ def verify_cash_count_workflow(
     reason_input = lsfusion_property_editor(
         page, "VALUE(motivo)", dialog_title="Motivo de la diferencia"
     )
-    reason_input.fill(reason_value)
+    # This is a native GWT input editor inside DIALOG, not an inline GRID cell.
+    # Type real keyboard events and leave the editor so its value-change handler
+    # updates the form object before formOk() returns it through DIALOG INPUT.
+    reason_input.click()
+    reason_input.fill("")
+    reason_input.press_sequentially(reason_value, delay=75)
+    reason_input.press("Tab")
+    page.wait_for_timeout(500)
     entered_reason = reason_input.input_value()
     print("UI_CASH_COUNT_REASON_DIALOG_VALUE_INPUT=" + json.dumps(entered_reason, ensure_ascii=False))
     if entered_reason != reason_value:
