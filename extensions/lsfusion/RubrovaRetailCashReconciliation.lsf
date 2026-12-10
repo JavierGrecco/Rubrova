@@ -221,8 +221,8 @@ FORM rubrovaCashCountReasonInput '{rubrova.cash_count.reason_input}'
 ;
 
 rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashCount c) {
-    // Primitive INPUT of a built-in string is only supported from a form change handler.
-    // This toolbar action therefore uses a named DIALOG form with a VALUE(motivo) editor.
+    // The native #1126 smoke clicked this toolbar action but observed no value editor.
+    // Keep the input in a named DIALOG form with a VALUE(motivo) editor, then verify it in runtime.
     DIALOG rubrovaCashCountReasonInput OBJECTS motivo INPUT DO {
         NEWSESSION {
             IF rubrovaCashCountStatus(c) != 'DRAFT' THEN
