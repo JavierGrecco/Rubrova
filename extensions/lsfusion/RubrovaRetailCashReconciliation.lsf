@@ -76,6 +76,11 @@ rubrovaCashCountReviewedByName 'Revisado por' (RubrovaCashCount c) =
     IF rubrovaCashCountReviewedByNameSnapshot(c)
     THEN rubrovaCashCountReviewedByNameSnapshot(c)
     ELSE name(rubrovaCashCountReviewedBy(c));
+// A reviewed count is immutable at line level until it is canceled and recounted.
+rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =
+    rubrovaCashCountStatus(c) = 'DRAFT'
+    AND NOT rubrovaCashCountReviewed(c);
+
 rubrovaCashCountConfirmedByName 'Confirmado por' (RubrovaCashCount c) = name(rubrovaCashCountConfirmedBy(c));
 rubrovaCashCountKindName 'Tipo' (RubrovaCashCount c) =
     IF rubrovaCashCountKind(c) = 'RECOUNT' THEN 'Recuento' ELSE 'Control';
@@ -249,8 +254,8 @@ rubrovaCancelCashControlCount '{rubrova.cash_count.cancel}' (RubrovaCashCount c)
 CONSTRAINT rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0
     MESSAGE 'La cantidad de una denominación no puede ser negativa';
 CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
-    AND rubrovaCashCountStatus(rubrovaCashCountLineCount(l)) != 'DRAFT'
-    MESSAGE 'Un conteo finalizado no se puede modificar';
+    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))
+    MESSAGE 'Un conteo revisado o finalizado no se puede modificar; anulá el borrador y creá un nuevo recuento';
 CONSTRAINT SET(rubrovaCashCountReason(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) != 'DRAFT'
     MESSAGE 'El motivo de un conteo finalizado no se puede modificar';
@@ -309,7 +314,7 @@ EXTEND FORM posDashboard
                            rubrovaCashCountLineValue, rubrovaCashCountLineVersion,
                            rubrovaCashCountLineAmount
     PROPERTIES(rccl) rubrovaCashCountLineQuantity
-        DISABLEIF rubrovaCashCountStatus(rcc) != 'DRAFT'
+        DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)
     FILTERS rubrovaCashCountSession(rcc) = s,
             rubrovaCashCountLineCount(rccl) = rcc
 ;
