@@ -254,6 +254,9 @@ CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
 CONSTRAINT SET(rubrovaCashCountReason(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) != 'DRAFT'
     MESSAGE 'El motivo de un conteo finalizado no se puede modificar';
+CONSTRAINT SET(rubrovaCashCountReason(RubrovaCashCount c))
+    AND NOT rubrovaCashCountReviewed(c)
+    MESSAGE 'La diferencia sólo puede documentarse después de revisar el conteo';
 CONSTRAINT SET(rubrovaCashCountReviewed(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) != 'DRAFT'
     MESSAGE 'La revisión de un conteo finalizado no se puede modificar';
