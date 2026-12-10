@@ -1187,7 +1187,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("tr.data-grid-column-row"));
   assert.ok(uiSmokeSource.includes("def wait_for_cash_count_state("));
   assert.ok(uiSmokeSource.includes('page, "rubrovaCashCountReviewed", "UI_CASH_COUNT_REVIEWED_COLUMN"'));
-  assert.ok(uiSmokeSource.includes('page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_COLUMN"'));
+  assert.ok(uiSmokeSource.includes('page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_AFTER_NATIVE_ACTION"'));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_PERSISTED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_PERSISTED=true"));
   assert.doesNotMatch(uiSmokeSource, /lsfusion_property_editor\(page, "rubrovaCashCountReviewed\(rcc\)"\)/);
