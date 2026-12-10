@@ -239,4 +239,8 @@ La misma corrida detectó que el botón «Registrar motivo de diferencia» recib
 
 **Corrección integrada en la rama:** formulario `rubrovaCashCountReasonInput` con objeto `motivo = ISTRING[300] PANEL` y propiedad `VALUE(motivo)`. La acción abre ese formulario con `DIALOG ... OBJECTS motivo INPUT` y conserva la escritura transaccional en `NEWSESSION` más `APPLY SERIALIZABLE`. El smoke ahora busca la propiedad real del editor, carga el valor, confirma con `formOk()` y exige verificar motivo persistido, confirmación y supervivencia al reinicio.
 
-**Estado:** protección de cantidades revisada y probada en runtime. El nuevo diálogo requiere repetir compilación y smoke nativo; no se acepta aún la captura del motivo, la confirmación final ni la persistencia tras reinicio.
+**Resultado del smoke #1129:** el runtime abrió `Retail.rubrovaCashCountReasonInput` y la captura muestra el modal «Motivo de la diferencia» con el campo `String (Insensitive)` y los botones nativos «Ok» y «Cerrar». El fallo fue del test: buscaba `PROPERTY(VALUE(motivo))`, pero ese contenedor no existe en el DOM generado para el objeto built-in. No es un fallo de compilación ni una ausencia del diálogo.
+
+**Corrección del smoke:** resolver primero el contenedor de propiedad cuando exista y, para este caso, localizar el editor único bajo el ancestro visible que contiene el título del diálogo. La búsqueda queda acotada al modal para no confundir el campo con los editores de fondo del POS; si no encuentra un único control, registra cadena de ancestros y `outerHTML` para diagnóstico.
+
+**Estado:** el DIALOG ya se abre en runtime. Falta validar entrada, guardado, confirmación y persistencia tras reinicio con el selector corregido.
