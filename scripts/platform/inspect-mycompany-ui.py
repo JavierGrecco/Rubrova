@@ -4274,7 +4274,52 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REVIEW_REQUIRED=true")
 
+    # The platform-level admin account has no implied business approval power.
+    # It must be denied even when the cash count belongs to a different operator.
+    select_cash_count_header_on_pos(
+        admin_page, "UI_CASH_COUNT_TECHNICAL_ADMIN"
+    )
+    if not click_lsfusion_property_action(
+        admin_page, "rubrovaMarkCashControlCountReviewed(rcc)", "Revisar como admin técnico"
+    ):
+        visible_snapshot(admin_page, "UI_CASH_COUNT_ADMIN_REVIEW_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("No se pudo intentar la revisión negativa con el admin técnico.")
+    admin_denial_message = dismiss_ls_fusion_message(
+        admin_page,
+        "Sólo un gerente o propietario distinto del operador puede revisar este conteo",
+    )
+    if "Sólo un gerente o propietario distinto del operador puede revisar este conteo" not in admin_denial_message:
+        raise RuntimeError(
+            "El admin técnico no recibió el rechazo RBAC esperado: " + admin_denial_message
+        )
+    admin_denied_state = fetch_sales_fixture_payload(
+        admin_context, url, "rubrovaTestCashCountStateApi", "technical_admin_denied"
+    )
+    if (
+        admin_denied_state.get("status") != "DRAFT"
+        or _cash_expense_number(admin_denied_state, "reviewed", "technical admin denied") != 0
+        or _cash_expense_number(admin_denied_state, "reviewedByFound", "technical admin denied") != 0
+    ):
+        raise RuntimeError(
+            "El intento del admin técnico modificó el estado de revisión: "
+            + json.dumps(admin_denied_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true")
+
+    # Open a second, independent login as a native business manager.
+    # This proves currentUser() and the reviewer identity are real account identities.
+    manager_context, manager_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cash-manager", "RubrovaCIboss26!",
+        "UI_CASH_COUNT_MANAGER",
+    )
+    context, page = manager_context, manager_page
+    select_cash_count_header_on_pos(
+        page, "UI_CASH_COUNT_MANAGER"
+    )
+
     # Review is a business action, not an inline boolean edit. It stores
+    # the authenticated user and timestamp in the same serializable session.
     # the authenticated user and timestamp in the same serializable session.
     if not click_lsfusion_property_action(
         page, "rubrovaMarkCashControlCountReviewed(rcc)", "Marcar como revisado"
@@ -4293,6 +4338,8 @@ def verify_cash_count_workflow(
         or _cash_expense_number(reviewed_after, "reviewedAtFound", "review persisted") != 1
         or _cash_expense_number(reviewed_after, "reviewedByFound", "review persisted") != 1
         or not str(reviewed_after.get("reviewedByName") or "").strip()
+        or not str(reviewed_after.get("operatorName") or "").strip()
+        or reviewed_after.get("operatorIsReviewer") != 0
         or abs(_cash_expense_number(reviewed_after, "difference", "review persisted") + 10) > 0.001
         or abs(_cash_expense_number(reviewed_after, "cashBalance", "review persisted") - 200) > 0.001
         or abs(_cash_expense_number(reviewed_after, "ledgerBalance", "review persisted") - 200) > 0.001
@@ -4616,6 +4663,8 @@ def verify_cash_count_workflow(
         confirmed.get("status") != "CONFIRMED"
         or confirmed.get("reason") != reason_value
         or not str(confirmed.get("reviewedByName") or "").strip()
+        or confirmed.get("operatorIsReviewer") != 0
+        or not str(confirmed.get("operatorName") or "").strip()
     ):
         raise RuntimeError(
             "El estado, motivo o responsable de revisión no persistió en el conteo confirmado: "
