@@ -766,3 +766,11 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Causa:** el smoke usaba Tab para terminar la edición. La fuente upstream lsFusion 6.2 demuestra que `ISTRING` se edita con `StringCellEditor`, cuyo atajo de commit es Enter; el cambio de foco con Tab no confirmó el valor en esta interacción.
 - **Corrección:** el harness comprueba el valor real del editor y utiliza Enter. Se registra tipo/HTML del editor como evidencia. La prueba sigue exigiendo el motivo exacto desde el API de lectura, sin mutar el dato mediante fixture/API.
 - **Estado:** pendiente de repetir prevalidación/build y smoke nativo Linux. No aceptar hasta comprobar motivo persistido, CONFIRMED, saldo/ledger inalterados y persistencia tras reinicio.
+
+### 2026-12-10 — REP-184 — no asumir que Enter confirma el motivo de GRID(rcc)
+
+- **Evidencia:** workflow [#1085](https://github.com/JavierGrecco/Rubrova/actions/runs/48454359499), SHA `fb5775e5f6f4352576e8f45a86d2b8dfbf67e113`. Prevalidación, Windows, build lsFusion/MyCompany y diagnóstico Docker/Linux pasaron. El smoke nativo Linux confirmó `reviewed=1`, revisor `admin`, ARS 190 contados, diferencia -ARS 10 y saldo/ledger ARS 200; también rechazó confirmar sin motivo.
+- **Fallo:** tras escribir `Diferencia de prueba CI` y enviar Enter, el API de sólo lectura devolvió `reason=null` en 32 consultas. El log de servidor registró el evento `rubrovaCashCountReason(rcc)`, pero no quedó demostrado que la edición terminara ni que el dato se persistiera. La captura muestra el texto, lo cual no constituye evidencia de guardado. No hubo confirmación ni prueba de reinicio.
+- **Corrección del harness:** escribir mediante secuencia de teclado real, salir explícitamente de `GRID(rcc)` hacia `Denominaciones del conteo seleccionado` para provocar blur, exigir que desaparezca `is-editing`, volver a `Conteos físicos del turno` y comprobar la celda renderizada y el API independiente. La fixture no escribe el motivo.
+- **Regresión:** la prueba estática ahora exige la ruta de blur y evita volver a dar por válido Enter/Tab sin observar el cierre del editor.
+- **Estado:** cambio preparado en la rama del PR #21; falta prevalidación/build y smoke nativo. No aceptar hasta demostrar motivo, CONFIRMED y persistencia tras reinicio con el ledger intacto.
