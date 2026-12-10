@@ -82,6 +82,11 @@ rubrovaCashCountStatusName 'Estado' (RubrovaCashCount c) =
     ELSE IF rubrovaCashCountStatus(c) = 'CANCELLED' THEN 'Anulado'
     ELSE rubrovaCashCountStatus(c);
 
+// One domain rule drives both the UI editability and the server-side SET guard.
+rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =
+    rubrovaCashCountStatus(c) = 'DRAFT'
+    AND NOT rubrovaCashCountReviewed(c);
+
 rubrovaActiveCashDenominationCount (Currency cur) = (OVERRIDE
     (GROUP SUM 1 IF RubrovaCashDenomination d
         AND rubrovaCashDenominationCurrency(d) = cur
@@ -221,8 +226,8 @@ rubrovaCancelCashControlCount '{rubrova.cash_count.cancel}' (RubrovaCashCount c)
 CONSTRAINT rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0
     MESSAGE 'La cantidad de una denominación no puede ser negativa';
 CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
-    AND rubrovaCashCountStatus(rubrovaCashCountLineCount(l)) != 'DRAFT'
-    MESSAGE 'Un conteo finalizado no se puede modificar';
+    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))
+    MESSAGE 'Un conteo revisado o finalizado no se puede modificar; anulá el borrador y creá un nuevo recuento';
 CONSTRAINT SET(rubrovaCashCountReason(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) != 'DRAFT'
     MESSAGE 'El motivo de un conteo finalizado no se puede modificar';
@@ -275,7 +280,7 @@ EXTEND FORM posDashboard
                            rubrovaCashCountLineValue, rubrovaCashCountLineVersion,
                            rubrovaCashCountLineAmount
     PROPERTIES(rccl) rubrovaCashCountLineQuantity
-        DISABLEIF rubrovaCashCountStatus(rcc) != 'DRAFT'
+        DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)
     FILTERS rubrovaCashCountSession(rcc) = s,
             rubrovaCashCountLineCount(rccl) = rcc
 ;
