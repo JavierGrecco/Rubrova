@@ -111,6 +111,20 @@ rubrovaCanApproveCredit(User u) =
 rubrovaCanApproveCredit(User approver, User requester) =
     rubrovaCanApproveCredit(approver) AND NOT approver = requester;
 
+// Cash reconciliation has a stricter approval policy than credit exceptions:
+// only a business manager or owner may approve, never the platform admin role,
+// business administrator, or supervisor by implication. The approver must be
+// a different user from the operator recorded on the count.
+rubrovaCanRequestCashCount(User u) =
+    rubrovaIsCashier(u) OR rubrovaIsSeller(u) OR rubrovaIsSupervisor(u) OR
+    rubrovaIsManager(u) OR rubrovaIsOwner(u);
+
+rubrovaCanApproveCashCount(User u) =
+    rubrovaIsManager(u) OR rubrovaIsOwner(u);
+
+rubrovaCanApproveCashCount(User approver, User operator) =
+    rubrovaCanApproveCashCount(approver) AND NOT approver = operator;
+
 rubrovaCanManageCreditPolicy(User u) =
     rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
 
