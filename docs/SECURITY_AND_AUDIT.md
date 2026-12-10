@@ -177,6 +177,20 @@ La primera versión es una **base de captura**, no un historial universal termin
 
 Asignar operador, caja, sucursal y período. Registrar fondo inicial, medios de pago, entradas, retiros, gastos y reembolsos. Permitir arqueo ciego, diferencia explicada y autorización para reapertura o ajuste.
 
+### Autorización del conteo físico de efectivo
+
+El conteo físico de efectivo implementa una matriz propia, más estricta que la de fiado:
+
+- **Pueden iniciar y cargar el conteo:** cajero, vendedor, encargado, gerente y propietario. El operador queda fijado en el documento y sólo esa identidad puede cargar cantidades mientras el conteo siga sin revisar.
+- **Pueden revisar y confirmar:** gerente o propietario con usuario individual, siempre distinto del operador. El administrador de negocio, encargado, cajero, vendedor, depósito, cocina, contador, auditor y el usuario técnico admin no obtienen permiso de aprobación por pertenecer a esos perfiles.
+- La misma persona gerente/propietaria que revisó debe confirmar; el sistema no permite sustituir ni borrar la identidad o fecha histórica de revisión. Esto separa al operador del responsable de control sin simular dos aprobaciones distintas.
+- El operador puede anular su propio borrador antes de la revisión. Una vez revisado, sólo el gerente/propietario que hizo esa revisión puede anularlo.
+- El motivo de una diferencia sólo lo registra quien revisó. Es obligatorio para confirmar si la diferencia no es cero.
+- Las acciones y constraints de servidor vuelven a comprobar el rol y las identidades. No alcanza con ocultar botones: CHANGED protege las escrituras directas de revisión, motivo, estado y cantidades; las operaciones usan APPLY SERIALIZABLE y registran eventos de auditoría.
+- Al confirmar se compara otra vez el saldo contable con el snapshot. Si cambió, el documento queda STALE; si coincide, queda CONFIRMED. Un conteo no crea ajustes ni movimientos de caja.
+
+**Límite pendiente antes de habilitarlo en producción:** la matriz actual autoriza por rol global, pero aún debe integrarse y probarse el alcance por empresa, sucursal, caja y turno. También faltan pruebas de concurrencia para dos altas sobre la misma caja/turno y para un movimiento de caja durante el conteo. La prueba histórica #1135 valida el flujo funcional anterior a la incorporación de este RBAC; la aceptación runtime del control de roles corresponde a una nueva ejecución de CI.
+
 Los indicadores de desempeño deben contextualizar volumen, horas, función y permisos. Una mayor cantidad de anulaciones no prueba por sí sola una conducta incorrecta.
 
 ## Anulaciones y devoluciones
