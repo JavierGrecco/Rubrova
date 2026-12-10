@@ -4060,10 +4060,8 @@ def verify_cash_count_workflow(
         before_value = quantity_cell.inner_text().strip()
         quantity_cell.dblclick(no_wait_after=True)
         page.wait_for_timeout(150)
-        active_editors = reviewed_line_grid.locator(
-            ".is-editing input:not([type='button']):not([type='submit']), "
-            ".is-editing textarea, .is-editing [contenteditable='true']"
-        )
+        # lsFusion attaches the is-editing class directly to the editor input.
+        active_editors = reviewed_line_grid.locator(".is-editing")
         if active_editors.count() != 0:
             visible_snapshot(page, "UI_CASH_COUNT_REVIEWED_QUANTITY_EDITOR_OPENED")
             raise RuntimeError(
