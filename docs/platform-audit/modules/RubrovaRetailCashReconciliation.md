@@ -125,3 +125,12 @@ El error siguiente era del inspector, no de la lógica del conteo. En el rendere
 La corrección usa el orden explícito de las nueve propiedades del formulario: comprueba nueve celdas de encabezado de propiedad, exige nueve celdas en la fila de datos y resuelve la celda editable mediante el índice de propiedad. Se elimina el índice DOM del encabezado y se agrega una regresión estática para proteger esta estructura.
 
 **Pendiente:** volver a ejecutar el smoke nativo Linux y probar el checkbox desde UI con persistencia `reviewed=1`; rechazo por falta de motivo; edición y persistencia del motivo; confirmación `CONFIRMED`; y lectura posterior al reinicio con ARS 190 contados, diferencia -ARS 10 y ledger/saldo ARS 200. No aceptar el flujo hasta completar esas verificaciones.
+
+
+## Edición de la columna booleana Revisado — workflow #1079
+
+El smoke nativo Linux del workflow #1079 (SHA febc4a3c7e4be9d7fc43ba205ef752945bad81d7) pasó creación, conciliación de denominaciones y rechazo de la confirmación sin revisión. Llegó a localizar la celda octava de `GRID(rcc)`, cuyo checkbox estaba visible y habilitado, pero el uso de Playwright `check()` no cambió el estado.
+
+La causa es la interacción de lsFusion 6.2: el valor predeterminado de `changeBooleanOnSingleClick` es falso, por lo que un clic simple puede no iniciar el cambio de una propiedad lógica. Se configura `changeOnSingleClick = TRUE` exclusivamente en `rubrovaCashCountReviewed(rcc)` dentro del diseño POS. El smoke deja de usar la expectativa instantánea de Playwright `check()`: realiza un clic sobre la celda y exige luego `reviewed=1` desde el endpoint de lectura; además verifica que el checkbox se pinte marcado.
+
+**Pendiente:** build de este diseño y smoke nativo que pruebe revisión, exigencia de motivo, motivo persistido, confirmación y persistencia tras reinicio.

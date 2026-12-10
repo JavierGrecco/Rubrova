@@ -1209,6 +1209,11 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("MOVE BOX(rcc)"));
   assert.ok(retailCashReconciliationSource.includes("MOVE BOX(rccl)"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountDifference\n    PROPERTIES(rcc) rubrovaCashCountReviewed, rubrovaCashCountReason"));
+  assert.ok(retailCashReconciliationSource.includes("PROPERTY(rubrovaCashCountReviewed(rcc))"));
+  assert.ok(retailCashReconciliationSource.includes("changeOnSingleClick = TRUE"));
+  assert.ok(uiSmokeSource.includes('reviewed_cell.click(no_wait_after=True, position={"x": 19, "y": 13})'));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_UI_STATE=true"));
+  assert.doesNotMatch(uiSmokeSource, /reviewed_checkbox\.check\(/);
   assert.ok(bundle.includes("rubrova.cash_count.reviewed=Revisado"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountStatus(c) <- 'STALE'"));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));

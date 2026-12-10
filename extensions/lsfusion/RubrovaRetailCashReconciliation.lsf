@@ -262,7 +262,12 @@ DESIGN posDashboard {
         }
     }
     sessionDetails {
-        MOVE BOX(rcc) { caption = '{rubrova.pos.cash_counts}'; }
+        MOVE BOX(rcc) {
+            caption = '{rubrova.pos.cash_counts}';
+            PROPERTY(rubrovaCashCountReviewed(rcc)) {
+                changeOnSingleClick = TRUE;
+            }
+        }
         MOVE BOX(rccl) { caption = 'Denominaciones del conteo seleccionado'; }
     }
 }

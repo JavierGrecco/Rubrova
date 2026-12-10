@@ -3990,7 +3990,10 @@ def verify_cash_count_workflow(
     )
     if reviewed_checkbox is None:
         raise RuntimeError("No se resolvió el checkbox nativo de Revisado.")
-    reviewed_checkbox.check(no_wait_after=True)
+    # Boolean edits default to double-click in lsFusion 6.2. This
+    # property opts into single-click in the POS design; click the visible
+    # cell as an operator would and verify the persisted value independently.
+    reviewed_cell.click(no_wait_after=True, position={"x": 19, "y": 13})
     print("UI_CASH_COUNT_REVIEWED_CELL_CLICKED=true")
     reviewed_after = wait_for_cash_count_state(
         context, url, page, "reviewed_persisted", "reviewed", 1
@@ -4007,6 +4010,12 @@ def verify_cash_count_workflow(
             "La edición nativa de Revisado no persistió o alteró el conteo/ledger: "
             + json.dumps(reviewed_after, ensure_ascii=False)
         )
+    if not reviewed_checkbox.is_checked():
+        visible_snapshot(page, "UI_CASH_COUNT_REVIEWED_UI_STATE_MISMATCH")
+        raise RuntimeError(
+            "El servidor persistió reviewed=1 pero la grilla no refleja el checkbox marcado."
+        )
+    print("UI_CASH_COUNT_REVIEWED_UI_STATE=true")
     print("UI_CASH_COUNT_REVIEWED_PERSISTED=true")
 
     if not click_lsfusion_property_action(
