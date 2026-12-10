@@ -4217,10 +4217,9 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REASON_REQUIRED=true")
 
-    # The inline ISTRING editor closed visually but did not persist the value in
-    # the independent server state API. Use a native INPUT action instead: the
-    # operator enters the reason in a standard lsFusion dialog, and the action
-    # applies it transactionally before returning.
+    # Primitive INPUT for a built-in string is not supported from a standalone
+    # toolbar action in lsFusion 6.2. The action opens a named DIALOG form whose
+    # VALUE(motivo) property is the actual editable field.
     reason_value = "Diferencia de prueba CI"
     if not click_lsfusion_property_action(
         page, "rubrovaSetCashControlCountReason(rcc)", "Registrar motivo de diferencia"
@@ -4228,10 +4227,10 @@ def verify_cash_count_workflow(
         visible_snapshot(page, "UI_CASH_COUNT_REASON_ACTION_NOT_AVAILABLE")
         raise RuntimeError("No se pudo abrir la acción nativa para registrar el motivo.")
 
-    reason_input = lsfusion_property_editor(page, "motivo")
+    reason_input = lsfusion_property_editor(page, "VALUE(motivo)")
     reason_input.fill(reason_value)
     entered_reason = reason_input.input_value()
-    print("UI_CASH_COUNT_REASON_NATIVE_INPUT_VALUE=" + json.dumps(entered_reason, ensure_ascii=False))
+    print("UI_CASH_COUNT_REASON_DIALOG_VALUE_INPUT=" + json.dumps(entered_reason, ensure_ascii=False))
     if entered_reason != reason_value:
         raise RuntimeError(
             "El diálogo nativo no recibió el motivo completo: "
