@@ -1217,6 +1217,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashCount c)"));
   assert.ok(retailCashReconciliationSource.includes("INPUT motivo = ISTRING[300] DO {"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReason(c) <- motivo;"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CONSTRAINT SET(rubrovaCashCountReason(RubrovaCashCount c))\n    AND NOT rubrovaCashCountReviewed(c)"
+  ));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE;"));
   assert.ok(retailCashReconciliationSource.includes("MESSAGE 'Motivo de la diferencia guardado';"));
   assert.ok(retailCashReconciliationSource.includes("PROPERTIES(rcc) READONLY rubrovaCashCountReason"));
