@@ -171,7 +171,7 @@ rubrovaMarkCashControlCountReviewed '{rubrova.cash_count.mark_reviewed}' (Rubrov
             rubrovaCashCountReviewed(c) <- TRUE;
             rubrovaCashCountReviewedAt(c) <- currentDateTime();
             rubrovaCashCountReviewedBy(c) <- currentUser();
-rubrovaCashCountReviewedByNameSnapshot(c) <- IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin();
+            rubrovaCashCountReviewedByNameSnapshot(c) <- IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin();
             APPLY SERIALIZABLE;
             IF canceled() THEN RETURN;
             MESSAGE 'Conteo marcado como revisado';
@@ -205,6 +205,29 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
                 rubrovaCashCountStatus(c) <- 'CONFIRMED';
                 APPLY SERIALIZABLE;
                 MESSAGE 'Conteo físico confirmado. La diferencia queda registrada y no modifica el saldo contable';
+            }
+        }
+    }
+}
+
+rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashCount c) {
+    INPUT motivo = ISTRING[300] DO {
+        NEWSESSION {
+            IF rubrovaCashCountStatus(c) != 'DRAFT' THEN
+                MESSAGE 'Sólo se puede documentar el motivo de un conteo en borrador';
+            ELSE IF NOT opened(rubrovaCashCountSession(c)) THEN
+                MESSAGE 'El turno ya está cerrado; no se puede modificar el motivo';
+            ELSE IF NOT rubrovaCashCountReviewed(c) THEN
+                MESSAGE 'Marcá el conteo como revisado antes de documentar la diferencia';
+            ELSE IF rubrovaCashCountDifference(c) = 0 THEN
+                MESSAGE 'El conteo no tiene diferencia; no requiere motivo';
+            ELSE IF NOT motivo THEN
+                MESSAGE 'El motivo de la diferencia es obligatorio';
+            ELSE {
+                rubrovaCashCountReason(c) <- motivo;
+                APPLY SERIALIZABLE;
+                IF canceled() THEN RETURN;
+                MESSAGE 'Motivo de la diferencia guardado';
             }
         }
     }
@@ -266,8 +289,11 @@ EXTEND FORM posDashboard
                           rubrovaCashCountStatusName, rubrovaCashCountOperatorName,
                           rubrovaCashCountLedgerSnapshot, rubrovaCashCountTotal,
                           rubrovaCashCountDifference, rubrovaCashCountReviewed
-    PROPERTIES(rcc) rubrovaCashCountReason
-        DISABLEIF rubrovaCashCountStatus(rcc) != 'DRAFT'
+    PROPERTIES(rcc) READONLY rubrovaCashCountReason
+    PROPERTIES(rcc) rubrovaSetCashControlCountReason DRAW rcc TOOLBAR
+        SHOWIF rubrovaCashCountStatus(rcc) = 'DRAFT'
+            AND rubrovaCashCountReviewed(rcc)
+            AND rubrovaCashCountDifference(rcc) != 0
     PROPERTIES(rcc) rubrovaMarkCashControlCountReviewed DRAW rcc TOOLBAR
         SHOWIF rubrovaCashCountStatus(rcc) = 'DRAFT'
             AND NOT rubrovaCashCountReviewed(rcc)
