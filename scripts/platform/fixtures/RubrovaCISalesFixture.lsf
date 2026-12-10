@@ -477,6 +477,32 @@ rubrovaSetCITestCashCountLinesApi () {
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
 
+// Adversarial server-side regression: this fixture-only action deliberately
+// tries to change a denomination after a reviewed DRAFT. Production never ships
+// this endpoint; the native smoke requires the domain constraint to reject it.
+rubrovaAttemptReviewedCashCountQuantityMutationApi () {
+    IF NOT rubrovaCITestCashCount() THEN
+        MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
+    ELSE IF NOT Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN
+        MESSAGE 'El conteo de prueba todavía no está revisado';
+    ELSE {
+        NEWSESSION {
+            FOR Retail.RubrovaCashCountLine l
+                AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-100' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- 99;
+            }
+            APPLY SERIALIZABLE;
+        }
+    }
+
+    // Reaching this export means the SET was not rejected by the constraint.
+    EXPORT JSON FROM
+        mutationAttemptCompleted = 1,
+        countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
+        difference = Retail.rubrovaCashCountDifference(rubrovaCITestCashCount());
+} @@api;
+
 // Depend on mandatory business fields, not only class membership. The native
 // runtime showed bare class aggregates lagging behind POS/session-filtered counts
 // immediately after NEW; these fields are assigned in the same committed object graph.
