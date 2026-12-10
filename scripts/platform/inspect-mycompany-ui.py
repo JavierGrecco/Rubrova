@@ -4146,10 +4146,48 @@ def verify_cash_count_workflow(
     print("UI_CASH_COUNT_BASELINE=" + json.dumps(baseline_counts, ensure_ascii=False))
     print("UI_CASH_COUNT_PRECONDITIONS=passed")
 
+    # Open a second, independently authenticated cashier session on the same POS
+    # and same active shift. Dispatch both native actions back-to-back so the
+    # server receives competing DRAFT creations instead of testing a UI-only guard.
+    concurrent_cashier_context, concurrent_cashier_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cashier", "RubrovaCIcash26!",
+        "UI_CASH_COUNT_CONCURRENT_CASHIER",
+    )
+    concurrent_session_tabs = visible_tab_bar_items(concurrent_cashier_page, "Turno")
+    if len(concurrent_session_tabs) != 1:
+        visible_snapshot(concurrent_cashier_page, "UI_CASH_COUNT_CONCURRENT_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError("La segunda sesión no pudo seleccionar la pestaña Turno.")
+    concurrent_session_tabs[0].click(no_wait_after=True)
+    concurrent_before = fetch_sales_fixture_payload(
+        concurrent_cashier_context, url, "rubrovaTestCashCountStateApi", "concurrent_before"
+    )
+    if (
+        _cash_expense_number(concurrent_before, "countFound", "concurrent count precondition") != 0
+        or _cash_expense_number(concurrent_before, "pendingCashCountCount", "concurrent count precondition") != 0
+        or _cash_expense_number(concurrent_before, "openedSessionMatchesFixture", "concurrent count precondition") != 1
+    ):
+        concurrent_cashier_context.close()
+        raise RuntimeError(
+            "La segunda sesión no comparte el turno de prueba aún vacío: "
+            + json.dumps(concurrent_before, ensure_ascii=False)
+        )
+
     if not click_exact_action(page, "Nuevo conteo físico"):
+        concurrent_cashier_context.close()
         visible_snapshot(page, "UI_CASH_COUNT_ACTION_NOT_AVAILABLE")
         raise RuntimeError("No se encontró la acción nativa 'Nuevo conteo físico' en el POS.")
-    print("UI_CASH_COUNT_ACTION_CLICKED=true")
+    first_request_dispatched_at = time.monotonic()
+    if not click_exact_action(concurrent_cashier_page, "Nuevo conteo físico"):
+        concurrent_cashier_context.close()
+        visible_snapshot(concurrent_cashier_page, "UI_CASH_COUNT_CONCURRENT_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("La segunda sesión no pudo disparar el alta concurrente.")
+    second_request_dispatch_delta_ms = int(
+        (time.monotonic() - first_request_dispatched_at) * 1000
+    )
+    print("UI_CASH_COUNT_CONCURRENT_CREATE_REQUESTS_DISPATCHED=true")
+    print(f"UI_CASH_COUNT_CONCURRENT_CREATE_DISPATCH_DELTA_MS={second_request_dispatch_delta_ms}")
+
 
     # A GWT action click returns before the RemoteForm event necessarily commits.
     # Poll the read-only fixture API until the server exposes the new DRAFT, rather than
@@ -4176,6 +4214,12 @@ def verify_cash_count_workflow(
             break
         page.wait_for_timeout(min(250, max(1, int(remaining * 1000))))
 
+    # Let the second RemoteForm request settle, then re-read the persisted aggregate.
+    page.wait_for_timeout(1500)
+    created = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "concurrent_create_settled"
+    )
+    print("UI_CASH_COUNT_CONCURRENT_CREATE_FINAL=" + json.dumps(created, ensure_ascii=False, sort_keys=True))
     print(f"UI_CASH_COUNT_CREATE_POLL_ATTEMPTS={create_attempts}")
     print(
         "UI_CASH_COUNT_CREATE_FINAL_PAYLOAD="
@@ -4201,6 +4245,20 @@ def verify_cash_count_workflow(
             + json.dumps(created, ensure_ascii=False)
         )
     print("UI_CASH_COUNT_CREATED=true")
+    print("UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true")
+    concurrent_cashier_context.close()
+    cashier_context.close()
+    cashier_context, cashier_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cashier", "RubrovaCIcash26!",
+        "UI_CASH_COUNT_CASHIER_RELOADED",
+    )
+    context, page = cashier_context, cashier_page
+    refreshed_session_tabs = visible_tab_bar_items(page, "Turno")
+    if len(refreshed_session_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_COUNT_RELOADED_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError("La sesión de caja no recuperó la pestaña Turno después de la carrera.")
+    refreshed_session_tabs[0].click(no_wait_after=True)
 
     prepared = fetch_sales_fixture_payload(
         context, url, "rubrovaSetCITestCashCountLinesApi", "denominations"
