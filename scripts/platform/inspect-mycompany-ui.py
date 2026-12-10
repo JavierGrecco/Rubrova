@@ -4356,7 +4356,9 @@ def verify_cash_count_workflow(
         visible_snapshot(page, "UI_CASH_COUNT_REASON_ACTION_NOT_AVAILABLE")
         raise RuntimeError("No se pudo abrir la acción nativa para registrar el motivo.")
 
-    reason_input = lsfusion_property_editor(\n        page, "VALUE(motivo)", dialog_title="Motivo de la diferencia"\n    )
+    reason_input = lsfusion_property_editor(
+        page, "VALUE(motivo)", dialog_title="Motivo de la diferencia"
+    )
     reason_input.fill(reason_value)
     entered_reason = reason_input.input_value()
     print("UI_CASH_COUNT_REASON_DIALOG_VALUE_INPUT=" + json.dumps(entered_reason, ensure_ascii=False))
