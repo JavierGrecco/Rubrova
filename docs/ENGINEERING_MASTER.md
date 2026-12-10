@@ -774,3 +774,12 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Corrección del harness:** escribir mediante secuencia de teclado real, salir explícitamente de `GRID(rcc)` hacia `Denominaciones del conteo seleccionado` para provocar blur, exigir que desaparezca `is-editing`, volver a `Conteos físicos del turno` y comprobar la celda renderizada y el API independiente. La fixture no escribe el motivo.
 - **Regresión:** la prueba estática ahora exige la ruta de blur y evita volver a dar por válido Enter/Tab sin observar el cierre del editor.
 - **Estado:** cambio preparado en la rama del PR #21; falta prevalidación/build y smoke nativo. No aceptar hasta demostrar motivo, CONFIRMED y persistencia tras reinicio con el ledger intacto.
+
+
+### 2026-12-10 — REP-185 — distinguir blur real de commit y resolver la celda visible del motivo
+
+- **Evidencia:** workflow [#1090](https://github.com/JavierGrecco/Rubrova/actions/runs/48457447910), SHA `8ea53c6317f3b5ab16c46f4dccd729138650fc3f`. Build, prevalidación, Windows y diagnóstico Docker/Linux pasaron. El smoke nativo confirmó revisión persistida por `admin`, guard de motivo al confirmar, total ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
+- **Avance comprobado:** al cambiar desde Conteos físicos a Denominaciones, el editor del motivo salió de estado `is-editing` y el foco quedó fuera de `GRID(rcc)`. Al regresar, la captura muestra `Diferencia de prueba CI` en la celda.
+- **Fallo restante del harness:** antes de la lectura del endpoint, Playwright rechazó `reason_grid.wait_for()` porque el selector global coincidía con dos nodos `GRID(rcc)` conservados por formularios/paneles anidados. Por lo tanto, no atribuir todavía persistencia de dominio al valor renderizado en la captura.
+- **Corrección:** esperar una única celda de datos visible que contenga exactamente el motivo, seleccionarla sin depender de la cardinalidad global de `GRID(rcc)` y, después, exigir el valor exacto desde el API de sólo lectura.
+- **Estado:** nueva corrección y regresiones estáticas en PR #21; la aceptación queda pendiente de repetir el smoke, confirmar `CONFIRMED` y verificar persistencia tras reinicio con saldo/ledger ARS 200.
