@@ -4097,6 +4097,69 @@ def verify_cash_count_workflow(
             + json.dumps(locked_state, ensure_ascii=False)
         )
     print("UI_CASH_COUNT_REVIEWED_QUANTITIES_LOCKED=true")
+
+    # Independently exercise the server-side SET constraint through a disposable
+    # fixture endpoint. It tries to change the ARS 100 line from 1 to 99 after
+    # review; only the temporary CI fixture exposes this adversarial action.
+    server_quantity_attempt = context.request.get(
+        application_endpoint_url(url, "exec/Sales.")
+        + "rubrovaAttemptReviewedCashCountQuantityMutationApi",
+        timeout=30_000,
+    )
+    server_quantity_body = server_quantity_attempt.text()[:2500]
+    print(f"UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_HTTP={server_quantity_attempt.status}")
+    print(
+        "UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_BODY="
+        + json.dumps(server_quantity_body, ensure_ascii=False)
+    )
+    if server_quantity_attempt.status == 404:
+        raise RuntimeError("No se encontró el probe temporal de constraint de cantidades revisadas.")
+    server_quantity_payload: dict[str, Any] = {}
+    try:
+        response_payload = server_quantity_attempt.json()
+        if isinstance(response_payload, list):
+            response_payload = response_payload[0] if response_payload else {}
+        if isinstance(response_payload, dict):
+            server_quantity_payload = response_payload
+    except ValueError:
+        pass
+    if server_quantity_payload.get("mutationAttemptCompleted") == 1:
+        raise RuntimeError(
+            "El servidor permitió completar la escritura de una cantidad revisada: "
+            + json.dumps(server_quantity_payload, ensure_ascii=False)
+        )
+    expected_constraint_message = (
+        "Un conteo revisado o finalizado no se puede modificar"
+    )
+    if (
+        server_quantity_attempt.status != 200
+        and expected_constraint_message not in server_quantity_body
+        and "constraint" not in server_quantity_body.casefold()
+    ):
+        raise RuntimeError(
+            "El probe de escritura fue rechazado, pero no hay evidencia de que lo hiciera "
+            "la constraint de cantidad revisada: "
+            + json.dumps(
+                {"http": server_quantity_attempt.status, "body": server_quantity_body},
+                ensure_ascii=False,
+            )
+        )
+    server_locked_state = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "reviewed_server_constraint"
+    )
+    if (
+        server_locked_state.get("status") != "DRAFT"
+        or _cash_expense_number(server_locked_state, "reviewed", "reviewed server constraint") != 1
+        or abs(_cash_expense_number(server_locked_state, "countedTotal", "reviewed server constraint") - 190) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "difference", "reviewed server constraint") + 10) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "cashBalance", "reviewed server constraint") - 200) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "ledgerBalance", "reviewed server constraint") - 200) > 0.001
+    ):
+        raise RuntimeError(
+            "La escritura adversarial alteró el conteo revisado o el ledger: "
+            + json.dumps(server_locked_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_REJECTED=true")
     reviewed_count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
     if len(reviewed_count_tabs) != 1:
         raise RuntimeError("No se pudo volver a la pestaña de cabecera después de revisar cantidades.")
