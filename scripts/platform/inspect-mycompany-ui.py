@@ -4217,9 +4217,9 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REASON_REQUIRED=true")
 
-    # Primitive INPUT for a built-in string is not supported from a standalone
-    # toolbar action in lsFusion 6.2. The action opens a named DIALOG form whose
-    # VALUE(motivo) property is the actual editable field.
+    # The native #1126 smoke clicked the previous toolbar INPUT action but observed
+    # no value editor. The action now opens a named DIALOG form whose VALUE(motivo)
+    # property is the actual editable field.
     reason_value = "Diferencia de prueba CI"
     if not click_lsfusion_property_action(
         page, "rubrovaSetCashControlCountReason(rcc)", "Registrar motivo de diferencia"
