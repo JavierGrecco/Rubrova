@@ -761,3 +761,6 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Protección visual:** la cantidad queda deshabilitada por DISABLEIF después de la revisión. El campo Motivo de la diferencia conserva la edición durante DRAFT para permitir completar la documentación antes de confirmar.
 - **Regresión de UI:** después de marcar Revisado, el smoke abre la grilla de denominaciones e intenta editar cada fila. No debe abrir ningún editor; luego el endpoint read-only debe conservar total ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
 - **Estado:** implementado en rama separada `fix/cash-count-lock-after-review`; prevalidación, build y smoke nativo pendientes. La constraint ya está en fuente, pero la aceptación requiere que la ejecución runtime confirme ausencia de cambios.
+
+
+- **Prueba adversarial de servidor añadida:** la fixture efímera expone `rubrovaAttemptReviewedCashCountQuantityMutationApi`, que intenta escribir 99 en la línea de ARS 100 tras la revisión. El smoke exige que la constraint rechace la escritura (sin alcanzar el marcador de exportación) y relee el estado para verificar que total ARS 190, diferencia -ARS 10 y ledger ARS 200 no cambian. El endpoint sólo existe en la fixture de CI y no se despliega.
