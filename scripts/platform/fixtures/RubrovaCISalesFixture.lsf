@@ -1,5 +1,5 @@
 MODULE RubrovaCISalesFixture;
-REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket;
+REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;
 NAMESPACE Sales;
 
 // El POS convierte el precio de lista usando la moneda de la organización.
@@ -8,6 +8,73 @@ loadDefaultData () + {
     priceType(Invoicing.invoiceType('retail')) <- priceType('retail');
     Invoicing.currency(Invoicing.invoiceType('retail')) <- MasterData.defaultCurrency();
 }
+
+// Cuentas de prueba aisladas: este MODULE sólo se agrega al runtime efímero de CI.
+// Se usan identidades CustomUser reales y roles nativos; no se simula currentUser().
+rubrovaCITestCashier() = customUserLogin('rubrova-ci-cashier');
+rubrovaCITestCashManager() = customUserLogin('rubrova-ci-cash-manager');
+rubrovaCITestSupervisor() = customUserLogin('rubrova-ci-supervisor');
+rubrovaCITestBusinessAdministrator() = customUserLogin('rubrova-ci-business-admin');
+
+loadDefaultData () + {
+    IF NOT rubrovaCITestCashier() THEN
+        NEW cashierCI = CustomUser {
+            login(cashierCI) <- 'rubrova-ci-cashier';
+            setSHA256Password(cashierCI, 'RubrovaCIcash26!');
+            firstName(cashierCI) <- 'CI';
+            lastName(cashierCI) <- 'Cashier';
+            email(cashierCI) <- 'rubrova-ci-cashier@invalid.local';
+        }
+
+    IF NOT rubrovaCITestCashManager() THEN
+        NEW managerCI = CustomUser {
+            login(managerCI) <- 'rubrova-ci-cash-manager';
+            setSHA256Password(managerCI, 'RubrovaCIboss26!');
+            firstName(managerCI) <- 'CI';
+            lastName(managerCI) <- 'Manager';
+            email(managerCI) <- 'rubrova-ci-cash-manager@invalid.local';
+        }
+
+    IF NOT rubrovaCITestSupervisor() THEN
+        NEW supervisorCI = CustomUser {
+            login(supervisorCI) <- 'rubrova-ci-supervisor';
+            setSHA256Password(supervisorCI, 'RubrovaCIlead26!');
+            firstName(supervisorCI) <- 'CI';
+            lastName(supervisorCI) <- 'Supervisor';
+            email(supervisorCI) <- 'rubrova-ci-supervisor@invalid.local';
+        }
+
+    IF NOT rubrovaCITestBusinessAdministrator() THEN
+        NEW businessAdminCI = CustomUser {
+            login(businessAdminCI) <- 'rubrova-ci-business-admin';
+            setSHA256Password(businessAdminCI, 'RubrovaCIadmin26!');
+            firstName(businessAdminCI) <- 'CI';
+            lastName(businessAdminCI) <- 'Business Admin';
+            email(businessAdminCI) <- 'rubrova-ci-business-admin@invalid.local';
+        }
+
+    in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;
+    in(rubrovaCITestCashManager(), userRoleSID('rubrova_gerente')) <- TRUE;
+    in(rubrovaCITestSupervisor(), userRoleSID('rubrova_encargado')) <- TRUE;
+    in(rubrovaCITestBusinessAdministrator(), userRoleSID('rubrova_administrador')) <- TRUE;
+}
+
+rubrovaTestCashCountAuthorizationApi () {
+    EXPORT JSON FROM
+        cashierFound = CASE WHEN rubrovaCITestCashier() THEN 1 ELSE 0,
+        managerFound = CASE WHEN rubrovaCITestCashManager() THEN 1 ELSE 0,
+        supervisorFound = CASE WHEN rubrovaCITestSupervisor() THEN 1 ELSE 0,
+        businessAdministratorFound = CASE WHEN rubrovaCITestBusinessAdministrator() THEN 1 ELSE 0,
+        technicalAdminFound = CASE WHEN customUserLogin('admin') THEN 1 ELSE 0,
+        cashierCanRequest = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestCashier()) THEN 1 ELSE 0,
+        cashierCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestCashier()) THEN 1 ELSE 0,
+        managerCanApprove = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager()) THEN 1 ELSE 0,
+        managerCanApproveDifferentOperator = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashier()) THEN 1 ELSE 0,
+        managerCannotApproveSelf = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashManager()) THEN 1 ELSE 0,
+        supervisorCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestSupervisor()) THEN 1 ELSE 0,
+        businessAdministratorCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestBusinessAdministrator()) THEN 1 ELSE 0,
+        technicalAdminCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(customUserLogin('admin')) THEN 1 ELSE 0;
+} @@api;
 
 // Identidades y stock sintéticos del depósito de CI.
 rubrovaCITestLocation() = GROUP MAX Inventory.Location l
@@ -471,6 +538,8 @@ rubrovaSetCITestCashCountLinesApi () {
         reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        operatorName = Retail.rubrovaCashCountOperatorName(rubrovaCITestCashCount()),
+        operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedByName = Retail.rubrovaCashCountReviewedByName(rubrovaCITestCashCount()),
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
