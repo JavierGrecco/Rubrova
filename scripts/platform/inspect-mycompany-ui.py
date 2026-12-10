@@ -4098,7 +4098,10 @@ def verify_cash_count_workflow(
         visible_snapshot(page, "UI_CASH_COUNT_REASON_EDITOR_MISSING")
         raise RuntimeError("La columna Motivo de la diferencia no abrió un editor nativo visible.")
 
-    reason_editor.fill(reason_value)
+    # Use real keyboard input so GWT receives the same key/input sequence as an operator.
+    reason_editor.click(no_wait_after=True)
+    reason_editor.press("Control+A")
+    reason_editor.press_sequentially(reason_value, delay=15)
     editor_value = reason_editor.input_value()
     if editor_value != reason_value:
         raise RuntimeError(
@@ -4115,11 +4118,59 @@ def verify_cash_count_workflow(
         })"""
     )
     print("UI_CASH_COUNT_REASON_EDITOR_FILLED=" + json.dumps(editor_diagnostic, ensure_ascii=False))
-    # rubrovaCashCountReason is ISTRING: MyCompany 6.2 creates a StringCellEditor.
-    # Its native commit shortcut is Enter; Tab can move focus without committing
-    # the pending value in this GWT grid renderer.
-    reason_editor.press("Enter")
-    print("UI_CASH_COUNT_REASON_COMMIT_KEY=Enter")
+    # Do not infer a commit from a key dispatch. Leave the editable grid through
+    # a different native POS tab so lsFusion's DataGrid receives a real FOCUSOUT.
+    denomination_tabs = visible_tab_bar_items(page, "Denominaciones del conteo seleccionado")
+    if len(denomination_tabs) != 1:
+        raise RuntimeError(
+            "No se pudo resolver la pestaña nativa para provocar el blur del motivo: "
+            f"se encontraron {len(denomination_tabs)}."
+        )
+    denomination_tabs[0].click(no_wait_after=True)
+    print("UI_CASH_COUNT_REASON_BLUR_TARGET=Denominaciones del conteo seleccionado")
+    page.wait_for_function(
+        """() => {
+            const grid = document.querySelector('[lsfusion-container="GRID(rcc)"]');
+            return !grid || !grid.querySelector(".is-editing");
+        }""",
+        timeout=6_000,
+    )
+    editor_blur_state = page.evaluate(
+        """() => {
+            const grid = document.querySelector('[lsfusion-container="GRID(rcc)"]');
+            const editor = grid && grid.querySelector(".is-editing");
+            const active = document.activeElement;
+            return {
+                editorStillEditing: !!editor,
+                activeElementTag: active ? active.tagName : "",
+                activeElementType: active ? active.type || "" : "",
+                activeElementInsideCountGrid: !!(grid && active && grid.contains(active))
+            };
+        }"""
+    )
+    print("UI_CASH_COUNT_REASON_BLUR_COMMIT_STATE=" + json.dumps(editor_blur_state, ensure_ascii=False))
+    if editor_blur_state.get("editorStillEditing"):
+        raise RuntimeError("El editor del motivo siguió activo después de abandonar GRID(rcc).")
+
+    count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
+    if len(count_tabs) != 1:
+        raise RuntimeError(
+            "No se pudo volver a la pestaña de conteos para verificar el motivo: "
+            f"se encontraron {len(count_tabs)}."
+        )
+    count_tabs[0].click(no_wait_after=True)
+    reason_grid.wait_for(state="visible", timeout=6_000)
+    reason_cell_after_blur, _ = cash_count_grid_property_cell(
+        page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_AFTER_BLUR"
+    )
+    rendered_reason = reason_cell_after_blur.inner_text().strip()
+    print("UI_CASH_COUNT_REASON_RENDERED_AFTER_BLUR=" + json.dumps(rendered_reason, ensure_ascii=False))
+    if reason_value not in rendered_reason:
+        raise RuntimeError(
+            "El motivo no quedó renderizado en la celda después del cierre del editor: "
+            + json.dumps(rendered_reason, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_REASON_EDITOR_CLOSED=true")
     reason_after = wait_for_cash_count_state(
         context, url, page, "reason_persisted", "reason", reason_value
     )
