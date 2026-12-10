@@ -1215,7 +1215,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedBy(c) <- currentUser();"));
   assert.ok(retailCashReconciliationSource.includes("PROPERTIES(rcc) rubrovaMarkCashControlCountReviewed DRAW rcc TOOLBAR"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedAt,"));
-  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedByName"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedByNameSnapshot"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedByNameSnapshot(c) <- IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin();"));
+  assert.ok(retailCashReconciliationSource.includes("ELSE name(rubrovaCashCountReviewedBy(c));"));
   assert.doesNotMatch(retailCashReconciliationSource, /changeOnSingleClick/);
   assert.ok(uiSmokeSource.includes('"rubrovaMarkCashControlCountReviewed(rcc)"'));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_ACTION_CLICKED=true"));
