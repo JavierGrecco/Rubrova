@@ -1230,8 +1230,8 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_BLUR_COMMIT_STATE="));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_EDITOR_CLOSED=true"));
   assert.ok(uiSmokeSource.includes('visible_tab_bar_items(page, "Conteos físicos del turno")'));
-  assert.doesNotMatch(uiSmokeSource, /reason_editor\\.press\\("Enter"\\)/);
-  assert.doesNotMatch(uiSmokeSource, /reason_editor\\.press\\("Tab"\\)/);
+  assert.ok(!uiSmokeSource.includes('reason_editor.press("Enter")'));
+  assert.ok(!uiSmokeSource.includes('reason_editor.press("Tab")'));
   assert.doesNotMatch(uiSmokeSource, /reviewed_checkbox\.check\(/);
   assert.doesNotMatch(uiSmokeSource, /reviewed_cell\.click\(/);
   assert.ok(nativeSalesFixtureSource.includes("reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt"));
