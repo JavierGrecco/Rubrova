@@ -1253,9 +1253,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_DIALOG_VALUE_INPUT="));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_DIALOG_CLOSED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_RENDERED_AFTER_SAVE="));
-  assert.ok(!uiSmokeSource.includes("reason_editor.press_sequentially(reason_value, delay=15)"));
-  assert.ok(!uiSmokeSource.includes('reason_editor.press("Enter")'));
-  assert.ok(!uiSmokeSource.includes('reason_editor.press("Tab")'));
+  assert.ok(uiSmokeSource.includes("reason_input.press_sequentially(reason_value, delay=75)"),
+    "El editor built-in del DIALOG debe recibir eventos de teclado, no sólo un cambio DOM.");
+  assert.ok(uiSmokeSource.includes('reason_input.press("Tab")'),
+    "El editor del DIALOG debe perder foco antes de que formOk() devuelva el valor.");
   assert.doesNotMatch(uiSmokeSource, /reviewed_checkbox\.check\(/);
   assert.doesNotMatch(uiSmokeSource, /reviewed_cell\.click\(/);
   assert.ok(nativeSalesFixtureSource.includes("reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt"));
