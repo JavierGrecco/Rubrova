@@ -215,8 +215,15 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
     }
 }
 
+FORM rubrovaCashCountReasonInput '{rubrova.cash_count.reason_input}'
+    OBJECTS motivo = ISTRING[300] PANEL
+    PROPERTIES(motivo) VALUE
+;
+
 rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashCount c) {
-    INPUT motivo = ISTRING[300] DO {
+    // Primitive INPUT of a built-in string is only supported from a form change handler.
+    // This toolbar action therefore uses a named DIALOG form with a VALUE(motivo) editor.
+    DIALOG rubrovaCashCountReasonInput OBJECTS motivo INPUT DO {
         NEWSESSION {
             IF rubrovaCashCountStatus(c) != 'DRAFT' THEN
                 MESSAGE 'Sólo se puede documentar el motivo de un conteo en borrador';
