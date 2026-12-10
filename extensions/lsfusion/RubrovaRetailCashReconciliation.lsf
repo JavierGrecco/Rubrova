@@ -101,6 +101,11 @@ rubrovaPendingCashCountCount (Session s) = (OVERRIDE
         AND rubrovaCashCountSession(c) = s
         AND rubrovaCashCountStatus(c) = 'DRAFT'), 0);
 
+CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
+    AND rubrovaCashCountStatus(c) = 'DRAFT'
+    AND rubrovaPendingCashCountCount(rubrovaCashCountSession(c)) > 1
+    MESSAGE 'Ya existe un conteo físico en borrador para este turno';
+
 rubrovaLastCashCount (Session s) = GROUP LAST RubrovaCashCount c
     ORDER rubrovaCashCountCreatedAt(c)
     WHERE rubrovaCashCountSession(c) = s
