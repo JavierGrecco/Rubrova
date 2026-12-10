@@ -808,3 +808,10 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Secuencia:** la identidad histórica del revisor y la captura del motivo mediante acción nativa `INPUT` se conservan desde PR #21. El nuevo bloqueo de cantidades se porta encima de esa base para que la revisión no pueda invalidarse antes de documentar la diferencia.
 - **Pruebas agregadas:** el smoke intenta abrir cada editor de cantidad y un endpoint efímero intenta cambiar ARS 100 de 1 a 99 tras la revisión; la lectura independiente debe conservar ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
 - **Estado:** cambios integrados en la rama `work/cash-count-review-lock-integration`; pendiente ejecutar CI nativo integrado. No aceptar por compilación solamente. Segregación de funciones y RBAC comercial siguen pendientes.
+
+### 2026-12-10 — REP-189 — usar CHANGED para bloquear toda modificación de cantidades revisadas
+
+- **Hallazgo del smoke #1120:** el bloqueo visual funcionó, pero el probe server-side cambió la línea ARS 100 de 1 a 99 y el total pasó de ARS 190 a ARS 9.990. El test adversarial reveló que `SET(property)` sólo detecta NULL→valor; no detecta valor→valor ni valor→NULL.
+- **Corrección:** sustituir por `CHANGED(rubrovaCashCountLineQuantity(l))` y usar también `CHANGED` en las restricciones de motivo y marca de revisión para proteger reemplazos y borrados. La regla visual `rubrovaCashCountLinesEditable(c)` se conserva.
+- **Pruebas:** el fixture efímero captura `applyMessage()` y expone dos intentos aislados: cambiar 1→99 y borrar 1→NULL. Cada intento debe devolver el mensaje exacto de la constraint y dejar ARS 190/-ARS 10 y ledger/saldo ARS 200.
+- **Estado:** cambios integrados en `work/cash-count-review-lock-integration`; pendiente de smoke nativo posterior a la corrección. No aceptar por la protección UI solamente.
