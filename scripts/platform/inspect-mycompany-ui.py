@@ -3577,7 +3577,7 @@ def verify_cash_expense_workflow(
 def cash_count_grid_property_cell(
     page: Any, property_name: str, marker: str
 ) -> tuple[Any, Any | None]:
-    """Resolve an editable GRID(rcc) property by its declared lsFusion order.
+    """Resolve a displayed GRID(rcc) property by its declared lsFusion order.
 
     The 6.2 renderer places column captions outside the pref-cell DOM cells;
     data-grid-column-row text is therefore empty even while captions are
@@ -3646,14 +3646,6 @@ def cash_count_grid_property_cell(
         raise RuntimeError(
             f"{marker}: la grilla no expone las {len(grid_properties)} columnas "
             f"declaradas; se encontraron {property_cells.count()} celdas de propiedad."
-        )
-
-    header_property_cell = property_cells.nth(property_index)
-    header_control = header_property_cell.locator('input[type="checkbox"]')
-    if property_name == "rubrovaCashCountReviewed" and header_control.count() != 1:
-        raise RuntimeError(
-            f"{marker}: la octava columna dejó de ser una propiedad booleana; "
-            f"headerCell={header_property_cell.evaluate('element => element.outerHTML')}"
         )
 
     data_rows = grid.locator("tr.data-grid-row:not(.data-grid-column-row)")
@@ -3983,37 +3975,42 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REVIEW_REQUIRED=true")
 
-    # The renderer's visible captions are outside its empty pref-cell DOM.
-    # Resolve the boolean cell from the exact order of PROPERTIES(rcc) in LSF.
-    reviewed_cell, reviewed_checkbox = cash_count_grid_property_cell(
-        page, "rubrovaCashCountReviewed", "UI_CASH_COUNT_REVIEWED_COLUMN"
-    )
-    if reviewed_checkbox is None:
-        raise RuntimeError("No se resolvió el checkbox nativo de Revisado.")
-    # Boolean edits default to double-click in lsFusion 6.2. This
-    # property opts into single-click in the POS design; click the visible
-    # cell as an operator would and verify the persisted value independently.
-    reviewed_cell.click(no_wait_after=True, position={"x": 19, "y": 13})
-    print("UI_CASH_COUNT_REVIEWED_CELL_CLICKED=true")
+    # Review is a business action, not an inline boolean edit. It stores
+    # the authenticated user and timestamp in the same serializable session.
+    if not click_lsfusion_property_action(
+        page, "rubrovaMarkCashControlCountReviewed(rcc)", "Marcar como revisado"
+    ):
+        raise RuntimeError("No se encontró la acción nativa Marcar como revisado.")
+    print("UI_CASH_COUNT_REVIEWED_ACTION_CLICKED=true")
+    reviewed_message = dismiss_ls_fusion_message(page, "Conteo marcado como revisado")
+    if "Conteo marcado como revisado" not in reviewed_message:
+        raise RuntimeError("No se confirmó la acción de revisión: " + reviewed_message)
     reviewed_after = wait_for_cash_count_state(
         context, url, page, "reviewed_persisted", "reviewed", 1
     )
     if (
         reviewed_after.get("status") != "DRAFT"
         or _cash_expense_number(reviewed_after, "reviewed", "review persisted") != 1
+        or _cash_expense_number(reviewed_after, "reviewedAtFound", "review persisted") != 1
+        or _cash_expense_number(reviewed_after, "reviewedByFound", "review persisted") != 1
+        or not str(reviewed_after.get("reviewedByName") or "").strip()
         or abs(_cash_expense_number(reviewed_after, "difference", "review persisted") + 10) > 0.001
         or abs(_cash_expense_number(reviewed_after, "cashBalance", "review persisted") - 200) > 0.001
         or abs(_cash_expense_number(reviewed_after, "ledgerBalance", "review persisted") - 200) > 0.001
     ):
         visible_snapshot(page, "UI_CASH_COUNT_REVIEW_PERSISTENCE_FAILED")
         raise RuntimeError(
-            "La edición nativa de Revisado no persistió o alteró el conteo/ledger: "
+            "La acción nativa de revisión no persistió usuario/fecha o alteró el conteo/ledger: "
             + json.dumps(reviewed_after, ensure_ascii=False)
         )
-    if not reviewed_checkbox.is_checked():
+    # The boolean stays visible as a read-only status indicator in the grid.
+    _, reviewed_checkbox = cash_count_grid_property_cell(
+        page, "rubrovaCashCountReviewed", "UI_CASH_COUNT_REVIEWED_COLUMN"
+    )
+    if reviewed_checkbox is None or not reviewed_checkbox.is_checked():
         visible_snapshot(page, "UI_CASH_COUNT_REVIEWED_UI_STATE_MISMATCH")
         raise RuntimeError(
-            "El servidor persistió reviewed=1 pero la grilla no refleja el checkbox marcado."
+            "El servidor persistió la revisión pero la grilla no refleja el estado marcado."
         )
     print("UI_CASH_COUNT_REVIEWED_UI_STATE=true")
     print("UI_CASH_COUNT_REVIEWED_PERSISTED=true")
@@ -4135,7 +4132,8 @@ def verify_cash_count_workflow(
     expected = {
         "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
         "observedLedger": 200, "countedTotal": 190, "difference": -10,
-        "reviewed": 1, "cashBalance": 200, "ledgerBalance": 200,
+        "reviewed": 1, "reviewedAtFound": 1, "reviewedByFound": 1,
+        "cashBalance": 200, "ledgerBalance": 200,
     }
     for field, wanted in expected.items():
         actual = _cash_expense_number(confirmed, field, "cash count confirmed")
@@ -4144,9 +4142,13 @@ def verify_cash_count_workflow(
                 f"Conteo confirmado: {field} esperaba {wanted}, recibió {actual}. "
                 + json.dumps(confirmed, ensure_ascii=False)
             )
-    if confirmed.get("status") != "CONFIRMED" or confirmed.get("reason") != reason_value:
+    if (
+        confirmed.get("status") != "CONFIRMED"
+        or confirmed.get("reason") != reason_value
+        or not str(confirmed.get("reviewedByName") or "").strip()
+    ):
         raise RuntimeError(
-            "El estado o motivo no persistió en el conteo confirmado: "
+            "El estado, motivo o responsable de revisión no persistió en el conteo confirmado: "
             + json.dumps(confirmed, ensure_ascii=False)
         )
     print("UI_CASH_COUNT_CONFIRMED=true")
@@ -4169,7 +4171,7 @@ def verify_cash_count_persistence(context: Any, url: str) -> None:
     expected = {
         "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
         "observedLedger": 200, "countedTotal": 190, "difference": -10,
-        "reviewed": 1,
+        "reviewed": 1, "reviewedAtFound": 1, "reviewedByFound": 1,
     }
     for field, wanted in expected.items():
         actual = _cash_expense_number(state, field, "cash count restart")
@@ -4178,9 +4180,13 @@ def verify_cash_count_persistence(context: Any, url: str) -> None:
                 f"El conteo no sobrevivió al reinicio en {field}: esperado {wanted}, "
                 f"recibido {actual}. {json.dumps(state, ensure_ascii=False)}"
             )
-    if state.get("status") != "CONFIRMED" or state.get("reason") != "Diferencia de prueba CI":
+    if (
+        state.get("status") != "CONFIRMED"
+        or state.get("reason") != "Diferencia de prueba CI"
+        or not str(state.get("reviewedByName") or "").strip()
+    ):
         raise RuntimeError(
-            "El estado/motivo del conteo no sobrevivió al reinicio: "
+            "El estado, motivo o identidad del revisor no sobrevivió al reinicio: "
             + json.dumps(state, ensure_ascii=False)
         )
     print("UI_RESTART_PERSISTENCE_CASH_COUNT=true")

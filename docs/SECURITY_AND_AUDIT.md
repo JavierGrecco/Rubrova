@@ -267,7 +267,7 @@ Los indicadores se normalizan por cantidad de tickets, horas/turnos trabajados, 
 - `CreditNote`, `PosDashboardReturn` y `PosDashboardReturnPayment` proporcionan el circuito nativo de devolución y reintegro. `RubrovaRetailReturns` limita la cantidad acumulada devuelta y `RubrovaRetailRefundLimits` limita el reintegro por medio al importe efectivamente cobrado; esos límites no sustituyen una aprobación de gerente.
 - `Adjustment` registra el ajuste y la cantidad teórica; `AdjustmentList` permite capturar cantidades físicas; `AdjustmentDone` calcula la diferencia y materializa las líneas de ajuste. Ésta es la base a reutilizar para afectar el inventario, no un segundo ledger Rubrova.
 - La carga automática nativa de `Adjustment` se basa en productos con `onHand`; por eso la integración debe probar expresamente productos en cero y productos encontrados sin saldo teórico.
-- `RubrovaRetailCashReconciliation` es un conteo de efectivo por denominación. No es un arqueo de mercadería y no debe reutilizarse como tal.
+- `RubrovaRetailCashReconciliation` es un conteo de efectivo por denominación. No es un arqueo de mercadería y no debe reutilizarse como tal. La acción de revisión guarda usuario y hora en el conteo; no constituye por sí sola aprobación gerencial, doble control ni RBAC comercial aceptado.
 
 Estas observaciones son lectura de fuente, no aceptación runtime de permisos, concurrencia, persistencia ni conciliación. Antes de modificar los módulos se debe ejecutar el CLI obligatorio de integración para cada `MODULE` exacto, revisar `REQUIRE` y consumidores, y comprobar el modelo de identidad/permisos nativo de MyCompany/lsFusion.
 

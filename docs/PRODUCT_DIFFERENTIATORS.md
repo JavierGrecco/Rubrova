@@ -139,7 +139,7 @@ Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de 
 
 **Base original.** MyCompany aporta cuentas, pagos, saldo de efectivo y sesiones POS.
 
-**Aporte propio.** `RubrovaRetailCashReconciliation` registra una foto versionada de denominaciones y cantidades, compara el total contado con el saldo esperado, exige motivo ante diferencias y vuelve a verificar el saldo antes de confirmar. No crea pagos ni ajustes.
+**Aporte propio.** `RubrovaRetailCashReconciliation` registra una foto versionada de denominaciones y cantidades, compara el total contado con el saldo esperado, exige motivo ante diferencias y vuelve a verificar el saldo antes de confirmar. La revisión se realiza con una acción del servidor que conserva usuario y hora; la columna de estado no se edita directamente. No crea pagos ni ajustes.
 
 **Beneficio previsto.** Permitir un control de efectivo repetible sin falsear los movimientos de dinero.
 

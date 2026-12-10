@@ -12,7 +12,7 @@ Registra un conteo físico de control durante un turno POS abierto. No es aún e
 
 - Denominaciones configurables por moneda, con clave, código, nombre, valor facial, versión, orden y estado.
 - Al iniciar el conteo se copia el saldo actual de MyCompany y cada denominación a una cabecera y sus líneas.
-- Las cantidades son enteras y no negativas; el sistema calcula total y diferencia. El cajero debe marcar la revisión de todas las denominaciones.
+- Las cantidades son enteras y no negativas; el sistema calcula total y diferencia. La revisión se ejecuta con una acción nativa que registra en la cabecera el usuario autenticado y la hora; la columna Revisado queda como indicador de sólo lectura.
 - Una diferencia distinta de cero requiere motivo.
 - La confirmación vuelve a leer el saldo en una transacción nueva. Si cambió, conserva el intento como `STALE`; si coincide, confirma con usuario y hora mediante `APPLY SERIALIZABLE`.
 - La creación vuelve a consultar los borradores dentro de `NEWSESSION` y aplica `APPLY SERIALIZABLE` antes de guardar. El siguiente conteo se enlaza al anterior no anulado. La colisión real entre dos altas simultáneas sigue pendiente de prueba; no se confía en una constraint sobre el agregado para resolverla.
@@ -134,3 +134,16 @@ El smoke nativo Linux del workflow #1079 (SHA febc4a3c7e4be9d7fc43ba205ef752945b
 La causa es la interacción de lsFusion 6.2: el valor predeterminado de `changeBooleanOnSingleClick` es falso, por lo que un clic simple puede no iniciar el cambio de una propiedad lógica. Se configura `changeOnSingleClick = TRUE` exclusivamente en `rubrovaCashCountReviewed(rcc)` dentro del diseño POS. El smoke deja de usar la expectativa instantánea de Playwright `check()`: realiza un clic sobre la celda y exige luego `reviewed=1` desde el endpoint de lectura; además verifica que el checkbox se pinte marcado.
 
 **Pendiente:** build de este diseño y smoke nativo que pruebe revisión, exigencia de motivo, motivo persistido, confirmación y persistencia tras reinicio.
+
+
+## Incidencia de persistencia del checkbox Revisado y cambio a acción de dominio — workflow #1080
+
+El workflow [#1080](https://github.com/JavierGrecco/Rubrova/actions/runs/48445057150), SHA `d639f673930bb6951950ad6b947e306c36594498`, compiló correctamente. El smoke nativo creó el conteo DRAFT con tres líneas, total ARS 190, snapshot/ledger ARS 200 y diferencia -ARS 10; también comprobó el rechazo de confirmación sin revisión.
+
+La captura final mostró el checkbox marcado visualmente, pero `rubrovaTestCashCountStateApi` leyó `reviewed=0` para el mismo conteo asociado al POS y turno de CI. La prueba no acepta un cambio optimista del navegador como persistencia de dominio. El parámetro `changeOnSingleClick` tampoco resolvió el problema.
+
+La siguiente iteración elimina la edición directa de la columna. `rubrovaCashCountReviewed` queda READONLY y se añade `rubrovaMarkCashControlCountReviewed(c)`, una acción `NEWSESSION` con guardas de DRAFT/turno abierto, que escribe el booleano, fecha y usuario actual y aplica `APPLY SERIALIZABLE`. El smoke invoca la acción desde el control nativo de lsFusion y lee después el estado por el endpoint de sólo lectura. La ficha histórica conserva la fecha y el nombre de quien revisó.
+
+**Límite:** registrar identidad/hora no equivale a aprobación gerencial ni a separación de funciones. La matriz de RBAC comercial, denegaciones por rol y doble control siguen pendientes.
+
+**Pendiente de aceptación:** reviewed=1, hora/usuario persistidos, rechazo sin motivo, motivo persistido, CONFIRMED, y persistencia de estado, identidad, fecha, importes y ledger ARS 200 tras reinicio.

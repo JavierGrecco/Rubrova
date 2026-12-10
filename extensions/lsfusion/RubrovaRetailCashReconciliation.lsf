@@ -37,6 +37,8 @@ rubrovaCashCountLedgerSnapshot 'Saldo contable al iniciar' = DATA NUMERIC[14,2] 
 rubrovaCashCountObservedLedger 'Saldo contable revalidado' = DATA NUMERIC[14,2] (RubrovaCashCount);
 rubrovaCashCountReason '{rubrova.cash_count.reason}' = DATA ISTRING[300] (RubrovaCashCount);
 rubrovaCashCountReviewed '{rubrova.cash_count.reviewed}' = DATA BOOLEAN (RubrovaCashCount);
+rubrovaCashCountReviewedAt 'Revisado el' = DATA DATETIME (RubrovaCashCount);
+rubrovaCashCountReviewedBy 'Revisado por' = DATA User (RubrovaCashCount);
 rubrovaCashCountConfirmedAt 'Confirmado' = DATA DATETIME (RubrovaCashCount);
 rubrovaCashCountConfirmedBy 'Confirmado por' = DATA User (RubrovaCashCount);
 rubrovaCashCountStaleAt 'Desactualizado' = DATA DATETIME (RubrovaCashCount);
@@ -69,6 +71,7 @@ rubrovaCashCountSessionNumber 'Número de turno' (RubrovaCashCount c) = number(r
 rubrovaCashCountPosName 'Caja' (RubrovaCashCount c) = namePos(rubrovaCashCountSession(c));
 rubrovaCashCountCurrencyName 'Moneda' (RubrovaCashCount c) = name(rubrovaCashCountCurrency(c));
 rubrovaCashCountOperatorName 'Operador' (RubrovaCashCount c) = name(rubrovaCashCountOperator(c));
+rubrovaCashCountReviewedByName 'Revisado por' (RubrovaCashCount c) = name(rubrovaCashCountReviewedBy(c));
 rubrovaCashCountConfirmedByName 'Confirmado por' (RubrovaCashCount c) = name(rubrovaCashCountConfirmedBy(c));
 rubrovaCashCountKindName 'Tipo' (RubrovaCashCount c) =
     IF rubrovaCashCountKind(c) = 'RECOUNT' THEN 'Recuento' ELSE 'Control';
@@ -152,6 +155,25 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
     }
 }
 
+rubrovaMarkCashControlCountReviewed '{rubrova.cash_count.mark_reviewed}' (RubrovaCashCount c) {
+    NEWSESSION {
+        IF rubrovaCashCountStatus(c) != 'DRAFT' THEN
+            MESSAGE 'Sólo se puede revisar un conteo en borrador';
+        ELSE IF NOT opened(rubrovaCashCountSession(c)) THEN
+            MESSAGE 'El turno ya está cerrado; no se puede revisar este conteo';
+        ELSE IF rubrovaCashCountReviewed(c) THEN
+            MESSAGE 'El conteo ya está marcado como revisado';
+        ELSE {
+            rubrovaCashCountReviewed(c) <- TRUE;
+            rubrovaCashCountReviewedAt(c) <- currentDateTime();
+            rubrovaCashCountReviewedBy(c) <- currentUser();
+            APPLY SERIALIZABLE;
+            IF canceled() THEN RETURN;
+            MESSAGE 'Conteo marcado como revisado';
+        }
+    }
+}
+
 rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount c) {
     NEWSESSION {
         IF rubrovaCashCountStatus(c) != 'DRAFT' THEN
@@ -223,7 +245,8 @@ FORM rubrovaCashCounts '{rubrova.cash_count.form}'
     PROPERTIES(c) READONLY rubrovaCashCountCreatedAt, rubrovaCashCountSessionNumber,
                           rubrovaCashCountPosName, rubrovaCashCountCurrencyName,
                           rubrovaCashCountKindName, rubrovaCashCountStatusName,
-                          rubrovaCashCountOperatorName, rubrovaCashCountLedgerSnapshot,
+                          rubrovaCashCountOperatorName, rubrovaCashCountReviewedAt,
+                          rubrovaCashCountReviewedByName, rubrovaCashCountLedgerSnapshot,
                           rubrovaCashCountObservedLedger, rubrovaCashCountTotal,
                           rubrovaCashCountDifference, rubrovaCashCountReason,
                           rubrovaCashCountConfirmedAt, rubrovaCashCountConfirmedByName,
@@ -237,9 +260,12 @@ EXTEND FORM posDashboard
     PROPERTIES(rcc) READONLY rubrovaCashCountCreatedAt, rubrovaCashCountKindName,
                           rubrovaCashCountStatusName, rubrovaCashCountOperatorName,
                           rubrovaCashCountLedgerSnapshot, rubrovaCashCountTotal,
-                          rubrovaCashCountDifference
-    PROPERTIES(rcc) rubrovaCashCountReviewed, rubrovaCashCountReason
+                          rubrovaCashCountDifference, rubrovaCashCountReviewed
+    PROPERTIES(rcc) rubrovaCashCountReason
         DISABLEIF rubrovaCashCountStatus(rcc) != 'DRAFT'
+    PROPERTIES(rcc) rubrovaMarkCashControlCountReviewed DRAW rcc TOOLBAR
+        SHOWIF rubrovaCashCountStatus(rcc) = 'DRAFT'
+            AND NOT rubrovaCashCountReviewed(rcc)
     PROPERTIES(rcc) rubrovaConfirmCashControlCount DRAW rcc TOOLBAR
         SHOWIF rubrovaCashCountStatus(rcc) = 'DRAFT'
     PROPERTIES(rcc) rubrovaCancelCashControlCount DRAW rcc TOOLBAR
@@ -262,12 +288,7 @@ DESIGN posDashboard {
         }
     }
     sessionDetails {
-        MOVE BOX(rcc) {
-            caption = '{rubrova.pos.cash_counts}';
-            PROPERTY(rubrovaCashCountReviewed(rcc)) {
-                changeOnSingleClick = TRUE;
-            }
-        }
+        MOVE BOX(rcc) { caption = '{rubrova.pos.cash_counts}'; }
         MOVE BOX(rccl) { caption = 'Denominaciones del conteo seleccionado'; }
     }
 }

@@ -469,6 +469,9 @@ rubrovaSetCITestCashCountLinesApi () {
         countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
         difference = Retail.rubrovaCashCountDifference(rubrovaCITestCashCount()),
         reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reviewedByName = Retail.rubrovaCashCountReviewedByName(rubrovaCITestCashCount()),
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
@@ -516,6 +519,9 @@ rubrovaTestCashCountStateApi () {
         countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
         difference = Retail.rubrovaCashCountDifference(rubrovaCITestCashCount()),
         reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reviewedByName = Retail.rubrovaCashCountReviewedByName(rubrovaCITestCashCount()),
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
