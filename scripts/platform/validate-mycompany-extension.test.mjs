@@ -1215,7 +1215,11 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedBy(c) <- currentUser();"));
   assert.ok(retailCashReconciliationSource.includes("PROPERTIES(rcc) rubrovaMarkCashControlCountReviewed DRAW rcc TOOLBAR"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashCount c)"));
-  assert.ok(retailCashReconciliationSource.includes("INPUT motivo = ISTRING[300] DO {"));
+  assert.ok(retailCashReconciliationSource.includes("FORM rubrovaCashCountReasonInput '{rubrova.cash_count.reason_input}'"));
+  assert.ok(retailCashReconciliationSource.includes("OBJECTS motivo = ISTRING[300] PANEL"));
+  assert.ok(retailCashReconciliationSource.includes("PROPERTIES(motivo) VALUE"));
+  assert.ok(retailCashReconciliationSource.includes("DIALOG rubrovaCashCountReasonInput OBJECTS motivo INPUT DO {"));
+  assert.doesNotMatch(retailCashReconciliationSource, /INPUT motivo = ISTRING\[300\] DO/);
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReason(c) <- motivo;"));
   assert.ok(retailCashReconciliationSource.includes(
     "CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))\n    AND NOT rubrovaCashCountReviewed(c)"
@@ -1236,13 +1240,13 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes('"reviewedByFound"'));
   assert.ok(uiSmokeSource.includes('reviewed_after.get("reviewedByName")'));
   assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(\n        page, "rubrovaSetCashControlCountReason(rcc)", "Registrar motivo de diferencia"'));
-  assert.ok(uiSmokeSource.includes('lsfusion_property_editor(page, "motivo")'));
+  assert.ok(uiSmokeSource.includes('lsfusion_property_editor(page, "VALUE(motivo)")'));
   assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(page, "formOk()", "Guardar motivo de diferencia")'));
   assert.ok(uiSmokeSource.includes("is_focusable_native_action"));
   assert.ok(uiSmokeSource.includes('tag_name in {"div", "span"}'));
   assert.ok(uiSmokeSource.includes('str(container.get_attribute("tabindex") or "") == "0"'));
   assert.ok(uiSmokeSource.includes('"btn" in class_tokens or container.get_attribute("role") == "button"'));
-  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_NATIVE_INPUT_VALUE="));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_DIALOG_VALUE_INPUT="));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_DIALOG_CLOSED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_RENDERED_AFTER_SAVE="));
   assert.ok(!uiSmokeSource.includes("reason_editor.press_sequentially(reason_value, delay=15)"));
