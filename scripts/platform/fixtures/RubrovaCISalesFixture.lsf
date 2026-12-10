@@ -477,10 +477,15 @@ rubrovaSetCITestCashCountLinesApi () {
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
 
-// Adversarial server-side regression: this fixture-only action deliberately
-// tries to change a denomination after a reviewed DRAFT. Production never ships
-// this endpoint; the native smoke requires the domain constraint to reject it.
+// Local nested results survive a canceled APPLY so CI can verify the exact constraint message.
+rubrovaCICashCountQuantityMutationCompleted = DATA LOCAL NESTED BOOLEAN ();
+rubrovaCICashCountQuantityMutationApplyMessage = DATA LOCAL NESTED STRING[1000] ();
+
+// Adversarial server-side regression: change a non-NULL denomination after review.
+// Production never ships these fixture-only endpoints.
 rubrovaAttemptReviewedCashCountQuantityMutationApi () {
+    rubrovaCICashCountQuantityMutationCompleted() <- NULL;
+    rubrovaCICashCountQuantityMutationApplyMessage() <- NULL;
     IF NOT rubrovaCITestCashCount() THEN
         MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
     ELSE IF NOT Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN
@@ -493,18 +498,42 @@ rubrovaAttemptReviewedCashCountQuantityMutationApi () {
                     Retail.rubrovaCashCountLineQuantity(l) <- 99;
             }
             APPLY SERIALIZABLE;
-            // A constraint violation cancels APPLY but does not implicitly
-            // stop the surrounding action block; return before exporting the
-            // success marker or the probe would misclassify a correct rejection.
-            IF canceled() THEN RETURN;
+            IF canceled() THEN
+                rubrovaCICashCountQuantityMutationApplyMessage() <- applyMessage();
+            ELSE
+                rubrovaCICashCountQuantityMutationCompleted() <- TRUE;
         }
     }
-
-    // Reaching this export means the SET was not rejected by the constraint.
     EXPORT JSON FROM
-        mutationAttemptCompleted = 1,
-        countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
-        difference = Retail.rubrovaCashCountDifference(rubrovaCITestCashCount());
+        mutationAttemptCompleted = CASE WHEN rubrovaCICashCountQuantityMutationCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCICashCountQuantityMutationApplyMessage();
+} @@api;
+
+// Adversarial drop regression: a reviewed count must also reject clearing a quantity to NULL.
+rubrovaAttemptReviewedCashCountQuantityDropApi () {
+    rubrovaCICashCountQuantityMutationCompleted() <- NULL;
+    rubrovaCICashCountQuantityMutationApplyMessage() <- NULL;
+    IF NOT rubrovaCITestCashCount() THEN
+        MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
+    ELSE IF NOT Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN
+        MESSAGE 'El conteo de prueba todavía no está revisado';
+    ELSE {
+        NEWSESSION {
+            FOR Retail.RubrovaCashCountLine l
+                AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-50' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- NULL;
+            }
+            APPLY SERIALIZABLE;
+            IF canceled() THEN
+                rubrovaCICashCountQuantityMutationApplyMessage() <- applyMessage();
+            ELSE
+                rubrovaCICashCountQuantityMutationCompleted() <- TRUE;
+        }
+    }
+    EXPORT JSON FROM
+        mutationAttemptCompleted = CASE WHEN rubrovaCICashCountQuantityMutationCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCICashCountQuantityMutationApplyMessage();
 } @@api;
 
 // Depend on mandatory business fields, not only class membership. The native
