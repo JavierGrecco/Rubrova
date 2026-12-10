@@ -15,6 +15,7 @@ rubrovaCITestCashier() = customUserLogin('rubrova-ci-cashier');
 rubrovaCITestCashManager() = customUserLogin('rubrova-ci-cash-manager');
 rubrovaCITestSupervisor() = customUserLogin('rubrova-ci-supervisor');
 rubrovaCITestBusinessAdministrator() = customUserLogin('rubrova-ci-business-admin');
+rubrovaCITestTechnicalAdmin() = GROUP MAX User u IF login(u) = 'admin';
 
 loadDefaultData () + {
     IF NOT rubrovaCITestCashier() THEN
@@ -65,7 +66,7 @@ rubrovaTestCashCountAuthorizationApi () {
         managerFound = CASE WHEN rubrovaCITestCashManager() THEN 1 ELSE 0,
         supervisorFound = CASE WHEN rubrovaCITestSupervisor() THEN 1 ELSE 0,
         businessAdministratorFound = CASE WHEN rubrovaCITestBusinessAdministrator() THEN 1 ELSE 0,
-        technicalAdminFound = CASE WHEN customUserLogin('admin') THEN 1 ELSE 0,
+        technicalAdminFound = CASE WHEN rubrovaCITestTechnicalAdmin() THEN 1 ELSE 0,
         cashierCanRequest = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestCashier()) THEN 1 ELSE 0,
         cashierCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestCashier()) THEN 1 ELSE 0,
         managerCanApprove = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager()) THEN 1 ELSE 0,
@@ -73,7 +74,7 @@ rubrovaTestCashCountAuthorizationApi () {
         managerCannotApproveSelf = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashManager()) THEN 1 ELSE 0,
         supervisorCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestSupervisor()) THEN 1 ELSE 0,
         businessAdministratorCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestBusinessAdministrator()) THEN 1 ELSE 0,
-        technicalAdminCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(customUserLogin('admin')) THEN 1 ELSE 0;
+        technicalAdminCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestTechnicalAdmin()) THEN 1 ELSE 0;
 } @@api;
 
 // Identidades y stock sintéticos del depósito de CI.
