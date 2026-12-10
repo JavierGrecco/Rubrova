@@ -18,6 +18,7 @@ const retailReturnsSource = read("extensions/lsfusion/RubrovaRetailReturns.lsf")
 const retailRefundLimitsSource = read("extensions/lsfusion/RubrovaRetailRefundLimits.lsf");
 const retailCashExpensesSource = read("extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
 const retailCashReconciliationSource = read("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
+const retailRolesSource = read("extensions/lsfusion/RubrovaRetailRoles.lsf");
 const cashCountPassportSource = read("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
 const customerTicketSource = read("extensions/lsfusion/RubrovaCustomerTicket.lsf");
 const customerTicketJrxmlSource = read("extensions/lsfusion/Retail_printRubrovaCustomerTicket.jrxml");
@@ -1170,6 +1171,23 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination50()"));
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination20()"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashCountLinesApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountAuthorizationApi"));
+  for (const roleField of [
+    "sellerFound", "ownerFound", "warehouseFound", "kitchenFound", "accountantFound", "auditorFound",
+    "managerCanRequest", "ownerCanRequest", "businessAdministratorCannotRequest", "technicalAdminCannotRequest",
+    "managerCanApproveDifferentOperator", "managerCannotApproveSelf",
+    "ownerCanApproveDifferentOperator", "ownerCannotApproveSelf",
+    "technicalAdminCannotApprove", "businessAdministratorCannotApprove"
+  ]) {
+    assert.ok(nativeSalesFixtureSource.includes(roleField + " ="), `Falta la matriz de fixture para ${roleField}.`);
+    assert.ok(uiSmokeSource.includes("\"" + roleField + "\""), `El smoke no verifica ${roleField}.`);
+  }
+  assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User u) ="));
+  assert.ok(retailRolesSource.includes("rubrovaIsManager(u) OR rubrovaIsOwner(u)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User approver, User operator) ="));
+  assert.ok(retailCashReconciliationSource.includes("NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes("rubrova-ci-cash-manager"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
   assert.ok(uiSmokeSource.includes("def verify_cash_count_workflow("));
