@@ -1240,7 +1240,11 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes('"reviewedByFound"'));
   assert.ok(uiSmokeSource.includes('reviewed_after.get("reviewedByName")'));
   assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(\n        page, "rubrovaSetCashControlCountReason(rcc)", "Registrar motivo de diferencia"'));
-  assert.ok(uiSmokeSource.includes('lsfusion_property_editor(page, "VALUE(motivo)")'));
+  assert.ok(uiSmokeSource.includes('dialog_title="Motivo de la diferencia"'));
+  assert.ok(uiSmokeSource.includes('def lsfusion_property_editor('));
+  assert.ok(uiSmokeSource.includes('UI_LSFUSION_DIALOG_EDITOR_FALLBACK=true'));
+  assert.ok(uiSmokeSource.includes('UI_LSFUSION_DIALOG_EDITOR_DIAGNOSTIC='));
+  assert.ok(uiSmokeSource.includes('getEditors(ancestor)'));
   assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(page, "formOk()", "Guardar motivo de diferencia")'));
   assert.ok(uiSmokeSource.includes("is_focusable_native_action"));
   assert.ok(uiSmokeSource.includes('tag_name in {"div", "span"}'));
