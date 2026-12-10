@@ -3721,7 +3721,7 @@ def cash_count_grid_property_cell(
             {
                 "property": property_name,
                 "propertyIndex": property_index,
-                "domColumnIndex": dom_column_index,
+                "propertyCellIndex": property_index,
                 "cell": cell_state,
             },
             ensure_ascii=False,
