@@ -804,7 +804,7 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 
 ### 2026-12-10 — REP-186 — bloquear cantidades de un conteo revisado
 
-- **Regla de dominio:** `rubrovaCashCountLinesEditable(c)` permite modificar denominaciones únicamente mientras el conteo siga en DRAFT y todavía no esté revisado. La misma regla gobierna `DISABLEIF` en POS y la constraint `SET(rubrovaCashCountLineQuantity)` del servidor.
+- **Regla de dominio:** `rubrovaCashCountLinesEditable(c)` permite modificar denominaciones únicamente mientras el conteo siga en DRAFT y todavía no esté revisado. La misma regla gobierna `DISABLEIF` en POS y la constraint server-side `CHANGED(rubrovaCashCountLineQuantity(l))`, que también rechaza cambios valor→valor y borrados a NULL.
 - **Secuencia:** la identidad histórica del revisor y la captura del motivo mediante formulario `DIALOG` se conservan desde PR #21. El nuevo bloqueo de cantidades se porta encima de esa base para que la revisión no pueda invalidarse antes de documentar la diferencia.
 - **Pruebas agregadas:** el smoke intenta abrir cada editor de cantidad y un endpoint efímero intenta cambiar ARS 100 de 1 a 99 tras la revisión; la lectura independiente debe conservar ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
 - **Estado:** cambios integrados en la rama `work/cash-count-review-lock-integration`; pendiente ejecutar CI nativo integrado. No aceptar por compilación solamente. Segregación de funciones y RBAC comercial siguen pendientes.
