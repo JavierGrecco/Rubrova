@@ -3911,10 +3911,172 @@ def wait_for_cash_count_state(
     return payload
 
 
+def open_cash_count_test_pos_context(
+    parent_context: Any,
+    url: str,
+    username: str,
+    password: str,
+    label: str,
+) -> tuple[Any, Any]:
+    """Open an independently authenticated browser session for a CI cash-count role."""
+    browser = parent_context.browser
+    if browser is None:
+        raise RuntimeError("No se pudo resolver el navegador para la prueba RBAC del conteo de efectivo.")
+
+    test_context = browser.new_context(
+        locale="es-AR",
+        viewport={"width": 1440, "height": 1000},
+        color_scheme="light",
+    )
+    page = test_context.new_page()
+    page.set_default_timeout(10_000)
+    response = page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+    if response is None or response.status >= 400:
+        test_context.close()
+        raise RuntimeError(
+            f"{label}: no se pudo abrir la aplicación para la identidad temporal {username!r}."
+        )
+
+    try:
+        wait_for_application_server(page)
+        previous_username = os.environ.get("RUBROVA_UI_TEST_USERNAME")
+        previous_password = os.environ.get("RUBROVA_UI_TEST_PASSWORD")
+        os.environ["RUBROVA_UI_TEST_USERNAME"] = username
+        os.environ["RUBROVA_UI_TEST_PASSWORD"] = password
+        try:
+            login_to_ephemeral_instance(page)
+        finally:
+            if previous_username is None:
+                os.environ.pop("RUBROVA_UI_TEST_USERNAME", None)
+            else:
+                os.environ["RUBROVA_UI_TEST_USERNAME"] = previous_username
+            if previous_password is None:
+                os.environ.pop("RUBROVA_UI_TEST_PASSWORD", None)
+            else:
+                os.environ["RUBROVA_UI_TEST_PASSWORD"] = previous_password
+
+        if not click_exact_link(page, "Comercio", submenu_label="Punto de venta"):
+            raise RuntimeError(f"{label}: no se pudo abrir el menú Comercio / Punto de venta.")
+        if not click_exact_link(page, "Punto de venta"):
+            raise RuntimeError(f"{label}: no se pudo abrir la pantalla Punto de venta.")
+
+        register_name = os.environ.get(
+            "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
+        ).strip()
+        if not register_name:
+            raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
+
+        # En un segundo usuario el POS puede no estar seleccionado aún. Esperar
+        # el selector, elegir la caja exacta y recién entonces verificar el turno abierto.
+        deadline = time.monotonic() + 45
+        selector_ready = False
+        while time.monotonic() < deadline:
+            body = page.locator("body").inner_text(timeout=5_000)
+            text_inputs = page.locator('input[type="text"]').evaluate_all(
+                """elements => elements.filter(element => {
+                    const style = getComputedStyle(element);
+                    return style.display !== "none" && style.visibility !== "hidden" &&
+                        !!(element.offsetWidth || element.offsetHeight);
+                }).map(element => element.value || "")"""
+            )
+            if register_name in body or register_name in text_inputs:
+                selector_ready = True
+                break
+            page.wait_for_timeout(500)
+        if not selector_ready:
+            raise RuntimeError(
+                f"{label}: no apareció el selector de la caja {register_name!r}."
+            )
+
+        select_pos_register(page, register_name)
+        wait_until_pos_session_ready(page, label + "_POS", timeout_seconds=45)
+        print(f"{label}_AUTHENTICATED_AS={username}")
+        return test_context, page
+    except Exception:
+        test_context.close()
+        raise
+
+
+def select_cash_count_header_on_pos(page: Any, label: str) -> None:
+    """Select the native cash-count header row on an already open POS session."""
+    session_tabs = visible_tab_bar_items(page, "Turno")
+    if len(session_tabs) != 1:
+        visible_snapshot(page, label + "_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{label}: se esperaba una única pestaña visible Turno; se encontraron {len(session_tabs)}."
+        )
+    session_tabs[0].click(no_wait_after=True)
+
+    count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
+    if len(count_tabs) != 1:
+        visible_snapshot(page, label + "_COUNT_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{label}: se esperaba una única pestaña Conteos físicos del turno; "
+            f"se encontraron {len(count_tabs)}."
+        )
+    count_tabs[0].click(no_wait_after=True)
+
+    grids = page.locator('[lsfusion-container="GRID(rcc)"]')
+    visible_grids = [
+        grids.nth(index)
+        for index in range(grids.count())
+        if grids.nth(index).is_visible()
+    ]
+    if len(visible_grids) != 1:
+        visible_snapshot(page, label + "_COUNT_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{label}: se esperaba una única grilla GRID(rcc); se encontraron {len(visible_grids)}."
+        )
+    rows = visible_grids[0].locator("tr.data-grid-row:not(.data-grid-column-row)")
+    rows.first.wait_for(state="visible", timeout=15_000)
+    if rows.count() != 1:
+        raise RuntimeError(
+            f"{label}: se esperaba un único conteo CI; filas={json.dumps(rows.all_inner_texts(), ensure_ascii=False)}"
+        )
+    rows.first.click(no_wait_after=True)
+    print(f"{label}_COUNT_SELECTED=true")
+
+
 def verify_cash_count_workflow(
     context: Any, url: str, page: Any, screenshot_path: Path
 ) -> None:
-    """Create and confirm a physical cash count using the native POS controls."""
+    """Create a cash count as cashier, reject technical admin, then approve as manager."""
+    admin_context, admin_page = context, page
+
+    authorization = fetch_sales_fixture_payload(
+        admin_context, url, "rubrovaTestCashCountAuthorizationApi", "cash_count_authorization"
+    )
+    expected_authorization = {
+        "cashierFound": 1,
+        "managerFound": 1,
+        "supervisorFound": 1,
+        "businessAdministratorFound": 1,
+        "technicalAdminFound": 1,
+        "cashierCanRequest": 1,
+        "cashierCannotApprove": 1,
+        "managerCanApprove": 1,
+        "managerCanApproveDifferentOperator": 1,
+        "managerCannotApproveSelf": 1,
+        "supervisorCannotApprove": 1,
+        "businessAdministratorCannotApprove": 1,
+        "technicalAdminCannotApprove": 1,
+    }
+    for field, expected in expected_authorization.items():
+        actual = _cash_expense_number(authorization, field, "cash-count authorization")
+        if actual != expected:
+            raise RuntimeError(
+                f"El mapa RBAC del conteo no coincide en {field}: esperado {expected}, recibido {actual}. "
+                + json.dumps(authorization, ensure_ascii=False)
+            )
+    print("UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true")
+
+    cashier_context, cashier_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cashier", "RubrovaCIcash26!",
+        "UI_CASH_COUNT_CASHIER",
+    )
+    context, page = cashier_context, cashier_page
+
     session_tabs = visible_tab_bar_items(page, "Turno")
     if len(session_tabs) != 1:
         visible_snapshot(page, "UI_CASH_COUNT_SESSION_TAB_NOT_UNIQUE")
