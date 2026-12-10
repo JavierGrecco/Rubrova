@@ -1230,6 +1230,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_BLUR_COMMIT_STATE="));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_EDITOR_CLOSED=true"));
   assert.ok(uiSmokeSource.includes('visible_tab_bar_items(page, "Conteos físicos del turno")'));
+  assert.ok(uiSmokeSource.includes('document.querySelectorAll("td.data-grid-cell")'));
+  assert.ok(uiSmokeSource.includes("arg=reason_value"));
+  assert.ok(uiSmokeSource.includes("visible_reason_cells"));
+  assert.ok(!uiSmokeSource.includes('reason_grid.wait_for(state="visible"'));
   assert.ok(!uiSmokeSource.includes('reason_editor.press("Enter")'));
   assert.ok(!uiSmokeSource.includes('reason_editor.press("Tab")'));
   assert.doesNotMatch(uiSmokeSource, /reviewed_checkbox\.check\(/);
