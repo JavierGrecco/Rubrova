@@ -229,3 +229,14 @@ El probe server-side cambió una cantidad de 1 a 99 y la operación fue aceptada
 La nueva fixture efímera captura `applyMessage()` del APPLY cancelado. El smoke exige el mensaje exacto de la constraint y consulta el estado después de cada intento: modificación 1→99 y borrado 1→NULL. Ambas pruebas deben conservar total ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
 
 **Estado:** corrección y regresiones integradas en `work/cash-count-review-lock-integration`. Pendiente revalidación y smoke nativo; el bloqueo de servidor no se considera aceptado hasta que ambas pruebas adversariales pasen.
+
+
+## Diálogo de captura del motivo — REP-190
+
+El workflow #1126 (10 de diciembre de 2026) confirmó en el runtime nativo que la restricción `CHANGED` rechaza tanto el cambio 1→99 como el borrado 1→NULL. Los dos intentos conservaron el total contado en ARS 190, la diferencia en -ARS 10 y el saldo/ledger en ARS 200.
+
+La misma corrida detectó que el botón «Registrar motivo de diferencia» recibía el clic, pero no mostraba el editor. La causa era el uso de `INPUT motivo = ISTRING[300]` dentro de una acción de toolbar: en lsFusion 6.2, el `INPUT` primitivo para clases built-in como ISTRING sólo se admite desde un manejador de cambio de propiedad de un formulario. Para una acción independiente, la captura debe abrir un formulario de entrada mediante `DIALOG`.
+
+**Corrección integrada en la rama:** formulario `rubrovaCashCountReasonInput` con objeto `motivo = ISTRING[300] PANEL` y propiedad `VALUE(motivo)`. La acción abre ese formulario con `DIALOG ... OBJECTS motivo INPUT` y conserva la escritura transaccional en `NEWSESSION` más `APPLY SERIALIZABLE`. El smoke ahora busca la propiedad real del editor, carga el valor, confirma con `formOk()` y exige verificar motivo persistido, confirmación y supervivencia al reinicio.
+
+**Estado:** protección de cantidades revisada y probada en runtime. El nuevo diálogo requiere repetir compilación y smoke nativo; no se acepta aún la captura del motivo, la confirmación final ni la persistencia tras reinicio.
