@@ -493,6 +493,10 @@ rubrovaAttemptReviewedCashCountQuantityMutationApi () {
                     Retail.rubrovaCashCountLineQuantity(l) <- 99;
             }
             APPLY SERIALIZABLE;
+            // A constraint violation cancels APPLY but does not implicitly
+            // stop the surrounding action block; return before exporting the
+            // success marker or the probe would misclassify a correct rejection.
+            IF canceled() THEN RETURN;
         }
     }
 
