@@ -852,10 +852,19 @@ def click_lsfusion_property_action(
                 if not container.is_visible():
                     continue
                 tag_name = str(container.evaluate("element => element.tagName.toLowerCase()"))
+                class_tokens = set(str(container.get_attribute("class") or "").split())
+                is_focusable_native_action = (
+                    tag_name in {"div", "span"}
+                    and str(container.get_attribute("tabindex") or "") == "0"
+                    and ("btn" in class_tokens or container.get_attribute("role") == "button")
+                )
                 if tag_name == "button" or (
                     tag_name == "input"
                     and str(container.get_attribute("type") or "").lower() == "submit"
-                ):
+                ) or is_focusable_native_action:
+                    # lsFusion 6.2 can render DRAW actions as a focusable div
+                    # rather than a button. The exact PROPERTY container is still
+                    # the authoritative selector; keep its native pointer checks.
                     actions.append(container)
                 else:
                     descendants = container.locator('button, input[type="submit"]')
