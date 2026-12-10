@@ -183,9 +183,9 @@ rubrovaMarkCashControlCountReviewed '{rubrova.cash_count.mark_reviewed}' (Rubrov
             Rubrova.rubrovaAppendAuditEvent(
                 'CASH_COUNT_REVIEW_DENIED', 'CASH_CONTROL', 'WARN', 'DENIED',
                 'RubrovaRetailCashReconciliation', 'rubrovaMarkCashControlCountReviewed',
-                c, 'RubrovaCashCount', id(c), id(c),
+                c, 'RubrovaCashCount', STRING[120](c), STRING[120](c),
                 'Intento de revisión rechazado: se requiere gerente o propietario y una identidad distinta del operador.',
-                NULL, NULL, NULL, NULL, id(c),
+                NULL, NULL, NULL, NULL, STRING[120](c),
                 NULL, NULL, rubrovaCashCountPosName(c), rubrovaCashCountSessionNumber(c)
             );
             APPLY SERIALIZABLE;
@@ -200,9 +200,9 @@ rubrovaMarkCashControlCountReviewed '{rubrova.cash_count.mark_reviewed}' (Rubrov
             Rubrova.rubrovaAppendAuditEvent(
                 'CASH_COUNT_REVIEWED', 'CASH_CONTROL', 'INFO', 'APPROVED',
                 'RubrovaRetailCashReconciliation', 'rubrovaMarkCashControlCountReviewed',
-                c, 'RubrovaCashCount', id(c), id(c),
+                c, 'RubrovaCashCount', STRING[120](c), STRING[120](c),
                 'Conteo físico revisado por un gerente o propietario distinto del operador.',
-                NULL, NULL, NULL, id(c), id(c),
+                NULL, NULL, NULL, STRING[120](c), STRING[120](c),
                 NULL, NULL, rubrovaCashCountPosName(c), rubrovaCashCountSessionNumber(c)
             );
             APPLY SERIALIZABLE;
@@ -224,9 +224,9 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
             Rubrova.rubrovaAppendAuditEvent(
                 'CASH_COUNT_CONFIRM_DENIED', 'CASH_CONTROL', 'WARN', 'DENIED',
                 'RubrovaRetailCashReconciliation', 'rubrovaConfirmCashControlCount',
-                c, 'RubrovaCashCount', id(c), id(c),
+                c, 'RubrovaCashCount', STRING[120](c), STRING[120](c),
                 'Intento de confirmación rechazado: se requiere gerente o propietario distinto del operador.',
-                NULL, NULL, rubrovaCashCountReason(c), NULL, id(c),
+                NULL, NULL, rubrovaCashCountReason(c), NULL, STRING[120](c),
                 NULL, NULL, rubrovaCashCountPosName(c), rubrovaCashCountSessionNumber(c)
             );
             APPLY SERIALIZABLE;
@@ -245,9 +245,9 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
                 Rubrova.rubrovaAppendAuditEvent(
                     'CASH_COUNT_STALE', 'CASH_CONTROL', 'WARN', 'STALE',
                     'RubrovaRetailCashReconciliation', 'rubrovaConfirmCashControlCount',
-                    c, 'RubrovaCashCount', id(c), id(c),
+                    c, 'RubrovaCashCount', STRING[120](c), STRING[120](c),
                     'El saldo de caja cambió entre el snapshot y la confirmación; el conteo quedó desactualizado.',
-                    NULL, NULL, rubrovaCashCountReason(c), id(c), id(c),
+                    NULL, NULL, rubrovaCashCountReason(c), STRING[120](c), STRING[120](c),
                     NULL, NULL, rubrovaCashCountPosName(c), rubrovaCashCountSessionNumber(c)
                 );
                 APPLY SERIALIZABLE;
@@ -263,9 +263,9 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
                 Rubrova.rubrovaAppendAuditEvent(
                     'CASH_COUNT_CONFIRMED', 'CASH_CONTROL', 'INFO', 'CONFIRMED',
                     'RubrovaRetailCashReconciliation', 'rubrovaConfirmCashControlCount',
-                    c, 'RubrovaCashCount', id(c), id(c),
+                    c, 'RubrovaCashCount', STRING[120](c), STRING[120](c),
                     'Conteo físico confirmado por el mismo gerente o propietario que realizó la revisión.',
-                    NULL, NULL, rubrovaCashCountReason(c), id(c), id(c),
+                    NULL, NULL, rubrovaCashCountReason(c), STRING[120](c), STRING[120](c),
                     NULL, NULL, rubrovaCashCountPosName(c), rubrovaCashCountSessionNumber(c)
                 );
                 APPLY SERIALIZABLE;
@@ -309,9 +309,9 @@ rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashC
                     Rubrova.rubrovaAppendAuditEvent(
                         'CASH_COUNT_REASON_SET', 'CASH_CONTROL', 'INFO', 'RECORDED',
                         'RubrovaRetailCashReconciliation', 'rubrovaSetCashControlCountReason',
-                        c, 'RubrovaCashCount', id(c), id(c),
+                        c, 'RubrovaCashCount', STRING[120](c), STRING[120](c),
                         'Se documentó el motivo de la diferencia del conteo físico.',
-                        NULL, NULL, motivo, id(c), id(c),
+                        NULL, NULL, motivo, STRING[120](c), STRING[120](c),
                         NULL, NULL, rubrovaCashCountPosName(c), rubrovaCashCountSessionNumber(c)
                     );
                     APPLY SERIALIZABLE;
@@ -341,9 +341,9 @@ rubrovaCancelCashControlCount '{rubrova.cash_count.cancel}' (RubrovaCashCount c)
             Rubrova.rubrovaAppendAuditEvent(
                 'CASH_COUNT_CANCELLED', 'CASH_CONTROL', 'WARN', 'CANCELLED',
                 'RubrovaRetailCashReconciliation', 'rubrovaCancelCashControlCount',
-                c, 'RubrovaCashCount', id(c), id(c),
+                c, 'RubrovaCashCount', STRING[120](c), STRING[120](c),
                 'El borrador de conteo físico fue anulado sin modificar el ledger de caja.',
-                NULL, NULL, rubrovaCashCountReason(c), id(c), id(c),
+                NULL, NULL, rubrovaCashCountReason(c), STRING[120](c), STRING[120](c),
                 NULL, NULL, rubrovaCashCountPosName(c), rubrovaCashCountSessionNumber(c)
             );
             APPLY SERIALIZABLE;
