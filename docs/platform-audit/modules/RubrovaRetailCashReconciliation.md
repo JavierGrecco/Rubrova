@@ -147,3 +147,14 @@ La siguiente iteración elimina la edición directa de la columna. `rubrovaCashC
 **Límite:** registrar identidad/hora no equivale a aprobación gerencial ni a separación de funciones. La matriz de RBAC comercial, denegaciones por rol y doble control siguen pendientes.
 
 **Pendiente de aceptación:** reviewed=1, hora/usuario persistidos, rechazo sin motivo, motivo persistido, CONFIRMED, y persistencia de estado, identidad, fecha, importes y ledger ARS 200 tras reinicio.
+
+
+## Bloqueo de cantidades después de la revisión — REP-186
+
+Una revisión no puede ser sólo una marca informativa. Mientras el conteo permanezca en DRAFT, las cantidades determinan el total y la diferencia que el responsable acaba de revisar; permitir cambiarlas después invalidaría esa revisión.
+
+La regla compartida `rubrovaCashCountLinesEditable(c)` sólo permite editar cuando el conteo está en DRAFT y todavía no fue revisado. Se reutiliza en dos capas: `DISABLEIF` para deshabilitar la cantidad en la grilla POS y una constraint `SET(rubrovaCashCountLineQuantity)` para rechazar escrituras de servidor una vez revisado o finalizado. El motivo permanece editable mientras el conteo revisado siga en DRAFT, ya que aún debe documentarse la diferencia antes de confirmar.
+
+El smoke nativo vuelve a abrir la pestaña de denominaciones después de revisar, intenta editar cada una de las tres cantidades, exige que no aparezca ningún editor nativo y verifica por API de sólo lectura que el total sigue en ARS 190, la diferencia en -ARS 10 y el saldo/ledger en ARS 200.
+
+**Estado:** regla de dominio, bloqueo UI, prueba nativa y regresiones estáticas preparados en una rama separada. Falta validar sintaxis/build y comprobar el smoke nativo. El bloqueo del lado servidor está codificado, pero no se declarará aceptado sólo por compilar: la prueba runtime debe verificar que no hubo modificación. La segregación de funciones y RBAC comercial siguen pendientes.
