@@ -1255,6 +1255,29 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(bundle.includes("rubrova.cash_count.reviewed=Revisado"));
   assert.ok(bundle.includes("rubrova.cash_count.mark_reviewed=Marcar como revisado"));
   assert.ok(bundle.includes("rubrova.cash_count.set_reason=Registrar motivo de diferencia"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =\\n    rubrovaCashCountStatus(c) = 'DRAFT'\\n    AND NOT rubrovaCashCountReviewed(c);"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))\\n    AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "PROPERTIES(rccl) rubrovaCashCountLineQuantity\\n        DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "PROPERTIES(rcc) READONLY rubrovaCashCountReason"
+  ), "El motivo debe conservar su acción nativa de captura después de revisar.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_QUANTITIES_READONLY="));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_QUANTITIES_LOCKED=true"));
+  assert.ok(uiSmokeSource.includes("quantity_cell = cells.nth(5)"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaAttemptReviewedCashCountQuantityMutationApi"));
+  assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaCashCountLineQuantity(l) <- 99;"));
+  assert.ok(nativeSalesFixtureSource.includes("IF canceled() THEN RETURN;"));
+  assert.ok(uiSmokeSource.includes("rubrovaAttemptReviewedCashCountQuantityMutationApi"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes('server_quantity_payload.get("mutationAttemptCompleted") == 1'));
+  assert.ok(uiSmokeSource.includes('"reviewed_server_constraint"'));
+  assert.ok(uiSmokeSource.includes("active_editors.count() != 0"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountStatus(c) <- 'STALE'"));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
   assert.ok(retailCashReconciliationSource.includes("currentUser()"));
