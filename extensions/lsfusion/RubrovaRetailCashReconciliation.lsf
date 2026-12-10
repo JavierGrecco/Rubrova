@@ -253,16 +253,17 @@ rubrovaCancelCashControlCount '{rubrova.cash_count.cancel}' (RubrovaCashCount c)
 
 CONSTRAINT rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0
     MESSAGE 'La cantidad de una denominación no puede ser negativa';
-CONSTRAINT SET(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
+// CHANGED catches value-to-value edits and value-to-NULL drops as well as initial assignment.
+CONSTRAINT CHANGED(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
     AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))
     MESSAGE 'Un conteo revisado o finalizado no se puede modificar; anulá el borrador y creá un nuevo recuento';
-CONSTRAINT SET(rubrovaCashCountReason(RubrovaCashCount c))
+CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) != 'DRAFT'
     MESSAGE 'El motivo de un conteo finalizado no se puede modificar';
-CONSTRAINT SET(rubrovaCashCountReason(RubrovaCashCount c))
+CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))
     AND NOT rubrovaCashCountReviewed(c)
     MESSAGE 'La diferencia sólo puede documentarse después de revisar el conteo';
-CONSTRAINT SET(rubrovaCashCountReviewed(RubrovaCashCount c))
+CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) != 'DRAFT'
     MESSAGE 'La revisión de un conteo finalizado no se puede modificar';
 
