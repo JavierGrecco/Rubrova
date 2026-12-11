@@ -1,3 +1,11 @@
+### 2026-12-11 — REP-202 — ordenar el selector de sesión antes de sus consumidores
+
+- **Evidencia:** el smoke nativo Linux #1203, sobre `8b66a25d57004d6c88e4eac4d90d99d57ee81d71`, superó la colisión de identidad REP-200 y avanzó hasta la carga de `RubrovaCISalesFixture`. La inicialización se detuvo en `RubrovaCISalesFixture:178:13` porque `rubrovaCITestSession[]` todavía no estaba declarado.
+- **Causa:** el selector `rubrovaCITestSession()` estaba definido al final del módulo, después de su primer consumidor en la preparación de alcances. La carga de lógica de lsFusion requiere que este selector de la fixture esté disponible antes de las acciones que lo usan.
+- **Corrección:** mover la declaración junto a los selectores iniciales de la fixture `Sales`, antes de `loadDefaultData()` y de los callbacks/API que preparan el acceso al turno. No se altera el modelo de sesiones productivo.
+- **Regresión:** la prueba estática exige que el selector exista antes del cargador inicial y que no haya referencias anteriores a su declaración.
+- **Estado:** publicado en la misma rama de trabajo. Debe repetirse compilación y smoke nativo en el nuevo SHA; el fallo anterior no constituye una prueba de funcionamiento del arqueo.
+
 ### 2026-12-11 — REP-200 — resolver colisiones de nombres en la fixture de identidades CI
 
 - **Evidencia:** el smoke nativo Linux del workflow [#1202](https://github.com/JavierGrecco/Rubrova/actions/runs/48847796051), sobre `0bc7d44fd5218130b4c92a775077f015bbd7174b`, se detuvo al inicializar `RubrovaCISalesFixture` en la línea 49: `firstName` era ambiguo entre `Authentication.firstName` e `Individual.firstName`.

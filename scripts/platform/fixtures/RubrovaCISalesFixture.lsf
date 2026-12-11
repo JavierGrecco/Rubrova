@@ -2,6 +2,10 @@ MODULE RubrovaCISalesFixture;
 REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;
 NAMESPACE Sales;
 
+// Declare the session selector before startup callbacks and API actions use it.
+rubrovaCITestSession() = GROUP MAX Retail.Session s
+    IF Retail.pos(s) = Retail.pos('rubrova-ci');
+
 // Selectors needed by the startup loader must be declared before loadDefaultData.
 rubrovaCITestOtherCompany() = GROUP MAX MasterData.Company c
     IF MasterData.id(c) = 'rubrova-ci-other-company';
@@ -550,8 +554,6 @@ rubrovaCINoShipmentOutCostLedgerAmount() = (OVERRIDE (GROUP SUM amount(outCostLe
        AND product(sl) = rubrovaCITestProduct()), 0.0);
 
 
-rubrovaCITestSession() = GROUP MAX Retail.Session s
-    IF Retail.pos(s) = Retail.pos('rubrova-ci');
 
 rubrovaTestSessionCloseApi () {
     EXPORT JSON FROM

@@ -1182,6 +1182,12 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   const startupLoaderIndex = nativeSalesFixtureSource.indexOf("loadDefaultData () + {");
   assert.ok(otherCompanySelectorIndex >= 0 && otherCompanySelectorIndex < startupLoaderIndex,
     "El selector de empresa de contraste debe declararse antes del cargador de datos iniciales.");
+  const sessionSelector = "rubrovaCITestSession() = GROUP MAX Retail.Session s";
+  const sessionSelectorIndex = nativeSalesFixtureSource.indexOf(sessionSelector);
+  assert.ok(sessionSelectorIndex >= 0 && sessionSelectorIndex < startupLoaderIndex,
+    "El selector de sesión CI debe declararse antes de los cargadores y acciones que lo consumen.");
+  assert.ok(!nativeSalesFixtureSource.slice(0, sessionSelectorIndex).includes("rubrovaCITestSession()"),
+    "La fixture no debe usar el selector de sesión antes de declararlo.");
   assert.ok(nativeSalesFixtureSource.includes("NEW cashierCI = MasterData.Employee"));
   assert.ok(nativeSalesFixtureSource.includes("MasterData.legalEntity(cashierCI) <- MasterData.defaultCompany();"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestGrantCashCountScopesApi"));
