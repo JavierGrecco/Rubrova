@@ -19,6 +19,7 @@
   <a href="docs/SECURITY_AND_AUDIT.md">Historial, control interno y prevención de pérdidas</a> ·
   <a href="docs/PRODUCT_DIFFERENTIATORS.md">Diferenciales Rubrova</a> ·
   <a href="docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md">Fiado, mayorista y consignación</a> ·
+  <a href="docs/OWNERSHIP_AND_PRODUCT_CATALOG.md">Autoría y catálogo de aportes propios</a> ·
   <a href="docs/RETAIL_LOYALTY_AND_CASHBACK.md">Promociones y fidelización</a> ·
   <a href="docs/ENGINEERING_MASTER.md#cómo-usar-y-mantener-este-manual">Calidad y pruebas</a>
 </p>
@@ -44,18 +45,24 @@ Rubrova es un producto propio bajo dirección de producto y responsabilidad expl
 
 **Alcance de la autoría:** Rubrova reconoce y reutiliza la plataforma lsFusion y los módulos upstream de MyCompany 6.2; sus fuentes, licencias y autorías siguen perteneciendo a sus respectivos titulares. La autoría propia se atribuye a la definición del producto y a las extensiones, adaptaciones, lógica, pruebas y documentación desarrolladas para Rubrova. No se presenta el código upstream como creación del proyecto ni se anuncian como implementadas las capacidades que sólo tienen diseño.
 
+El [catálogo integral de autoría y aportes propios](docs/OWNERSHIP_AND_PRODUCT_CATALOG.md) inventaría los módulos LSF, scripts, algoritmos, pruebas, fixtures, herramientas de runtime, build, parches, workflows y capacidades diseñadas. Distingue el valor para el comercio, la ubicación del código, el estado de evidencia y las dependencias upstream. Es la referencia para explicar qué aporta Rubrova por sí mismo y qué reutiliza de la plataforma.
+
 ### Diferenciadores propios en desarrollo
 
-Rubrova no se limita a instalar MyCompany con otro nombre. Las extensiones propias buscan elevar el control y la transparencia de la operación minorista:
+Rubrova incorpora lógica propia allí donde el relevamiento de MyCompany/lsFusion encontró una brecha o donde el producto necesita reglas y controles específicos. No duplica ventas, cobros, stock o contabilidad: extiende los documentos y ledgers nativos.
 
-- **Historial transversal:** eventos con actor, roles, equipo, operación, motivo, autorización y contexto de sucursal/caja, vinculados a la misma transacción. La base `RubrovaAuditTrail` ya está incorporada a la composición y al lock; todavía falta compilarla, instrumentar los módulos y aceptar su uso en runtime.
-- **Prevención de pérdidas:** solicitudes y aprobaciones separadas para anulaciones, devoluciones, cortesías, mermas y diferencias de stock; conteos ciegos y reconteos independientes; señales explicables para revisión humana.
-- **Salidas no comerciales transparentes:** reutilización del documento `Scrap` para registrar cortesías, consumo interno, muestras y mermas con efecto físico y costo, sin inventar ventas de importe cero.
-- **Datos preparados para gestión:** ventas, pagos, costos, inventario, disponibilidad, promociones y mermas relacionados para construir informes y explicar diferencias.
-- **Canales comerciales en expansión:** fiado con cuenta corriente y autorización, mayorista con lista/condiciones B2B y consignación con stock propio en terceros. La base nativa y las brechas están investigadas; estos tres circuitos requieren implementación y pruebas antes de habilitarse.
+- **Gastos operativos vinculados a caja:** borradores, clasificación, pago explícito y bloqueo de cierre si quedan pendientes. El escenario RCE-01 fue aceptado en runtime en [workflow #781](https://github.com/JavierGrecco/Rubrova/actions/runs/46796279783).
+- **Devoluciones y reintegros controlados:** topes acumulados por línea original y por medio de pago; las reglas están en fuente y pruebas parciales, pero falta autorización gerencial completa.
+- **Ticket comercial detallado:** snapshot de local, caja, turno, operador, artículos, descuentos y pagos, más plantilla Jasper de 80 mm. La fuente existe; la aceptación runtime e impresora térmica siguen pendientes.
+- **Reposición explicable:** exportación nativa de sólo lectura y motor propio Python que separa stock físico, disponible, reservas, compromisos y recepciones. Las pruebas usan fixtures; falta conciliación contra una base real y no crea órdenes automáticamente.
+- **Historial transversal:** modelo propio RubrovaAuditTrail con actor, roles, equipo, operación, motivo, snapshots y contexto. La fuente está en composición y compiló en CI; falta instrumentar todos los productores, completar permisos por alcance y aceptar el recorrido runtime.
+- **Control físico de efectivo:** RubrovaRetailCashReconciliation modela denominaciones, snapshot, diferencia y revisión. La mejora de flujo y RBAC continúa en el PR #23, aún en borrador; no se presenta como aceptada.
+- **Roles operativos:** roles de negocio propios separados del administrador técnico. La base está en fuente; la autorización completa por empresa/sucursal/caja/turno todavía requiere pruebas y aceptación.
+- **Resiliencia y terminales:** registro de incidencias, timeout y modelo de terminales/intentos/liquidaciones. Es una base de integración; no hay cobros reales con adquirentes.
+- **Experiencia argentina:** captions y traducciones iniciales propias para el POS. La localización es parcial; no equivale a homologación fiscal ni integración con ARCA.
+- **Control de pérdidas:** diseño de autorizaciones separadas, conteo ciego de mercadería, reconteos y salidas no comerciales explicables. Las funciones completas siguen en roadmap.
 
-La investigación, el diseño y el nivel de aceptación de cada capacidad se documentan en [Seguridad, historial y prevención de pérdidas](docs/SECURITY_AND_AUDIT.md). **Estas capacidades están en desarrollo; no se presentan como funciones completas ni como garantías de prevención de robos.** El catálogo [Diferenciales Rubrova](docs/PRODUCT_DIFFERENTIATORS.md) detalla qué reutiliza de la base original, qué agrega el producto y qué evidencia tiene cada capacidad. La [ficha de fiado, consignación y mayorista](docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md) documenta las capacidades nativas, brechas y escenarios de aceptación.
-
+El [catálogo integral de autoría y aportes propios](docs/OWNERSHIP_AND_PRODUCT_CATALOG.md) contiene el inventario técnico completo, las ubicaciones de código y el estado de cada componente. [Diferenciales Rubrova](docs/PRODUCT_DIFFERENTIATORS.md) explica qué problema resuelve cada capacidad, qué aporta la base upstream y qué falta para aceptarla.
 
 
 ### Promociones y fidelización: lógica propia de Rubrova
@@ -66,7 +73,7 @@ El motor deberá poder funcionar también en tickets anónimos cuando la regla n
 
 La lógica de reglas, asignación de estrategias, límites, presupuesto promocional, registro de aplicación y medición será desarrollo nativo de Rubrova; no delegaremos el saldo ni las reglas comerciales a un SaaS externo. Se reutilizarán los módulos nativos de ventas, precios, clientes e inventario cuando corresponda. Puntos, cashback monetario y el fondo comunitario opcional «Producto Pendiente» son mecanismos distintos y no son requisitos para otorgar un descuento.
 
-**Estado real:** investigación, diseño funcional y pasaporte de integración documentados; el módulo LSF y la aceptación runtime todavía no existen. No confundir esta definición de producto con una función ya disponible. Ver [diseño de promociones y fidelización](docs/RETAIL_LOYALTY_AND_CASHBACK.md) y [pasaporte de integración](docs/platform-audit/modules/RubrovaLoyalty.md).
+**Estado real:** investigación, diseño funcional y pasaporte de integración documentados; el módulo LSF y la aceptación runtime todavía no existen. No confundir esta definición de producto con una función ya disponible. Ver [diseño de promociones y fidelización](docs/RETAIL_LOYALTY_AND_CASHBACK.md) y [pasaporte de integración](docs/platform-audit/modules/RubrovaLoyalty.md). El catálogo de aportes propios recoge esta capacidad dentro de su roadmap.
 
 
 
