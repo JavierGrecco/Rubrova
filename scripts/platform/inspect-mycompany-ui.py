@@ -3918,6 +3918,7 @@ def open_cash_count_test_pos_context(
     password: str,
     label: str,
     expect_open_session: bool = True,
+    register_name: str | None = None,
 ) -> tuple[Any, Any]:
     """Open an independently authenticated browser session for a CI cash-count role."""
     browser = parent_context.browser
@@ -3961,8 +3962,9 @@ def open_cash_count_test_pos_context(
         if not click_exact_link(page, "Punto de venta"):
             raise RuntimeError(f"{label}: no se pudo abrir la pantalla Punto de venta.")
 
-        register_name = os.environ.get(
-            "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
+        register_name = (
+            register_name
+            or os.environ.get("RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova")
         ).strip()
         if not register_name:
             raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
@@ -8630,6 +8632,12 @@ def inspect_page(url: str) -> int:
                 # Keep it authenticated for negative RBAC checks, but use a real business
                 # owner identity for POS/session/sales operations.
                 admin_context, admin_page = context, page
+                pos_register_name = os.environ.get(
+                    "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
+                ).strip()
+                if not pos_register_name:
+                    raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
+
                 owner_context, owner_page = open_cash_count_test_pos_context(
                     admin_context,
                     url,
@@ -8637,6 +8645,7 @@ def inspect_page(url: str) -> int:
                     "RubrovaCIown26!",
                     "UI_POS_OWNER_PREOPEN",
                     expect_open_session=False,
+                    register_name=pos_register_name,
                 )
                 context, page = owner_context, owner_page
                 browser_diagnostics = attach_browser_diagnostics(page)
@@ -8645,12 +8654,6 @@ def inspect_page(url: str) -> int:
                 visible_snapshot(page, "UI_RETAIL_NAVIGATION")
                 page.screenshot(path=str(retail_screenshot), full_page=True)
                 print(f"UI_RETAIL_SCREENSHOT={retail_screenshot}")
-
-                pos_register_name = os.environ.get(
-                    "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
-                ).strip()
-                if not pos_register_name:
-                    raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
 
                 pos_text = visible_snapshot(page, "UI_POS_SCREEN")
                 page.screenshot(path=str(pos_screenshot), full_page=True)

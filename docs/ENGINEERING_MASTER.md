@@ -1,3 +1,10 @@
+### 2026-12-11 — REP-205 — pasar el POS objetivo explícitamente al contexto de propietario
+
+- **Evidencia:** prevalidación del workflow #1207 sobre `561dc457a741cafa4ff573d31cc412be8c22838b`. Las regresiones de navegación y extracción flexible de la sesión pasaron; una verificación estructural restante exigía que el nombre exacto de caja se pase al contexto POS mediante `register_name=pos_register_name`.
+- **Corrección:** `open_cash_count_test_pos_context` acepta un nombre de caja explícito, y el flujo principal calcula/valida `pos_register_name` antes de autenticar al propietario y lo pasa al helper. El helper sigue usando ese mismo nombre para selección y verificación de la UI.
+- **Alcance:** harness de CI únicamente; no modifica roles de negocio, autorizaciones del servidor ni datos productivos.
+- **Estado:** pendiente de nueva prevalidación, compilación y smokes sobre el nuevo SHA. #1207 falló sólo en prevalidación, por lo que sus smokes no llegaron a ejecutarse.
+
 ### 2026-12-11 — REP-204 — desacoplar las verificaciones estáticas del formato del smoke POS
 
 - **Evidencia:** prevalidación compartida del workflow #1206 sobre `3ea4650fc1ae24da827365c0e1f03f43b59f19d5`. El código de navegador había cambiado el operador de POS de `admin` a `rubrova-ci-owner`, pero dos aserciones seguían acopladas al recorrido y al espaciado previos: faltaba el marcador diagnóstico `UI_RETAIL_NAVIGATION` y una aserción buscaba un bloque multilinea con indentación exacta.
