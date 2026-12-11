@@ -1221,6 +1221,14 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("rubrova-ci-cash-manager"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));
+  assert.ok(nativeSalesFixtureSource.includes("fixturePosName = Retail.namePos(rubrovaCITestSession())"));
+  assert.ok(nativeSalesFixtureSource.includes("openedPosName = Retail.namePos(Retail.openedSession(Retail.pos('rubrova-ci')))"));
+  assert.ok(uiSmokeSource.includes("def open_cash_count_test_pos_context("));
+  assert.ok(uiSmokeSource.includes('last_fixture_state.get("fixturePosName") == register_name'));
+  assert.ok(uiSmokeSource.includes('last_fixture_state.get("openedPosName") == register_name'));
+  assert.ok(uiSmokeSource.includes('last_fixture_state.get("openedSessionMatchesFixture")'));
+  assert.ok(uiSmokeSource.includes("UI_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true"));
+  assert.ok(uiSmokeSource.includes("radio_selector_found"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
   assert.ok(uiSmokeSource.includes("def verify_cash_count_workflow("));
   assert.ok(uiSmokeSource.includes("def cash_count_grid_property_cell("));
