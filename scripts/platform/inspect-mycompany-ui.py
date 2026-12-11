@@ -4171,6 +4171,7 @@ def verify_cash_count_workflow(
         "managerCanAccessSession": 1,
         "managerCanApproveScopedSession": 1,
         "ownerCanManageCompany": 1,
+        "ownerCanAccessStoreWithoutAssignment": 1,
         "technicalAdminCannotAccessCompany": 1,
     }
     for field, expected in expected_scope.items():
