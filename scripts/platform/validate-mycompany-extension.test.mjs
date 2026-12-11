@@ -1227,6 +1227,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("rubrova-ci-cash-manager"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));
+  assert.ok(nativeSalesFixtureSource.includes("operatorName = Retail.rubrovaCashCountOperatorName(rubrovaCITestCashCount())"));
+  assert.ok(nativeSalesFixtureSource.includes("operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount())"));
+  assert.ok(uiSmokeSource.includes('"activeDraftLockFound", "review persisted")'));
   assert.ok(nativeSalesFixtureSource.includes("fixturePosName = Retail.namePos(rubrovaCITestSession())"));
   assert.ok(nativeSalesFixtureSource.includes("openedPosName = Retail.namePos(Retail.openedSession(Retail.pos('rubrova-ci')))"));
   assert.ok(uiSmokeSource.includes("def open_cash_count_test_pos_context("));
@@ -1380,7 +1383,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedBy(c) <- currentUser();"));
   assert.ok(retailCashReconciliationSource.includes("Invoicing.balance(cashAccount(p))"));
   assert.ok(!retailCashReconciliationSource.includes("CONSTRAINT rubrovaPendingCashCountCount"));
-  assert.ok(retailCashReconciliationSource.includes("NEWSESSION {\n            IF rubrovaCashCountActiveDraft(openedSession(p))\n                OR rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN"));
+  assert.ok(retailCashReconciliationSource.includes("NEWSESSION {\n            IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN"));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
   assert.ok(
     retailCashReconciliationSource.includes(
