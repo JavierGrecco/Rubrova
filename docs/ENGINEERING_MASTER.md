@@ -1,3 +1,10 @@
+### 2026-12-11 — REP-204 — desacoplar las verificaciones estáticas del formato del smoke POS
+
+- **Evidencia:** prevalidación compartida del workflow #1206 sobre `3ea4650fc1ae24da827365c0e1f03f43b59f19d5`. El código de navegador había cambiado el operador de POS de `admin` a `rubrova-ci-owner`, pero dos aserciones seguían acopladas al recorrido y al espaciado previos: faltaba el marcador diagnóstico `UI_RETAIL_NAVIGATION` y una aserción buscaba un bloque multilinea con indentación exacta.
+- **Corrección:** restaurar la captura `UI_RETAIL_NAVIGATION` después de autenticar al propietario comercial y antes de la apertura del turno; cambiar la comprobación de `fetch_sales_fixture_payload` por una expresión regular tolerante a espacios/indentación, conservando la exigencia de que la lectura de sesión se haga mediante el contexto padre autorizado.
+- **Alcance:** sólo harness de CI y sus pruebas estáticas. No se modifican roles, autorizaciones ni comportamiento productivo.
+- **Estado:** pendiente de nueva prevalidación, compilación y repetición del smoke nativo/Docker en el nuevo SHA. #1206 se detuvo en prevalidación, por lo que no hay runtime que atribuir a este ajuste.
+
 ### 2026-12-11 — REP-203 — separar la identidad técnica del operador de POS en el smoke
 
 - **Evidencia:** workflow de plataforma #1205, HEAD `14074e76121aa2eaf43a8a5a6dffc86a51906d98`. Los 729 módulos inicializaron, la pantalla POS se abrió y `openSession(p)` se despachó, pero el smoke no observó el turno abierto; el usuario autenticado era `admin`.

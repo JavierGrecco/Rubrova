@@ -1273,7 +1273,8 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("admin_page=admin_page"));
   assert.ok(uiSmokeSource.includes("A real business owner identity for POS/session/sales operations") || uiSmokeSource.includes("real business"));
   assert.ok(uiSmokeSource.includes("fixture_state = fetch_sales_fixture_payload("));
-  assert.ok(uiSmokeSource.includes("            parent_context,\n            url,\n            \"rubrovaTestCashCountStateApi\""));
+    assert.match(uiSmokeSource, /fetch_sales_fixture_payload\(\s*parent_context,\s*url,\s*"rubrovaTestCashCountStateApi"/);
+  assert.ok(uiSmokeSource.includes('visible_snapshot(page, "UI_RETAIL_NAVIGATION")'));
   assert.ok(uiSmokeSource.includes('fixture_state.get("fixturePosName") == register_name'));
   assert.ok(uiSmokeSource.includes('fixture_state.get("openedPosName") == register_name'));
   assert.ok(uiSmokeSource.includes('fixture_state.get("sessionStatus") == "OPEN"'));

@@ -8642,6 +8642,10 @@ def inspect_page(url: str) -> int:
                 browser_diagnostics = attach_browser_diagnostics(page)
                 print("UI_POS_SESSION_OPERATOR=rubrova-ci-owner")
 
+                visible_snapshot(page, "UI_RETAIL_NAVIGATION")
+                page.screenshot(path=str(retail_screenshot), full_page=True)
+                print(f"UI_RETAIL_SCREENSHOT={retail_screenshot}")
+
                 pos_register_name = os.environ.get(
                     "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
                 ).strip()
