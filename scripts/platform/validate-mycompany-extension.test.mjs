@@ -1265,6 +1265,13 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(nativeSalesFixtureSource.includes("fixturePosName = Retail.namePos(rubrovaCITestSession())"));
   assert.ok(nativeSalesFixtureSource.includes("openedPosName = Retail.namePos(Retail.openedSession(Retail.pos('rubrova-ci')))"));
   assert.ok(uiSmokeSource.includes("def open_cash_count_test_pos_context("));
+  assert.ok(uiSmokeSource.includes("expect_open_session: bool = True"));
+  assert.ok(uiSmokeSource.includes("if expect_open_session:"));
+  assert.ok(uiSmokeSource.includes("UI_POS_SESSION_OPERATOR=rubrova-ci-owner"));
+  assert.ok(uiSmokeSource.includes("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true"));
+  assert.ok(uiSmokeSource.includes("admin_context=admin_context"));
+  assert.ok(uiSmokeSource.includes("admin_page=admin_page"));
+  assert.ok(uiSmokeSource.includes("A real business owner identity for POS/session/sales operations") || uiSmokeSource.includes("real business"));
   assert.ok(uiSmokeSource.includes("fixture_state = fetch_sales_fixture_payload("));
   assert.ok(uiSmokeSource.includes("            parent_context,\n            url,\n            \"rubrovaTestCashCountStateApi\""));
   assert.ok(uiSmokeSource.includes('fixture_state.get("fixturePosName") == register_name'));

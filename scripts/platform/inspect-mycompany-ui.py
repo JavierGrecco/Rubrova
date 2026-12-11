@@ -3917,6 +3917,7 @@ def open_cash_count_test_pos_context(
     username: str,
     password: str,
     label: str,
+    expect_open_session: bool = True,
 ) -> tuple[Any, Any]:
     """Open an independently authenticated browser session for a CI cash-count role."""
     browser = parent_context.browser
@@ -3993,35 +3994,51 @@ def open_cash_count_test_pos_context(
             selector_attempted = True
             selector_verified = True
 
-        fixture_state = fetch_sales_fixture_payload(
-            parent_context,
-            url,
-            "rubrovaTestCashCountStateApi",
-            label + "_pos_context",
-            log_payload=False,
-        )
-        fixture_matches = (
-            fixture_state.get("fixturePosName") == register_name
-            and fixture_state.get("openedPosName") == register_name
-            and fixture_state.get("sessionStatus") == "OPEN"
-            and str(fixture_state.get("fixtureSessionNumber") or "")
-            == str(fixture_state.get("openedSessionNumber") or "")
-            and _cash_expense_number(
-                fixture_state,
-                "openedSessionMatchesFixture",
-                label + " POS context",
-            ) == 1
-        )
-        if not fixture_matches:
-            raise RuntimeError(
-                f"{label}: la fixture no confirma la caja y el turno esperados. "
-                + json.dumps(fixture_state, ensure_ascii=False)
+        normalized_register = re.sub(r"\s+", " ", register_name).strip().casefold()
+        if expect_open_session:
+            fixture_state = fetch_sales_fixture_payload(
+                parent_context,
+                url,
+                "rubrovaTestCashCountStateApi",
+                label + "_pos_context",
+                log_payload=False,
             )
-        print(f"{label}_FIXTURE_POS_AND_SESSION_VERIFIED=true")
+            fixture_matches = (
+                fixture_state.get("fixturePosName") == register_name
+                and fixture_state.get("openedPosName") == register_name
+                and fixture_state.get("sessionStatus") == "OPEN"
+                and str(fixture_state.get("fixtureSessionNumber") or "")
+                == str(fixture_state.get("openedSessionNumber") or "")
+                and _cash_expense_number(
+                    fixture_state,
+                    "openedSessionMatchesFixture",
+                    label + " POS context",
+                ) == 1
+            )
+            if not fixture_matches:
+                raise RuntimeError(
+                    f"{label}: la fixture no confirma la caja y el turno esperados. "
+                    + json.dumps(fixture_state, ensure_ascii=False)
+                )
+            print(f"{label}_FIXTURE_POS_AND_SESSION_VERIFIED=true")
 
-        session_body = wait_until_pos_session_ready(
-            page, label + "_POS", timeout_seconds=45
-        )
+            session_body = wait_until_pos_session_ready(
+                page, label + "_POS", timeout_seconds=45
+            )
+            fixture_session_number = str(
+                fixture_state.get("fixtureSessionNumber") or ""
+            ).strip()
+        else:
+            # A business owner is allowed to open the shift before any session exists.
+            # Do not require the post-open session selector/API state in this branch.
+            session_body = wait_until_form_loaded(
+                page,
+                label + "_POS_BEFORE_OPEN",
+                timeout_seconds=45,
+                register_name=register_name,
+            )
+            fixture_session_number = ""
+
         # Compare normalized visible text instead of relying on an exact substring:
         # lsFusion can split labels/values into adjacent GWT nodes or non-breaking spaces.
         normalized_body = re.sub(
@@ -4029,21 +4046,25 @@ def open_cash_count_test_pos_context(
             " ",
             session_body,
         ).strip().casefold()
-        normalized_register = re.sub(r"\s+", " ", register_name).strip().casefold()
-        fixture_session_number = str(fixture_state.get("fixtureSessionNumber") or "").strip()
         if normalized_register not in normalized_body:
             raise RuntimeError(
-                f"{label}: la interfaz POS del cajero no muestra la caja "
-                f"{register_name!r} aunque la fixture global esté correcta."
+                f"{label}: la interfaz POS no muestra la caja "
+                f"{register_name!r}."
             )
-        if not fixture_session_number or fixture_session_number.casefold() not in normalized_body.casefold():
+        if expect_open_session and (
+            not fixture_session_number
+            or fixture_session_number.casefold() not in normalized_body.casefold()
+        ):
             raise RuntimeError(
-                f"{label}: la interfaz POS del cajero no muestra el turno de fixture "
+                f"{label}: la interfaz POS no muestra el turno de fixture "
                 f"{fixture_session_number!r}."
             )
-        print(f"{label}_POS_REGISTER_AND_SESSION_VISIBLE=true")
-        if not selector_verified:
-            print(f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true")
+        if expect_open_session:
+            print(f"{label}_POS_REGISTER_AND_SESSION_VISIBLE=true")
+            if not selector_verified:
+                print(f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true")
+        else:
+            print(f"{label}_POS_REGISTER_READY_FOR_OPEN=true")
 
         print(f"{label}_AUTHENTICATED_AS={username}")
         return test_context, page
@@ -4093,10 +4114,17 @@ def select_cash_count_header_on_pos(page: Any, label: str) -> None:
 
 
 def verify_cash_count_workflow(
-    context: Any, url: str, page: Any, screenshot_path: Path
+    context: Any,
+    url: str,
+    page: Any,
+    screenshot_path: Path,
+    *,
+    admin_context: Any | None = None,
+    admin_page: Any | None = None,
 ) -> None:
     """Create a cash count as cashier, reject technical admin, then approve as manager."""
-    admin_context, admin_page = context, page
+    admin_context = admin_context or context
+    admin_page = admin_page or page
 
     authorization = fetch_sales_fixture_payload(
         admin_context, url, "rubrovaTestCashCountAuthorizationApi", "cash_count_authorization"
@@ -8598,41 +8626,34 @@ def inspect_page(url: str) -> int:
                     print("UI_LOGIN_AND_LOCAL_NAVIGATION_VERIFIED=true")
                     return 0
 
-                # El servidor corre sobre PostgreSQL descartable de CI; el turno y sus datos se destruyen al finalizar.
-                if not click_exact_link(page, "Comercio", submenu_label="Punto de venta"):
-                    page.screenshot(path=str(retail_screenshot), full_page=True)
-                    print(f"UI_RETAIL_SCREENSHOT={retail_screenshot}")
-                    raise RuntimeError("El menú Comercio no se expandió para mostrar 'Punto de venta'.")
+                # The technical platform admin is deliberately not a retail operator.
+                # Keep it authenticated for negative RBAC checks, but use a real business
+                # owner identity for POS/session/sales operations.
+                admin_context, admin_page = context, page
+                owner_context, owner_page = open_cash_count_test_pos_context(
+                    admin_context,
+                    url,
+                    "rubrova-ci-owner",
+                    "RubrovaCIown26!",
+                    "UI_POS_OWNER_PREOPEN",
+                    expect_open_session=False,
+                )
+                context, page = owner_context, owner_page
+                browser_diagnostics = attach_browser_diagnostics(page)
+                print("UI_POS_SESSION_OPERATOR=rubrova-ci-owner")
 
-                visible_snapshot(page, "UI_RETAIL_NAVIGATION")
-                page.screenshot(path=str(retail_screenshot), full_page=True)
-                print(f"UI_RETAIL_SCREENSHOT={retail_screenshot}")
-
-                if not click_exact_link(page, "Punto de venta"):
-                    raise RuntimeError("La opción 'Punto de venta' desapareció antes de abrirse.")
-
-                # The isolated demo database seeds a distinct POS name from the CI sales fixture.
                 pos_register_name = os.environ.get(
                     "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
                 ).strip()
                 if not pos_register_name:
                     raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
 
-                # The menu click can return before the GWT form finishes rendering.
-                pos_text = wait_until_form_loaded(
-                    page,
-                    "UI_POS_SCREEN",
-                    timeout_seconds=45,
-                    register_name=pos_register_name,
-                )
-                visible_snapshot(page, "UI_POS_SCREEN")
+                pos_text = visible_snapshot(page, "UI_POS_SCREEN")
                 page.screenshot(path=str(pos_screenshot), full_page=True)
                 print(f"UI_POS_SCREENSHOT={pos_screenshot}")
                 print("UI_POS_SCREEN_AVAILABLE=true")
                 if not pos_text.strip():
                     raise RuntimeError("La pantalla POS se abrió, pero no mostró contenido.")
-
-                select_pos_register(page, pos_register_name)
 
                 markdown_requests = browser_diagnostics["markdown_requests"]
                 print(f"UI_MARKDOWN_EXTERNAL_REQUESTS_DURING_POS={len(markdown_requests)}")
@@ -8643,10 +8664,26 @@ def inspect_page(url: str) -> int:
                     )
                 print("UI_MARKDOWN_DEPENDENCIES_LAZY_LOADED=true")
 
-                # Abrir un turno en la base efímera de CI; la venta sintética se confirmará explícitamente más adelante.
+                # Abrir el turno con un propietario comercial real, no con el usuario técnico.
                 if not click_exact_action(page, "Abrir turno"):
-                    raise RuntimeError("El botón 'Abrir turno' no estaba disponible para la prueba aislada.")
+                    raise RuntimeError("El botón 'Abrir turno' no estaba disponible para el propietario CI.")
                 wait_for_session_open(page, timeout_seconds=45)
+                opened_session_state = fetch_sales_fixture_payload(
+                    admin_context,
+                    url,
+                    "rubrovaTestPosSessionSelectionApi",
+                    "owner_opened_pos_session",
+                )
+                print("UI_POS_SESSION_SELECTION=" + json.dumps(opened_session_state, ensure_ascii=False))
+                if (
+                    _cash_expense_number(opened_session_state, "mainOpenSessions", "owner POS session") != 1
+                    or _cash_expense_number(opened_session_state, "refundOpenSessions", "owner POS session") != 0
+                ):
+                    raise RuntimeError(
+                        "El propietario abrió una sesión en un POS distinto del seleccionado: "
+                        + json.dumps(opened_session_state, ensure_ascii=False)
+                    )
+                print("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true")
 
                 demo_mode = os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() == "true"
                 if demo_mode:
@@ -9224,7 +9261,14 @@ def inspect_page(url: str) -> int:
                 if os.environ.get("RUBROVA_UI_VERIFY_FIFO_COST", "false").lower() == "true":
                     verify_no_shipment_cost_fallback(context, url)
                 verify_cash_expense_workflow(context, url, page, screenshot_path)
-                verify_cash_count_workflow(context, url, page, screenshot_path)
+                verify_cash_count_workflow(
+                    context,
+                    url,
+                    page,
+                    screenshot_path,
+                    admin_context=admin_context,
+                    admin_page=admin_page,
+                )
                 verify_cash_transfer_workflow(context, url, page, screenshot_path)
 
                 sale_screenshot = screenshot_path.with_name(

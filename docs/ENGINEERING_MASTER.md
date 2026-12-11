@@ -1,3 +1,11 @@
+### 2026-12-11 — REP-203 — separar la identidad técnica del operador de POS en el smoke
+
+- **Evidencia:** workflow de plataforma #1205, HEAD `14074e76121aa2eaf43a8a5a6dffc86a51906d98`. Los 729 módulos inicializaron, la pantalla POS se abrió y `openSession(p)` se despachó, pero el smoke no observó el turno abierto; el usuario autenticado era `admin`.
+- **Causa:** el recorrido de aceptación reutilizaba la identidad técnica para ejecutar operaciones comerciales. Esa cuenta no tiene un `MasterData.Employee` ni alcance de empresa, y Rubrova debe mantener esa separación.
+- **Corrección de pruebas:** conservar la sesión técnica de `admin` para lecturas de fixture y comprobaciones negativas; abrir una segunda sesión de navegador como `rubrova-ci-owner` para seleccionar el POS, abrir el turno y ejecutar operaciones comerciales. La prueba de arqueo recibe ambas identidades por separado: el contexto técnico prueba la denegación y la cuenta comercial ejecuta el circuito. La función auxiliar distingue explícitamente la preparación preapertura de la verificación posterior con turno ya abierto.
+- **Límite:** no se agrega una excepción al rol técnico, no se asigna un Employee al usuario `admin` y no se modifican permisos del producto para hacer pasar el smoke.
+- **Estado:** ajuste publicado en el harness de CI; pendiente de prevalidación, compilación y repetición de smoke nativo/Docker. El turno todavía no se considera aprobado hasta observar apertura real y el resto de los escenarios.
+
 ### 2026-12-11 — REP-202 — ordenar el selector de sesión antes de sus consumidores
 
 - **Evidencia:** el smoke nativo Linux #1203, sobre `8b66a25d57004d6c88e4eac4d90d99d57ee81d71`, superó la colisión de identidad REP-200 y avanzó hasta la carga de `RubrovaCISalesFixture`. La inicialización se detuvo en `RubrovaCISalesFixture:178:13` porque `rubrovaCITestSession[]` todavía no estaba declarado.
