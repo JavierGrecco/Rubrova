@@ -15,7 +15,7 @@
 | Dominio y responsable | Promociones/Fidelización; la identidad de cliente sigue siendo `Partner`; ventas, pagos, precios e impuestos permanecen bajo MyCompany. |
 | Estado de composición | No implementado ni incorporado a `RubrovaCustom`. |
 | Nivel de evidencia | Fuentes DiscountCard/Partner/Invoice y mapas de dominio revisados; no existe aceptación runtime de puntos. |
-| Caso de uso | Identificar a un cliente frecuente, acreditar puntos por importe elegible efectivamente cobrado y permitir canjearlos por un beneficio futuro. |
+| Caso de uso | Primera fase: aplicar descuentos comerciales propios, determinísticos y financiados por el local, incluso en tickets anónimos; fases separadas: puntos y beneficios asociados a cliente identificado. |
 | Punto de entrada de escritura | Pendiente de elegir tras inspeccionar los eventos/transacciones reales de `Invoice`, `IncomingPayment` y `IncomingPaymentDebt`. |
 | Punto de lectura | Pendiente: saldo, movimientos, nivel, vigencias y recompensas en ficha Partner y POS, con permisos. |
 | Datos que posee | Programa, adhesión, nivel, libro de puntos y cumplimiento de premios. El precio, factura, deuda, pago y caja no pertenecen a este módulo. |
@@ -32,6 +32,14 @@
 3. Seguir una factura desde creación hasta `ready`, deuda, pagos realmente aplicados, devolución y reporte; no escoger un evento de acumulación sólo por su nombre.
 4. Completar y revisar la matriz 11.0 antes de escribir LSF, fixtures o automatización.
 5. Mantener la implementación en una única rama/PR cuando quede libre la rama temporal actual del repositorio. No agregar este alcance al PR #23 de arqueo de caja.
+
+## 0.1 Prioridad de negocio: descuento comercial propio
+
+El primer alcance funcional no requiere puntos ni un fondo de terceros: el local ofrece el descuento y asume su costo en la propia operación. No se cobra ningún adicional por ticket, no se retiene dinero de compradores y no hay aportes previos de otros clientes. El motor registra el descuento como efecto comercial de la factura nativa, con su snapshot de regla y control de margen; el presupuesto es un límite interno de gasto promocional, no una cuenta de fondos prepagados.
+
+La regla debe admitir tickets anónimos cuando no necesita identidad, ser determinística y garantizar el beneficio a todas las operaciones que cumplen las condiciones publicadas. Partner/DiscountCard sólo son necesarios para segmentación basada en identidad, frecuencia o historial. Puntos, cashback monetario y PayItForward son módulos/interruptores distintos.
+
+La lógica de cálculo, permisos, versiones, topes, prevención de doble aplicación, trazabilidad y métricas se implementará como desarrollo propio de Rubrova en LSF, reutilizando documentos y descuentos nativos. **Estado actual: especificación; aún no existe el módulo, la fuente LSF ni aceptación runtime.**
 
 ## 1. Identidad, versión y composición
 
@@ -309,9 +317,11 @@ Estados mínimos: Funded → Available → Reserved → Redeemed, con Expired/Re
 
 ### 14.5 Azar, ruletas y gate argentino
 
-Open Loyalty Fortune Wheels demuestra una implementación técnica real de premios aleatorios; el flujo es miembro + spin entry + draw, no un comprador anónimo sin perfil. Talon.One soporta sesiones anónimas y pools de giveaway, pero sus operaciones de loyalty requieren profile. En Rubrova, las ruletas/sorteos se mantienen ocultos y bloqueados por defecto. El artículo 14 DNU 274/2019 prohíbe premios o regalos vinculados directa/indirectamente a una compra si interviene azar y sorteos sujetos a compra. Decreto 961/2017 exige condiciones de participación gratuita e información para sorteos comprendidos; la aplicación exacta requiere evaluación legal por jurisdicción. No implementar ruleta post-compra como parte del estándar.
+Open Loyalty Fortune Wheels demuestra una implementación técnica real de premios aleatorios; el flujo es miembro + spin entry + draw, no un comprador anónimo sin perfil. Talon.One soporta sesiones anónimas y pools de giveaway, pero sus operaciones de loyalty requieren profile. En Rubrova, las ruletas/sorteos se mantienen ocultos y bloqueados por defecto.
 
-Alternativa aprobada a nivel de diseño: producto pendiente/beneficio comunitario de primera solicitud, no aleatorio, sin registro ni compra para reclamar. Además, se pueden configurar beneficios determinísticos y garantizados para todos los tickets que cumplen la misma regla.
+**Precisión normativa:** el artículo 14 del DNU 274/2019 no prohíbe cualquier descuento ni toda promoción ligada a una compra. El inciso a) trata premios/regalos relacionados directa o indirectamente con una compra cuando interviene el azar; el inciso b) trata concursos/certámenes/sorteos cuya participación se condiciona a comprar. Un descuento de importe/porcentaje cierto, aplicado automáticamente por una regla publicada a todas las operaciones elegibles, sin sorteo ni selección aleatoria, no es por sí mismo uno de esos supuestos. El Decreto 961/2017 se refiere a concursos, sorteos y mecanismos similares de adjudicación de premios en su ámbito, no a cada reducción de precio garantizada. La jurisdicción y las condiciones publicitarias concretas pueden requerir revisión legal; no afirmar aprobación normativa sólo por permitir una configuración.
+
+No implementar ruleta post-compra, ticket ganador, importe sorpresa sorteado ni elección aleatoria de compradores en el estándar argentino. Un experimento A/B mide campañas con cohortes persistentes o ventanas temporales predefinidas, no distribuye premios por azar.
 
 ### 14.6 Nuevos criterios de aceptación de diseño
 
@@ -330,6 +340,11 @@ Alternativa aprobada a nivel de diseño: producto pendiente/beneficio comunitari
 | RL-25 | Aporte ya retirado intenta devolución | Se aplica política explícita de compensación; no borrar claim ni inventar ingreso |
 | RL-26 | Promoción aleatoria asociada a compra en locale AR | La regla no se puede publicar; necesita gate legal específico y ruta de participación gratuita si corresponde |
 | RL-27 | Campaña determinística anónima | Beneficio garantizado a todo ticket elegible o cupón único en ticket, sin perfil ni selección aleatoria |
+| RL-28 | Descuento financiado por el local | Reduce el precio de la operación; no agrega cargo, retención ni aporte al ticket, y no consulta compras de terceros |
+| RL-29 | Descuento activo con consumidor final anónimo | Aplica la regla determinística sin crear Partner/tarjeta/miembro ficticio |
+| RL-30 | Presupuesto promocional agotado | Bloquea nuevas aplicaciones/emisiones según política; el presupuesto es límite interno del comercio, no un fondo de dinero aportado por clientes |
+| RL-31 | Mismo ticket/regla reintentados o revertidos | Aplicación idempotente y reversión vinculada al documento/version original; sin descuento duplicado |
+| RL-32 | Promoción comercial garantizada sin azar | Permitida en el diseño estándar; mismo resultado para cada operación con iguales condiciones, con términos claros y controles de margen |
 
 ## 13. Relaciones y rutas de lectura
 
