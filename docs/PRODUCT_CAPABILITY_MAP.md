@@ -3,6 +3,8 @@
 **Revisión:** 28 de noviembre de 2026  
 **Estado:** alcance funcional consolidado; no implica que las capacidades estén implementadas.
 
+> **Estado de fidelización (11/12/2026):** puntos, niveles, recompensas, referidos y cashback figuran como capacidades objetivo, no como funciones desplegadas. MyCompany aporta tarjetas de identificación y descuentos, pero no un ledger de premios. La investigación, arquitectura y pruebas propuestas están en [Fidelización, puntos y cashback](RETAIL_LOYALTY_AND_CASHBACK.md). No anunciar estos beneficios como disponibles hasta superar las pruebas de aceptación y el smoke nativo.
+
 ## Qué estamos construyendo
 
 Rubrova es una **plataforma integral de operación, gestión y conocimiento del negocio**. El punto de venta es una puerta de entrada operativa, no la definición ni el límite del producto.
