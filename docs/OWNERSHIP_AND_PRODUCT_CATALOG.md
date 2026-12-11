@@ -37,6 +37,7 @@ Corte del árbol recursivo de `main`, sin contar los archivos de terceros como d
 | Parches locales de mensajes | 4 archivos bajo `patches/lsfusion/` | Recursos/cadenas localizadas con procedencia explícita |
 | Build y empaquetado | 3 archivos bajo `build/rubrova/` | Reactor Maven y empaquetado servidor/cliente |
 | Configuración de plataforma | 4 archivos bajo `platform/` | Locks de versiones, esquema de runtime y composición local |
+| Identidad visual Rubrova | 1 SVG principal en `docs/assets/` | Imagen vectorial propia utilizada por la portada del README |
 | Documentación de producto/ingeniería | 110 Markdown en `docs/` y 8 recursos complementarios | Investigación, diseño, arquitectura, aceptación, operación y evidencia |
 
 El inventario documental se cuenta incluyendo este catálogo: 110 Markdown y 118 recursos en `docs/`. El índice de plataforma también registra 1.152 Markdown en el árbol completo y 114 documentos mantenidos por Rubrova fuera de `vendor/`.
