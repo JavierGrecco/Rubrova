@@ -141,8 +141,6 @@ Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de 
 
 **Catálogo completo:** [módulos LSF, scripts, algoritmos, pruebas, fixtures, automatización, parches y roadmap propio](OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
-**Catálogo completo:** [módulos LSF, scripts, algoritmos, pruebas, fixtures, automatización, parches y roadmap propio](OWNERSHIP_AND_PRODUCT_CATALOG.md).
-
 ## 7. Caja: conteo físico de efectivo por denominación
 
 **Problema que resuelve.** El saldo teórico de la caja no siempre coincide con el efectivo físico contado por una persona.
