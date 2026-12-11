@@ -1227,7 +1227,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes('last_fixture_state.get("fixturePosName") == register_name'));
   assert.ok(uiSmokeSource.includes('last_fixture_state.get("openedPosName") == register_name'));
   assert.ok(uiSmokeSource.includes('"openedSessionMatchesFixture"'));
-  assert.ok(uiSmokeSource.includes("UI_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true"));
+  assert.ok(uiSmokeSource.includes('f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true"'));
   assert.ok(uiSmokeSource.includes("radio_selector_found"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
   assert.ok(uiSmokeSource.includes("def verify_cash_count_workflow("));
