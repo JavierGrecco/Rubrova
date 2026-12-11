@@ -1,3 +1,10 @@
+### 2026-12-11 — REP-209 — normalizar el comentario de aceptación de venta sintética
+
+- **Evidencia:** prevalidación #1211 sobre `4355e97215dc7dc1b6615a25bf403f26408aaa03`. El test de plataforma encontró el comentario de secuencia de venta, pero su comparación literal distingue mayúsculas y esperaba la frase iniciada en minúscula.
+- **Corrección:** normalizar la inicial del comentario para que coincida con la frase documentada por la prueba. La secuencia real permanece igual: el propietario abre el turno y el smoke confirma la venta más adelante mediante la UI.
+- **Alcance:** comentario del harness de CI, sin cambios de lógica comercial.
+- **Estado:** pendiente de nueva prevalidación, compilación y smoke en el siguiente SHA. #1211 se detuvo en preflight y no ejecutó runtime.
+
 ### 2026-12-11 — REP-208 — documentar que la venta se confirma después de abrir el turno comercial
 
 - **Evidencia:** prevalidación del workflow #1210 sobre `b0fe1a89491df229fc64f061bfbb8561ce107b2c`. La prueba estática comprueba la secuencia POS: primero abrir el turno comercial, después confirmar la venta sintética a través de la interfaz.
