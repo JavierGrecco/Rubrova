@@ -37,7 +37,9 @@ Corte del árbol recursivo de `main`, sin contar los archivos de terceros como d
 | Parches locales de mensajes | 4 archivos bajo `patches/lsfusion/` | Recursos/cadenas localizadas con procedencia explícita |
 | Build y empaquetado | 3 archivos bajo `build/rubrova/` | Reactor Maven y empaquetado servidor/cliente |
 | Configuración de plataforma | 4 archivos bajo `platform/` | Locks de versiones, esquema de runtime y composición local |
-| Documentación de producto/ingeniería | 109 Markdown en `docs/` y 8 recursos complementarios | Investigación, diseño, arquitectura, aceptación, operación y evidencia |
+| Documentación de producto/ingeniería | 110 Markdown en `docs/` y 8 recursos complementarios | Investigación, diseño, arquitectura, aceptación, operación y evidencia |
+
+El inventario documental se cuenta incluyendo este catálogo: 110 Markdown y 118 recursos en `docs/`. El índice de plataforma también registra 1.152 Markdown en el árbol completo y 114 documentos mantenidos por Rubrova fuera de `vendor/`.
 
 El repositorio también contiene snapshots amplios de MyCompany y lsFusion bajo `vendor/`. Esos archivos hacen posible inspeccionar, modificar, compilar y operar la base desde el mismo repositorio, pero no cambian su autoría ni su licencia. El detalle de procedencia está en [Fuentes upstream](../vendor/UPSTREAM_SOURCES.md) y [Propiedad de fuentes y operación local](SOURCE_OWNERSHIP_AND_OFFLINE_RUNTIME.md).
 
