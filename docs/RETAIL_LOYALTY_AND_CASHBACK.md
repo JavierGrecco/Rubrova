@@ -1,4 +1,4 @@
-# Fidelización, puntos, cashback y recompensas
+# Promociones comerciales, fidelización, puntos y cashback
 
 **Revisión:** 11 de diciembre de 2026  
 **Estado:** investigación de capacidades completada; diseño funcional propuesto; implementación LSF pendiente.  
@@ -18,6 +18,24 @@ La capacidad objetivo que figura en el mapa de producto no debe confundirse con 
 | ERPNext — Loyalty Program | Programa de puntos ligado a facturas, niveles, reglas de conversión, vencimiento y asientos/cuentas de beneficio | Sólo referencia comparativa; ERPNext no está incorporado al runtime de Rubrova |
 
 **Decisión recomendada:** desarrollar un módulo nativo Rubrova, reutilizando Partner, Invoice, CreditNote, SalesOrder, los descuentos, las listas de precios y la identificación POS existentes. El saldo de puntos y su libro de movimientos deben vivir dentro de la misma transacción que la operación comercial. OfferKit se conserva como referencia y posible adaptador futuro, no como autoridad del saldo.
+
+## 1.1 Primera entrega prioritaria: descuentos comerciales financiados por el local
+
+La primera necesidad confirmada no es cobrar un aporte ni acumular un fondo entre compradores: es que **el comercio pueda ofrecer descuentos como gasto/decisión promocional propio**, para fidelizar, atraer o recuperar clientes.
+
+Reglas obligatorias del diseño:
+
+- El local asume el descuento con su margen o presupuesto comercial. No se agrega una comisión o cargo a cada ticket, no se retiene una parte de la compra para formar un pozo, no se necesita una contribución previa de otro cliente y no se usan fondos de compradores anteriores.
+- El importe se aplica como descuento comercial de la propia operación mediante el mecanismo nativo de ventas/precios. El presupuesto promocional es un límite interno de control de gasto, no dinero cobrado ni una cuenta de fondos ajenos.
+- Debe poder aplicarse a una venta anónima cuando la condición no requiere historial/identidad. La tarjeta DiscountCard y Partner siguen siendo opcionales para campañas que dependan de frecuencia, segmento o historial.
+- La elegibilidad y el importe se calculan con condiciones explícitas: porcentaje o importe fijo, categorías/SKU, combinación de productos, mínimos, día/franja, vigencia, canal, sucursal, máximo por ticket y límites acumulados. Una misma regla produce el mismo resultado para todas las operaciones que cumplen las mismas condiciones.
+- El modo «sorpresa» puede ser una promoción garantizada de vigencia o elegibilidad comunicada de forma clara, pero no una extracción aleatoria de quién recibe el descuento ni de cuánto recibe.
+- Se registran la regla y su versión, el ticket, líneas afectadas, base, importe descontado, local, canal, operador, autorización cuando corresponda y motivo. Una nota de crédito/anulación debe revertir el efecto conforme al documento original, sin reescribir la regla histórica.
+- Las variantes se comparan con ventanas temporales o cohortes predefinidas y estables; no se sortea qué comprador recibe el premio. Se mide margen de contribución incremental neto del costo promocional, recompra, ticket medio y redención, mostrando tamaño de muestra e incertidumbre.
+
+Esto se implementará como lógica propia de Rubrova, en el mismo entorno transaccional del ERP/POS. MyCompany aporta descuentos, listas de precios y documentos de venta que deben reutilizarse; no aporta por sí solo el motor configurable/experimental descrito. No se adoptará un SaaS externo como autoridad de reglas, saldos o aplicación de descuentos.
+
+**Separación de alcance:** los descuentos comerciales son la primera fase; puntos, niveles y recompensas con saldo, cashback/crédito de tienda y «Producto Pendiente» comunitario son mecanismos independientes, cada uno con su propio interruptor y tratamiento contable. Ninguno de ellos es necesario para conceder un descuento directo del comercio.
 
 ## 2. Auditoría de lo que ya existe
 
@@ -219,6 +237,7 @@ Se requieren interruptores separados, para que el negocio pueda usar una funció
 
 | Interruptor | Efecto al activarlo | Estado inicial |
 |---|---|---|
+| Descuentos promocionales del local | Aplica descuentos propios, determinísticos y con límites a operaciones elegibles, también anónimas cuando corresponda | OFF |
 | Programa de puntos | Permite nuevas adhesiones/acumulaciones conforme la regla publicada | OFF |
 | Canje de puntos | Habilita aplicar puntos a un descuento permitido | OFF |
 | Recompensas/cupones | Permite emitir y cumplir premios configurados | OFF |
@@ -360,25 +379,27 @@ Además del fondo comunitario, Rubrova puede ofrecer ventajas predefinidas y gar
 
 No implementar “cada tanto elegimos un ticket”, “el siguiente comprador gana al azar” ni “la ruleta se habilita al pagar” como campaña estándar: además del riesgo legal descrito abajo, no son necesarias para generar sorpresa o recurrencia.
 
-## 11. Consideraciones legales argentinas para promociones con azar
+## 11. Consideraciones legales argentinas: descuento cierto frente a azar
 
-El artículo 14 del DNU 274/2019 prohíbe premios/regalos relacionados directa o indirectamente con una compra cuando interviene el azar, y concursos/sorteos condicionados total o parcialmente a adquirir un producto/servicio. Por eso, la idea de que parte de ventas previas financie un premio aleatorio que recibe quien luego compra sigue teniendo una conexión económica y de elegibilidad con compras; cambiar quién financia el premio no elimina automáticamente el riesgo.
+La distinción normativa que guía esta función es importante: **el artículo 14 del DNU 274/2019 no prohíbe en general los descuentos comerciales, las bonificaciones ciertas ni toda promoción vinculada a una compra**. Su inciso a) prohíbe ofrecer o entregar premios/regalos en razón directa o indirecta de una compra cuando están sujetos a intervención del azar; el inciso b) prohíbe concursos, certámenes o sorteos cuya participación esté condicionada total o parcialmente a adquirir un producto o contratar un servicio. El elemento decisivo de esos supuestos es el premio/regalo sujeto a azar o la mecánica de concurso/sorteo condicionada a compra, no la mera existencia de una rebaja de precio. Fuente primaria: [DNU 274/2019, artículo 14](https://www.argentina.gob.ar/normativa/nacional/decreto-274-2019-322236/texto).
 
-El Decreto 961/2017 regula información y una vía de participación sin obligación de compra para concursos/sorteos comprendidos en su ámbito. Entre otros puntos contempla entrega gratuita de elementos de participación, información visible sobre premios, probabilidades, vigencia, alcance y mecanismo, comunicación de ganadores y conservación de constancias. **No debe interpretarse como permiso general para sortear entre compradores**: el encuadre exacto bajo el régimen vigente, la publicidad y las jurisdicciones involucradas requiere dictamen legal.
+**Por lo tanto, el descuento que diseñamos —cierto, calculado por una regla publicada y aplicado a todas las operaciones que cumplen las mismas condiciones, sin selección aleatoria— no es por sí mismo el sorteo o premio sujeto al azar que describe el artículo 14.** Que el comercio lo financie con su margen o presupuesto propio, sin recargo en el ticket, sin retener una parte de la compra y sin fondo aportado por clientes anteriores, refuerza que se trata de una reducción del precio asumida por el vendedor. No es necesario vincular ese descuento a un pozo ni a una contribución de terceros.
 
-Diseño de Rubrova para Argentina:
-- Roulette/azar deshabilitado y oculto por defecto.
-- No permitir vincular un giro aleatorio a una factura, importe comprado, ticket, QR impreso únicamente en compra, puntos obtenidos por una compra ni acto equivalente sin una aprobación legal expresa.
-- Si un negocio quiere una promoción aleatoria con participación independiente de toda compra, debe adjuntar bases, mecanismo gratuito, probabilidades, premios, fechas, alcance, difusión, ganadores, entrega y conservación de evidencias; el sistema no la publica hasta revisión y aprobación.
-- Los beneficios determinísticos, el descuento general que se aplica a todos los elegibles y el producto pendiente tienen flujos distintos; aun así, toda condición comercial debe ser clara y no engañosa.
-- La configuración regional registra país/provincia/localidad y exige revisar reglas provinciales/locales y las condiciones de cada rubro. No afirmar que un modelo queda legalmente aprobado sólo porque el software permite configurarlo.
+El Decreto 961/2017 establece requisitos informativos y de participación gratuita para concursos, certámenes, sorteos y mecanismos similares de adjudicación de premios dentro de su ámbito; no lo tratamos como si regulase automáticamente un descuento garantizado sin sorteo ni adjudicación aleatoria. Si una campaña incorpora ruleta, selección de ganadores, premio variable por azar, concurso o mecanismo equivalente, debe revisarse su encuadre y la aplicación del decreto y de las normas locales antes de publicarla. Fuente primaria: [Decreto 961/2017](https://www.argentina.gob.ar/normativa/nacional/decreto-961-2017-291621/texto).
 
-Esto es una alerta de diseño basada en normas primarias, no asesoramiento jurídico. Antes de lanzar una mecánica con premios aleatorios, bases promocionales, aportes comunitarios o productos prepagados, el negocio debe revisar el encuadre con profesional legal/contable en la jurisdicción concreta.
+Diseño de Rubrova:
+- **Descuentos determinísticos del comercio:** podrán configurarse como campañas comerciales normales, con reglas, límites, precio/base, vigencia y condiciones visibles. No requieren aportes de clientes ni un fondo de compras anteriores.
+- **Promociones de azar vinculadas a compras:** ruletas, tickets ganadores, elección aleatoria del siguiente comprador o descuento asignado por sorteo quedan ocultos y bloqueados en la configuración argentina estándar.
+- **Experimentos de desempeño:** usar ventanas temporales o cohortes predefinidas y persistentes. No convertir la medición A/B en un sorteo de premios.
+- **Promociones aleatorias independientes de toda compra:** no forman parte del producto estándar; cualquier habilitación exige revisión legal, bases, canal gratuito real de participación y registro de evidencia cuando corresponda.
+- **Transparencia comercial:** publicar las condiciones reales, vigencia, productos/locales/canales, topes, compatibilidad y precio de referencia aplicable; revisar también normativa de defensa del consumidor, publicidad, exhibición de precios, impuestos y jurisdicción provincial/municipal.
+
+Esta es una interpretación funcional para orientar el diseño del producto, no un dictamen jurídico ni garantía de cumplimiento. Antes de lanzar campañas fuera de descuentos garantizados, revisar el caso concreto con asesoría legal y contable.
 
 ## 12. Orden de implementación revisado
 
 1. **Gobierno y configuración, sin activar beneficios:** estados OFF/Draft, permisos dueño/gerente por sucursal, ámbitos y guardrails; catálogo de plantillas Básica/Intermedia/Agresiva y tres estrategias locales custom.
-2. **Motor de reglas y medición:** versionado inmutable, presupuestos, topes, previsualización/simulación, cohortes, experimentos temporales controlados, comparación contra control y dashboard de margen incremental.
+2. **Motor propio de descuentos y medición (primera fase):** promociones determinísticas financiadas por el local, elegibilidad anónima cuando sea posible, versionado inmutable, presupuesto de marketing como tope interno, límites de margen, previsualización/simulación, cohortes/ventanas controladas, comparación contra control y dashboard de margen incremental.
 3. **Ledger y puntos registrados:** adhesión explícita, Partner/tarjeta, acumulación Retail pagada y Wholesale por cobros aplicados, historial y reversión.
 4. **Canje y catálogo de premios no aleatorios:** descuentos y artículos mediante documentos nativos, cumplimiento, stock y concurrencia.
 5. **Producto pendiente comunitario:** contribuciones prepagadas, pool por local, retiros anónimos sin compra, inventory/accounting reconciliation y límites contra abuso.
