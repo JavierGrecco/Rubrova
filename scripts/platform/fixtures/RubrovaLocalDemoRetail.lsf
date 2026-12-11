@@ -1,12 +1,23 @@
 MODULE RubrovaLocalDemoRetail;
-REQUIRE MyCompany, RubrovaPOSLocalization;
+REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaRetailRoles;
 
 NAMESPACE Retail;
+
+rubrovaLocalDemoOwner() = customUserLogin('rubrova-demo-owner');
 
 rubrovaDemoCardBank() = GROUP MAX Bank b IF id(b) = 'rubrova-demo-bank';
 rubrovaDemoCardAccount() = GROUP MAX BankAccount a IF number(a) = '000000000099' AND bank(a) = rubrovaDemoCardBank();
 
 loadDefaultData () + {
+    IF NOT rubrovaLocalDemoOwner() THEN
+        NEW demoOwner = MasterData.Employee {
+            MasterData.legalEntity(demoOwner) <- defaultCompany();
+            login(demoOwner) <- 'rubrova-demo-owner';
+            setSHA256Password(demoOwner, '__RUBROVA_LOCAL_DEMO_OWNER_PASSWORD__');
+            MasterData.firstName(demoOwner) <- 'Rubrova';
+            MasterData.lastName(demoOwner) <- 'Demo Owner';
+            MasterData.email(demoOwner) <- 'rubrova-demo-owner@invalid.local';
+        }
     IF NOT defaultCurrency() THEN
         NEW currencyDemo = Currency {
             id(currencyDemo) <- 'ARS';
@@ -93,4 +104,11 @@ loadDefaultData () + {
             id(barcodeDemo) <- '7790000000099';
             item(barcodeDemo) <- item('rubrova-demo-product');
         }
+}
+
+// This identity belongs only to the isolated local demo database.
+// It is never installed in the normal runtime or CI fixtures.
+onFinallyStarted() + {
+    IF rubrovaLocalDemoOwner() THEN
+        in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;
 }

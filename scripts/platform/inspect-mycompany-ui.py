@@ -8620,24 +8620,40 @@ def inspect_page(url: str) -> int:
                 # Keep it authenticated for negative RBAC checks, but use a real business
                 # owner identity for POS/session/sales operations.
                 admin_context = context
+                demo_mode = os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() == "true"
                 pos_register_name = os.environ.get(
                     "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
                 ).strip()
                 if not pos_register_name:
                     raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
 
+                if demo_mode:
+                    owner_username = os.environ.get(
+                        "RUBROVA_UI_DEMO_OWNER_USERNAME", "rubrova-demo-owner"
+                    )
+                    owner_password = os.environ.get("RUBROVA_UI_DEMO_OWNER_PASSWORD", "")
+                    if not owner_password:
+                        raise RuntimeError(
+                            "La demostración local requiere la contraseña persistida de rubrova-demo-owner."
+                        )
+                    owner_label = "UI_LOCAL_DEMO_OWNER_PREOPEN"
+                else:
+                    owner_username = "rubrova-ci-owner"
+                    owner_password = "RubrovaCIown26!"
+                    owner_label = "UI_POS_OWNER_PREOPEN"
+
                 owner_context, owner_page = open_cash_count_test_pos_context(
                     admin_context,
                     url,
-                    "rubrova-ci-owner",
-                    "RubrovaCIown26!",
-                    "UI_POS_OWNER_PREOPEN",
+                    owner_username,
+                    owner_password,
+                    owner_label,
                     expect_open_session=False,
                     pos_register_name=pos_register_name,
                 )
                 context, page = owner_context, owner_page
                 browser_diagnostics = attach_browser_diagnostics(page)
-                print("UI_POS_SESSION_OPERATOR=rubrova-ci-owner")
+                print(f"UI_POS_SESSION_OPERATOR={owner_username}")
 
                 visible_snapshot(page, "UI_RETAIL_NAVIGATION")
                 page.screenshot(path=str(retail_screenshot), full_page=True)
@@ -8663,32 +8679,30 @@ def inspect_page(url: str) -> int:
                 if not click_exact_action(page, "Abrir turno"):
                     raise RuntimeError("El botón 'Abrir turno' no estaba disponible para el propietario CI.")
                 wait_for_session_open(page, timeout_seconds=45)
-                opened_session_state = fetch_sales_fixture_payload(
-                    admin_context,
-                    url,
-                    "rubrovaTestPosSessionSelectionApi",
-                    "owner_opened_pos_session",
-                )
-                print("UI_POS_SESSION_SELECTION=" + json.dumps(opened_session_state, ensure_ascii=False))
-                if (
-                    _cash_expense_number(opened_session_state, "mainOpenSessions", "owner POS session") != 1
-                    or _cash_expense_number(opened_session_state, "refundOpenSessions", "owner POS session") != 0
-                ):
-                    raise RuntimeError(
-                        "El propietario abrió una sesión en un POS distinto del seleccionado: "
-                        + json.dumps(opened_session_state, ensure_ascii=False)
-                    )
-                print("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true")
-
-                # la venta sintética se confirmará explícitamente a través del flujo de UI, después de validar caja y turno.
-                demo_mode = os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() == "true"
                 if demo_mode:
-                    # The persistent local demo intentionally loads no CI-only API modules.
-                    # Its fixture has one POS; select_pos_register verified its exact unique
-                    # value and wait_for_session_open verified the native open-session action.
+                    # The isolated local demo has one POS and deliberately loads no CI API.
+                    # The exact POS and native open-session result were checked against the UI.
                     print("UI_POS_SESSION_SELECTION_API=skipped_single_register_demo")
                     print("UI_POS_SESSION_SELECTION_CONFIRMED_BY_UI=true")
                 else:
+                    opened_session_state = fetch_sales_fixture_payload(
+                        admin_context,
+                        url,
+                        "rubrovaTestPosSessionSelectionApi",
+                        "owner_opened_pos_session",
+                    )
+                    print("UI_POS_SESSION_SELECTION=" + json.dumps(opened_session_state, ensure_ascii=False))
+                    if (
+                        _cash_expense_number(opened_session_state, "mainOpenSessions", "owner POS session") != 1
+                        or _cash_expense_number(opened_session_state, "refundOpenSessions", "owner POS session") != 0
+                    ):
+                        raise RuntimeError(
+                            "El propietario abrió una sesión en un POS distinto del seleccionado: "
+                            + json.dumps(opened_session_state, ensure_ascii=False)
+                        )
+                    print("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true")
+
+                # la venta sintética se confirmará explícitamente a través del flujo de UI, después de validar caja y turno.
                     # The CI sales fixture has two POS registers, so verify the selected
                     # register against MyCompany's persisted session state before selling.
                     session_api_base = application_endpoint_url(url, "exec/Sales.")

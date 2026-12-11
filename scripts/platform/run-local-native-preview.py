@@ -14,6 +14,7 @@ import importlib.util
 import os
 import platform
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -440,17 +441,80 @@ def ensure_ci_sales_fixture(logics_dir: Path) -> None:
 
 
 
+
+def local_demo_owner_password() -> str:
+    """Return a persistent password for the isolated, opt-in local demo owner.
+
+    CI may provide a deterministic password for its disposable data root. Normal
+    local use gets a high-entropy password generated once and stored with owner-only
+    permissions; restarts reuse it so the database credential cannot drift.
+    """
+    password_file = user_data_root() / "demo-owner-password.txt"
+    password_file.parent.mkdir(parents=True, exist_ok=True)
+    configured_password = os.environ.get("RUBROVA_LOCAL_DEMO_PASSWORD")
+
+    if password_file.is_file():
+        password = password_file.read_text(encoding="utf-8").strip()
+        if configured_password is not None and configured_password != password:
+            raise RuntimeErrorRubrova(
+                "La demostración ya tiene una clave de propietario persistida. "
+                "No se reemplazará automáticamente; recreá únicamente la base demo "
+                "si necesitás regenerar sus credenciales."
+            )
+    else:
+        password = configured_password or secrets.token_urlsafe(32)
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", password):
+        raise RuntimeErrorRubrova(
+            "La clave del propietario demo debe tener entre 20 y 128 caracteres "
+            "alfanuméricos, guion o guion bajo."
+        )
+
+    if not password_file.exists():
+        try:
+            descriptor = os.open(password_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            password = password_file.read_text(encoding="utf-8").strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", password):
+                raise RuntimeErrorRubrova("El archivo de credenciales demo contiene una clave inválida.")
+        else:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as credential_file:
+                credential_file.write(password + "\n")
+
+    try:
+        os.chmod(password_file, 0o600)
+    except OSError:
+        # Windows ACLs do not map directly to POSIX mode bits. The file remains
+        # inside the user's private application-data directory.
+        pass
+    return password
+
+
 def ensure_local_demo_fixture(logics_dir: Path) -> None:
     """Add opt-in, persistent demo data to Rubrova's dedicated local preview runtime."""
     modules = (
         "RubrovaLocalDemoRetail.lsf",
         "RubrovaLocalDemoInventory.lsf",
     )
+    owner_password = local_demo_owner_password()
     for filename in modules:
         template = SCRIPT_DIR / "fixtures" / filename
         if not template.is_file():
             raise RuntimeErrorRubrova(f"No se encontró el módulo de demostración local: {template}")
-        shutil.copy2(template, logics_dir / filename)
+        staged_file = logics_dir / filename
+        if filename == "RubrovaLocalDemoRetail.lsf":
+            source = template.read_text(encoding="utf-8")
+            placeholder = "__RUBROVA_LOCAL_DEMO_OWNER_PASSWORD__"
+            if source.count(placeholder) != 1:
+                raise RuntimeErrorRubrova(
+                    "La fixture local debe contener exactamente un placeholder para la clave del propietario demo."
+                )
+            staged_file.write_text(source.replace(placeholder, owner_password), encoding="utf-8")
+        else:
+            shutil.copy2(template, staged_file)
+
+    print("Cuenta local de demostración: rubrova-demo-owner.")
+    print(f"Credencial persistida en el directorio privado del usuario: {user_data_root() / 'demo-owner-password.txt'}")
 
     entrypoint = logics_dir / "RubrovaCustom.lsf"
     if not entrypoint.is_file():
