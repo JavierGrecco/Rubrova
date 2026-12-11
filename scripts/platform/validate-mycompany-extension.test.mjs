@@ -1192,6 +1192,30 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User u) ="));
   assert.ok(retailRolesSource.includes("rubrovaIsManager(u) OR rubrovaIsOwner(u)"));
   assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User approver, User operator) ="));
+  const roleAssignmentsStart = nativeSalesFixtureSource.indexOf(
+    "onStarted() + {\\n    in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;"
+  );
+  assert.ok(
+    roleAssignmentsStart > nativeSalesFixtureSource.indexOf("loadDefaultData () + {"),
+    "Las membresías CI deben asignarse después de crear UserRole, no durante loadDefaultData."
+  );
+  for (const [user, roleSid] of [
+    ["rubrovaCITestCashier", "rubrova_cajero"],
+    ["rubrovaCITestSeller", "rubrova_vendedor"],
+    ["rubrovaCITestCashManager", "rubrova_gerente"],
+    ["rubrovaCITestSupervisor", "rubrova_encargado"],
+    ["rubrovaCITestBusinessAdministrator", "rubrova_administrador"],
+    ["rubrovaCITestOwner", "rubrova_propietario"],
+    ["rubrovaCITestWarehouse", "rubrova_deposito"],
+    ["rubrovaCITestKitchen", "rubrova_cocina"],
+    ["rubrovaCITestAccountant", "rubrova_contador"],
+    ["rubrovaCITestAuditor", "rubrova_auditor"],
+  ]) {
+    assert.ok(
+      nativeSalesFixtureSource.includes(`in(${user}(), userRoleSID('${roleSid}')) <- TRUE;`),
+      `Falta asignar la membresía nativa de ${roleSid}.`
+    );
+  }
   assert.ok(retailCashReconciliationSource.includes("NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("rubrova-ci-cash-manager"));
