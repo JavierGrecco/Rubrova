@@ -214,19 +214,25 @@ Complementar obligatoriamente con:
 - `SECURITY_POSTURE.md`, `INTEGRATION_RESILIENCE_AND_ERROR_HANDLING.md` y `OPERATIONAL_RESILIENCE_AND_RECOVERY.md` para pagos, reintentos, timeout, reversos o recuperación.
 - `ENGINEERING_MASTER.md` secciones 5.2–5.5 y REP correspondiente para semántica ya investigada de venta, devolución, caja e inventario.
 
-### 4.2 Venta mayorista, pedidos y distribución
+### 4.2 Fidelización, puntos, recompensas y cashback
+
+[Pasaporte de diseño previo RubrovaLoyalty](modules/RubrovaLoyalty.md) → [Fidelización, puntos y cashback](../RETAIL_LOYALTY_AND_CASHBACK.md) → mapa Retail/POS → Partner/DiscountCard → Facturación/Deuda/Pagos → Sales/Pricing → Seguridad/Auditoría.
+
+Esta es una **ruta de diseño, no un módulo implementado**. Ejecutar el CLI por nombre exacto para Partner, DiscountCard, DiscountCardPartner, DiscountCardInvoice, PosDashboardDiscountCard, Invoice, InvoiceReady, InvoiceDebt, IncomingPayment, IncomingPaymentDebt, CreditNote, SalesOrderInvoice, SalesPricelist y SalesPriceType. Seguir venta, pagos aplicados, devolución, precio e impuestos antes de elegir hooks. Los puntos se mantienen en un ledger propio; no se confunden con dinero/caja ni con listas mayoristas.
+
+### 4.3 Venta mayorista, pedidos y distribución
 
 `WHOLESALE_AND_DISTRIBUTION.md` → mapa Sales/Pricing/Ledger → Inventory/Ledger → Invoicing/Ledger → Master Data → Utilities.
 
 Agregar `CHANNELS_AND_INTEGRATIONS.md` y `ARGENTINA_LOGISTICS_INTEGRATION.md` para canal, fulfillment, transporte y tracking. Revisar `ACCOUNTING_INTEROPERABILITY.md` cuando los documentos o saldos se compartan con un sistema contable externo.
 
-### 4.3 Compras y proveedores
+### 4.4 Compras y proveedores
 
 `MYCOMPANY_6_2_PURCHASE_REPLENISHMENT_MAP.md` → Inventory/Ledger → Invoicing/Ledger → Master Data → Utilities.
 
 Para demanda, proyección o sugerencias de reposición, continuar con `PROJECTED_STOCK_AND_REPLENISHMENT.md`, `DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md`, `DEMAND_AND_MARGIN_INTELLIGENCE.md` y `BUSINESS_INTELLIGENCE.md`. Para fabricación, sumar el dominio Manufacturing del mapa funcional y el perfil sectorial pertinente.
 
-### 4.4 Inventario, stock, depósitos, conteos y costos
+### 4.5 Inventario, stock, depósitos, conteos y costos
 
 `MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md` es la entrada principal. Seguir en este orden:
 
@@ -239,25 +245,25 @@ Para demanda, proyección o sugerencias de reposición, continuar con `PROJECTED
 
 No modificar un saldo aislado antes de conocer qué documento y ledger lo producen, qué otros dominios lo consumen y qué significa cada reserva/estado/costo.
 
-### 4.5 Fabricación, gastronomía y trazabilidad alimentaria
+### 4.6 Fabricación, gastronomía y trazabilidad alimentaria
 
 `FOOD_PRODUCTION_AND_TRACEABILITY.md` → sección Manufacturing del mapa funcional general → Inventory/Ledger → Purchase/Replenishment → Master Data → Invoicing/Ledger → Utilities.
 
 Comprobar BOM/recetas, consumos, producción, coproductos, lotes, vencimientos, merma, costo, ubicación y venta. No crear un segundo inventario ni presentar la especificación alimentaria como una implementación ya aceptada.
 
-### 4.6 CRM y clientes
+### 4.7 CRM y clientes
 
 `MYCOMPANY_6_2_CRM_LEADS_MAP.md` → Master Data → Sales/Pricing → Invoicing/Ledger → Utilities.
 
 Sumar `CUSTOMER_360_AND_INTELLIGENCE.md`, `DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md` y `PAYMENT_IDENTITY_AND_RECONCILIATION.md` cuando se trate de identidad, historial o perfil consolidado. No fusionar automáticamente al comprador, pagador, titular del instrumento y cliente.
 
-### 4.7 RR. HH., asistencia, proyectos, tareas y tiempos
+### 4.8 RR. HH., asistencia, proyectos, tareas y tiempos
 
 Para personal: HR/Attendance/Payroll → Project Management/Integrations → Master Data → Invoicing/Ledger → Utilities.
 
 Para proyectos/tiempos: Project Management/Integrations → HR/Attendance/Payroll → Sales, Purchase, Inventory, Manufacturing e Invoicing según las conexiones del caso. Seguir horas, aprobaciones, asistencia, partes de horas y costos hasta su documento/ledger consumidor. Revisar privacidad, geolocalización, roles y requisitos laborales argentinos.
 
-### 4.8 Flota, vehículos y mantenimiento
+### 4.9 Flota, vehículos y mantenimiento
 
 Fleet/Vehicle Costs → Master Data → Project Management/Integrations → Invoicing/Ledger → Utilities.
 
