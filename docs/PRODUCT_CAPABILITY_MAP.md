@@ -1,11 +1,13 @@
 # Mapa integral de capacidades del producto
 
-**Revisión:** 28 de noviembre de 2026  
+**Revisión:** 11 de diciembre de 2026  
 **Estado:** alcance funcional consolidado; no implica que las capacidades estén implementadas.
 
 > **Estado de fidelización (11/12/2026):** puntos, niveles, recompensas, referidos y cashback figuran como capacidades objetivo, no como funciones desplegadas. MyCompany aporta tarjetas de identificación y descuentos, pero no un ledger de premios. La investigación, arquitectura y pruebas propuestas están en [Fidelización, puntos y cashback](RETAIL_LOYALTY_AND_CASHBACK.md). No anunciar estos beneficios como disponibles hasta superar las pruebas de aceptación y el smoke nativo.
 
 **Primera fase de promociones y fidelización:** motor propio de descuentos determinísticos financiados por el local; sin recargo por ticket, sin retenciones ni aportes de compradores anteriores. Debe funcionar sobre tickets anónimos cuando la regla no necesita identificar al cliente y aplicar el mismo beneficio a todas las operaciones elegibles. Dueño/gerente habilitan cada función por local dentro de límites de margen y presupuesto; todo queda OFF/Draft al instalar. Tres plantillas editables (Básica, Intermedia, Agresiva) + hasta tres estrategias propias por local, versionadas y comparables con cohortes persistentes o ventanas temporales. Puntos, cashback y Producto Pendiente son mecanismos separados. Las campañas con azar ligadas a compras quedan bloqueadas en Argentina. Es diseño futuro, no funcionalidad disponible; consultar [dossier](RETAIL_LOYALTY_AND_CASHBACK.md).
+
+El detalle de qué es desarrollo propio, qué reutiliza MyCompany/lsFusion y qué evidencia tiene cada módulo está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md). El alcance de capacidades y los estados se describen aquí; no se deben interpretar como disponibilidad de runtime.
 
 ## Qué estamos construyendo
 
