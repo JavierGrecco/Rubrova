@@ -74,6 +74,16 @@ MyCompany ya trae un circuito B2B mucho más completo:
 
 **Conclusión:** la venta mayorista es principalmente configuración e integración de la base nativa, más una experiencia Rubrova y reglas que falten. No se debe construir un segundo catálogo de precios o pedidos.
 
+## 1.1 Fidelización mayorista y puntos por cobros aplicados
+
+Las listas Wholesale, el PriceType del cliente, los descuentos por volumen y las condiciones de pago son reglas de precio/crédito; no son puntos ni cashback. La fidelización B2B debe vincularse al mismo Partner/empresa y a un programa Wholesale separado del programa minorista.
+
+La acumulación mayorista se reconoce proporcionalmente cuando los cobros entrantes se aplican a la deuda de la factura. Una orden, remito, factura fiada o deuda vencida aún no cobrada no otorga puntos. Los pagos parciales generan acumulación por el tramo elegible efectivamente cobrado, con clave idempotente asociada al documento de cobro/aplicación. Una devolución o nota de crédito revierte la fracción correspondiente al importe efectivamente devuelto, sin alterar el precio histórico acordado ni modificar las listas.
+
+El nivel mayorista puede habilitar beneficios futuros (puntos extra, premio logístico o condición promocional no contractual), pero nunca reescribe automáticamente un precio de contrato, el crédito aprobado o un descuento ya congelado en un pedido/factura.
+
+**Estado:** diseño, no función disponible. Ver [Fidelización, puntos y cashback](RETAIL_LOYALTY_AND_CASHBACK.md) para ledger, reglas, escenarios y fases de implementación.
+
 ## 2. Diseño funcional Rubrova: Fiado
 
 ### Flujo de venta
