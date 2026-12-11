@@ -60,16 +60,25 @@ Fuentes:
 ## D. OfferKit — promociones, fidelización y gift cards
 
 - Repo: https://github.com/offerkit/offerkit
-- MIT para paquetes propios.
-- Source commit inspeccionado: 5238376740339815aedec2d5824b5fd223af384f (04/11/2026); release de imagen v0.2.1 (15/10/2026), plataforma linux/amd64.
-- Stack: TypeScript, API tipada, PostgreSQL, Redis/BullMQ con fallback a PostgreSQL, dashboard, SDK, CLI y MCP.
-- Funciones: motor de descuento/cupón, redenciones stackables atómicas, gift cards con ledger/rollback, loyalty tiers/points/expiry, referidos, segmentos y audit log.
-- Valor: motor especializado que puede ahorrar desarrollo de campañas y saldos de beneficios.
-- Límites: proyecto joven; verificar versión de source frente a imagen y soporte de plataforma. No debe ser autoridad del total ni de impuestos: Rubrova calcula/congela precio y distribución del descuento y conserva la decisión externa. Probar reversión ante devolución, cancelación y doble webhook.
+- Licencia: MIT para los paquetes propios.
+- Revisión de código y documentación: 11/12/2026. La imagen estable publicada indicada por el proyecto es v0.2.1 (15/10/2026); el código `main` continúa recibiendo cambios. No confundir código de `main` con la imagen estable.
+- Stack: TypeScript, API tipada, PostgreSQL, Redis/BullMQ opcional con fallback a PostgreSQL, dashboard, SDK, CLI y MCP. El despliegue requiere operar servicios web/worker y base de datos.
+- Funciones anunciadas y observadas: motor de descuentos/cupones, gift cards con ledger, puntos y niveles, recompensas, referidos, segmentos, auditoría y reglas de validación.
+- **Límites verificados en la documentación de loyalty/retries:**
+  - La aplicación integradora calcula los puntos y envía `basePoints`; OfferKit no toma la factura de Rubrova ni evalúa por sí solo la fórmula comercial guardada como earning rule.
+  - `eventId` se conserva para trazabilidad, pero earning no deduplica por ese campo. La integración debe mantener su propia clave única por evento de negocio.
+  - La redención de premios no tiene una idempotency key en el cuerpo; un reintento puede descontar puntos más de una vez si el llamador no lo protege.
+  - La elegibilidad por nivel, el efecto del descuento y la entrega del premio quedan a cargo de la aplicación integradora.
+  - `pointsExpiryDays` no ejecuta automáticamente la expiración de cada earn; la aplicación debe pasar `expiresAt` y conciliar los lotes vencidos.
+- **Decisión para Rubrova:** no adoptarlo como autoridad de puntos ni introducir una base paralela en el checkout. Se aprovechan sus conceptos de ledger, tiers, expiración y catálogo de recompensas como referencia. La implementación inicial será nativa en lsFusion/MyCompany para que emisión, canje, nota de crédito, pagos mayoristas y auditoría compartan la autoridad transaccional de Rubrova. Un adaptador externo podrá reconsiderarse si después demuestra idempotencia y compensación suficientes.
+- **Estado:** candidato investigado; no incorporado a `RubrovaCustom`. Detalle y pruebas previstas en [RETAIL_LOYALTY_AND_CASHBACK.md](RETAIL_LOYALTY_AND_CASHBACK.md).
 
 Fuentes:
 - https://github.com/offerkit/offerkit
-- https://github.com/offerkit/offerkit/releases/tag/v0.2.1
+- https://offerkit.dev/docs/solutions/loyalty/
+- https://offerkit.dev/docs/reference/retries-and-recovery/
+- https://offerkit.dev/docs/how-offerkit-works/
+
 
 ## E. DuckDB y Apache Superset — inteligencia analítica
 
