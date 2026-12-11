@@ -3,7 +3,7 @@
 **Actualizado:** 11 de diciembre de 2026  
 **Etapa del producto:** ingeniería y validación del primer producto Retail. Rubrova todavía no es una versión productiva.
 
-Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta. El inventario técnico completo de módulos, scripts, algoritmos, pruebas, automatización y roadmap está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md). El inventario global de código, herramientas y capacidades propias está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md).
+Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta. El inventario técnico completo de módulos, scripts, algoritmos, pruebas, automatización y roadmap está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
 ## Cómo leer los estados
 
@@ -11,7 +11,6 @@ Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qu�
 - **Implementado con validación parcial:** hay fuente propia y pruebas de contrato o fixtures; falta una aceptación funcional más amplia, una conciliación real o ambas.
 - **En implementación:** existe código o un diseño técnico verificable, pero todavía no se demostró el comportamiento completo.
 - **Diseño / roadmap:** hay una especificación o decisión de producto, pero todavía no existe implementación ejecutable.
-- **Diseño / roadmap:** existe una especificación o decisión de producto, pero todavía no hay implementación ejecutable.
 - **Planificado:** es una dirección de producto, no una función disponible.
 
 Una prueba sintética no demuestra el comportamiento de un comercio real. Una interfaz o una API tampoco se consideran terminadas sólo porque compilen.
@@ -113,7 +112,7 @@ Ver [Stock proyectado y planificación de reposición](PROJECTED_STOCK_AND_REPLE
 
 **Beneficio para el comercio.** La meta es poder reconstruir una venta, un gasto, un ajuste o una devolución: qué ocurrió, quién intervino, qué cambió, qué motivo se registró y quién autorizó la excepción.
 
-**Estado.** El módulo está incorporado al punto de entrada, al lock reproducible, los scripts de instalación, el preview y el smoke. Las pruebas estáticas del contrato y las rutas de integración pasan. La compilación de la iteración #997 está en ejecución al redactar esta página; hasta que el build y el smoke terminen no debe afirmarse que está aceptado en runtime.
+**Estado.** El módulo está incorporado al punto de entrada, al lock reproducible, los scripts de instalación, el preview y el smoke. Las pruebas estáticas del contrato y las rutas de integración pasan. La compilación de plataforma de la iteración #1179 pasó, pero el smoke nativo no terminó aceptando el recorrido de conteo de caja. El PR #23 tiene cambios adicionales en una rama aparte. El módulo de auditoría no está aceptado end-to-end hasta instrumentar productores, permisos por alcance y consultas/restore.
 
 **Límites.** Todavía no se han instrumentado todos los productores de eventos. La restricción de la aplicación no protege frente a un administrador con acceso directo a PostgreSQL. Faltan roles de consulta por alcance, Timeline global, búsqueda/exportación, retención, anclaje de integridad y pruebas de volumen/restore. No es todavía una auditoría universal e inmutable.
 
