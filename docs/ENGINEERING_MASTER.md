@@ -1,3 +1,10 @@
+### 2026-12-11 — REP-208 — documentar que la venta se confirma después de abrir el turno comercial
+
+- **Evidencia:** prevalidación del workflow #1210 sobre `b0fe1a89491df229fc64f061bfbb8561ce107b2c`. La prueba estática comprueba la secuencia POS: primero abrir el turno comercial, después confirmar la venta sintética a través de la interfaz.
+- **Corrección:** reponer esa explicación junto al punto del flujo donde el propietario confirma el turno, antes de entrar en el circuito de venta y cobro. El comentario refleja la secuencia real y no sustituye ninguna aserción de UI ni de conciliación.
+- **Alcance:** comentario del harness de CI exclusivamente.
+- **Estado:** pendiente de nueva prevalidación, compilación y smoke; #1210 terminó en preflight y no ejecutó runtime.
+
 ### 2026-12-11 — REP-207 — alinear las regresiones estáticas con el contexto POS preapertura
 
 - **Evidencia:** prevalidación del workflow #1209 sobre `712a634d02bf464e29a2114a6f045f3f22d9d70a`. Dos aserciones del test principal seguían describiendo la espera de pantalla POS en el caller antiguo y la variable local `register_name`, aunque el comportamiento se trasladó al helper de propietario.

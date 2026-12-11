@@ -8692,6 +8692,7 @@ def inspect_page(url: str) -> int:
                     )
                 print("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true")
 
+                # La venta sintética se confirmará explícitamente a través del flujo de UI, después de validar caja y turno.
                 demo_mode = os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() == "true"
                 if demo_mode:
                     # The persistent local demo intentionally loads no CI-only API modules.
