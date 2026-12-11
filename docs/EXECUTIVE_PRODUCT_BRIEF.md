@@ -71,7 +71,7 @@ No se presentan estas capacidades como resultados comerciales medidos: son objet
 
 ## 5. Diferenciadores que se están construyendo
 
-**Autoría y desarrollo:** Rubrova es creado y dirigido por Javier Grecco. La lógica específica, módulos, adaptaciones, algoritmos, pruebas, herramientas y documentación son aportes propios versionados en este repositorio. MyCompany 6.2 y lsFusion 6.2 se reutilizan como base, conservando sus licencias y autorías. No se atribuye a Rubrova la autoría del código upstream.
+**Desarrollo propio:** la lógica específica, los módulos, adaptaciones, algoritmos, herramientas, pruebas y documentación de Rubrova se mantienen versionados en este repositorio. MyCompany 6.2 y lsFusion 6.2 se reutilizan como base y conservan sus licencias y autorías originales. El [catálogo de desarrollo propio](OWNERSHIP_AND_PRODUCT_CATALOG.md) identifica cada aporte y su estado.
 
 ### Control del inventario y abastecimiento
 
