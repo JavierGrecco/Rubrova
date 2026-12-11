@@ -5,6 +5,8 @@
 
 > **Estado de fidelización (11/12/2026):** puntos, niveles, recompensas, referidos y cashback figuran como capacidades objetivo, no como funciones desplegadas. MyCompany aporta tarjetas de identificación y descuentos, pero no un ledger de premios. La investigación, arquitectura y pruebas propuestas están en [Fidelización, puntos y cashback](RETAIL_LOYALTY_AND_CASHBACK.md). No anunciar estos beneficios como disponibles hasta superar las pruebas de aceptación y el smoke nativo.
 
+**Configuración y estrategia de fidelización:** cada programa queda Disabled/Draft al instalar; dueño o gerente autorizado puede habilitarlo por alcance, sucursal y canal, dentro de guardrails. Habrá tres plantillas editables (Básica, Intermedia, Agresiva) y hasta tres estrategias custom por local, versionadas y comparables con control, presupuesto y métricas de margen. Las campañas aleatorias no se habilitan por defecto en Argentina; el Producto Pendiente es un fondo comunitario no aleatorio, canjeable sin registro ni compra adicional. Es diseño futuro, no funcionalidad ya disponible; consultar [dossier actualizado](RETAIL_LOYALTY_AND_CASHBACK.md).
+
 ## Qué estamos construyendo
 
 Rubrova es una **plataforma integral de operación, gestión y conocimiento del negocio**. El punto de venta es una puerta de entrada operativa, no la definición ni el límite del producto.
