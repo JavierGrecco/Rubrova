@@ -82,6 +82,8 @@ La acumulación mayorista se reconoce proporcionalmente cuando los cobros entran
 
 El nivel mayorista puede habilitar beneficios futuros (puntos extra, premio logístico o condición promocional no contractual), pero nunca reescribe automáticamente un precio de contrato, el crédito aprobado o un descuento ya congelado en un pedido/factura.
 
+La política mayorista es una estrategia separada y configurable del local/empresa: reglas, topes, presupuesto, segmentos y medición no se copian del programa minorista. Se mantiene Disabled por defecto y el nivel/beneficio mayorista no cambia un precio de contrato ni el límite de crédito. El dueño define guardrails; el gerente del local sólo modifica su ámbito.
+
 **Estado:** diseño, no función disponible. Ver [Fidelización, puntos y cashback](RETAIL_LOYALTY_AND_CASHBACK.md) para ledger, reglas, escenarios y fases de implementación.
 
 ## 2. Diseño funcional Rubrova: Fiado
