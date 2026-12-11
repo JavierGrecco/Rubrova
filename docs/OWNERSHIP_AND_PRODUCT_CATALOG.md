@@ -1,28 +1,27 @@
-# Autoría y catálogo integral de aportes propios de Rubrova
+# Desarrollo propio y catálogo de aportes de Rubrova
 
 **Revisión:** 11 de diciembre de 2026  
-**Autoría y dirección del producto:** Javier Grecco · JavierGrecco  
 **Estado general:** producto en ingeniería y validación; no es una versión productiva.
 
 ## 1. Para qué existe este catálogo
 
-Este documento identifica qué creó y desarrolla Rubrova, qué reutiliza de plataformas externas, qué está probado y qué pertenece todavía al diseño o al roadmap. Es la referencia de atribución del proyecto y debe actualizarse cada vez que se incorpora una extensión, una herramienta, una integración o una capacidad funcional.
+Este documento identifica el desarrollo específico de Rubrova, las capacidades reutilizadas de plataformas externas, la evidencia disponible y lo que sigue en diseño o roadmap. Es la referencia de atribución del proyecto y debe actualizarse cada vez que se incorpora una extensión, una herramienta, una integración o una capacidad funcional.
 
 Rubrova no es simplemente una instalación de MyCompany con otro nombre. El proyecto agrega dirección de producto, decisiones de arquitectura, módulos de negocio, controles, modelos, scripts, adaptadores, pruebas, automatización y experiencia comercial propios. La base ERP se conserva como autoridad para ventas, pagos, inventario, costos y demás documentos nativos; Rubrova añade lógica donde el relevamiento demuestra una necesidad o una brecha.
 
-**Creación y dirección:** Javier Grecco es el creador y responsable de producto de Rubrova. La visión, el enfoque inicial Retail, la definición de problemas, la priorización, los modelos funcionales, las reglas de negocio, los criterios de aceptación y la evolución del producto se gobiernan desde este proyecto. El trabajo específico de Rubrova queda versionado y documentado en este repositorio.
+**Definición de producto:** Rubrova se enfoca inicialmente en Retail de proximidad y evoluciona desde una base operativa integrada hacia controles comerciales, analítica y perfiles sectoriales. La visión, las reglas, las extensiones y los criterios de aceptación quedan versionados en este repositorio.
 
-## 2. Cómo distinguir la autoría
+## 2. Procedencia del código y alcance del desarrollo propio
 
 | Capa | Qué contiene | Atribución correcta |
 |---|---|---|
-| Producto Rubrova | Visión, alcance, experiencia, reglas, modelo de negocio, prioridades, roadmap y criterios de aceptación | Definición y dirección propias de Rubrova |
+| Producto Rubrova | Visión, alcance, experiencia, reglas, prioridades, roadmap y criterios de aceptación | Decisiones y especificaciones de producto mantenidas en este repositorio |
 | Código propio | Módulos LSF de `extensions/lsfusion/`, algoritmos y herramientas de `scripts/`, fixtures, pruebas, plantillas, configuración y workflows | Desarrollo específico de Rubrova |
 | Adaptaciones controladas | Extensiones sobre puntos de integración nativos, captions, bundle regional y parches de build/runtime | Adaptación propia sobre una plataforma de terceros; el origen sigue atribuido |
 | Plataforma reutilizada | `vendor/mycompany/` y `vendor/platform/` | MyCompany y lsFusion conservan su autoría, licencia y avisos originales |
 | Referencias externas | OfferKit, ERPNext, Odoo, Open Loyalty, Talon.One, StatsForecast y otros candidatos estudiados | Investigación/comparación; no significa que estén instalados ni que su código sea propio |
 
-**Regla de comunicación:** se puede presentar como diferencial de Rubrova una regla, módulo, adaptación, herramienta o proceso realmente desarrollado para el producto. No se debe atribuir a Rubrova una función que ya aporta MyCompany/lsFusion sin explicar qué se reutiliza y qué amplía Rubrova.
+**Regla de atribución:** se presenta como diferencial de Rubrova el trabajo efectivamente desarrollado para el producto. Cuando una función proviene de MyCompany/lsFusion, se identifica la base reutilizada y se explica con precisión qué se amplía.
 
 ## 3. Inventario del repositorio propio
 
