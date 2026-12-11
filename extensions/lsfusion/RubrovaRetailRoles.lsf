@@ -184,10 +184,9 @@ rubrovaCanAccessPos(User u, Pos p) =
         )
     ELSE NULL;
 
-rubrovaCanAccessSession(User u, Session s) =
+rubrovaCanReadSession(User u, Session s) =
     IF rubrovaEmployeeForUser(u) THEN
-        opened(s)
-        AND rubrovaCanAccessPos(u, pos(s))
+        rubrovaCanAccessPos(u, pos(s))
         AND (
             NOT rubrovaEmployeeSessionScopeRestricted(
                 rubrovaEmployeeForUser(u), pos(s)
@@ -195,6 +194,9 @@ rubrovaCanAccessSession(User u, Session s) =
             OR rubrovaEmployeeSessionAccess(rubrovaEmployeeForUser(u), s) = TRUE
         )
     ELSE NULL;
+
+rubrovaCanAccessSession(User u, Session s) =
+    opened(s) AND rubrovaCanReadSession(u, s);
 
 // Production callers must use scoped overloads, not role-only predicates.
 rubrovaCanRequestCashCount(User u, Pos p) =
