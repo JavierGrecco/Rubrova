@@ -76,3 +76,38 @@ El resultado esperado del último comando es que sólo aparezca `origin/main`. D
 **Desarrollo:** mantener un único PR, ejecutar pruebas focalizadas y corregir sobre la misma rama.
 
 **Cierre:** repetir validaciones completas, integrar por squash, verificar el SHA de `main`, borrar la rama fuente y refrescar este inventario. Si falla la aceptación, no abrir una segunda rama para el mismo trabajo.
+
+
+## Estado del repositorio — 11 de diciembre de 2026
+
+Este corte reemplaza el inventario histórico del 26 de noviembre. La fuente de verdad sigue siendo `main`; el único trabajo funcional activo está concentrado en el PR borrador [#23](https://github.com/JavierGrecco/Rubrova/pull/23), rama `work/cash-count-review-lock-integration`.
+
+Ramas remotas observadas: **5**.
+
+| Rama | Estado comprobado | Acción |
+|---|---|---|
+| `main` | Rama canónica, base del PR #23 | Conservar |
+| `work/cash-count-review-lock-integration` | Única rama activa; PR #23 abierto en borrador | Conservar hasta integrar o descartar el PR |
+| `fix/cash-count-reviewer-identity` | No tiene commits exclusivos frente a la rama activa; está contenida en su historial | Eliminar después de verificar que el PR #23 queda como única línea activa |
+| `work/retail-cash-reconciliation` | No tiene commits exclusivos frente a `main`; está detrás de `main` | Eliminar |
+| `fix/cash-count-lock-after-review` | Conserva historial de commits no ancestro de la rama activa, pero su implementación y pruebas fueron sustituidas por versiones más completas en el PR #23. No aporta funciones Python ni casos de test exclusivos | No fusionar. Eliminar después de la aceptación e integración del PR #23 |
+
+**Regla de consolidación:** no recuperar ni fusionar las ramas antiguas por separado. Los cambios vigentes de bloqueo de cantidades, probe server-side, autorización por rol, separación de funciones, auditoría y pruebas deben viajar únicamente por el PR #23. Si una revisión posterior descubre un comportamiento exclusivo que no esté cubierto en esa rama, recuperarlo selectivamente sobre la rama activa y agregar su prueba; nunca reactivar la rama histórica.
+
+### Limpieza física pendiente
+
+La conexión de GitHub utilizada para esta revisión permite leer ramas, comparar commits y actualizar archivos, pero no expone una operación de eliminación de referencias Git. Por eso el inventario anterior clasifica las ramas para su retiro, pero no afirma que estén borradas.
+
+Una vez aceptado y fusionado el PR #23, desde una terminal con acceso de escritura al remoto:
+
+```bash
+git push origin --delete fix/cash-count-reviewer-identity
+git push origin --delete work/retail-cash-reconciliation
+git push origin --delete fix/cash-count-lock-after-review
+git push origin --delete work/cash-count-review-lock-integration
+git fetch origin --prune
+git branch -r
+```
+
+El resultado esperado es únicamente `origin/main`. No ejecutar estos borrados antes de terminar la aceptación y confirmar que `main` contiene el cambio definitivo. Activar también “Automatically delete head branches” en la configuración del repositorio para las futuras integraciones.
+
