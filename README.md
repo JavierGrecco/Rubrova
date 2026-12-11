@@ -15,7 +15,8 @@
   <a href="docs/OWNERSHIP_AND_PRODUCT_CATALOG.md">Desarrollo propio y procedencia</a> ·
   <a href="docs/ENGINEERING_MASTER.md#estado-actual-de-main">Estado y evidencia</a> ·
   <a href="docs/ARCHITECTURE.md">Arquitectura</a> ·
-  <a href="docs/platform-audit/README.md">Mapeo técnico</a>
+  <a href="docs/platform-audit/README.md">Mapeo técnico</a> ·
+  <a href="docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md">Integración por módulo</a>
 </p>
 
 <p align="center">
