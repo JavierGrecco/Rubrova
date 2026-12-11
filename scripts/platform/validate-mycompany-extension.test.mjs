@@ -1272,7 +1272,16 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("def open_cash_count_test_pos_context("));
   assert.ok(uiSmokeSource.includes("expect_open_session: bool = True"));
   assert.ok(uiSmokeSource.includes("if expect_open_session:"));
-  assert.ok(uiSmokeSource.includes("UI_POS_SESSION_OPERATOR=rubrova-ci-owner"));
+  assert.ok(uiSmokeSource.includes('owner_username = "rubrova-ci-owner"'));
+  assert.ok(uiSmokeSource.includes("owner_username = os.environ.get("));
+  assert.ok(uiSmokeSource.includes('print(f"UI_POS_SESSION_OPERATOR={owner_username}")'));
+  assert.ok(uiSmokeSource.includes("RUBROVA_UI_DEMO_OWNER_PASSWORD"));
+  assert.ok(uiSmokeSource.includes("UI_POS_SESSION_SELECTION_API=skipped_single_register_demo"));
+  const demoSessionStart = uiSmokeSource.indexOf("wait_for_session_open(page, timeout_seconds=45)");
+  const demoSessionElse = uiSmokeSource.indexOf("                else:", demoSessionStart);
+  const demoSessionApi = uiSmokeSource.indexOf("rubrovaTestPosSessionSelectionApi", demoSessionStart);
+  assert.ok(demoSessionStart >= 0 && demoSessionElse > demoSessionStart && demoSessionApi > demoSessionElse,
+    "La demo omite el endpoint CI; la validación API queda en la rama CI.");
   assert.ok(uiSmokeSource.includes("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true"));
   assert.ok(uiSmokeSource.includes("admin_context=admin_context"));
   assert.ok(uiSmokeSource.includes('"rubrovaTestTechnicalAdminCashCountReviewApi"'));

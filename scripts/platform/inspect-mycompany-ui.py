@@ -8741,6 +8741,7 @@ def inspect_page(url: str) -> int:
                             + json.dumps(catalog_product, ensure_ascii=False)
                         )
                     print("UI_POS_CATALOG_FIXTURE_STATE_VALID=true")
+                # la venta sintética se confirmará explícitamente a través del flujo de UI, después de validar caja y turno.
                 session_screenshot = screenshot_path.with_name(
                     screenshot_path.stem + "-session" + screenshot_path.suffix
                 )
