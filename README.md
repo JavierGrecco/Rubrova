@@ -70,9 +70,15 @@ La lógica de reglas, asignación de estrategias, límites, presupuesto promocio
 
 
 
-> **Estado del proyecto · 8 de diciembre de 2026**
+> **Estado del proyecto · 11 de diciembre de 2026**
 >
 > Rubrova sigue en etapa de ingeniería y validación; **no es una versión productiva**.
+>
+> **Actualización de producto (11 de diciembre):** REP-198 prioriza el motor propio de promociones y descuentos determinísticos financiados por cada comercio. No se cobra un adicional por ticket, no se retiene dinero ni se utiliza un fondo aportado por clientes anteriores. Las reglas deben admitir consumidor final anónimo cuando no requieren identidad y aplicarse de forma igual a todas las operaciones elegibles. Plantillas editables Básica/Intermedia/Agresiva más hasta tres estrategias propias por local; métricas, topes y control de margen. El descuento directo es distinto de puntos, cashback y Producto Pendiente. Todo se encuentra en diseño/documentación; **el módulo LSF aún no fue implementado ni aceptado en runtime**.
+>
+> **Estado de pruebas POS:** PR #23 sigue en borrador. Workflow #1185 arrancó el servidor nativo y abrió el POS, pero falló por un error de nombre no definido en el helper de prueba (`text_inputs`). La corrección y su regresión estática ya están en la rama del PR, pero todavía no tienen una nueva ejecución runtime confirmada. No se declara aceptado el arqueo de efectivo.
+>
+> **Control documental:** la validación del mapa documental [run #549](https://github.com/JavierGrecco/Rubrova/actions/runs/48814740774) terminó correctamente; verificó workflows, inventarios, catálogos y CLI de integración por módulo.
 
 > **Iteración de Retail y control interno (8 de diciembre):** el ticket comercial detallado ya está en fuente, con snapshot histórico de artículos, sucursal, caja, turno, pagos y saldo pendiente cuando se usa fiado; la aceptación runtime e impresora física siguen pendientes. `RubrovaAuditTrail` está en la composición, pero falta completar instrumentación y aceptación end-to-end. Se incorporó la investigación de fiado/cuenta corriente, consignación y venta mayorista: MyCompany aporta deuda, cobros, precios B2B, pedidos y expediciones; no encontramos consignación completa y requiere desarrollo Rubrova. Los tres canales todavía no están habilitados. Las últimas corridas #1038–#1041 fallaron antes de compilar por expectativas documentales desactualizadas; estamos corrigiendo el gate, no declarando la versión aceptada.
 >
