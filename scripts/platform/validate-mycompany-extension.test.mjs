@@ -1261,6 +1261,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("rubrova-ci-cash-manager"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));
+  assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaMarkCashControlCountReviewed(rubrovaCITestCashCount())"));
+  assert.ok(nativeSalesFixtureSource.includes("Rubrova.eventCode(e) = 'CASH_COUNT_REVIEW_DENIED'"));
+  assert.ok(nativeSalesFixtureSource.includes("deniedReviewAuditCount = rubrovaCITechnicalAdminReviewDeniedEventCount()"));
   assert.ok(nativeSalesFixtureSource.includes("operatorName = Retail.rubrovaCashCountOperatorName(rubrovaCITestCashCount())"));
   assert.ok(nativeSalesFixtureSource.includes("operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount())"));
   assert.ok(uiSmokeSource.includes('"activeDraftLockFound", "review persisted")'));
@@ -1272,7 +1275,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_POS_SESSION_OPERATOR=rubrova-ci-owner"));
   assert.ok(uiSmokeSource.includes("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true"));
   assert.ok(uiSmokeSource.includes("admin_context=admin_context"));
-  assert.ok(uiSmokeSource.includes("admin_page=admin_page"));
+  assert.ok(uiSmokeSource.includes('"rubrovaTestTechnicalAdminCashCountReviewApi"'));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_SERVER_ACTION_DENIED=true"));
+  assert.doesNotMatch(uiSmokeSource, /select_cash_count_header_on_pos\(\s*admin_page/);
   assert.ok(uiSmokeSource.includes("A real business owner identity for POS/session/sales operations") || uiSmokeSource.includes("real business"));
   assert.ok(uiSmokeSource.includes("fixture_state = fetch_sales_fixture_payload("));
     assert.match(uiSmokeSource, /fetch_sales_fixture_payload\(\s*parent_context,\s*url,\s*"rubrovaTestCashCountStateApi"/);

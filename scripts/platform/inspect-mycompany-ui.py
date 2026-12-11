@@ -4122,11 +4122,9 @@ def verify_cash_count_workflow(
     screenshot_path: Path,
     *,
     admin_context: Any | None = None,
-    admin_page: Any | None = None,
 ) -> None:
     """Create a cash count as cashier, reject technical admin, then approve as manager."""
     admin_context = admin_context or context
-    admin_page = admin_page or page
 
     authorization = fetch_sales_fixture_payload(
         admin_context, url, "rubrovaTestCashCountAuthorizationApi", "cash_count_authorization"
@@ -4479,36 +4477,26 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REVIEW_REQUIRED=true")
 
-    # The platform-level admin account has no implied business approval power.
-    # It must be denied even when the cash count belongs to a different operator.
-    select_cash_count_header_on_pos(
-        admin_page, "UI_CASH_COUNT_TECHNICAL_ADMIN"
-    )
-    if not click_lsfusion_property_action(
-        admin_page, "rubrovaMarkCashControlCountReviewed(rcc)", "Revisar como admin técnico"
-    ):
-        visible_snapshot(admin_page, "UI_CASH_COUNT_ADMIN_REVIEW_ACTION_NOT_AVAILABLE")
-        raise RuntimeError("No se pudo intentar la revisión negativa con el admin técnico.")
-    admin_denial_message = dismiss_ls_fusion_message(
-        admin_page,
-        "Sólo un gerente o propietario distinto del operador puede revisar este conteo",
-    )
-    if "Sólo un gerente o propietario distinto del operador puede revisar este conteo" not in admin_denial_message:
-        raise RuntimeError(
-            "El admin técnico no recibió el rechazo RBAC esperado: " + admin_denial_message
-        )
+    # Technical admin has no retail navigation. Exercise the real guarded action
+    # through its authenticated server context; do not grant access to a Turno tab.
     admin_denied_state = fetch_sales_fixture_payload(
-        admin_context, url, "rubrovaTestCashCountStateApi", "technical_admin_denied"
+        admin_context,
+        url,
+        "rubrovaTestTechnicalAdminCashCountReviewApi",
+        "technical_admin_denied",
     )
     if (
         admin_denied_state.get("status") != "DRAFT"
+        or _cash_expense_number(admin_denied_state, "countFound", "technical admin denied") != 1
         or _cash_expense_number(admin_denied_state, "reviewed", "technical admin denied") != 0
         or _cash_expense_number(admin_denied_state, "reviewedByFound", "technical admin denied") != 0
+        or _cash_expense_number(admin_denied_state, "deniedReviewAuditCount", "technical admin denied") < 1
     ):
         raise RuntimeError(
-            "El intento del admin técnico modificó el estado de revisión: "
+            "El servidor no rechazó y auditó la revisión del admin técnico: "
             + json.dumps(admin_denied_state, ensure_ascii=False)
         )
+    print("UI_CASH_COUNT_TECHNICAL_ADMIN_SERVER_ACTION_DENIED=true")
     print("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true")
 
     # Open a second, independent login as a native business manager.
@@ -8631,7 +8619,7 @@ def inspect_page(url: str) -> int:
                 # The technical platform admin is deliberately not a retail operator.
                 # Keep it authenticated for negative RBAC checks, but use a real business
                 # owner identity for POS/session/sales operations.
-                admin_context, admin_page = context, page
+                admin_context = context
                 pos_register_name = os.environ.get(
                     "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
                 ).strip()
@@ -9275,7 +9263,6 @@ def inspect_page(url: str) -> int:
                     page,
                     screenshot_path,
                     admin_context=admin_context,
-                    admin_page=admin_page,
                 )
                 verify_cash_transfer_workflow(context, url, page, screenshot_path)
 

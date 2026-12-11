@@ -1,3 +1,10 @@
+### 2026-12-11 — REP-210 — verificar la denegación del administrador técnico sin concederle navegación POS
+
+- **Evidencia:** workflow #1212, HEAD `51ee80f7066f37c4062ed1ab53fd3a44829a5d61`. El smoke creó un único DRAFT con tres líneas tras dos altas concurrentes, verificó el snapshot ARS 200 y el conteo ARS 190, y rechazó confirmar sin revisión. La ejecución se detuvo en la prueba negativa del administrador técnico porque su interfaz no muestra la pestaña `Turno`; el error era exigir una pestaña que debe estar ausente por diseño.
+- **Corrección:** sustituir la inspección de UI del administrador por una llamada de servidor autenticada mediante `admin_context` que ejecuta la acción real `Retail.rubrovaMarkCashControlCountReviewed` sobre el conteo. El endpoint comprueba que el estado permanece DRAFT, que no aparece revisor y que se genera un evento `CASH_COUNT_REVIEW_DENIED` atribuido al administrador técnico. No se concede navegación, acceso comercial ni acceso a POS.
+- **Alcance:** fixture de CI y harness de interfaz; los predicados y permisos productivos no se relajan.
+- **Estado:** pendiente de prevalidación, compilación y repetición de smoke nativo/Docker con la prueba de denegación autenticada en servidor.
+
 ### 2026-12-11 — REP-209 — normalizar el comentario de aceptación de venta sintética
 
 - **Evidencia:** prevalidación #1211 sobre `4355e97215dc7dc1b6615a25bf403f26408aaa03`. El test de plataforma encontró el comentario de secuencia de venta, pero su comparación literal distingue mayúsculas y esperaba la frase iniciada en minúscula.

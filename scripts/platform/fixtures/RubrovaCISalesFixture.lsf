@@ -828,6 +828,26 @@ rubrovaTestCashCountStateApi () {
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
+ 
+// Exercise the actual guarded action using the authenticated platform-admin session.
+// The endpoint intentionally avoids POS navigation: technical admin must not receive it.
+rubrovaCITechnicalAdminReviewDeniedEventCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'CASH_COUNT_REVIEW_DENIED'
+       AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()
+       AND Rubrova.actor(e) = rubrovaCITestTechnicalAdmin()), 0);
+
+rubrovaTestTechnicalAdminCashCountReviewApi () {
+    IF rubrovaCITestCashCount() THEN
+        Retail.rubrovaMarkCashControlCountReviewed(rubrovaCITestCashCount());
+    EXPORT JSON FROM
+        countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
+        status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
+        reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        deniedReviewAuditCount = rubrovaCITechnicalAdminReviewDeniedEventCount();
+} @@api;
+
 
 // Acceptance fixture for the native deposit/withdraw actions in PosDashboardCash.
 // The opening amount belongs to the central account; drawer operations remain linked
