@@ -1,6 +1,6 @@
-# Propiedad del código, fork controlado y funcionamiento local sin Internet
+# Propiedad de fuentes, extensiones propias, fork controlado y funcionamiento local sin Internet
 
-**Decisión:** Rubrova mantendrá dentro de su propio repositorio una copia versionada y modificable del código fuente completo de MyCompany 6.2 y del motor lsFusion 6.2. No usará el repositorio externo como dependencia de ejecución ni descargará JAR, WAR o imágenes upstream al iniciar.
+**Decisión:** Rubrova mantiene dentro de su repositorio snapshots versionados y modificables de MyCompany 6.2 y lsFusion 6.2 para compilar y operar sin depender de sus repositorios originales en cada ejecución. Esta incorporación no transfiere su autoría ni sus licencias a Rubrova. Las extensiones, adaptaciones, lógica, herramientas, pruebas y documentación específicos del producto sí son aportes propios, identificados en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md). No se descargan JAR, WAR o imágenes upstream al iniciar.
 
 ## 1. Qué significa independencia
 
@@ -12,7 +12,7 @@ La independencia tiene tres planos:
 
 Tener fuentes locales no alcanza si cada inicio descarga un servidor remoto; tener imágenes locales no alcanza si el código no está disponible para modificarlo.
 
-## 2. Fuentes incorporadas como base propia
+## 2. Fuentes de terceros incorporadas como base modificable
 
 | Componente | Versión fijada | Origen | Destino | Licencia |
 |---|---|---|---|---|
@@ -24,6 +24,8 @@ MyCompany contiene alrededor de 800 módulos lsFusion, además de informes, recu
 La distribución de carpetas es deliberada: el POM original de MyCompany espera encontrar lsFusion en ../platform. Por eso el motor queda en vendor/platform y MyCompany en vendor/mycompany. El agregador build/rubrova/pom.xml compone ambos en un mismo reactor Maven.
 
 Incorporar todo el código no implica habilitar todas las funciones de golpe. Las capacidades se activarán, traducirán, adaptarán y probarán por bloques.
+
+Las fuentes originales siguen sujetas a sus licencias: MyCompany Apache-2.0 y lsFusion LGPL-3.0. El código y la documentación propios de Rubrova se mantienen separados de los snapshots upstream. La presencia de un archivo bajo el mismo repositorio no cambia el titular de copyright del código original.
 
 ## 3. Cómo modificaremos el código
 
