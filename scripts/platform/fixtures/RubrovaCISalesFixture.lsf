@@ -116,11 +116,11 @@ loadDefaultData () + {
 
 }
 
-// RubrovaRetailRoles crea UserRole en su callback onStarted().
-// Asignar las membresías después de ese catálogo: hacerlo en loadDefaultData
-// guarda relaciones contra referencias de rol aún no inicializadas.
+// RubrovaRetailRoles crea UserRole en onStarted(); MyCompany también termina
+// de cargar CustomUser durante esa fase. Usar onFinallyStarted garantiza que
+// ambos extremos existan y estén aplicados antes de persistir cada membresía.
 // in(CustomUser, UserRole) es la relación persistente nativa de Security.
-onStarted() + {
+onFinallyStarted() + {
     in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;
     in(rubrovaCITestSeller(), userRoleSID('rubrova_vendedor')) <- TRUE;
     in(rubrovaCITestCashManager(), userRoleSID('rubrova_gerente')) <- TRUE;
