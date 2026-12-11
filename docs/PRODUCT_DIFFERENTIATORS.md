@@ -3,13 +3,14 @@
 **Actualizado:** 11 de diciembre de 2026  
 **Etapa del producto:** ingeniería y validación del primer producto Retail. Rubrova todavía no es una versión productiva.
 
-Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta. El inventario global de código, herramientas y capacidades propias está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md).
+Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta. El inventario técnico completo de módulos, scripts, algoritmos, pruebas, automatización y roadmap está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md). El inventario global de código, herramientas y capacidades propias está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
 ## Cómo leer los estados
 
 - **Aceptado en runtime:** el escenario definido fue recorrido en una instancia ejecutable y quedó evidencia enlazada. No implica que todos los casos de uso ni todos los sistemas operativos estén aceptados.
 - **Implementado con validación parcial:** hay fuente propia y pruebas de contrato o fixtures; falta una aceptación funcional más amplia, una conciliación real o ambas.
 - **En implementación:** existe código o un diseño técnico verificable, pero todavía no se demostró el comportamiento completo.
+- **Diseño / roadmap:** hay una especificación o decisión de producto, pero todavía no existe implementación ejecutable.
 - **Diseño / roadmap:** existe una especificación o decisión de producto, pero todavía no hay implementación ejecutable.
 - **Planificado:** es una dirección de producto, no una función disponible.
 
@@ -31,6 +32,8 @@ Una prueba sintética no demuestra el comportamiento de un comercio real. Una in
 | Historial transversal Rubrova | Registro propio de actor, roles, equipo, operación, snapshots saneados, motivo y contexto | **Módulo en composición y compilación CI; aceptación funcional incompleta**. Falta instrumentación de productores, permisos por alcance, consulta y restore |
 | Control de pérdidas | Aprobaciones separadas, conteos ciegos, reconteos y seguimiento de cortesías/mermas/diferencias | **Diseño y primeras bases**; no es todavía un sistema preventivo completo |
 | Arqueo de efectivo | Conteo físico por denominación y comparación con saldo esperado sin alterar el ledger | **Fuente incorporada; aceptación funcional pendiente** |
+| Roles operativos Rubrova | Roles comerciales separados del administrador técnico, con responsabilidades por operación | **Base en fuente**; alcance por empresa/sucursal/caja/turno pendiente |
+| Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son funciones comerciales desplegadas |
 | Roles operativos Rubrova | Roles comerciales separados del administrador técnico, con responsabilidades por operación | **Base en fuente**; alcance por empresa/sucursal/caja/turno pendiente |
 | Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son capacidades comerciales ya desplegadas |
 | Terminales de pago | Modelo de proveedores, terminales, asignaciones, intenciones, intentos, devoluciones y liquidaciones | **Base de configuración**; no ejecuta cobros reales |
@@ -136,6 +139,8 @@ Ver [Seguridad, permisos, auditoría y prevención de pérdidas](SECURITY_AND_AU
 **Límites.** Ningún software puede garantizar que no exista robo. Una alerta es una señal para revisión humana, no una acusación ni una sanción automática. La pantalla de conteo de efectivo por denominación es distinta del arqueo físico de mercadería.
 
 Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de inventario y ledgers](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md).
+
+**Catálogo completo:** [módulos LSF, scripts, algoritmos, pruebas, fixtures, automatización, parches y roadmap propio](OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
 **Catálogo completo:** [módulos LSF, scripts, algoritmos, pruebas, fixtures, automatización, parches y roadmap propio](OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
