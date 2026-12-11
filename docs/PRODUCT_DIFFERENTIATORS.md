@@ -1,6 +1,6 @@
 # Diferenciales propios de Rubrova
 
-**Actualizado:** 8 de diciembre de 2026  
+**Actualizado:** 11 de diciembre de 2026  
 **Etapa del producto:** ingeniería y validación del primer producto Retail. Rubrova todavía no es una versión productiva.
 
 Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta.
@@ -23,6 +23,7 @@ Una prueba sintética no demuestra el comportamiento de un comercio real. Una in
 | Fiado/cuenta corriente en POS | Venta identificada con saldo parcial, aprobación, límites, vencimientos, pagos e historial de precio al pagar | **Diseño funcional e investigación upstream**; no habilitado en POS |
 | Ventas mayoristas | Pedidos B2B, tarifas por cliente, plazos, embalajes, entrega parcial y facturación | **Base nativa investigada**; falta configuración Rubrova, experiencia y aceptación E2E |
 | Consignación comercial | Stock propio en ubicación externa, rendiciones, comisión, venta del sell-through y conciliación | **Brecha upstream identificada**; requiere desarrollo propio |
+| Motor propio de promociones y descuentos | Reglas determinísticas por local, aplicación también a tickets anónimos, límites de margen/presupuesto y medición experimental; coste asumido por el comercio sin recargo ni fondo de clientes | **Planificado**; diseño y pasaporte completos, módulo LSF/aceptación runtime pendientes |
 
 | Devoluciones con límites | Evita devolver más unidades de las vendidas o reintegrar por un medio más de lo cobrado por ese mismo medio | **Implementado con validación parcial**; falta aprobación gerencial |
 | Exportación de inventario y reposición | API autenticada de sólo lectura que expone existencias, reservas, compromisos y recepciones; separa hechos de políticas de compra | **Validación con fixtures y runtime CI**; conciliación real pendiente |
