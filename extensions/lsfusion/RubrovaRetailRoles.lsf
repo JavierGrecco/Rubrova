@@ -355,7 +355,7 @@ EXTEND FORM employee
     FILTERS rubrovaCanManageCompanyScope(currentUser(), rubrovaStoreCompany(storeScope))
 
     OBJECTS posScope = Pos
-    PROPERTIES(posScope) READONLY namePos, id, company, rubrovaStore
+    PROPERTIES(posScope) READONLY name, id, company, rubrovaStore
     PROPERTIES(e, posScope) rubrovaEmployeePosAccess, rubrovaEmployeeSessionScopeRestricted
     FILTERS rubrovaCanManageCompanyScope(currentUser(), company(posScope))
 
