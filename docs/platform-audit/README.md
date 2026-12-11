@@ -4,15 +4,15 @@
 
 **Este es el punto de entrada obligatorio para cualquier integrante, desarrollador o agente que trabaje en Rubrova.** Su propósito es localizar toda la investigación existente, indicar el orden de lectura según la tarea y conectar los mapas de dominio con los documentos de arquitectura, producto, seguridad, runtime y reutilización. No alcanza con abrir un único mapa y asumir que la funcionalidad está aislada.
 
-**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.149 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
+**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.151 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
 
-El directorio `docs/` contiene **115 recursos versionados**: 107 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
-- **111 documentos mantenidos por Rubrova fuera de `vendor/`**: los **107 documentos Markdown en `docs/`** (57 generales + 50 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
+El directorio `docs/` contiene **117 recursos versionados**: 109 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
+- **113 documentos mantenidos por Rubrova fuera de `vendor/`**: los **109 documentos Markdown en `docs/`** (58 generales + 51 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
 - **1.038 archivos Markdown dentro de `vendor/`**: 1.031 páginas de documentación upstream incluidas en las cinco raíces que indexa `audit-source-docs.mjs` (347 MyCompany + 684 lsFusion), más 7 README/CHANGELOG/guías de soporte del snapshot.
 
 El catálogo de documentos mantenidos por Rubrova está enlazado en este archivo; las 1.031 páginas upstream se enumeran por ruta, idioma, título y encabezados en el registro generado `rubrova-source-document-catalog`. Los siete Markdown adicionales del snapshot se enumeran expresamente en la sección 9. Los archivos binarios/imagenes upstream también quedan listados en el catálogo generado, pero ni el índice ni el registro afirman que cada página o imagen haya sido leída funcionalmente.
 
-El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **111 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
+El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **113 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
 
 **Persistencia de los registros generados:** GitHub Actions publica `rubrova-lsf-source-catalog` y `rubrova-source-document-catalog` como artefactos con retención de 30 días. No son archivos permanentes de Git ni reemplazan este índice. Para conservar una copia consultable de los registros en el equipo de trabajo, ejecutar desde la raíz:
 
@@ -224,7 +224,12 @@ Complementar obligatoriamente con:
 
 [Pasaporte de diseño previo RubrovaLoyalty](modules/RubrovaLoyalty.md) → [Fidelización, puntos y cashback](../RETAIL_LOYALTY_AND_CASHBACK.md) → mapa Retail/POS → Partner/DiscountCard → Facturación/Deuda/Pagos → Sales/Pricing → Seguridad/Auditoría.
 
-Esta es una **ruta de diseño, no un módulo implementado**. Ejecutar el CLI por nombre exacto para Partner, DiscountCard, DiscountCardPartner, DiscountCardInvoice, PosDashboardDiscountCard, Invoice, InvoiceReady, InvoiceDebt, IncomingPayment, IncomingPaymentDebt, CreditNote, SalesOrderInvoice, SalesPricelist y SalesPriceType. Seguir venta, pagos aplicados, devolución, precio e impuestos antes de elegir hooks. Los puntos se mantienen en un ledger propio; no se confunden con dinero/caja ni con listas mayoristas.
+Esta es una **ruta de diseño, no un módulo implementado**.
+
+Rutas documentales propias:
+- `docs/RETAIL_LOYALTY_AND_CASHBACK.md` — investigación y diseño funcional de puntos, premios, fidelización Retail/Wholesale y cashback.
+- `docs/platform-audit/modules/RubrovaLoyalty.md` — pasaporte de diseño previo; todavía no existe declaración LSF ni módulo en la composición.
+ Ejecutar el CLI por nombre exacto para Partner, DiscountCard, DiscountCardPartner, DiscountCardInvoice, PosDashboardDiscountCard, Invoice, InvoiceReady, InvoiceDebt, IncomingPayment, IncomingPaymentDebt, CreditNote, SalesOrderInvoice, SalesPricelist y SalesPriceType. Seguir venta, pagos aplicados, devolución, precio e impuestos antes de elegir hooks. Los puntos se mantienen en un ledger propio; no se confunden con dinero/caja ni con listas mayoristas.
 
 ### 4.3 Venta mayorista, pedidos y distribución
 
