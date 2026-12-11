@@ -1236,6 +1236,8 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("fixture_session_number.casefold() not in normalized_body.casefold()"));
   assert.ok(uiSmokeSource.includes('f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true"'));
   assert.ok(uiSmokeSource.includes("radio_selector_found"));
+  assert.ok(uiSmokeSource.includes("text_inputs = {"));
+  assert.ok(uiSmokeSource.includes('input[type="text"], input[type="search"], input:not([type])'));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
   assert.ok(uiSmokeSource.includes("def verify_cash_count_workflow("));
   assert.ok(uiSmokeSource.includes("def cash_count_grid_property_cell("));
