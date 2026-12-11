@@ -31,6 +31,19 @@ Un perfil sectorial configura qué capacidades y reglas usa una operación; no e
 - CustomerSite / Address: lugar de entrega o prestación.
 - CustomerCommercialProfile: listas, crédito, territorio y políticas por unidad.
 
+## Fidelización y beneficios de cliente — modelo objetivo
+
+La fidelización reutiliza el Partner existente y su relación comercial. No crea un segundo cliente ni usa el instrumento de pago como identidad.
+
+- LoyaltyProgram: reglas versionadas, canal de alcance (Retail/Wholesale), moneda de referencia, acumulación, canje, vencimiento y vigencia.
+- LoyaltyMember: adhesión explícita de un Partner a un programa; un Partner puede pertenecer a más de un programa con saldos separados.
+- LoyaltyTier: nivel calculado sobre actividad elegible y período definido.
+- LoyaltyLedgerEntry: libro append-only de puntos; acredita, canjea, revierte, vence o ajusta, con documento de origen, clave idempotente, actor y saldo posterior.
+- LoyaltyReward / LoyaltyRewardFulfillment: catálogo de premios y registro de solicitud, entrega, uso o reversión.
+- StoreCreditWallet / StoreCreditLedgerEntry: modelo separado y futuro para cashback monetario/crédito de tienda. No es un Payment ni efectivo disponible.
+
+Los movimientos de puntos se confirman junto con el documento comercial que los origina. En Retail se generan después de la venta pagada; en Wholesale se generan proporcionalmente a los cobros aplicados a deuda. Las notas de crédito revierten la parte elegible del earn original. El canje se refleja como descuento comercial nativo, no como movimiento ficticio de caja. Este apartado es diseño objetivo, no implementación disponible; véase [RETAIL_LOYALTY_AND_CASHBACK.md](RETAIL_LOYALTY_AND_CASHBACK.md).
+
 ## Catálogo y reglas comerciales
 
 - Product / Service / Variant / SKU / Barcode.
