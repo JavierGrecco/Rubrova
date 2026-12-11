@@ -207,10 +207,197 @@ Antes de escribir LSF se debe ejecutar el CLI de integración por nombre exacto 
 
 **Criterio de salida:** no anunciar fidelización disponible hasta que el smoke nativo pruebe acumulación, canje, anulación, devolución, pago parcial mayorista, expiración, permisos, concurrencia, persistencia tras reinicio y conciliación del ledger.
 
-## 8. Fuentes primarias
+## 8. Configuración: activación explícita y control por local
+
+### 8.1 Nada se activa automáticamente
+
+**Estado inicial obligatorio de cada instalación:** todos los programas, reglas, puntos, premios, campañas, cashback y fondos comunitarios quedan `Disabled/Draft`. La instalación de Rubrova no crea miembros, no acredita puntos, no imprime cupones y no entrega premios por sí sola. Las plantillas sirven para evaluar y simular, no para operar.
+
+El dueño puede habilitar o pausar cada capacidad para toda la empresa. Un gerente puede hacerlo únicamente en los locales que tenga asignados y dentro de los límites superiores fijados por el dueño. El permiso de configuración no equivale a permiso de ajuste manual de puntos o dinero; esos actos necesitan permisos propios, motivo y auditoría.
+
+Se requieren interruptores separados, para que el negocio pueda usar una función sin habilitar todo el conjunto:
+
+| Interruptor | Efecto al activarlo | Estado inicial |
+|---|---|---|
+| Programa de puntos | Permite nuevas adhesiones/acumulaciones conforme la regla publicada | OFF |
+| Canje de puntos | Habilita aplicar puntos a un descuento permitido | OFF |
+| Recompensas/cupones | Permite emitir y cumplir premios configurados | OFF |
+| Campañas promocionales | Habilita reglas comerciales temporales | OFF |
+| Experimentación | Habilita variantes y grupos de control con presupuesto | OFF |
+| Cashback/crédito de tienda | Habilita una obligación monetaria futura separada | OFF |
+| Fondo de producto pendiente | Habilita aportes y retiros gratuitos de terceros | OFF |
+| Sorteos/ruletas/azar | No se habilita en la configuración argentina estándar; requiere habilitación legal específica | BLOQUEADO |
+
+La pantalla debe mostrar claramente `Desactivado`, `Borrador`, `Programado`, `Activo`, `Pausado` o `Finalizado`, quién cambió el estado, el local/alcance, la versión, la fecha y el motivo. No alcanza con esconder un botón en la UI: el servidor debe rechazar las operaciones con estado no activo.
+
+**Al desactivar:** detener nuevas emisiones, acumulaciones o entradas a campañas desde ese instante. No borrar el historial, los puntos, los cupones ni los derechos que ya se emitieron. La política predeterminada será honrar puntos y beneficios previamente otorgados hasta su vencimiento/condición original; si el dueño quiere cerrar un programa con saldo pendiente, debe elegir y publicar un plan de cierre y resolver las obligaciones existentes. Nunca cambiar reglas históricas ni borrar balances para simular un cierre.
+
+### 8.2 Alcance y aislamiento
+
+Cada programa declara su alcance comercial antes de activarse:
+
+- Empresa/cadena completa.
+- Grupo explícito de sucursales.
+- Una sucursal individual.
+
+Retail y Wholesale se mantienen como programas separados. Una misma persona o empresa puede participar en ambos si se adhiere expresamente. Para varias sucursales el dueño decide si comparten saldo o si cada local administra un saldo independiente; la selección es explícita, no se infiere de que compartan razón social. Una campaña no se ejecuta en cajas fuera de su ámbito.
+
+Cada local puede tener su propio presupuesto, política y estrategia; no debe consumir presupuesto de otro local ni cambiar sus tarifas mayoristas. El gerente sólo administra su ámbito; el dueño establece topes máximos, restricciones de margen y permisos.
+
+### 8.3 Tres perfiles de partida y hasta tres estrategias propias
+
+Cada programa local dispondrá de tres plantillas de referencia —editables, no planes rígidos ni valores comerciales preseleccionados— y hasta tres estrategias adicionales creadas por el dueño/gerente para probar hipótesis locales:
+
+| Plantilla | Orientación | Configuración de ejemplo que se podrá editar |
+|---|---|---|
+| Básica / conservadora | Control de costo y margen; recompensa pequeña y fácil de explicar | Acumulación simple, canje bajo, pocas exclusiones/beneficios, límites estrictos |
+| Intermedia / equilibrada | Recompra y frecuencia con gasto controlado | Multiplicadores por categoría/horario, umbral de canje y nivel de cliente, límites intermedios |
+| Agresiva / crecimiento | Adquisición/reactivación y aumento temporal de frecuencia o ticket | Bonificación de bienvenida o campaña de tiempo limitado, mayor incentivo potencial y presupuesto/stop-loss más estricto |
+
+Las tres plantillas son puntos de partida. El sistema no debe asignar porcentajes, tasas ARS o vencimientos universales por defecto. Cada dueño decide los valores, el margen mínimo y el presupuesto con datos propios. Los perfiles no son tres niveles del cliente: son tres **configuraciones del programa**. Los niveles Silver/Gold/etc. son otra dimensión y se calculan por reglas del programa.
+
+Cada local podrá crear hasta tres estrategias custom, por ejemplo:
+- `Estrategia A — Más visitas`: mide visitas y días entre compras.
+- `Estrategia B — Mayor cesta`: mide ticket, unidades y margen de contribución.
+- `Estrategia C — Reactivación`: apunta a segmentos inactivos o en riesgo.
+
+Las estrategias custom se pueden duplicar, comparar, editar en borrador, programar, activar o archivar. El límite es por programa/alcance para mantener una consola legible; se podrá aumentar desde configuración avanzada si un negocio grande realmente lo necesita.
+
+### 8.4 Parámetros que debe poder configurar el responsable
+
+Cada versión de estrategia expone, según el tipo de premio:
+
+- Base de cálculo: neto elegible, productos/categorías elegibles, exclusiones, impuestos/flete y tratamiento de descuentos previos.
+- Acumulación: ratio, puntos fijos, multiplicador por nivel/categoría/día/canal, máximo por ticket y máximo por período.
+- Canje: valor conversión, mínimo de saldo, mínimo de compra, porcentaje máximo del ticket, tope monetario, premio permitido y si se combina con otra promoción.
+- Vigencia: inicio/fin, vencimiento de cada lote, cooldown y horario local.
+- Elegibilidad: Partner, nivel, grupo, sucursal, canal, antigüedad, período de inactividad y condiciones B2B.
+- Presupuesto: tope monetario total, por local, campaña, día/semana/mes, cliente/miembro, identificador de cupón y sesión.
+- Rentabilidad: margen mínimo por línea/ticket, categorías excluidas, máximo de costo de premio respecto del margen y límite de exposición pendiente.
+- Operación: stock reservado del premio, cantidad máxima, sustitución permitida, aprobación requerida y política ante devolución/cancelación.
+
+Los topes actúan como *hard limits* del servidor. Cuando se alcanza el primero de los topes aplicables, no se emite el beneficio y se registra la razón. No confiar únicamente en porcentajes probabilísticos ni en validaciones del navegador.
+
+### 8.5 Versionado y permisos de publicación
+
+Una estrategia publicada es inmutable. La edición crea una versión nueva en Draft; se previsualiza con datos históricos/sintéticos, se valida contra los topes, se aprueba y recién entonces se publica. Cada Earn/Redeem/Reward guarda el ID y versión exacta de política utilizada.
+
+- Dueño: crea programas, define guardrails globales, asigna locales, activa/desactiva y aprueba campañas de alto riesgo.
+- Gerente: crea/edita/publica dentro de sus locales si el dueño le otorgó ese permiso; no puede exceder los topes globales ni cambiar el ámbito de otras sucursales.
+- Cajero: aplica sólo el beneficio que el servidor habilita; no modifica reglas, odds, presupuestos ni saldos.
+- Auditor/contador: consulta movimientos, costos, conciliaciones y cambios de configuración en modo lectura según el alcance.
+
+Cambiar una estrategia no reinterpreta facturas ni reescribe puntos existentes. Pausar o terminar un programa conserva la historia y los derechos emitidos.
+
+## 9. Experimentos, comparación y medición local
+
+### 9.1 No confundir plantillas con experimentos
+
+Una biblioteca de seis estrategias no permite concluir cuál funciona mejor. Para medir hay que guardar hipótesis, control, variante, población/sucursal, período, presupuesto, criterio de éxito y resultados. La consola no debe declarar ganadora a una variante sólo porque otorgó o canjeó más premios.
+
+### 9.2 Diseño de experimento recomendado
+
+Primera opción para un comercio pequeño: **prueba temporal controlada (switchback)** en el mismo local. Definir de antemano ventanas comparables (por ejemplo, semanas completas o días/horarios equivalentes), una política base/control y una variante activa por ventana. Evitar cambiar estrategia a mitad de un ticket o en el medio de una ventana. Registrar estacionalidad, feriados, cambio de precios, faltantes y eventos externos.
+
+Segunda opción: **cohortes determinísticas predefinidas**, cuando hay suficientes miembros identificados: clientes mayoristas/minoristas, nuevos/recurrentes, nivel, rango de compra o segmento de inactividad. Las cohortes y reglas de asignación quedan congeladas al inicio. No asignar premios por azar a compradores individuales como experimento en Argentina; la distribución aleatoria de beneficios ligada a compras necesita revisión legal previa.
+
+Un test podrá comparar una variante con un control sin beneficio, o dos estrategias, siempre con presupuesto separado y parámetros de elegibilidad claramente comunicados. Evitar que un cliente reciba dos variantes superpuestas. Para cada local/canal, sólo una política comercial principal estará activa a la vez salvo un experimento expresamente configurado y validado.
+
+### 9.3 Datos e indicadores que debe registrar Rubrova
+
+Guardar por variante, control, local, canal, producto/categoría y ventana:
+
+- Tickets elegibles, ventas netas, unidades, ticket medio y margen de contribución.
+- Clientes identificados vs. tickets anónimos; clientes nuevos/recurrentes cuando se puedan determinar sin inventar identidad.
+- Frecuencia, días entre compras, recompra y retención por cohortes (por ejemplo, ventanas 30/60/90 días configurables).
+- Puntos emitidos, canjeados, vencidos, revertidos y saldo pendiente.
+- Premios emitidos, redimidos, no retirados, vencidos, stock consumido y costo real.
+- Descuentos/cashback concedidos, importe financiado, saldo pasivo, costo promocional y margen posterior al beneficio.
+- Tasa de canje, costo por cliente incremental, ticket incremental y **margen incremental neto** frente al control.
+
+El KPI principal será `margen incremental neto de coste promocional`, no facturación bruta ni cantidad de puntos. El informe debe mostrar base/denominador, período, muestra, incertidumbre y advertencias. Cuando la muestra sea pequeña, el resultado se presenta como indicio, no como conclusión estadística.
+
+### 9.4 Presupuestos y control de pérdidas
+
+Cada variante dispone de presupuesto propio y límites por local. Se debe calcular exposición potencial (beneficios ya emitidos y aún no usados), no sólo premios ya redimidos. Al alcanzar el presupuesto, margen mínimo, stock o tope de emisión, la variante se pausa automáticamente y deja alerta/auditoría. El dueño puede cancelar una prueba sin borrar la evidencia obtenida.
+
+La referencia de Talon.One confirma la utilidad de presupuestos por campaña, tienda, sesión, perfil e identificador; sus límites se aplican cuando se configuran y no son retroactivos. La documentación de Voucherify también describe campañas limitadas por presupuesto/cantidad de redenciones, segmentación por local y pruebas de ofertas comparables. Rubrova debe adoptar estos controles nativamente y, a diferencia de una demo de marketing, hacerlos parte del contrato transaccional.
+
+## 10. Premios sorpresa, ventas anónimas y fondo comunitario
+
+### 10.1 Qué existe y qué no cubre cada alternativa
+
+| Proyecto/mecanismo | Qué hace | ¿Sirve sin cliente registrado? |
+|---|---|---|
+| Open Loyalty Fortune Wheels | Rueda aleatoria, probabilidades configurables, puntos/cupones/sin premio, stock y límites; se puede activar por campaña o hito | No como flujo nativo de rueda anónima: la emisión/compra del giro y la consulta de giros se realizan con `customerId`/miembro |
+| Talon.One Giveaways | Pools de códigos externos que una regla entrega a un destinatario; presupuestos por campaña/tienda/sesión/perfil/identificador y métricas | Sus sesiones pueden ser anónimas, pero las funciones de loyalty/profile exigen perfil. No asumir que todos los efectos de giveaway son válidos en una sesión anónima sin probar el endpoint/efecto concreto |
+| Odoo POS | Promociones automáticas, cupones y Buy X Get Y; imprime cupones next-order en ticket | Algunas promociones/códigos funcionan sobre el ticket, pero los puntos de tarjetas loyalty requieren seleccionar un cliente |
+| Suspended Coffees / café sospeso | Una persona paga un café/producto adicional, que queda disponible para otra persona que lo necesite; no exige crear una cuenta de fidelidad ni elegir ganadores | Sí: retiro por disponibilidad/solicitud, no por perfil de miembro |
+
+Open Loyalty documenta explícitamente que su rueda hace una extracción con probabilidades independientes; un resultado anterior no modifica las probabilidades futuras. Si el stock o el límite global/por miembro se agota, la plataforma bloquea ese premio y entrega resultado sin premio/alternativo. La animación nunca decide el resultado: el servidor genera una entrada única, sortea una vez y la aplicación presenta el resultado devuelto. Esto es una referencia técnica valiosa, no una habilitación legal para Rubrova en Argentina.
+
+Talon.One confirma que las sesiones de checkout pueden ser anónimas, y tiene presupuestos por identificador único; sus puntos y la adhesión de loyalty requieren perfil. Por tanto, un cupón de un solo uso emitido en una sesión anónima es técnicamente plausible, pero debe probarse contra una regla concreta y nunca convertir una ruleta condicionada a compra en una función disponible por defecto.
+
+### 10.2 La alternativa más cercana y compatible con el objetivo: producto pendiente
+
+Implementar en una fase independiente el mecanismo **Rubrova Producto Pendiente / Compra para otra persona**, inspirado en *caffè sospeso* y *Suspended Coffees*:
+
+1. En caja, el cliente donante puede pagar voluntariamente una unidad adicional de un SKU elegible o aportar un importe para un catálogo cerrado de productos.
+2. Rubrova registra el aporte, local, producto/valor, transacción origen, fecha, vencimiento y estado; no crea una segunda venta cuando otra persona lo retira.
+3. El POS muestra la disponibilidad del fondo por producto/local, sin nombres ni datos de quien aportó o retiró.
+4. Cualquier persona puede solicitar un producto disponible y recibirlo **sin compra adicional, sin registrarse y sin participar de un sorteo**. El cajero registra la entrega mediante una acción específica y el fondo consume una contribución elegible.
+5. La existencia física se descuenta por el movimiento nativo de inventario; la obligación/prepago del aporte se cancela contra la entrega usando una cuenta/registro contable definido con el contador. No se crea efectivo ficticio, un IncomingPayment nuevo ni una segunda venta gravada que duplique la operación.
+6. Si el local acepta sustituciones, se fija antes la equivalencia máxima de precio y quién puede autorizar diferencias. Los aportes y retiros se limitan a su local salvo transferencia formal entre locales.
+7. El aporte no reclamado vence según política publicada; el dueño define antes de activar si se extiende, se transfiere a otro producto comunitario o se devuelve si el modelo permite identificar al donante. Nunca se reasigna silenciosamente.
+
+**Importante para el diseño contable/fiscal:** el aporte puede ser una unidad prepagada, un cupón/voucher de producto o una contribución al fondo; no son equivalentes. La fuente, documentación fiscal, reconocimiento de ingreso/pasivo, IVA y costo de inventario deben resolverse con un contador antes de habilitarlo. El pasaporte debe probar la emisión, devolución previa a la entrega, entrega gratuita, consumo del fondo, faltante y conciliación. El producto pendiente es una obligación de entrega, no un saldo de puntos ni cashback.
+
+Esta mecánica reproduce la parte valiosa de tu propuesta —un cliente deja pagado algo para que otra persona lo reciba después— sin depender de identidad ni azar. Puede mostrarse en cartelera como “hay X productos pendientes disponibles”, pero el beneficiario no debe tener que comprar otro producto para retirarlo.
+
+### 10.3 Beneficios sorpresa para personas anónimas sin sorteo
+
+Además del fondo comunitario, Rubrova puede ofrecer ventajas predefinidas y garantizadas a cualquiera que cumpla reglas comerciales transparentes: muestra gratis para todos los tickets elegibles, un producto bonificado al alcanzar cantidad mínima, una franja horaria con precio promocional, cupón idéntico impreso en los tickets elegibles o beneficio por compra combinada. Esas reglas se aplican a todos los que cumplen la condición, sin escoger un ganador al azar. Se registran como promoción/descuento comercial nativo, con límites y margen.
+
+No implementar “cada tanto elegimos un ticket”, “el siguiente comprador gana al azar” ni “la ruleta se habilita al pagar” como campaña estándar: además del riesgo legal descrito abajo, no son necesarias para generar sorpresa o recurrencia.
+
+## 11. Consideraciones legales argentinas para promociones con azar
+
+El artículo 14 del DNU 274/2019 prohíbe premios/regalos relacionados directa o indirectamente con una compra cuando interviene el azar, y concursos/sorteos condicionados total o parcialmente a adquirir un producto/servicio. Por eso, la idea de que parte de ventas previas financie un premio aleatorio que recibe quien luego compra sigue teniendo una conexión económica y de elegibilidad con compras; cambiar quién financia el premio no elimina automáticamente el riesgo.
+
+El Decreto 961/2017 regula información y una vía de participación sin obligación de compra para concursos/sorteos comprendidos en su ámbito. Entre otros puntos contempla entrega gratuita de elementos de participación, información visible sobre premios, probabilidades, vigencia, alcance y mecanismo, comunicación de ganadores y conservación de constancias. **No debe interpretarse como permiso general para sortear entre compradores**: el encuadre exacto bajo el régimen vigente, la publicidad y las jurisdicciones involucradas requiere dictamen legal.
+
+Diseño de Rubrova para Argentina:
+- Roulette/azar deshabilitado y oculto por defecto.
+- No permitir vincular un giro aleatorio a una factura, importe comprado, ticket, QR impreso únicamente en compra, puntos obtenidos por una compra ni acto equivalente sin una aprobación legal expresa.
+- Si un negocio quiere una promoción aleatoria con participación independiente de toda compra, debe adjuntar bases, mecanismo gratuito, probabilidades, premios, fechas, alcance, difusión, ganadores, entrega y conservación de evidencias; el sistema no la publica hasta revisión y aprobación.
+- Los beneficios determinísticos, el descuento general que se aplica a todos los elegibles y el producto pendiente tienen flujos distintos; aun así, toda condición comercial debe ser clara y no engañosa.
+- La configuración regional registra país/provincia/localidad y exige revisar reglas provinciales/locales y las condiciones de cada rubro. No afirmar que un modelo queda legalmente aprobado sólo porque el software permite configurarlo.
+
+Esto es una alerta de diseño basada en normas primarias, no asesoramiento jurídico. Antes de lanzar una mecánica con premios aleatorios, bases promocionales, aportes comunitarios o productos prepagados, el negocio debe revisar el encuadre con profesional legal/contable en la jurisdicción concreta.
+
+## 12. Orden de implementación revisado
+
+1. **Gobierno y configuración, sin activar beneficios:** estados OFF/Draft, permisos dueño/gerente por sucursal, ámbitos y guardrails; catálogo de plantillas Básica/Intermedia/Agresiva y tres estrategias locales custom.
+2. **Motor de reglas y medición:** versionado inmutable, presupuestos, topes, previsualización/simulación, cohortes, experimentos temporales controlados, comparación contra control y dashboard de margen incremental.
+3. **Ledger y puntos registrados:** adhesión explícita, Partner/tarjeta, acumulación Retail pagada y Wholesale por cobros aplicados, historial y reversión.
+4. **Canje y catálogo de premios no aleatorios:** descuentos y artículos mediante documentos nativos, cumplimiento, stock y concurrencia.
+5. **Producto pendiente comunitario:** contribuciones prepagadas, pool por local, retiros anónimos sin compra, inventory/accounting reconciliation y límites contra abuso.
+6. **Cashback monetario:** ledger de crédito de tienda en moneda y obligación contable separado de puntos y pagos.
+7. **Sorteos/ruletas:** sólo como módulo opcional independiente, después de dictamen legal y bases sin obligación de compra cuando corresponda; nunca como feature estándar del retail argentino.
+
+**Condición de activación de cualquier estrategia:** simulación con el histórico del local, presupuesto y pérdida máxima, términos visibles, aprobador, fecha y versión; pruebas de reversión y conciliación; y experimento piloto con control. La plantilla agresiva no puede publicarse por encima del margen o presupuesto máximo fijado por el dueño.
+
+## 13. Fuentes primarias
 
 - MyCompany 6.2 fijado en platform/mycompany-6.2.lock.json y las fuentes LSF citadas en §2.
-- OfferKit: https://github.com/offerkit/offerkit y https://offerkit.dev/docs/solutions/loyalty/
+- Open Loyalty Fortune Wheels: https://help.openloyalty.io/gamification/fortune-wheels · https://help.openloyalty.io/gamification/fortune-wheels/creating-fortune-wheels · https://help.openloyalty.io/gamification/fortune-wheels/how-probability-works · https://help.openloyalty.io/gamification/fortune-wheels/implementation-checklist · https://help.openloyalty.io/implementation-guide/module-checklists/fortune-wheels-and-lotteries
+- Talon.One: https://docs.talon.one/docs/product/campaigns/settings/manage-campaign-budgets · https://docs.talon.one/docs/product/campaigns/overview · https://docs.talon.one/docs/product/applications/manage-campaign-evaluation · https://docs.talon.one/docs/product/campaigns/analytics/overview
+- Voucherify: https://www.voucherify.io/incentive-governance · https://www.voucherify.io/incentive-experimentation · https://www.voucherify.io/promotion-monitoring
+- Odoo 19: https://www.odoo.com/documentation/19.0/applications/sales/sales/products_prices/loyalty_discount.html
 - ERPNext: https://docs.frappe.io/erpnext/loyalty-program
+- Suspended Coffees: https://suspendedcoffees.com/how-it-works/ · https://suspendedcoffees.com/about/
+- Argentina, DNU 274/2019, art. 14: https://www.argentina.gob.ar/normativa/nacional/decreto-274-2019-322236/texto
+- Argentina, Decreto 961/2017: https://www.argentina.gob.ar/normativa/nacional/decreto-961-2017-291621/texto
+- OfferKit: https://github.com/offerkit/offerkit y https://offerkit.dev/docs/solutions/loyalty/
 - Identidad del cliente: docs/CUSTOMER_360_AND_INTELLIGENCE.md.
 - Precios y venta mayorista: docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md y docs/platform-audit/MYCOMPANY_6_2_SALES_PRICING_LEDGER_MAP.md.
