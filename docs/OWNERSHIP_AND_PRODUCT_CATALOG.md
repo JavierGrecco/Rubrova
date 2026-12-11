@@ -48,6 +48,8 @@ El repositorio también contiene snapshots amplios de MyCompany y lsFusion bajo 
 
 Los estados describen el nivel de evidencia, no el tamaño del desarrollo. Una fuente LSF incluida en la composición no equivale automáticamente a una función aceptada.
 
+Cobertura de pasaportes técnicos individuales: el árbol de documentación contiene tres fichas de módulos propios con implementación (gastos de caja, ticket comercial y conteo de efectivo) y un pasaporte previo a implementación para RubrovaLoyalty. Los demás módulos propios están inventariados y explicados en esta matriz y en sus dossiers funcionales; completar sus pasaportes individuales forma parte del mantenimiento técnico antes de cambios transaccionales importantes.
+
 | Componente propio | Qué construye Rubrova | Valor para el negocio | Estado comprobado |
 |---|---|---|---|
 | `RubrovaRetailCashExpenses` | Gastos operativos vinculados al turno: borrador, categoría, pago explícito, efecto sobre el ledger nativo y bloqueo de cierre si quedan borradores | Explica por qué sale dinero de la caja y separa un gasto pendiente de uno efectivamente pagado | **Aceptado en el escenario RCE-01** — workflow [#781](https://github.com/JavierGrecco/Rubrova/actions/runs/46796279783). Aceptación limitada a ese escenario sintético; faltan compensaciones auditadas y cobertura completa de permisos/concurrencia |
