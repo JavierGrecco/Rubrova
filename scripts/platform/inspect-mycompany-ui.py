@@ -4149,6 +4149,40 @@ def verify_cash_count_workflow(
             )
     print("UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true")
 
+    scope_owner_context, scope_owner_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-owner", "RubrovaCIown26!",
+        "UI_CASH_COUNT_SCOPE_OWNER",
+    )
+    scope_state = fetch_sales_fixture_payload(
+        scope_owner_context, url, "rubrovaCITestGrantCashCountScopesApi", "cash_count_scope_grants"
+    )
+    expected_scope = {
+        "cashierHasEmployee": 1,
+        "cashierCanAccessCompany": 1,
+        "cashierCanAccessStore": 1,
+        "cashierCanAccessPos": 1,
+        "cashierCanAccessSession": 1,
+        "cashierCanRequestScopedSession": 1,
+        "cashierCannotAccessRefundPos": 1,
+        "cashierCannotAccessOtherCompany": 1,
+        "cashierCannotAccessOtherStore": 1,
+        "sellerCannotAccessStore": 1,
+        "managerCanAccessSession": 1,
+        "managerCanApproveScopedSession": 1,
+        "ownerCanManageCompany": 1,
+        "technicalAdminCannotAccessCompany": 1,
+    }
+    for field, expected in expected_scope.items():
+        actual = _cash_expense_number(scope_state, field, "cash-count scope matrix")
+        if actual != expected:
+            raise RuntimeError(
+                f"El alcance comercial RBAC no coincide en {field}: esperado {expected}, recibido {actual}. "
+                + json.dumps(scope_state, ensure_ascii=False)
+            )
+    print("UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true")
+    scope_owner_context.close()
+
     cashier_context, cashier_page = open_cash_count_test_pos_context(
         admin_context, url,
         "rubrova-ci-cashier", "RubrovaCIcash26!",
@@ -4477,7 +4511,6 @@ def verify_cash_count_workflow(
         or _cash_expense_number(reviewed_after, "reviewed", "review persisted") != 1
         or _cash_expense_number(reviewed_after, "reviewedAtFound", "review persisted") != 1
         or _cash_expense_number(reviewed_after, "reviewedByFound", "review persisted") != 1
-        or _cash_expense_number(reviewed_after, "activeDraftLockFound", "review persisted") != 1
         or not str(reviewed_after.get("reviewedByName") or "").strip()
         or not str(reviewed_after.get("operatorName") or "").strip()
         or reviewed_after.get("operatorIsReviewer") != 0

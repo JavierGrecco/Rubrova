@@ -7,6 +7,13 @@ loadDefaultData () + {
     currency(priceType('retail')) <- MasterData.defaultCurrency();
     priceType(Invoicing.invoiceType('retail')) <- priceType('retail');
     Invoicing.currency(Invoicing.invoiceType('retail')) <- MasterData.defaultCurrency();
+
+    IF NOT rubrovaCITestOtherCompany() THEN
+        NEW otherCompanyCI = MasterData.Company {
+            MasterData.id(otherCompanyCI) <- 'rubrova-ci-other-company';
+            MasterData.name(otherCompanyCI) <- 'Empresa ajena de prueba CI';
+        }
+    Retail.rubrovaCreateDefaultRetailStore(rubrovaCITestOtherCompany());
 }
 
 // Cuentas de prueba aisladas: este MODULE sólo se agrega al runtime efímero de CI.
@@ -22,10 +29,16 @@ rubrovaCITestKitchen() = customUserLogin('rubrova-ci-kitchen');
 rubrovaCITestAccountant() = customUserLogin('rubrova-ci-accountant');
 rubrovaCITestAuditor() = customUserLogin('rubrova-ci-auditor');
 rubrovaCITestTechnicalAdmin() = GROUP MAX User u IF login(u) = 'admin';
+rubrovaCITestEmployee(User u) = GROUP MAX MasterData.Employee e IF e = u;
+rubrovaCITestStore() = Retail.rubrovaDefaultRetailStore(MasterData.defaultCompany());
+rubrovaCITestOtherCompany() = GROUP MAX MasterData.Company c
+    IF MasterData.id(c) = 'rubrova-ci-other-company';
+rubrovaCITestOtherStore() = Retail.rubrovaDefaultRetailStore(rubrovaCITestOtherCompany());
 
 loadDefaultData () + {
     IF NOT rubrovaCITestCashier() THEN
-        NEW cashierCI = CustomUser {
+        NEW cashierCI = MasterData.Employee {
+            MasterData.legalEntity(cashierCI) <- MasterData.defaultCompany();
             login(cashierCI) <- 'rubrova-ci-cashier';
             setSHA256Password(cashierCI, 'RubrovaCIcash26!');
             firstName(cashierCI) <- 'CI';
@@ -34,7 +47,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestSeller() THEN
-        NEW sellerCI = CustomUser {
+        NEW sellerCI = MasterData.Employee {
+            MasterData.legalEntity(sellerCI) <- MasterData.defaultCompany();
             login(sellerCI) <- 'rubrova-ci-seller';
             setSHA256Password(sellerCI, 'RubrovaCIsell26!');
             firstName(sellerCI) <- 'CI';
@@ -43,7 +57,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestCashManager() THEN
-        NEW managerCI = CustomUser {
+        NEW managerCI = MasterData.Employee {
+            MasterData.legalEntity(managerCI) <- MasterData.defaultCompany();
             login(managerCI) <- 'rubrova-ci-cash-manager';
             setSHA256Password(managerCI, 'RubrovaCIboss26!');
             firstName(managerCI) <- 'CI';
@@ -52,7 +67,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestSupervisor() THEN
-        NEW supervisorCI = CustomUser {
+        NEW supervisorCI = MasterData.Employee {
+            MasterData.legalEntity(supervisorCI) <- MasterData.defaultCompany();
             login(supervisorCI) <- 'rubrova-ci-supervisor';
             setSHA256Password(supervisorCI, 'RubrovaCIlead26!');
             firstName(supervisorCI) <- 'CI';
@@ -61,7 +77,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestBusinessAdministrator() THEN
-        NEW businessAdminCI = CustomUser {
+        NEW businessAdminCI = MasterData.Employee {
+            MasterData.legalEntity(businessAdminCI) <- MasterData.defaultCompany();
             login(businessAdminCI) <- 'rubrova-ci-business-admin';
             setSHA256Password(businessAdminCI, 'RubrovaCIadmin26!');
             firstName(businessAdminCI) <- 'CI';
@@ -70,7 +87,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestOwner() THEN
-        NEW ownerCI = CustomUser {
+        NEW ownerCI = MasterData.Employee {
+            MasterData.legalEntity(ownerCI) <- MasterData.defaultCompany();
             login(ownerCI) <- 'rubrova-ci-owner';
             setSHA256Password(ownerCI, 'RubrovaCIown26!');
             firstName(ownerCI) <- 'CI';
@@ -79,7 +97,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestWarehouse() THEN
-        NEW warehouseCI = CustomUser {
+        NEW warehouseCI = MasterData.Employee {
+            MasterData.legalEntity(warehouseCI) <- MasterData.defaultCompany();
             login(warehouseCI) <- 'rubrova-ci-warehouse';
             setSHA256Password(warehouseCI, 'RubrovaCIwh26!');
             firstName(warehouseCI) <- 'CI';
@@ -88,7 +107,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestKitchen() THEN
-        NEW kitchenCI = CustomUser {
+        NEW kitchenCI = MasterData.Employee {
+            MasterData.legalEntity(kitchenCI) <- MasterData.defaultCompany();
             login(kitchenCI) <- 'rubrova-ci-kitchen';
             setSHA256Password(kitchenCI, 'RubrovaCIkit26!');
             firstName(kitchenCI) <- 'CI';
@@ -97,7 +117,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestAccountant() THEN
-        NEW accountantCI = CustomUser {
+        NEW accountantCI = MasterData.Employee {
+            MasterData.legalEntity(accountantCI) <- MasterData.defaultCompany();
             login(accountantCI) <- 'rubrova-ci-accountant';
             setSHA256Password(accountantCI, 'RubrovaCIacc26!');
             firstName(accountantCI) <- 'CI';
@@ -106,7 +127,8 @@ loadDefaultData () + {
         }
 
     IF NOT rubrovaCITestAuditor() THEN
-        NEW auditorCI = CustomUser {
+        NEW auditorCI = MasterData.Employee {
+            MasterData.legalEntity(auditorCI) <- MasterData.defaultCompany();
             login(auditorCI) <- 'rubrova-ci-auditor';
             setSHA256Password(auditorCI, 'RubrovaCIaud26!');
             firstName(auditorCI) <- 'CI';
@@ -132,6 +154,50 @@ onFinallyStarted() + {
     in(rubrovaCITestAccountant(), userRoleSID('rubrova_contador')) <- TRUE;
     in(rubrovaCITestAuditor(), userRoleSID('rubrova_auditor')) <- TRUE;
 }
+ 
+// Owner-only scope bootstrap for disposable CI. It exercises the same audited
+// server constraints as production Employee scope maintenance.
+rubrovaCITestGrantCashCountScopesApi () {
+    IF NOT Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN
+        MESSAGE 'Sólo el propietario autenticado de la empresa puede asignar alcances';
+    ELSE {
+        NEWSESSION {
+            Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestStore()
+            ) <- TRUE;
+            Retail.rubrovaEmployeePosAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+            ) <- TRUE;
+            Retail.rubrovaEmployeeSessionAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestSession()
+            ) <- TRUE;
+            Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashManager()), rubrovaCITestStore()
+            ) <- TRUE;
+            Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestOwner()), rubrovaCITestStore()
+            ) <- TRUE;
+            APPLY SERIALIZABLE;
+        }
+    }
+
+    EXPORT JSON FROM
+        cashierHasEmployee = CASE WHEN rubrovaCITestEmployee(rubrovaCITestCashier()) THEN 1 ELSE 0,
+        cashierCanAccessCompany = CASE WHEN Retail.rubrovaCanAccessCompany(rubrovaCITestCashier(), MasterData.defaultCompany()) THEN 1 ELSE 0,
+        cashierCanAccessStore = CASE WHEN Retail.rubrovaCanAccessStore(rubrovaCITestCashier(), rubrovaCITestStore()) THEN 1 ELSE 0,
+        cashierCanAccessPos = CASE WHEN Retail.rubrovaCanAccessPos(rubrovaCITestCashier(), Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        cashierCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(rubrovaCITestCashier(), rubrovaCITestSession()) THEN 1 ELSE 0,
+        cashierCanRequestScopedSession = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestCashier(), Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        cashierCannotAccessRefundPos = CASE WHEN NOT Retail.rubrovaCanAccessPos(rubrovaCITestCashier(), Retail.pos('rubrova-ci-refund')) THEN 1 ELSE 0,
+        cashierCannotAccessOtherCompany = CASE WHEN NOT Retail.rubrovaCanAccessCompany(rubrovaCITestCashier(), rubrovaCITestOtherCompany()) THEN 1 ELSE 0,
+        cashierCannotAccessOtherStore = CASE WHEN NOT Retail.rubrovaCanAccessStore(rubrovaCITestCashier(), rubrovaCITestOtherStore()) THEN 1 ELSE 0,
+        sellerCannotAccessStore = CASE WHEN NOT Retail.rubrovaCanAccessStore(rubrovaCITestSeller(), rubrovaCITestStore()) THEN 1 ELSE 0,
+        managerCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(rubrovaCITestCashManager(), rubrovaCITestSession()) THEN 1 ELSE 0,
+        managerCanApproveScopedSession = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashier(), rubrovaCITestSession()) THEN 1 ELSE 0,
+        ownerCanManageCompany = CASE WHEN Retail.rubrovaCanManageCompanyScope(rubrovaCITestOwner(), MasterData.defaultCompany()) THEN 1 ELSE 0,
+        technicalAdminCannotAccessCompany = CASE WHEN NOT Retail.rubrovaCanAccessCompany(rubrovaCITestTechnicalAdmin(), MasterData.defaultCompany()) THEN 1 ELSE 0;
+} @@api;
+
 
 rubrovaTestCashCountAuthorizationApi () {
     EXPORT JSON FROM

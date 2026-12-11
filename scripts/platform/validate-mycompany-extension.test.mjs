@@ -1162,6 +1162,21 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
 
 
 test("el conteo físico conserva snapshots por denominación y nunca genera movimientos contables", () => {
+
+  assert.ok(retailRolesSource.includes("rubrovaCanAccessCompany(User u, MasterData.Company c)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanAccessStore(User u, RubrovaRetailStore s)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanAccessPos(User u, Pos p)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanAccessSession(User u, Session s)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User approver, User operator, Session s)"));
+  assert.ok(retailRolesSource.includes("MasterData.legalEntity(rubrovaEmployeeForUser(u)) = c"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeeSessionScopeConfiguredCount("));
+  assert.ok(retailRolesSource.includes("Rubrova.rubrovaAppendAuditEvent("));
+  assert.ok(nativeSalesFixtureSource.includes("NEW cashierCI = MasterData.Employee"));
+  assert.ok(nativeSalesFixtureSource.includes("MasterData.legalEntity(cashierCI) <- MasterData.defaultCompany();"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestGrantCashCountScopesApi"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("technicalAdminCannotAccessCompany"));
+
   assert.ok(retailCashReconciliationSource.includes("DATA Currency (RubrovaCashDenomination)"));
   assert.ok(retailCashReconciliationSource.includes("DATA Currency (RubrovaCashCount)"));
   assert.ok(retailCashReconciliationSource.includes("(Currency cur)"));
@@ -1223,7 +1238,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
       `Falta asignar la membresía nativa de ${roleSid}.`
     );
   }
-  assert.ok(retailCashReconciliationSource.includes("NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))"));
+  assert.ok(retailCashReconciliationSource.includes("NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("rubrova-ci-cash-manager"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));

@@ -126,7 +126,7 @@ rubrovaLastCashCount (Session s) = GROUP LAST RubrovaCashCount c
         AND rubrovaCashCountStatus(c) != 'CANCELLED';
 
 rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
-    IF NOT rubrovaCanRequestCashCount(currentUser()) THEN
+    IF NOT rubrovaCanRequestCashCount(currentUser(), p) THEN
         MESSAGE 'Sólo un cajero, vendedor, encargado, gerente o propietario puede iniciar un conteo físico';
     ELSE IF NOT openedSession(p) THEN
         MESSAGE 'Abrí un turno de caja antes de iniciar un conteo físico';
@@ -197,7 +197,7 @@ rubrovaMarkCashControlCountReviewed '{rubrova.cash_count.mark_reviewed}' (Rubrov
             MESSAGE 'El turno ya está cerrado; no se puede revisar este conteo';
         ELSE IF rubrovaCashCountReviewed(c) THEN
             MESSAGE 'El conteo ya está marcado como revisado';
-        ELSE IF NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c)) THEN {
+        ELSE IF NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c)) THEN {
             Rubrova.rubrovaAppendAuditEvent(
                 'CASH_COUNT_REVIEW_DENIED', 'CASH_CONTROL', 'WARN', 'DENIED',
                 'RubrovaRetailCashReconciliation', 'rubrovaMarkCashControlCountReviewed',
@@ -238,7 +238,7 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
             MESSAGE 'El turno ya está cerrado; no se puede confirmar este conteo';
         ELSE IF NOT rubrovaCashCountReviewed(c) THEN
             MESSAGE 'Revisá todas las denominaciones y marcá el conteo como revisado';
-        ELSE IF NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c)) THEN {
+        ELSE IF NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c)) THEN {
             Rubrova.rubrovaAppendAuditEvent(
                 'CASH_COUNT_CONFIRM_DENIED', 'CASH_CONTROL', 'WARN', 'DENIED',
                 'RubrovaRetailCashReconciliation', 'rubrovaConfirmCashControlCount',
@@ -306,7 +306,7 @@ FORM rubrovaCashCountReasonInput '{rubrova.cash_count.reason_input}'
 rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashCount c) {
     // The native #1126 smoke clicked this toolbar action but observed no value editor.
     // Keep the input in a named DIALOG form with a VALUE(motivo) editor, then verify it in runtime.
-    IF NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c)) THEN
+    IF NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c)) THEN
         MESSAGE 'Sólo un gerente o propietario distinto del operador puede documentar la diferencia';
     ELSE IF currentUser() != rubrovaCashCountReviewedBy(c) THEN
         MESSAGE 'Sólo quien revisó el conteo puede documentar la diferencia';
@@ -319,7 +319,7 @@ rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashC
                     MESSAGE 'El turno ya está cerrado; no se puede modificar el motivo';
                 ELSE IF NOT rubrovaCashCountReviewed(c) THEN
                     MESSAGE 'Marcá el conteo como revisado antes de documentar la diferencia';
-                ELSE IF NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))
+                ELSE IF NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
                     OR currentUser() != rubrovaCashCountReviewedBy(c) THEN
                     MESSAGE 'La autorización para documentar la diferencia ya no es válida';
                 ELSE IF rubrovaCashCountDifference(c) = 0 THEN
@@ -349,11 +349,13 @@ rubrovaCancelCashControlCount '{rubrova.cash_count.cancel}' (RubrovaCashCount c)
     NEWSESSION {
         IF rubrovaCashCountStatus(c) != 'DRAFT' THEN
             MESSAGE 'Sólo se puede anular un conteo en borrador';
+        ELSE IF NOT rubrovaCanAccessSession(currentUser(), rubrovaCashCountSession(c)) THEN
+            MESSAGE 'No tenés acceso comercial a la caja o al turno de este conteo';
         ELSE IF NOT rubrovaCashCountReviewed(c)
             AND currentUser() != rubrovaCashCountOperator(c) THEN
             MESSAGE 'Sólo el operador que inició el conteo puede anularlo antes de la revisión';
         ELSE IF rubrovaCashCountReviewed(c)
-            AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))
+            AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
                 OR currentUser() != rubrovaCashCountReviewedBy(c)) THEN
             MESSAGE 'Sólo quien autorizó la revisión puede anular un conteo revisado';
         ELSE {
@@ -381,6 +383,10 @@ CONSTRAINT rubrovaCashCountLineQuantity(RubrovaCashCountLine l) < 0
 CONSTRAINT CHANGED(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
     AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))
     MESSAGE 'Un conteo revisado o finalizado no se puede modificar; anulá el borrador y creá un nuevo recuento';
+
+CONSTRAINT CHANGED(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
+    AND NOT rubrovaCanAccessSession(currentUser(), rubrovaCashCountSession(rubrovaCashCountLineCount(l)))
+    MESSAGE 'No tenés acceso comercial a la caja o al turno de este conteo';
 CONSTRAINT CHANGED(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))
     AND currentUser() != rubrovaCashCountOperator(rubrovaCashCountLineCount(l))
     MESSAGE 'Sólo el operador original puede cargar cantidades antes de la revisión';
@@ -391,7 +397,7 @@ CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))
     AND NOT rubrovaCashCountReviewed(c)
     MESSAGE 'La diferencia sólo puede documentarse después de revisar el conteo';
 CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))
-    AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))
+    AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
         OR currentUser() != rubrovaCashCountReviewedBy(c))
     MESSAGE 'Sólo quien revisó el conteo puede documentar su diferencia';
 CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))
@@ -405,7 +411,7 @@ CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))
     MESSAGE 'Una revisión registrada no se puede quitar ni reemplazar';
 CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))
     AND rubrovaCashCountReviewed(c)
-    AND NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))
+    AND NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
     MESSAGE 'Sólo un gerente o propietario distinto del operador puede marcar la revisión';
 CONSTRAINT CHANGED(rubrovaCashCountReviewedBy(RubrovaCashCount c))
     AND PREV(rubrovaCashCountReviewed(c))
@@ -426,7 +432,7 @@ CONSTRAINT CHANGED(rubrovaCashCountConfirmedBy(RubrovaCashCount c))
     MESSAGE 'La identidad del confirmador debe ser el usuario autenticado';
 CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) = 'CONFIRMED'
-    AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))
+    AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
         OR currentUser() != rubrovaCashCountReviewedBy(c))
     MESSAGE 'Sólo el revisor gerente o propietario puede confirmar este conteo';
 CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
@@ -434,12 +440,12 @@ CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
     AND ((NOT rubrovaCashCountReviewed(c)
             AND currentUser() != rubrovaCashCountOperator(c))
         OR (rubrovaCashCountReviewed(c)
-            AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))
+            AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
                 OR currentUser() != rubrovaCashCountReviewedBy(c))))
     MESSAGE 'No tenés autorización para anular este conteo';
 CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) = 'STALE'
-    AND NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c))
+    AND NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
     MESSAGE 'Sólo un gerente o propietario puede marcar el conteo como desactualizado';
 CONSTRAINT CHANGED(rubrovaCashCountConfirmedBy(RubrovaCashCount c))
     AND PREV(rubrovaCashCountStatus(c)) = 'CONFIRMED'
