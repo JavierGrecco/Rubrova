@@ -1224,9 +1224,16 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(nativeSalesFixtureSource.includes("fixturePosName = Retail.namePos(rubrovaCITestSession())"));
   assert.ok(nativeSalesFixtureSource.includes("openedPosName = Retail.namePos(Retail.openedSession(Retail.pos('rubrova-ci')))"));
   assert.ok(uiSmokeSource.includes("def open_cash_count_test_pos_context("));
-  assert.ok(uiSmokeSource.includes('last_fixture_state.get("fixturePosName") == register_name'));
-  assert.ok(uiSmokeSource.includes('last_fixture_state.get("openedPosName") == register_name'));
+  assert.ok(uiSmokeSource.includes("fixture_state = fetch_sales_fixture_payload("));
+  assert.ok(uiSmokeSource.includes("            parent_context,\n            url,\n            \"rubrovaTestCashCountStateApi\""));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("fixturePosName") == register_name'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("openedPosName") == register_name'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("sessionStatus") == "OPEN"'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("fixtureSessionNumber") or ""'));
   assert.ok(uiSmokeSource.includes('"openedSessionMatchesFixture"'));
+  assert.ok(uiSmokeSource.includes("session_body = wait_until_pos_session_ready("));
+  assert.ok(uiSmokeSource.includes("normalized_register not in normalized_body"));
+  assert.ok(uiSmokeSource.includes("fixture_session_number.casefold() not in normalized_body.casefold()"));
   assert.ok(uiSmokeSource.includes('f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true"'));
   assert.ok(uiSmokeSource.includes("radio_selector_found"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
