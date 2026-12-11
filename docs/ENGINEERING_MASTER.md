@@ -915,3 +915,12 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - Esta integración documental incorpora REP-198/199 de `main` y preserva REP-182..195, que sólo estaban en la línea de trabajo del conteo.
 - El PR #23 permanece en borrador. La aceptación funcional previa del conteo no se extiende automáticamente a RBAC por empresa/sucursal/caja/turno, concurrencia ni transición a STALE.
 - No se da por creada la etiqueta de archivo del antiguo trabajo de bloqueo: aún debe identificarse el SHA correcto si se decide preservar ese puntero.
+
+
+### 2026-12-11 — REP-201 — separar lectura histórica y operación sobre turnos
+
+- Se incorpora `rubrovaCanReadSession` para conservar la consulta histórica de conteos de sesiones cerradas dentro del alcance autorizado.
+- `rubrovaCanAccessSession` mantiene el requisito de turno abierto y se usa para altas, revisión, confirmación y demás operaciones.
+- Los formularios de conteos aplican filtros de alcance al consultar registros; no basta con proteger botones y escrituras.
+- La fixture CI fija el `defaultCompany` nativo antes de crear una segunda empresa sintética, evitando que el escenario de aislamiento vuelva ambiguo el tenant principal. El propietario prueba herencia de sucursales sin una asignación redundante.
+- **Estado:** cambios y pruebas estructurales publicados; requiere prevalidación, compilación y smoke nativo.
