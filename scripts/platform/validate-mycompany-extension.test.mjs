@@ -1193,7 +1193,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailRolesSource.includes("rubrovaIsManager(u) OR rubrovaIsOwner(u)"));
   assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User approver, User operator) ="));
   const roleAssignmentsStart = nativeSalesFixtureSource.indexOf(
-    `onStarted() + {
+    `onFinallyStarted() + {
     in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;`
   );
   assert.ok(
