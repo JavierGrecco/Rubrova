@@ -4019,11 +4019,11 @@ def open_cash_count_test_pos_context(
         # Compare normalized visible text instead of relying on an exact substring:
         # lsFusion can split labels/values into adjacent GWT nodes or non-breaking spaces.
         normalized_body = re.sub(
-            r"[\\s\\u200b\\u200c\\u200d\\ufeff]+",
+            r"[\s\u200b\u200c\u200d\ufeff]+",
             " ",
             session_body,
         ).strip().casefold()
-        normalized_register = re.sub(r"\\s+", " ", register_name).strip().casefold()
+        normalized_register = re.sub(r"\s+", " ", register_name).strip().casefold()
         fixture_session_number = str(fixture_state.get("fixtureSessionNumber") or "").strip()
         if normalized_register not in normalized_body:
             raise RuntimeError(
