@@ -1,3 +1,10 @@
+### 2026-12-11 — REP-206 — usar una única variable para la caja seleccionada por el smoke
+
+- **Evidencia:** prevalidación del workflow #1208 sobre `06f22a4b80d91f1fbaffbe62d8437d1cb061313f`. La verificación estática restante exigía que la selección nativa usara el mismo nombre de caja que se valida en pantalla y que se pasa al formulario.
+- **Corrección:** el helper de contexto POS ahora recibe y utiliza explícitamente `pos_register_name` para detectar la opción, seleccionar la caja, esperar el formulario y validar el texto. El caller propietario pasa el mismo valor. No se debilitan las pruebas de selección ni las autorizaciones.
+- **Alcance:** harness de CI y documentación exclusivamente; no hay cambios en los permisos comerciales del producto.
+- **Estado:** pendiente de prevalidación, compilación y smokes del nuevo SHA. #1208 terminó en prevalidación y sus smokes se omitieron.
+
 ### 2026-12-11 — REP-205 — pasar el POS objetivo explícitamente al contexto de propietario
 
 - **Evidencia:** prevalidación del workflow #1207 sobre `561dc457a741cafa4ff573d31cc412be8c22838b`. Las regresiones de navegación y extracción flexible de la sesión pasaron; una verificación estructural restante exigía que el nombre exacto de caja se pase al contexto POS mediante `register_name=pos_register_name`.

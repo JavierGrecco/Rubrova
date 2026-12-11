@@ -3918,7 +3918,7 @@ def open_cash_count_test_pos_context(
     password: str,
     label: str,
     expect_open_session: bool = True,
-    register_name: str | None = None,
+    pos_register_name: str | None = None,
 ) -> tuple[Any, Any]:
     """Open an independently authenticated browser session for a CI cash-count role."""
     browser = parent_context.browser
@@ -3962,11 +3962,11 @@ def open_cash_count_test_pos_context(
         if not click_exact_link(page, "Punto de venta"):
             raise RuntimeError(f"{label}: no se pudo abrir la pantalla Punto de venta.")
 
-        register_name = (
-            register_name
+        pos_register_name = (
+            pos_register_name
             or os.environ.get("RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova")
         ).strip()
-        if not register_name:
+        if not pos_register_name:
             raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
 
         # La API de fixture es una sonda de CI y puede no estar autorizada para
@@ -3978,8 +3978,8 @@ def open_cash_count_test_pos_context(
                 'input[type="text"], input[type="search"], input:not([type])'
             ).evaluate_all("(elements) => elements.map((element) => element.value)")
         }
-        selector_value_found = register_name in text_inputs
-        exact_register_labels = page.get_by_text(register_name, exact=True)
+        selector_value_found = pos_register_name in text_inputs
+        exact_register_labels = page.get_by_text(pos_register_name, exact=True)
         visible_register_labels = [
             exact_register_labels.nth(index)
             for index in range(exact_register_labels.count())
@@ -3992,11 +3992,11 @@ def open_cash_count_test_pos_context(
         )
         selector_verified = False
         if selector_value_found or radio_selector_found:
-            select_pos_register(page, register_name)
+            select_pos_register(page, pos_register_name)
             selector_attempted = True
             selector_verified = True
 
-        normalized_register = re.sub(r"\s+", " ", register_name).strip().casefold()
+        normalized_register = re.sub(r"\s+", " ", pos_register_name).strip().casefold()
         if expect_open_session:
             fixture_state = fetch_sales_fixture_payload(
                 parent_context,
@@ -4006,8 +4006,8 @@ def open_cash_count_test_pos_context(
                 log_payload=False,
             )
             fixture_matches = (
-                fixture_state.get("fixturePosName") == register_name
-                and fixture_state.get("openedPosName") == register_name
+                fixture_state.get("fixturePosName") == pos_register_name
+                and fixture_state.get("openedPosName") == pos_register_name
                 and fixture_state.get("sessionStatus") == "OPEN"
                 and str(fixture_state.get("fixtureSessionNumber") or "")
                 == str(fixture_state.get("openedSessionNumber") or "")
@@ -4037,7 +4037,7 @@ def open_cash_count_test_pos_context(
                 page,
                 label + "_POS_BEFORE_OPEN",
                 timeout_seconds=45,
-                register_name=register_name,
+                register_name=pos_register_name,
             )
             fixture_session_number = ""
 
@@ -4051,7 +4051,7 @@ def open_cash_count_test_pos_context(
         if normalized_register not in normalized_body:
             raise RuntimeError(
                 f"{label}: la interfaz POS no muestra la caja "
-                f"{register_name!r}."
+                f"{pos_register_name!r}."
             )
         if expect_open_session and (
             not fixture_session_number
@@ -8645,7 +8645,7 @@ def inspect_page(url: str) -> int:
                     "RubrovaCIown26!",
                     "UI_POS_OWNER_PREOPEN",
                     expect_open_session=False,
-                    register_name=pos_register_name,
+                    pos_register_name=pos_register_name,
                 )
                 context, page = owner_context, owner_page
                 browser_diagnostics = attach_browser_diagnostics(page)
