@@ -31,7 +31,6 @@ Una prueba sintética no demuestra el comportamiento de un comercio real. Una in
 | Historial transversal Rubrova | Registro propio de actor, roles, equipo, operación, snapshots saneados, motivo y contexto | **Módulo en composición y compilación CI; aceptación funcional incompleta**. Falta instrumentación de productores, permisos por alcance, consulta y restore |
 | Control de pérdidas | Aprobaciones separadas, conteos ciegos, reconteos y seguimiento de cortesías/mermas/diferencias | **Diseño y primeras bases**; no es todavía un sistema preventivo completo |
 | Arqueo de efectivo | Conteo físico por denominación y comparación con saldo esperado sin alterar el ledger | **Fuente incorporada; aceptación funcional pendiente** |
-| Roles operativos Rubrova | Roles comerciales separados del administrador técnico, con responsabilidades por operación | **Base en fuente**; alcance por empresa/sucursal/caja/turno pendiente |
 | Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son funciones comerciales desplegadas |
 | Roles operativos Rubrova | Roles comerciales separados del administrador técnico, con responsabilidades por operación | **Base en fuente**; alcance por empresa/sucursal/caja/turno pendiente |
 | Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son capacidades comerciales ya desplegadas |
