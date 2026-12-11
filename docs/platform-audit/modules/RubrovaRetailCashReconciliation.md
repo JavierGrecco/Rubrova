@@ -278,3 +278,25 @@ La revisión del código en work/cash-count-review-lock-integration incorpora au
 **Estado de aceptación:** la matriz y el smoke están implementados en código, pero su ejecución runtime debe quedar verde en la nueva corrida después de las correcciones de las expectativas de integración. #1135 no demuestra este RBAC: allí el revisor fue admin antes de incorporar el control comercial.
 
 **Pendientes reales:** (1) terminar la ejecución del smoke con esta versión del RBAC; (2) verificar alcance por empresa/sucursal/caja/turno, no sólo el rol global; (3) probar dos altas concurrentes para la misma sesión/caja; y (4) provocar un movimiento contable concurrente entre snapshot y confirmación para demostrar STALE. No fusionar el PR mientras falte cualquiera de estas pruebas.
+
+
+## Smoke nativo #1213: gate desactualizado y resultado observado — 11 de diciembre de 2026
+
+La ejecución [#1213](https://github.com/JavierGrecco/Rubrova/actions/runs/48860286012), sobre el HEAD `7a990ddd3738c91d31bfa7022dfda36e34bf7b0d`, aprobó la prevalidación compartida, la validación Windows, la compilación completa de lsFusion 6.2/GWT/MyCompany 6.2 y el arranque del servidor nativo. El smoke ejecutó el escenario de conteo y alcanzó la verificación final de marcadores del harness.
+
+**Resultado funcional observado en esa ejecución (todavía no equivale a una corrida CI verde):**
+
+- Dos solicitudes de alta se despacharon con 118 ms de diferencia. La lectura posterior encontró exactamente un encabezado, un único borrador activo para el turno y tres líneas de denominación; quedaron publicados `UI_CASH_COUNT_CREATED=true` y `UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true`.
+- El cajero `rubrova-ci-cashier` creó el conteo. La acción autenticada de revisión fue rechazada para el administrador técnico (`UI_CASH_COUNT_TECHNICAL_ADMIN_SERVER_ACTION_DENIED=true` y `UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true`).
+- Un gerente autenticado distinto del operador revisó el conteo. La revisión persistió y las cantidades quedaron de sólo lectura. Los intentos de modificar y eliminar cantidades directamente contra el servidor fueron rechazados.
+- Con una diferencia de ARS -10 respecto del snapshot ARS 200, el sistema exigió el motivo, lo guardó y luego confirmó el conteo. La prueba verificó que no se generara ningún movimiento ni se alterara el saldo/ledger.
+
+**Causa del estado `failure` de #1213:** el script `scripts/platform/test-runtime-native-smoke.sh` seguía exigiendo `UI_CASH_COUNT_ACTION_CLICKED=true`, marcador de una versión anterior del escenario. El flujo actual registra el resultado de creación (`UI_CASH_COUNT_CREATED`) y, de forma más fuerte, el éxito de las solicitudes concurrentes con un solo borrador (`UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT`). La comprobación obsoleta no estaba emitida; por eso el gate terminó con el mensaje `La aceptación comercial nativa no confirmó el resultado esperado`, aunque el escenario funcional había llegado a confirmarse.
+
+**Corrección incorporada en el harness:** se elimina la expectativa del marcador antiguo y se exige el marcador de alta concurrente con borrador único. También se elevan a condiciones obligatorias los marcadores de rechazo del administrador técnico, revisión persistida, bloqueo de cantidades, rechazo de mutaciones server-side y persistencia del motivo. No se cambia código LSF, permisos ni datos de negocio: el cambio alinea el contrato de aceptación del smoke con la evidencia que emite el escenario real.
+
+**Estado:** #1213 permanece registrado como ejecución fallida; no se la convierte retroactivamente en verde. El cambio requiere una nueva ejecución del workflow antes de aceptar este gate.
+
+**Pendientes que siguen fuera de esta corrección:** probar en runtime quién puede administrar membresías nativas `Employee.in(UserRole)`; definir y auditar quién administra el catálogo global compartido de denominaciones por moneda; completar la matriz de alcance por empresa/sucursal/caja/turno (incluidos empleado inexistente, bloqueado/archivado y revocaciones); forzar un movimiento de caja entre snapshot y confirmación y comprobar `STALE`; y verificar la persistencia de los eventos de auditoría del flujo autorizado tras reinicio. La prueba de dos solicitudes simultáneas observada en #1213 debe repetirse con el harness corregido para que forme parte de una corrida aceptada.
+
+La modificación afecta únicamente al script de aceptación y a su documentación. No altera la composición, las dependencias ni el comportamiento de `RubrovaRetailCashReconciliation`; por eso no requiere una nueva integración funcional LSF ni cambia la cobertura del índice de mapeo.

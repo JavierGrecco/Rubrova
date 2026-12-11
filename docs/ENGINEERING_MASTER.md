@@ -998,3 +998,15 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - Los formularios de conteos aplican filtros de alcance al consultar registros; no basta con proteger botones y escrituras.
 - La fixture CI fija el `defaultCompany` nativo antes de crear una segunda empresa sintética, evitando que el escenario de aislamiento vuelva ambiguo el tenant principal. El propietario prueba herencia de sucursales sin una asignación redundante.
 - **Estado:** cambios y pruebas estructurales publicados; requiere prevalidación, compilación y smoke nativo.
+
+
+### 2026-12-11 — REP-202 — alinear el gate del smoke nativo de conteo con sus marcadores actuales
+
+- **Ejecución analizada:** workflow #1213, run `48860286012`, HEAD `7a990ddd3738c91d31bfa7022dfda36e34bf7b0d`. Prevalidación compartida, Windows y compilación completa lsFusion 6.2/GWT/MyCompany 6.2: success. El servidor nativo arrancó y ejecutó el escenario de conteo; el workflow terminó en failure dentro de la comprobación de marcadores del harness.
+- **Causa precisa:** `scripts/platform/test-runtime-native-smoke.sh` exigía `UI_CASH_COUNT_ACTION_CLICKED=true`, pero el flujo actualizado emite `UI_CASH_COUNT_CREATED=true` y `UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true`. No faltó el resultado funcional: faltaba una señal antigua que el escenario ya no publica.
+- **Evidencia observada en el log:** dos altas despachadas con 118 ms de separación dejaron un encabezado, un borrador activo y tres líneas; el administrador técnico fue rechazado por la acción server-side; un gerente distinto del operador revisó; la revisión persistió; el servidor rechazó las mutaciones de cantidades posteriores a la revisión; el motivo se persistió; y la confirmación no modificó Payment/ledger.
+- **Corrección:** reemplazar el marcador obsoleto por el de alta concurrente con un solo borrador y exigir expresamente los marcadores de rechazo del admin técnico, revisión persistida, cantidades bloqueadas/mutaciones rechazadas y motivo persistido. Se actualiza la ficha `RubrovaRetailCashReconciliation.md` con el diagnóstico y el alcance exacto.
+- **Límite:** no se afirma que #1213 sea una corrida exitosa ni que el conteo esté aceptado por este cambio. Debe repetirse el smoke con el gate corregido.
+- **Siguiente gate de producto/seguridad:** administración de membresías `Employee.in(UserRole)); autorización y auditoría del catálogo global de denominaciones; alcance por empresa/sucursal/POS/turno y pruebas negativas; movimiento de caja concurrente que produzca `STALE`; persistencia de auditoría tras reinicio. Mantener PR #23 en draft y no fusionar hasta cerrar los gates.
+- **Alcance del cambio:** únicamente harness shell y documentación. No se modifica código LSF, composición, fuentes upstream ni contrato de negocio; la ruta de integración por módulo no se vuelve a ejecutar por este cambio de test.
+
