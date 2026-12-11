@@ -100,9 +100,10 @@ Consulta realizada después de la revisión de ramas y PRs:
 
 - `main` incorpora REP-198: motor de descuentos propios y determinísticos financiados por el comercio, sin recargo por ticket ni fondo aportado por clientes; reglas anónimas cuando no dependan de identidad; diseño nativo Rubrova y distinción legal explícita entre descuento cierto y premio sujeto a azar.
 - README, ficha funcional, pasaporte RubrovaLoyalty, mapa de capacidades, modelo de dominio y diferenciales propios reflejan que el motor es **Planificado** y que aún no hay módulo LSF, fixture ni aceptación runtime. Se añadió autoría/dirección de producto a Javier Grecco, distinguiendo con precisión el código upstream de lsFusion/MyCompany.
-- Validación documental del estado actualizado: workflow run `48814268899` terminó `success`; verificó YAML/workflows, 117 recursos de `docs/`, catálogo de 1.151 documentos, CLI de integración por módulo y generadores de inventarios.
+- Validación documental del estado actualizado: workflow run `48815426464` terminó `success`; verificó YAML/workflows, 118 recursos de `docs/`, catálogo de 1.152 documentos, CLI de integración por módulo y generadores de inventarios.
 - La corrección del helper de conteo se encuentra en la única rama temporal. Las consultas de estado del commit `ec810107e856edf9b99520e2985cd3778e951603` y `596dd12e37bbca01e8f82f990d5171503d438ae5` no muestran checks ni ejecución asociada todavía; no atribuirles aceptación automática.
 - Inventario remoto: cinco ramas y un PR abierto. La rama activa continúa siendo la de #23; las tres históricas siguen clasificadas para retiro posterior. Ninguna referencia fue borrada.
+- Comparación al 11/12/2026: la cabeza de #23 (`596dd12e37bbca01e8f82f990d5171503d438ae5`) está **126 commits adelante y 54 detrás de main**, con `mergeable=false`. La rama debe sincronizarse de forma controlada y revisarse antes de integrar; no usar force-push.
 ### Limpieza física pendiente después del merge o descarte de #23
 
 Ejecutar desde una terminal con permiso de escritura al remoto sólo después de comprobar que el contenido definitivo está en `main`:
