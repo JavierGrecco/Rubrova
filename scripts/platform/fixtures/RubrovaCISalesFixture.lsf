@@ -114,6 +114,13 @@ loadDefaultData () + {
             email(auditorCI) <- 'rubrova-ci-auditor@invalid.local';
         }
 
+}
+
+// RubrovaRetailRoles crea UserRole en su callback onStarted().
+// Asignar las membresías después de ese catálogo: hacerlo en loadDefaultData
+// guarda relaciones contra referencias de rol aún no inicializadas.
+// in(CustomUser, UserRole) es la relación persistente nativa de Security.
+onStarted() + {
     in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;
     in(rubrovaCITestSeller(), userRoleSID('rubrova_vendedor')) <- TRUE;
     in(rubrovaCITestCashManager(), userRoleSID('rubrova_gerente')) <- TRUE;
