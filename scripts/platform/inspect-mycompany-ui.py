@@ -3966,93 +3966,79 @@ def open_cash_count_test_pos_context(
         if not register_name:
             raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
 
-        # Algunas sesiones reciben el POS único ya seleccionado por MyCompany y
-        # no renderizan un selector. No se acepta el nombre visible por sí solo:
-        # la API CI debe confirmar POS, turno abierto y vínculo exacto con la fixture.
-        deadline = time.monotonic() + 45
-        context_verified = False
-        selector_attempted = False
-        last_fixture_state: dict[str, Any] = {}
-        last_fixture_error = ""
-        while time.monotonic() < deadline:
-            body = page.locator("body").inner_text(timeout=5_000)
-            text_inputs = page.locator('input[type="text"]').evaluate_all(
-                """elements => elements.filter(element => {
-                    const style = getComputedStyle(element);
-                    return style.display !== "none" && style.visibility !== "hidden" &&
-                        !!(element.offsetWidth || element.offsetHeight);
-                }).map(element => element.value || "")"""
-            )
-            selector_value_found = register_name in text_inputs
-            exact_register_labels = page.get_by_text(register_name, exact=True)
-            visible_register_labels = [
-                exact_register_labels.nth(index)
-                for index in range(exact_register_labels.count())
-                if exact_register_labels.nth(index).is_visible()
-            ]
-            radio_selector_found = any(
-                (radio_id := candidate.get_attribute("for"))
-                and page.locator(f'input[type="radio"][id="{radio_id}"]').count() == 1
-                for candidate in visible_register_labels
-            )
+        # La API de fixture es una sonda de CI y puede no estar autorizada para
+        # una sesión de cajero. Leerla con el contexto de administración y cruzar
+        # esos datos con el turno que la propia interfaz del cajero muestra.
+        selector_value_found = register_name in text_inputs
+        exact_register_labels = page.get_by_text(register_name, exact=True)
+        visible_register_labels = [
+            exact_register_labels.nth(index)
+            for index in range(exact_register_labels.count())
+            if exact_register_labels.nth(index).is_visible()
+        ]
+        radio_selector_found = any(
+            (radio_id := candidate.get_attribute("for"))
+            and page.locator(f'input[type="radio"][id="{radio_id}"]').count() == 1
+            for candidate in visible_register_labels
+        )
+        selector_verified = False
+        if selector_value_found or radio_selector_found:
+            select_pos_register(page, register_name)
+            selector_attempted = True
+            selector_verified = True
 
-            # If the native selector is present, use it once. A name in the page
-            # body or an ordinary header label is never treated as a selector.
-            if not selector_attempted and (
-                selector_value_found or radio_selector_found
-            ):
-                select_pos_register(page, register_name)
-                selector_attempted = True
-
-            if register_name in body:
-                try:
-                    last_fixture_state = fetch_sales_fixture_payload(
-                        test_context,
-                        url,
-                        "rubrovaTestCashCountStateApi",
-                        label + "_pos_context",
-                        log_payload=False,
-                    )
-                    last_fixture_error = ""
-                except RuntimeError as error:
-                    last_fixture_error = str(error)
-                    last_fixture_state = {}
-
-                fixture_matches = (
-                    last_fixture_state.get("fixturePosName") == register_name
-                    and last_fixture_state.get("openedPosName") == register_name
-                    and last_fixture_state.get("sessionStatus") == "OPEN"
-                    and _cash_expense_number(
-                        last_fixture_state,
-                        "openedSessionMatchesFixture",
-                        label + " POS context",
-                    ) == 1
-                )
-                if fixture_matches:
-                    context_verified = True
-                    print(f"{label}_POS_REGISTER_SELECTION_VERIFIED=true")
-                    print(f"{label}_POS_REGISTER_SELECTION_NAME={register_name}")
-                    if not selector_attempted:
-                        print(f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true")
-                    break
-
-            page.wait_for_timeout(500)
-
-        if not context_verified:
+        fixture_state = fetch_sales_fixture_payload(
+            parent_context,
+            url,
+            "rubrovaTestCashCountStateApi",
+            label + "_pos_context",
+            log_payload=False,
+        )
+        fixture_matches = (
+            fixture_state.get("fixturePosName") == register_name
+            and fixture_state.get("openedPosName") == register_name
+            and fixture_state.get("sessionStatus") == "OPEN"
+            and str(fixture_state.get("fixtureSessionNumber") or "")
+            == str(fixture_state.get("openedSessionNumber") or "")
+            and _cash_expense_number(
+                fixture_state,
+                "openedSessionMatchesFixture",
+                label + " POS context",
+            ) == 1
+        )
+        if not fixture_matches:
             raise RuntimeError(
-                f"{label}: no se pudo verificar la caja/turno exactos {register_name!r}; "
-                "se exige POS de fixture, turno abierto y vínculo exacto. "
-                + json.dumps(
-                    {
-                        "lastState": last_fixture_state,
-                        "lastError": last_fixture_error,
-                        "selectorAttempted": selector_attempted,
-                    },
-                    ensure_ascii=False,
-                )
+                f"{label}: la fixture no confirma la caja y el turno esperados. "
+                + json.dumps(fixture_state, ensure_ascii=False)
             )
+        print(f"{label}_FIXTURE_POS_AND_SESSION_VERIFIED=true")
 
-        wait_until_pos_session_ready(page, label + "_POS", timeout_seconds=45)
+        session_body = wait_until_pos_session_ready(
+            page, label + "_POS", timeout_seconds=45
+        )
+        # Compare normalized visible text instead of relying on an exact substring:
+        # lsFusion can split labels/values into adjacent GWT nodes or non-breaking spaces.
+        normalized_body = re.sub(
+            r"[\\s\\u200b\\u200c\\u200d\\ufeff]+",
+            " ",
+            session_body,
+        ).strip().casefold()
+        normalized_register = re.sub(r"\\s+", " ", register_name).strip().casefold()
+        fixture_session_number = str(fixture_state.get("fixtureSessionNumber") or "").strip()
+        if normalized_register not in normalized_body:
+            raise RuntimeError(
+                f"{label}: la interfaz POS del cajero no muestra la caja "
+                f"{register_name!r} aunque la fixture global esté correcta."
+            )
+        if not fixture_session_number or fixture_session_number.casefold() not in normalized_body.casefold():
+            raise RuntimeError(
+                f"{label}: la interfaz POS del cajero no muestra el turno de fixture "
+                f"{fixture_session_number!r}."
+            )
+        print(f"{label}_POS_REGISTER_AND_SESSION_VISIBLE=true")
+        if not selector_verified:
+            print(f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true")
+
         print(f"{label}_AUTHENTICATED_AS={username}")
         return test_context, page
     except Exception:
