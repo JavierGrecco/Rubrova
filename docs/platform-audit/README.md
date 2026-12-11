@@ -275,25 +275,25 @@ Fleet/Vehicle Costs → Master Data → Project Management/Integrations → Invo
 
 Comprobar vehículo, conductor, asignación, odómetro, servicio, contrato, gasto y documento financiero. No asumir alertas automáticas ni planificación de mantenimiento cuando el dossier sólo haya identificado campos/relaciones.
 
-### 4.9 Facturación, impuestos, deuda, pagos y contabilidad argentina
+### 4.10 Facturación, impuestos, deuda, pagos y contabilidad argentina
 
 Invoicing/Ledger → Sales/Pricing y Purchase/Replenishment → Master Data → Retail/POS (cuando aplica) → Regional Modules → `ACCOUNTING_INTEROPERABILITY.md` → `TRYTON_ARGENTINA_8_0_LOCK.md` (contraste separado).
 
 Sumar los documentos de checkout/terminal y de identidad/conciliación si hay adquirente, banco o billetera. Ningún patrón regional extranjero constituye adecuación argentina por sí solo; ARCA, impuestos, comprobantes, padrones y conciliación deben tener pruebas y evidencia separadas.
 
-### 4.10 APIs, integraciones externas, módulos o servicios nuevos
+### 4.11 APIs, integraciones externas, módulos o servicios nuevos
 
 LSFusion Capability Map → MyCompany Functional Map → Utility Modules → Domain dossiers → Architecture → Module Composition → Integration Resilience → Security Posture → documento del proveedor/capacidad.
 
 Antes de agregar Laravel, JavaScript, Python, un framework, broker, base, microservicio o biblioteca, revisar la investigación de reutilización y justificar qué capacidad concreta falta en MyCompany/lsFusion y por qué la extensión nativa no basta.
 
-### 4.11 Runtime, despliegue, migraciones, actualización o backup
+### 4.12 Runtime, despliegue, migraciones, actualización o backup
 
 Source Ownership and Offline Runtime → MyCompany Runtime Install → Runtime Modes and Local Control → Platform Lab Setup / OS support → Backup and Migration → Operational Resilience → Security Posture → Upstream-vs-Rubrova Test Diagnosis → Workflow.
 
 Ante una actualización upstream, regenerar catálogos, comparar snapshots y parches, comprobar dependencias y ejecutar build, smoke, contratos, migración, restore y operación offline antes de cambiar locks.
 
-### 4.12 Reportes, rentabilidad, pronóstico e inteligencia
+### 4.13 Reportes, rentabilidad, pronóstico e inteligencia
 
 Primero leer el [mapa de reportes Retail](MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md): identifica fuentes, fórmulas y límites de SalesSummary, SalesLedgerReport, gastos RCE, SessionPayment, InventoryReport e InventoryValuation. Después seguir Inventory, Sales e Invoicing ledgers → Data Capture and Analytical Foundation → Demand and Margin Intelligence → Business Intelligence → Business Unit Profitability / Customer 360 según dimensión.
 
