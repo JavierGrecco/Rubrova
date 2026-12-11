@@ -475,6 +475,7 @@ FORM rubrovaCashCounts '{rubrova.cash_count.form}'
                           rubrovaCashCountDifference, rubrovaCashCountReason,
                           rubrovaCashCountConfirmedAt, rubrovaCashCountConfirmedByName,
                           rubrovaCashCountPrevious
+    FILTERS rubrovaCanReadSession(currentUser(), rubrovaCashCountSession(c))
     LIST RubrovaCashCount OBJECT c
 ;
 
@@ -504,6 +505,7 @@ EXTEND FORM posDashboard
     PROPERTIES(rccl) rubrovaCashCountLineQuantity
         DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)
     FILTERS rubrovaCashCountSession(rcc) = s,
+            rubrovaCanReadSession(currentUser(), s),
             rubrovaCashCountLineCount(rccl) = rcc
 ;
 
