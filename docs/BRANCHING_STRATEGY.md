@@ -76,3 +76,33 @@ El resultado esperado del último comando es que sólo aparezca `origin/main`. D
 **Desarrollo:** mantener un único PR, ejecutar pruebas focalizadas y corregir sobre la misma rama.
 
 **Cierre:** repetir validaciones completas, integrar por squash, verificar el SHA de `main`, borrar la rama fuente y refrescar este inventario. Si falla la aceptación, no abrir una segunda rama para el mismo trabajo.
+
+
+## Estado del repositorio — 11 de diciembre de 2026
+
+Consulta realizada después de la revisión de ramas y PRs:
+
+- Ramas remotas: **5** — `main`, `work/cash-count-review-lock-integration`, `fix/cash-count-reviewer-identity`, `fix/cash-count-lock-after-review` y `work/retail-cash-reconciliation`.
+- Pull requests abiertos: **1** — #23, borrador `fix(pos): integrate audited cash count review and quantity lock`.
+- No se creó una rama de fidelización ni un PR paralelo. El único trabajo temporal activo sigue siendo `work/cash-count-review-lock-integration`.
+- `fix/cash-count-reviewer-identity` no tiene contenido exclusivo frente a la rama activa; está contenida en su historial y puede retirarse después de integrar o descartar #23.
+- `work/retail-cash-reconciliation` no tiene commits exclusivos respecto de `main`; está atrasada y debe retirarse.
+- `fix/cash-count-lock-after-review` conserva 15 commits que no son ancestros directos de la rama activa, pero la revisión de declaraciones LSF, funciones Python y pruebas no encontró funciones ni casos de prueba exclusivos que no estén sustituidos por la rama de #23. No reactivar ni fusionar por separado; retirar después de aceptar e integrar #23.
+- La rama de #23 sigue en borrador. Build, prevalidación, Windows y diagnóstico Docker/Linux han pasado en el workflow #1174. El smoke nativo Linux #1174 falló al abrir un contexto de usuario cajero porque el helper esperaba un selector de POS que no se renderiza cuando la caja ya viene seleccionada. La matriz de permisos sí pasó íntegramente (`UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`); la corrección para verificar por API el POS/turno exactos está en validación en el workflow #521. No se debe fusionar hasta que el smoke nativo actual finalice correctamente y se cierren los pendientes de alcance y concurrencia.
+- El CLI de GitHub usado para esta revisión permite consultar/comparar ramas y actualizar archivos, pero no borrar referencias Git. Por tanto, este inventario clasifica las ramas para su retiro; no afirma que la limpieza física se haya ejecutado.
+
+### Limpieza física pendiente después del merge o descarte de #23
+
+Ejecutar desde una terminal con permiso de escritura al remoto sólo después de comprobar que el contenido definitivo está en `main`:
+
+```bash
+git push origin --delete fix/cash-count-reviewer-identity
+git push origin --delete work/retail-cash-reconciliation
+git push origin --delete fix/cash-count-lock-after-review
+git push origin --delete work/cash-count-review-lock-integration
+git fetch origin --prune
+git branch -r
+```
+
+Resultado esperado: únicamente `origin/main`. No borrar la rama activa antes de cerrar/integrar #23. Activar también la opción de GitHub “Automatically delete head branches” para evitar referencias temporales huérfanas en los próximos merges. No usar force-push ni reescribir la historia de `main`.
+
