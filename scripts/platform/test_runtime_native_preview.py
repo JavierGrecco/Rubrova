@@ -311,7 +311,7 @@ class NativePreviewTests(unittest.TestCase):
                 with patch.dict(native.os.environ, {"RUBROVA_LOCAL_DEMO_PASSWORD": "RubrovaDemoCI26_Only"}):
                     native.local_demo_owner_password()
                 with patch.dict(native.os.environ, {"RUBROVA_LOCAL_DEMO_PASSWORD": "RubrovaDemoCI26_Changed"}):
-                    with self.assertRaisesRegex(native.RuntimeErrorRubrova, "no se reemplazará automáticamente"):
+                    with self.assertRaisesRegex(native.RuntimeErrorRubrova, "No se reemplazará automáticamente"):
                         native.local_demo_owner_password()
     def test_demo_config_uses_an_isolated_database_and_distinct_ports(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
