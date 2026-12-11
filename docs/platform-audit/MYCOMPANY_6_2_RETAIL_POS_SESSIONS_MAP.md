@@ -154,9 +154,11 @@ Una tarjeta guarda ID, titular, fecha de emisión y fecha de bloqueo. Se puede c
 
 En el POS se puede ingresar/leer el código de la tarjeta y asociarla a la factura. El escaneo distingue la tarjeta de descuento de un artículo.
 
-**Límite:** la tarjeta identifica al titular y se vincula al documento; el porcentaje/regla de descuento comercial puede venir de otros módulos y no debe inferirse de la mera existencia de tarjeta.
+**Límite verificado:** la tarjeta identifica al titular y se vincula al documento; no tiene saldo, puntos, niveles, cashback, gift value ni catálogo de premios. El porcentaje/regla de descuento comercial viene de otros módulos y no debe inferirse de la mera existencia de tarjeta.
 
-**Pendiente:** tarjetas repetidas, reposición, bloqueo retroactivo, lectura por barcode, beneficios asociados, uso por familiares, límites y auditoría.
+**Decisión Rubrova:** reutilizar esta tarjeta como identificador del Partner para POS, y desarrollar el programa de puntos/recompensas en un módulo nativo separado. Retail y Wholesale compartirán el Partner, pero tendrán programas y saldos separados; las listas de precios mayoristas y los descuentos contractuales conservan su autoridad.
+
+**Pendiente:** tarjetas repetidas, reposición, bloqueo retroactivo, lectura por barcode, beneficios asociados, uso por familiares, límites y auditoría. La investigación y el modelo objetivo están en [Fidelización, puntos y cashback](../RETAIL_LOYALTY_AND_CASHBACK.md); los beneficios no están implementados ni habilitados en este corte.
 
 ## 8. Devoluciones y notas de crédito
 

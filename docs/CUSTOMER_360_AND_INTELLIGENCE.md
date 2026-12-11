@@ -134,6 +134,14 @@ Los datos recibidos del PSP/adquirente se clasifican como observación de pagado
 
 El detalle de campos y la matriz de permisos se documentan en [Identidad del pagador, pagos y conciliación](PAYMENT_IDENTITY_AND_RECONCILIATION.md). No exigir identificación para ventas de mostrador; cuando el cliente decide asociar una compra, el identificador de fidelización o cuenta comercial se vincula a la venta antes de resolver los componentes de pago.
 
+## 6.2 Adhesión al programa de fidelización
+
+La adhesión es una relación explícita entre el Partner existente y un programa. La tarjeta MyCompany o un loyalty ID confirmado sólo identifica al miembro; no contiene ni determina su saldo. Un cliente puede participar de un programa minorista y otro mayorista con saldos separados, sin crear dos fichas de cliente.
+
+No crear identidad por nombre de pagador, titular de tarjeta, QR, alias o cuenta bancaria. El cliente puede comprar sin identificarse y conservar el flujo normal de venta anónima. La consulta del saldo, los movimientos, la elegibilidad y las preferencias se restringen por rol. La adhesión, revocación y comunicaciones comerciales deben respetar el consentimiento y la finalidad declarada.
+
+El diseño de ledger, canje, reversión, vencimiento y pruebas Retail/Wholesale está en [RETAIL_LOYALTY_AND_CASHBACK.md](RETAIL_LOYALTY_AND_CASHBACK.md). La capacidad todavía no está implementada en el runtime.
+
 ## 7. Datos de origen obligatorios
 
 El perfil depende de que las áreas operativas capturen:

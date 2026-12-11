@@ -4,15 +4,15 @@
 
 **Este es el punto de entrada obligatorio para cualquier integrante, desarrollador o agente que trabaje en Rubrova.** Su propósito es localizar toda la investigación existente, indicar el orden de lectura según la tarea y conectar los mapas de dominio con los documentos de arquitectura, producto, seguridad, runtime y reutilización. No alcanza con abrir un único mapa y asumir que la funcionalidad está aislada.
 
-**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.149 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
+**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.152 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
 
-El directorio `docs/` contiene **115 recursos versionados**: 107 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
-- **111 documentos mantenidos por Rubrova fuera de `vendor/`**: los **107 documentos Markdown en `docs/`** (57 generales + 50 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
+El directorio `docs/` contiene **118 recursos versionados**: 110 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
+- **114 documentos mantenidos por Rubrova fuera de `vendor/`**: los **110 documentos Markdown en `docs/`** (59 generales + 51 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
 - **1.038 archivos Markdown dentro de `vendor/`**: 1.031 páginas de documentación upstream incluidas en las cinco raíces que indexa `audit-source-docs.mjs` (347 MyCompany + 684 lsFusion), más 7 README/CHANGELOG/guías de soporte del snapshot.
 
 El catálogo de documentos mantenidos por Rubrova está enlazado en este archivo; las 1.031 páginas upstream se enumeran por ruta, idioma, título y encabezados en el registro generado `rubrova-source-document-catalog`. Los siete Markdown adicionales del snapshot se enumeran expresamente en la sección 9. Los archivos binarios/imagenes upstream también quedan listados en el catálogo generado, pero ni el índice ni el registro afirman que cada página o imagen haya sido leída funcionalmente.
 
-El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **111 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
+El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **114 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
 
 **Persistencia de los registros generados:** GitHub Actions publica `rubrova-lsf-source-catalog` y `rubrova-source-document-catalog` como artefactos con retención de 30 días. No son archivos permanentes de Git ni reemplazan este índice. Para conservar una copia consultable de los registros en el equipo de trabajo, ejecutar desde la raíz:
 
@@ -42,11 +42,12 @@ Quedan allí `lsfusion-source-catalog.json`, `lsfusion-module-register.md`, `sou
 
 1. [README principal](../../README.md): propósito, estado actual, tecnología y enlaces de entrada.
 2. [AGENTS.md](../../AGENTS.md): instrucciones obligatorias para asistentes y agentes.
-3. Este índice: entender dónde está cada parte del conocimiento y qué secuencia seguir.
-4. [Manual técnico canónico](../ENGINEERING_MASTER.md): secciones vigentes 1–11 primero; en especial cómo se mantiene la fuente de verdad, estado de `main`, contratos, decisiones, evidencias, sección 9 y puerta 9.7.
-5. [Arquitectura](../ARCHITECTURE.md), [composición de módulos](../MODULE_COMPOSITION.md), [inicio de implementación](../IMPLEMENTATION_START.md) y [procedencia/fork](../SOURCE_OWNERSHIP_AND_OFFLINE_RUNTIME.md).
-6. [Forma de trabajo](../WORKFLOW.md): procedimiento de cambios, pruebas, revisión e integración.
-7. Elegir la ruta funcional de la sección 4. No es necesario leer de punta a punta los 83 documentos para cada tarea; sí es obligatorio consultar el recorrido relevante y los documentos relacionados que indique.
+3. [Autoría y catálogo integral de aportes propios](../OWNERSHIP_AND_PRODUCT_CATALOG.md): módulos, scripts, lógica, pruebas, herramientas, roadmap y límites de atribución.
+4. Este índice: entender dónde está cada parte del conocimiento y qué secuencia seguir.
+5. [Manual técnico canónico](../ENGINEERING_MASTER.md): secciones vigentes 1–11 primero; en especial cómo se mantiene la fuente de verdad, estado de `main`, contratos, decisiones, evidencias, sección 9 y puerta 9.7.
+6. [Arquitectura](../ARCHITECTURE.md), [composición de módulos](../MODULE_COMPOSITION.md), [inicio de implementación](../IMPLEMENTATION_START.md) y [procedencia/fork](../SOURCE_OWNERSHIP_AND_OFFLINE_RUNTIME.md).
+7. [Forma de trabajo](../WORKFLOW.md): procedimiento de cambios, pruebas, revisión e integración.
+8. Elegir la ruta funcional de la sección 4. No es necesario leer de punta a punta los 83 documentos para cada tarea; sí es obligatorio consultar el recorrido relevante y los documentos relacionados que indique.
 
 ### 2.2 Antes de implementar cualquier capacidad
 
@@ -89,7 +90,7 @@ Nunca saltar desde el requisito directamente a una implementación propia. No al
 
 - Snapshot: `lsfusion-solutions/mycompany`, commit `d21ca6978717b98b6300d90267f9767db7414008`.
 - **800 módulos LSF** identificados estructuralmente.
-- Cierre desde `RubrovaCustom`: **721 módulos** (688 MyCompany, 24 plataforma lsFusion y 9 módulos Rubrova: la raíz `RubrovaCustom` y ocho extensiones propias).
+- Cierre desde `RubrovaCustom`: **724 módulos** (688 MyCompany, 24 plataforma lsFusion y 12 declaraciones Rubrova: la raíz `RubrovaCustom` y once extensiones propias).
 - Fuera del cierre: **112 módulos MyCompany** (96 regionales y 16 no regionales), más sus dependencias y recursos por revisar.
 - Documentación upstream: **347 páginas Markdown** (112 inglés, 121 polaco, 114 ruso). El índice automatizado registra rutas/idiomas/títulos/encabezados; no demuestra lectura y asociación funcional completa. No hay bundle de documentación upstream en español.
 
@@ -108,7 +109,7 @@ Los conteos por dominio se solapan. Un mismo módulo puede extender otros domini
 
 - El [directorio de integración por módulo](MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) contiene **86 entradas manuales** (rutas rápidas con fuente exacta, primera lectura y relaciones). No son 86 fichas completas ni equivalen al total de módulos del snapshot.
 - Hay **25 fichas individuales upstream** con análisis específico de módulos MyCompany. Las fichas propias de Rubrova y los pasaportes de proceso se contabilizan por separado.
-- El CLI de integración resuelve los **858 módulos del snapshot** y permite consultar módulos sin ruta manual. La cobertura de navegación no demuestra comprensión funcional ni aceptación de runtime.
+- El CLI de integración resuelve los **861 módulos del snapshot** y permite consultar módulos sin ruta manual. La cobertura de navegación no demuestra comprensión funcional ni aceptación de runtime.
 
 ### 3.5 Niveles de evidencia
 
@@ -175,6 +176,12 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 | `RubrovaRetailCashReconciliation` | [Ficha RubrovaRetailCashReconciliation](modules/RubrovaRetailCashReconciliation.md) · `docs/platform-audit/modules/RubrovaRetailCashReconciliation.md` | Conteo de control por denominación y comparación con saldo contable; aceptación runtime pendiente |
 | `RubrovaCustomerTicket` | [Ficha RubrovaCustomerTicket](modules/RubrovaCustomerTicket.md) · `docs/platform-audit/modules/RubrovaCustomerTicket.md` | Ticket comercial interno, snapshot histórico de venta/líneas, sucursal, caja, turno, medios de pago e impresión Jasper de 80 mm; compile/runtime e impresora pendientes |
 
+### Diseño previo de una extensión futura (aún no tiene fuente LSF)
+
+| Nombre propuesto | Pasaporte | Estado |
+|---|---|---|
+| `RubrovaLoyalty` | [Pasaporte de diseño previo](modules/RubrovaLoyalty.md) · `docs/platform-audit/modules/RubrovaLoyalty.md` | Sólo diseño; no existe declaración `MODULE`, no está en `RubrovaCustom` y no se cuenta entre los módulos inventariados |
+
 Para cualquier otro módulo MyCompany, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria. Las extensiones propias deben tener pasaporte separado para no mezclarse con el inventario de upstream.
 
 ### 4.0 Integración por módulo exacto — ruta obligatoria
@@ -182,7 +189,7 @@ Para cualquier otro módulo MyCompany, el CLI indica que todavía no hay ficha i
 Cuando una tarea nombra un módulo o archivo LSF concreto, la lectura debe empezar por el **nombre declarado en `MODULE`**, no sólo por el dominio:
 
 1. Abrir el [directorio de integración por módulo](MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) (`docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md`). Contiene rutas rápidas para los módulos centrales de cada circuito, sección exacta del dossier y relaciones que deben leerse antes de modificar.
-El CLI consulta los **858 módulos del snapshot** inventariados: 800 MyCompany, 49 lsFusion y 9 módulos Rubrova (la raíz `RubrovaCustom` y ocho extensiones propias). La salida incluye dependencias y consumidores directos y transitivos con su profundidad, referencias no resueltas/ambiguas y rutas exactas; si existe un pasaporte individual, lo coloca como primera lectura.
+El CLI consulta los **861 módulos del snapshot** inventariados: 800 MyCompany, 49 lsFusion y 12 declaraciones Rubrova (la raíz `RubrovaCustom` y once extensiones propias). La salida incluye dependencias y consumidores directos y transitivos con su profundidad, referencias no resueltas/ambiguas y rutas exactas; si existe un pasaporte individual, lo coloca como primera lectura.
 
 2. Para cualquier módulo que no figure en la tabla manual, ejecutar `node scripts/platform/module-integration-route.mjs --module NombreExacto`. También acepta la ruta o el nombre exacto del archivo `.lsf`. La salida muestra `MODULE`, ruta, namespace, estado en `RubrovaCustom`, `REQUIRE` y consumidores directos, las cadenas transitivas con su nivel de profundidad, referencias no resueltas/ambiguas, además del dossier y lecturas transversales. Para automatizar consultas, agregar `--json`.
 3. Abrir la [plantilla obligatoria de ficha de integración](MODULE_INTEGRATION_PASSPORT_TEMPLATE.md) (`docs/platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md`) cuando no exista una ficha adecuada o el cambio descubra relaciones/contratos nuevos. No completar huecos con suposiciones.
@@ -214,19 +221,30 @@ Complementar obligatoriamente con:
 - `SECURITY_POSTURE.md`, `INTEGRATION_RESILIENCE_AND_ERROR_HANDLING.md` y `OPERATIONAL_RESILIENCE_AND_RECOVERY.md` para pagos, reintentos, timeout, reversos o recuperación.
 - `ENGINEERING_MASTER.md` secciones 5.2–5.5 y REP correspondiente para semántica ya investigada de venta, devolución, caja e inventario.
 
-### 4.2 Venta mayorista, pedidos y distribución
+### 4.2 Fidelización, puntos, recompensas y cashback
+
+[Pasaporte de diseño previo RubrovaLoyalty](modules/RubrovaLoyalty.md) → [Fidelización, puntos y cashback](../RETAIL_LOYALTY_AND_CASHBACK.md) → mapa Retail/POS → Partner/DiscountCard → Facturación/Deuda/Pagos → Sales/Pricing → Seguridad/Auditoría.
+
+Esta es una **ruta de diseño, no un módulo implementado**.
+
+Rutas documentales propias:
+- `docs/RETAIL_LOYALTY_AND_CASHBACK.md` — investigación y diseño funcional de puntos, premios, fidelización Retail/Wholesale y cashback.
+- `docs/platform-audit/modules/RubrovaLoyalty.md` — pasaporte de diseño previo; todavía no existe declaración LSF ni módulo en la composición.
+ Ejecutar el CLI por nombre exacto para Partner, DiscountCard, DiscountCardPartner, DiscountCardInvoice, PosDashboardDiscountCard, Invoice, InvoiceReady, InvoiceDebt, IncomingPayment, IncomingPaymentDebt, CreditNote, SalesOrderInvoice, SalesPricelist y SalesPriceType. Seguir venta, pagos aplicados, devolución, precio e impuestos antes de elegir hooks. Los puntos se mantienen en un ledger propio; no se confunden con dinero/caja ni con listas mayoristas.
+
+### 4.3 Venta mayorista, pedidos y distribución
 
 `WHOLESALE_AND_DISTRIBUTION.md` → mapa Sales/Pricing/Ledger → Inventory/Ledger → Invoicing/Ledger → Master Data → Utilities.
 
 Agregar `CHANNELS_AND_INTEGRATIONS.md` y `ARGENTINA_LOGISTICS_INTEGRATION.md` para canal, fulfillment, transporte y tracking. Revisar `ACCOUNTING_INTEROPERABILITY.md` cuando los documentos o saldos se compartan con un sistema contable externo.
 
-### 4.3 Compras y proveedores
+### 4.4 Compras y proveedores
 
 `MYCOMPANY_6_2_PURCHASE_REPLENISHMENT_MAP.md` → Inventory/Ledger → Invoicing/Ledger → Master Data → Utilities.
 
 Para demanda, proyección o sugerencias de reposición, continuar con `PROJECTED_STOCK_AND_REPLENISHMENT.md`, `DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md`, `DEMAND_AND_MARGIN_INTELLIGENCE.md` y `BUSINESS_INTELLIGENCE.md`. Para fabricación, sumar el dominio Manufacturing del mapa funcional y el perfil sectorial pertinente.
 
-### 4.4 Inventario, stock, depósitos, conteos y costos
+### 4.5 Inventario, stock, depósitos, conteos y costos
 
 `MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md` es la entrada principal. Seguir en este orden:
 
@@ -239,49 +257,49 @@ Para demanda, proyección o sugerencias de reposición, continuar con `PROJECTED
 
 No modificar un saldo aislado antes de conocer qué documento y ledger lo producen, qué otros dominios lo consumen y qué significa cada reserva/estado/costo.
 
-### 4.5 Fabricación, gastronomía y trazabilidad alimentaria
+### 4.6 Fabricación, gastronomía y trazabilidad alimentaria
 
 `FOOD_PRODUCTION_AND_TRACEABILITY.md` → sección Manufacturing del mapa funcional general → Inventory/Ledger → Purchase/Replenishment → Master Data → Invoicing/Ledger → Utilities.
 
 Comprobar BOM/recetas, consumos, producción, coproductos, lotes, vencimientos, merma, costo, ubicación y venta. No crear un segundo inventario ni presentar la especificación alimentaria como una implementación ya aceptada.
 
-### 4.6 CRM y clientes
+### 4.7 CRM y clientes
 
 `MYCOMPANY_6_2_CRM_LEADS_MAP.md` → Master Data → Sales/Pricing → Invoicing/Ledger → Utilities.
 
 Sumar `CUSTOMER_360_AND_INTELLIGENCE.md`, `DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md` y `PAYMENT_IDENTITY_AND_RECONCILIATION.md` cuando se trate de identidad, historial o perfil consolidado. No fusionar automáticamente al comprador, pagador, titular del instrumento y cliente.
 
-### 4.7 RR. HH., asistencia, proyectos, tareas y tiempos
+### 4.8 RR. HH., asistencia, proyectos, tareas y tiempos
 
 Para personal: HR/Attendance/Payroll → Project Management/Integrations → Master Data → Invoicing/Ledger → Utilities.
 
 Para proyectos/tiempos: Project Management/Integrations → HR/Attendance/Payroll → Sales, Purchase, Inventory, Manufacturing e Invoicing según las conexiones del caso. Seguir horas, aprobaciones, asistencia, partes de horas y costos hasta su documento/ledger consumidor. Revisar privacidad, geolocalización, roles y requisitos laborales argentinos.
 
-### 4.8 Flota, vehículos y mantenimiento
+### 4.9 Flota, vehículos y mantenimiento
 
 Fleet/Vehicle Costs → Master Data → Project Management/Integrations → Invoicing/Ledger → Utilities.
 
 Comprobar vehículo, conductor, asignación, odómetro, servicio, contrato, gasto y documento financiero. No asumir alertas automáticas ni planificación de mantenimiento cuando el dossier sólo haya identificado campos/relaciones.
 
-### 4.9 Facturación, impuestos, deuda, pagos y contabilidad argentina
+### 4.10 Facturación, impuestos, deuda, pagos y contabilidad argentina
 
 Invoicing/Ledger → Sales/Pricing y Purchase/Replenishment → Master Data → Retail/POS (cuando aplica) → Regional Modules → `ACCOUNTING_INTEROPERABILITY.md` → `TRYTON_ARGENTINA_8_0_LOCK.md` (contraste separado).
 
 Sumar los documentos de checkout/terminal y de identidad/conciliación si hay adquirente, banco o billetera. Ningún patrón regional extranjero constituye adecuación argentina por sí solo; ARCA, impuestos, comprobantes, padrones y conciliación deben tener pruebas y evidencia separadas.
 
-### 4.10 APIs, integraciones externas, módulos o servicios nuevos
+### 4.11 APIs, integraciones externas, módulos o servicios nuevos
 
 LSFusion Capability Map → MyCompany Functional Map → Utility Modules → Domain dossiers → Architecture → Module Composition → Integration Resilience → Security Posture → documento del proveedor/capacidad.
 
 Antes de agregar Laravel, JavaScript, Python, un framework, broker, base, microservicio o biblioteca, revisar la investigación de reutilización y justificar qué capacidad concreta falta en MyCompany/lsFusion y por qué la extensión nativa no basta.
 
-### 4.11 Runtime, despliegue, migraciones, actualización o backup
+### 4.12 Runtime, despliegue, migraciones, actualización o backup
 
 Source Ownership and Offline Runtime → MyCompany Runtime Install → Runtime Modes and Local Control → Platform Lab Setup / OS support → Backup and Migration → Operational Resilience → Security Posture → Upstream-vs-Rubrova Test Diagnosis → Workflow.
 
 Ante una actualización upstream, regenerar catálogos, comparar snapshots y parches, comprobar dependencias y ejecutar build, smoke, contratos, migración, restore y operación offline antes de cambiar locks.
 
-### 4.12 Reportes, rentabilidad, pronóstico e inteligencia
+### 4.13 Reportes, rentabilidad, pronóstico e inteligencia
 
 Primero leer el [mapa de reportes Retail](MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md): identifica fuentes, fórmulas y límites de SalesSummary, SalesLedgerReport, gastos RCE, SessionPayment, InventoryReport e InventoryValuation. Después seguir Inventory, Sales e Invoicing ledgers → Data Capture and Analytical Foundation → Demand and Margin Intelligence → Business Intelligence → Business Unit Profitability / Customer 360 según dimensión.
 
@@ -395,6 +413,7 @@ Este catálogo complementa los 14 dossiers anteriores. Incluye **todos** los doc
 | Documento | Para qué sirve y cuándo consultarlo |
 |---|---|
 | [EXECUTIVE PRODUCT BRIEF](../EXECUTIVE_PRODUCT_BRIEF.md) · `docs/EXECUTIVE_PRODUCT_BRIEF.md` | Resumen del producto, usuarios, alcance, propuesta de valor y estado. |
+| [OWNERSHIP AND PRODUCT CATALOG](../OWNERSHIP_AND_PRODUCT_CATALOG.md) · `docs/OWNERSHIP_AND_PRODUCT_CATALOG.md` | Autoría, inventario de módulos, scripts, algoritmos, herramientas, pruebas, límites y estado de aportes propios. | Incorporar/actualizar junto con cada nueva capacidad o herramienta específica de Rubrova. |
 | [PRODUCT DIFFERENTIATORS](../PRODUCT_DIFFERENTIATORS.md) · `docs/PRODUCT_DIFFERENTIATORS.md` | Catálogo canónico de qué aporta Rubrova sobre MyCompany/lsFusion, beneficio, límites, nivel de evidencia y próximos pasos por capacidad. |
 | [RETAIL CREDIT, CONSIGNMENT AND WHOLESALE](../RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md) · `docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md` | Investigación de módulos nativos y diseño Rubrova de fiado con precio al pagar, consignación y venta mayorista; incluye permisos, conciliación y pruebas de aceptación. |
 | [PRODUCT VISION](../PRODUCT_VISION.md) · `docs/PRODUCT_VISION.md` | Visión y principios de producto. |

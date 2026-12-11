@@ -1,6 +1,6 @@
 # Brief ejecutivo de producto — Rubrova
 
-**Revisión:** 6 de diciembre de 2026  
+**Revisión:** 11 de diciembre de 2026  
 **Etapa:** cierre de validación transaccional y preparación del primer producto Retail; todavía no es una versión productiva.
 
 ## 1. Qué es Rubrova
@@ -13,7 +13,7 @@ La ambición de producto no es sumar pantallas administrativas. Es ofrecer una �
 
 El primer Retail debe entregar un ticket comercial claro y detallado a cada cliente, con la misma trazabilidad del cobro y de la caja que conserva la administración.
 
-El catálogo [Diferenciales propios de Rubrova](PRODUCT_DIFFERENTIATORS.md) explica qué amplía el producto sobre MyCompany/lsFusion, el problema de negocio, el beneficio, los límites y el nivel de evidencia de cada capacidad.
+El catálogo [Diferenciales propios de Rubrova](PRODUCT_DIFFERENTIATORS.md) explica qué amplía el producto sobre MyCompany/lsFusion, el problema de negocio, el beneficio, los límites y el nivel de evidencia de cada capacidad. El inventario exhaustivo de autoría, código propio, herramientas, pruebas y roadmap está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
 ## 2. Problema y oportunidad
 
@@ -65,16 +65,21 @@ Es una secuencia de enfoque, no una reducción de la visión de Rubrova. La arqu
 5. **Reposición responsable:** el planificador distingue existencia física, disponibilidad, reservas, compromisos y recepciones previstas; sus recomendaciones no crean órdenes automáticamente.
 6. **Inteligencia explicable:** cada métrica y recomendación debe poder rastrearse a los hechos, reglas y supuestos que la produjeron.
 7. **Extensibilidad controlada:** los canales, adquirentes y proveedores se incorporan con contratos, idempotencia, límites y recuperación.
+8. **Promociones propias:** el comercio podrá bonificar con su propio margen mediante reglas determinísticas, configurables por local y aplicables a consumidores anónimos cuando no se necesite identidad. No se añade un cargo ni se forma un fondo de aportes. Está diseñado, no implementado.
 
 No se presentan estas capacidades como resultados comerciales medidos: son objetivos de producto y criterios de aceptación.
 
 ## 5. Diferenciadores que se están construyendo
+
+**Desarrollo propio:** la lógica específica, los módulos, adaptaciones, algoritmos, herramientas, pruebas y documentación de Rubrova se mantienen versionados en este repositorio. MyCompany 6.2 y lsFusion 6.2 se reutilizan como base y conservan sus licencias y autorías originales. El [catálogo de desarrollo propio](OWNERSHIP_AND_PRODUCT_CATALOG.md) identifica cada aporte y su estado.
 
 ### Control del inventario y abastecimiento
 
 MyCompany mantiene separados el stock físico y el disponible. Rubrova trabaja sobre esa semántica: el disponible descuenta reservas que participan en la disponibilidad, mientras que los compromisos de salida y las recepciones previstas se concilian por identidad de línea para evitar dobles conteos.
 
 La primera integración del planificador es estrictamente de lectura. Necesita políticas explícitas de demanda, lead time, stock de seguridad, MOQ y múltiplos; no inventa esos valores.
+
+**Aporte propio:** el exportador LSF, el adaptador estricto y el planificador Python son código de Rubrova; sus pruebas actuales son sintéticas/CI. Falta conciliar el origen con una base comercial real y no se crean órdenes automáticamente.
 
 ### Operación local con resiliencia
 
@@ -90,7 +95,7 @@ MyCompany aporta historiales selectivos por módulo; Rubrova está construyendo 
 
 Rubrova también elimina la opción heredada que permite desactivar el historial genérico dentro de la aplicación. El historial propio no depende de ese interruptor y sus eventos no se pueden editar/borrar desde la lógica de negocio; una corrección se registra como otro evento relacionado.
 
-**Estado:** la base del módulo ya está incluida en la composición, lock y rutas de despliegue. Falta superar el build/runtime de esta iteración, instrumentar todos los módulos, completar permisos por alcance, consulta Timeline, exportación auditada, archivo y protección frente a cambios directos en PostgreSQL. No se presenta todavía como auditoría universal aceptada.
+**Estado actualizado:** el módulo está en composición y sus fuentes y contratos pasan validaciones estáticas/compilación CI. No está aceptado como auditoría end-to-end: falta instrumentar todos los productores, permisos por alcance, Timeline/exportación, retención, integridad verificable y pruebas de restore. No es una auditoría universal ni protege frente a administradores directos de PostgreSQL.
 
 ### Control interno y prevención de pérdidas
 
@@ -98,7 +103,7 @@ El diferencial de Rubrova no será sólo mostrar existencias y ventas, sino ayud
 
 La base MyCompany `Scrap`/`ScrapType` se reutiliza como salida no comercial para cortesías, muestras, consumo de personal y mermas, valorizando la salida por los ledgers nativos de inventario y costo. No se deben disfrazar como ventas ficticias ni duplicar el ledger.
 
-**Estado:** investigación de módulos y puntos transaccionales documentada; todavía faltan las autorizaciones server-side, la interfaz y aceptación runtime del conteo ciego, las reglas de `Scrap`, alertas explicables y conciliación completa. Los indicadores orientan una revisión humana, nunca una acusación automática.
+**Estado:** investigación y reglas de aceptación documentadas. Las autorizaciones server-side, conteo ciego de mercadería, reconteos, reglas completas de `Scrap`, alertas y conciliación end-to-end aún no están aceptados en runtime. Los indicadores orientan una revisión humana, nunca una acusación automática.
 
 ## 6. Arquitectura actual
 
@@ -108,32 +113,28 @@ Rubrova parte de MyCompany 6.2 y lsFusion 6.2, con fuentes vendorizadas y versio
 - **Aplicación base:** MyCompany 6.2.
 - **Cliente web:** GWT / Apache Tomcat 9.
 - **Persistencia:** PostgreSQL 18.
-- **Extensiones Rubrova:** módulos propios para localización POS, resiliencia, configuración de terminales de pago, exportación de reposición y la base inicial de historial transversal (`RubrovaAuditTrail`), aún pendiente de aceptación runtime.
+- **Extensiones Rubrova:** once módulos LSF propios además de la raíz de composición: localización, roles, gastos de caja, devoluciones y límites de reintegro, ticket comercial, auditoría, resiliencia, terminales, exportación de reposición y conteo físico de efectivo. Cada uno tiene un estado distinto: fuente incorporada no significa función aceptada.
 - **Análisis y herramientas:** adaptadores Python y pruebas reproducibles.
 
 El código de la plataforma y de MyCompany está en vendor; las extensiones y los scripts propios permanecen en sus directorios del repositorio.
 
 ## 7. Estado verificable a la fecha
 
-| Hito | Evidencia | Lectura correcta |
+| Capacidad | Estado y evidencia | Qué no demuestra |
 |---|---|---|
-| Fuentes MyCompany/lsFusion y compilación propia | [CI #916](https://github.com/JavierGrecco/Rubrova/actions/runs/47461005108) | Prevalidación compartida, Windows, compilación lsFusion 6.2/GWT/MyCompany 6.2 y empaquetado pasaron sobre el mismo SHA |
-| Runtime nativo Linux x86_64 | CI #916, smoke obligatorio sin Docker | Java 21, PostgreSQL 18, Tomcat y Chromium iniciaron; el POS autenticó y el servidor respondió HTTP 200 |
-| Continuidad externa acotada | CI #916 | El egress fue bloqueado durante el smoke. Esto prueba aislamiento de red en ese escenario, no sincronización offline comercial |
-| Venta, cobro, devolución y caja | CI #916 | El circuito sintético POS concilió venta, cobro, devolución, gasto RCE, depósito y retiro; los documentos y saldos persistieron después del reinicio |
-| Inventario y costo de venta | CI #916 | El informe histórico mostró existencia 10 al corte; ResLedger pasó. Se aceptó el fallback ItemCost de ARS 70 con Shipment Done y CostLocation compartida, sin ledgers de costo de transferencia |
-| Backup/restore PostgreSQL | CI #916 | Backup PostgreSQL con verificación y restauración aislada pasaron. No incluye adjuntos, imágenes, documentos externos ni secretos |
-| Runtime Docker/Linux | Diagnóstico no bloqueante de CI #916 | Arranque, inspección POS y limpieza finalizaron correctamente; no reemplaza el smoke nativo obligatorio |
-| Windows | Job validate-windows de CI #916 | Validación sintáctica de PowerShell; no equivale a instalación y aceptación funcional en Windows |
-| macOS ARM64 | CI #916 | Job omitido por política; no se cuenta como aceptación en Apple Silicon ni como prueba en el Mac físico |
-| Planificador de reposición | [CI 45854940442](https://github.com/JavierGrecco/Rubrova/actions/runs/45854940442) | Suite automatizada aprobada sobre fixtures; es una sugerencia de lectura y no genera órdenes |
-| Terminales bancarias y ARCA | Diseño/documentación | Sin adquirente homologado ni conexión fiscal productiva |
-| Historial transversal Rubrova | `RubrovaAuditTrail` incorporado a composición, lock y despliegue; tests estáticos del módulo aprobados en una iteración reciente | Falta build/runtime de la última versión, instrumentación de productores, permisos de consulta, protección DB y pruebas de integridad/restore |
+| Gastos operativos de caja | RCE-01 aceptado en runtime en [workflow #781](https://github.com/JavierGrecco/Rubrova/actions/runs/46796279783) | No acredita todas las políticas, concurrencia ni compensaciones auditadas |
+| Fuentes y build de plataforma | Workflows de plataforma recientes compilaron lsFusion 6.2, GWT y MyCompany 6.2 desde los locks del repositorio | Build verde no demuestra aceptación de cada extensión ni de todo POS |
+| Reposición propia | Adaptadores y planificador pasan suites con fixtures y escenarios de CI | Los datos aún no se conciliaron contra una base comercial real; no se generan órdenes |
+| Ticket comercial | Fuente LSF y plantilla Jasper 80 mm incorporadas, con pruebas estáticas y criterios TKT | Build/runtime de la versión actual y prueba física de impresora pendientes; no es comprobante fiscal |
+| Historial Rubrova | Modelo propio en composición, tests de contrato y compilación CI | Falta instrumentación integral, permisos por alcance, Timeline, exportación e integridad/restore |
+| Conteo físico de efectivo | Fuente inicial en main; mejoras de revisión y RBAC en PR #23 | PR sigue en borrador; smoke nativo en la rama falló y corrección posterior aún sin nueva ejecución confirmada |
+| Terminales y pagos externos | Modelo de cuentas, terminales, intenciones, intentos y liquidaciones | No se ejecutan cobros bancarios/productivos ni webhooks reales |
+| Promociones y fidelización | REP-198, diseño funcional y pasaporte RubrovaLoyalty; lógica prevista nativa | No hay módulo LSF ni aceptación runtime; descuentos propios son primera fase, puntos/cashback posteriores |
+| Documentación y autoría | Catálogo integral propio e inventario vinculado; validación documental [última validación documental](https://github.com/JavierGrecco/Rubrova/actions/runs/48820064201) | La validación de catálogo no es aceptación funcional de runtime |
 
-Las ejecuciones [#915](https://github.com/JavierGrecco/Rubrova/actions/runs/47461000519) y [#916](https://github.com/JavierGrecco/Rubrova/actions/runs/47461005108) aprobaron el smoke nativo Linux x86_64. La segunda además contiene la regresión estática que evita que la fixture de CostLocation vuelva a contaminar el depósito general. La cobertura de costos compartidos quedó probada antes y después del reinicio.
+**Estado del PR #23:** permanece abierto y en borrador. El workflow #1185 sobre una cabeza anterior inició el servidor nativo y abrió POS, pero terminó por un NameError del helper Python de prueba. Se corrigió en dos commits posteriores de la rama; todavía no hay una nueva ejecución CI/runtime asociada. GitHub marca la rama divergente y no fusionable, por lo que no se considera integrado ni aceptado.
 
-La aceptación corresponde a datos sintéticos y a un runner Linux: no demuestra una jornada comercial real, concurrencia de varios cajeros, disponibilidad productiva, sincronización offline ni compatibilidad con dispositivos fiscales/bancarios.
-
+Rubrova sigue en etapa de ingeniería y validación. Las pruebas CI utilizan datos sintéticos salvo que se indique lo contrario; no hay todavía un piloto comercial que permita afirmar resultados reales de ahorro, margen, retención o prevención de pérdidas.
 ## 8. Qué no está terminado
 
 - Fondo inicial como snapshot de caja y arqueo físico de apertura/cierre por denominación, con diferencia, motivo, responsable, recuento y aprobación.

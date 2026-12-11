@@ -60,16 +60,65 @@ Fuentes:
 ## D. OfferKit — promociones, fidelización y gift cards
 
 - Repo: https://github.com/offerkit/offerkit
-- MIT para paquetes propios.
-- Source commit inspeccionado: 5238376740339815aedec2d5824b5fd223af384f (04/11/2026); release de imagen v0.2.1 (15/10/2026), plataforma linux/amd64.
-- Stack: TypeScript, API tipada, PostgreSQL, Redis/BullMQ con fallback a PostgreSQL, dashboard, SDK, CLI y MCP.
-- Funciones: motor de descuento/cupón, redenciones stackables atómicas, gift cards con ledger/rollback, loyalty tiers/points/expiry, referidos, segmentos y audit log.
-- Valor: motor especializado que puede ahorrar desarrollo de campañas y saldos de beneficios.
-- Límites: proyecto joven; verificar versión de source frente a imagen y soporte de plataforma. No debe ser autoridad del total ni de impuestos: Rubrova calcula/congela precio y distribución del descuento y conserva la decisión externa. Probar reversión ante devolución, cancelación y doble webhook.
+- Licencia: MIT para los paquetes propios.
+- Revisión de código y documentación: 11/12/2026. La imagen estable publicada indicada por el proyecto es v0.2.1 (15/10/2026); el código `main` continúa recibiendo cambios. No confundir código de `main` con la imagen estable.
+- Stack: TypeScript, API tipada, PostgreSQL, Redis/BullMQ opcional con fallback a PostgreSQL, dashboard, SDK, CLI y MCP. El despliegue requiere operar servicios web/worker y base de datos.
+- Funciones anunciadas y observadas: motor de descuentos/cupones, gift cards con ledger, puntos y niveles, recompensas, referidos, segmentos, auditoría y reglas de validación.
+- **Límites verificados en la documentación de loyalty/retries:**
+  - La aplicación integradora calcula los puntos y envía `basePoints`; OfferKit no toma la factura de Rubrova ni evalúa por sí solo la fórmula comercial guardada como earning rule.
+  - `eventId` se conserva para trazabilidad, pero earning no deduplica por ese campo. La integración debe mantener su propia clave única por evento de negocio.
+  - La redención de premios no tiene una idempotency key en el cuerpo; un reintento puede descontar puntos más de una vez si el llamador no lo protege.
+  - La elegibilidad por nivel, el efecto del descuento y la entrega del premio quedan a cargo de la aplicación integradora.
+  - `pointsExpiryDays` no ejecuta automáticamente la expiración de cada earn; la aplicación debe pasar `expiresAt` y conciliar los lotes vencidos.
+- **Decisión para Rubrova:** no adoptarlo como autoridad de puntos ni introducir una base paralela en el checkout. Se aprovechan sus conceptos de ledger, tiers, expiración y catálogo de recompensas como referencia. La implementación inicial será nativa en lsFusion/MyCompany para que emisión, canje, nota de crédito, pagos mayoristas y auditoría compartan la autoridad transaccional de Rubrova. Un adaptador externo podrá reconsiderarse si después demuestra idempotencia y compensación suficientes.
+- **Estado:** candidato investigado; no incorporado a `RubrovaCustom`. Detalle y pruebas previstas en [RETAIL_LOYALTY_AND_CASHBACK.md](RETAIL_LOYALTY_AND_CASHBACK.md).
 
 Fuentes:
 - https://github.com/offerkit/offerkit
-- https://github.com/offerkit/offerkit/releases/tag/v0.2.1
+- https://offerkit.dev/docs/solutions/loyalty/
+- https://offerkit.dev/docs/reference/retries-and-recovery/
+- https://offerkit.dev/docs/how-offerkit-works/
+
+
+### D.1. Mecanismos avanzados de fidelización, experimentos y premios sorpresa
+
+Esta comparación amplía OfferKit porque la necesidad incluye estrategias locales, pruebas comerciales y compradores anónimos; no sólo puntos.
+
+**Open Loyalty — Fortune Wheels**
+- Su documentación oficial describe Fortune Wheels con resultados configurables: puntos, descuentos/cupones, premios y opción “sin premio”; las probabilidades deben sumar 100%. Permite definir audiencia (todos los miembros, segmento o tier), fechas/visibilidad, cupo global, límite por miembro por hora/día/semana/mes/año y presupuesto global/por miembro.
+- El motor usa probabilidades independientes: una victoria anterior no modifica las probabilidades futuras. Por eso la probabilidad nunca reemplaza los límites duros de stock y presupuesto; si un premio no tiene stock o su límite está agotado, el motor lo bloquea y devuelve sin premio/alternativa.
+- Integración: crear un spin único (issuedRewardId), ejecutar draw una sola vez en servidor y leer el resultado. La animación/UI sólo muestra el resultado; no lo elige. Los reintentos 409/503 deben reintentar el mismo issuedRewardId, nunca comprar otro giro.
+- **Identidad:** los endpoints de compra del giro y búsqueda de giros pendientes llevan customerId/identificador de miembro; no es un flujo nativo para una venta anónima sin perfil.
+- La documentación contempla también pay-to-enter prize draws con puntos/unidades. Es una buena referencia de seguridad técnica, pero no una recomendación legal para el mercado argentino.
+- Fuentes: https://help.openloyalty.io/gamification/fortune-wheels · https://help.openloyalty.io/gamification/fortune-wheels/creating-fortune-wheels · https://help.openloyalty.io/gamification/fortune-wheels/how-probability-works · https://help.openloyalty.io/gamification/fortune-wheels/implementation-checklist · https://help.openloyalty.io/implementation-guide/module-checklists/fortune-wheels-and-lotteries
+
+**Talon.One — reglas, giveaways y budgets**
+- Campaign Manager permite reglas WHEN/THEN, features separadas de coupons, giveaways, loyalty y referrals, y campañas con estado, calendario, condiciones, efectos, presupuesto y límites.
+- Giveaway pools almacenan códigos/vouchers externos; una regla puede entregar un código al cliente actual. La plataforma documenta límites por campaña, perfil, tienda, sesión, cupón y unique identifier (por ejemplo IP), además de límites de dinero, puntos, redenciones y cantidad de giveaways. Tiene budgets recurrentes diarios, semanales, mensuales y anuales.
+- Las sesiones pueden ser anónimas o asociadas a un perfil; sin embargo, la adhesión a loyalty y efectos específicos de profile-based loyalty requieren perfil. No inferir que un efecto de giveaway funciona anónimamente sólo porque la sesión sea anónima: validarlo caso a caso.
+- Analítica: panel de aplicación y campaña sobre sesiones cerradas, ingresos, descuentos, cupones y granularidad diaria/horaria; las sesiones canceladas, reabiertas y los ítems devueltos se excluyen según la documentación.
+- Fuentes: https://docs.talon.one/docs/product/campaigns/overview · https://docs.talon.one/docs/product/rules/overview · https://docs.talon.one/docs/product/campaigns/settings/manage-campaign-budgets · https://docs.talon.one/docs/product/giveaways/overview · https://docs.talon.one/docs/dev/concepts/entities/customer-sessions · https://docs.talon.one/docs/product/campaigns/analytics/overview
+
+**Voucherify — presupuestos y experimentación comercial**
+- Su material de producto describe pruebas de ofertas A/B en segmentos, mercados o canales comparables, con presupuestos y caps de redención por variante; comparación de redenciones, costo e ingresos; y la posibilidad de detener una campaña que no rinde. También documenta control de stacking, elegibilidad por local/segmento e historial/auditoría de cambios.
+- La evidencia consultada es documentación y material oficial del proveedor, no una prueba independiente de todas las métricas o de sus algoritmos estadísticos. Rubrova debe medir por sí mismo con datos de ventas, devoluciones y costo real.
+- Fuentes: https://www.voucherify.io/incentive-experimentation · https://www.voucherify.io/incentive-governance · https://www.voucherify.io/promotion-monitoring
+
+**LoyaltyLion — drops y premios por eventos**
+- Tiene premios automáticos por hitos, cambio de tier y reward drops, además de campañas con ventanas, segmentos y métricas de clientes/órdenes/ticket/ventas atribuidas. No es un sistema de premio aleatorio a compradores anónimos; está orientado a miembros/tiendas de su ecosistema e-commerce.
+- Fuentes: https://help.loyaltylion.com/articles/trigger-based-rewards · https://help.loyaltylion.com/articles/challenges · https://help.loyaltylion.com/articles/running-promotions
+
+**Odoo POS — alternativa de ERP integrada**
+- Sus promociones pueden aplicarse automáticamente al cumplirse las reglas; Buy X Get Y puede requerir que el cajero agregue el premio; cupones de próxima compra se imprimen en tickets. Para consultar/acumular/canjear puntos de tarjetas Loyalty, el POS exige seleccionar un cliente.
+- Esto respalda separar promociones anónimas por ticket de saldos personales de puntos.
+- Fuentes: https://www.odoo.com/documentation/19.0/applications/sales/sales/products_prices/loyalty_discount.html · https://www.odoo.com/documentation/saas-19.2/es/applications/sales/point_of_sale/extra/pricing.html
+
+**Suspended Coffees / caffè sospeso — producto pagado para otra persona**
+- El modelo documentado es sencillo: un donante compra un café/producto adicional; el local lo registra como “suspendido”; cualquier persona que lo necesite puede reclamarlo cuando quiera. No se elige a un ganador al azar y no se exige que el beneficiario tenga una cuenta de lealtad.
+- Es la referencia funcional más cercana a “un producto pagado por alguien anterior para una persona que llega después” sin registrar al beneficiario. Rubrova debe adaptarlo como un fondo/obligación de producto pendiente, no como premio sorpresa aleatorio ni como puntos.
+- Fuentes: https://suspendedcoffees.com/how-it-works/ · https://suspendedcoffees.com/about/
+
+**Decisión Rubrova:** reutilizar conceptos de campañas, budgets, caps, versiones, inventario de premios y medición; no adoptar estos motores como autoridad externa ni agregar un servicio de promociones al checkout. Desarrollar estrategias nativas por local, experimentos de switchback/cohortes determinísticas y PayItForwardPool. Mantener ruletas/sorteos apagados/bloqueados en Argentina hasta revisión legal documentada.
 
 ## E. DuckDB y Apache Superset — inteligencia analítica
 

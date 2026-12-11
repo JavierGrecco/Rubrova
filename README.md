@@ -1,259 +1,105 @@
 <p align="center">
-  <img src="docs/assets/rubrova-hero.svg" alt="Rubrova: plataforma local de POS, ERP e inteligencia operativa" width="100%"/>
+  <img src="docs/assets/rubrova-hero.svg" alt="Rubrova: gestión comercial, POS e inteligencia operativa" width="100%"/>
 </p>
 
 # Rubrova
 
 <p align="center">
-  <strong>POS + ERP + inteligencia operativa para comercios y negocios con múltiples canales.</strong><br/>
-  Una operación comercial coherente, trazable y preparada para decidir.
+  <strong>Gestión comercial para comercios que necesitan operar con claridad y control.</strong><br/>
+  POS, inventario, compras y administración sobre una misma base operativa.
 </p>
 
 <p align="center">
-  <a href="docs/EXECUTIVE_PRODUCT_BRIEF.md">Brief ejecutivo</a> ·
-  <a href="docs/platform-audit/README.md">Mapeo obligatorio MyCompany / lsFusion</a> ·
-  <a href="docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md">Directorio de integración por módulo</a> ·
+  <a href="docs/EXECUTIVE_PRODUCT_BRIEF.md">Producto</a> ·
+  <a href="docs/PRODUCT_DIFFERENTIATORS.md">Diferenciales</a> ·
+  <a href="docs/OWNERSHIP_AND_PRODUCT_CATALOG.md">Desarrollo propio y procedencia</a> ·
   <a href="docs/ENGINEERING_MASTER.md#estado-actual-de-main">Estado y evidencia</a> ·
   <a href="docs/ARCHITECTURE.md">Arquitectura</a> ·
-  <a href="docs/SECURITY_POSTURE.md">Seguridad y evidencia</a> ·
-  <a href="docs/SECURITY_AND_AUDIT.md">Historial, control interno y prevención de pérdidas</a> ·
-  <a href="docs/PRODUCT_DIFFERENTIATORS.md">Diferenciales Rubrova</a> ·
-  <a href="docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md">Fiado, mayorista y consignación</a> ·
-  <a href="docs/ENGINEERING_MASTER.md#cómo-usar-y-mantener-este-manual">Calidad y pruebas</a>
+  <a href="docs/platform-audit/README.md">Mapeo técnico</a> ·
+  <a href="docs/platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md">Integración por módulo</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/JavierGrecco/Rubrova/actions/workflows/platform-extension.yml"><img alt="Platform CI" src="https://github.com/JavierGrecco/Rubrova/actions/workflows/platform-extension.yml/badge.svg?branch=main"/></a>
   <a href="https://github.com/JavierGrecco/Rubrova/actions/workflows/replenishment-planner.yml"><img alt="Replenishment tests" src="https://github.com/JavierGrecco/Rubrova/actions/workflows/replenishment-planner.yml/badge.svg?branch=main"/></a>
-  <img alt="Etapa piloto en validación" src="https://img.shields.io/badge/etapa-piloto%20en%20validaci%C3%B3n-D69E36?style=flat"/>
-  <img alt="Runtime local first" src="https://img.shields.io/badge/runtime-local--first-238A78?style=flat"/>
+  <img alt="Etapa de ingeniería y validación" src="https://img.shields.io/badge/etapa-ingenier%C3%ADa%20y%20validaci%C3%B3n-D69E36?style=flat"/>
   <img alt="Java 21" src="https://img.shields.io/badge/Java-21-4776A8?style=flat"/>
   <img alt="PostgreSQL 18" src="https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat"/>
 </p>
 
-Rubrova es una plataforma de gestión comercial en desarrollo. Busca reunir la operación diaria del negocio —ventas, caja, inventario, compras, clientes y administración— sobre una base de datos coherente, trazable y preparada para análisis de gestión.
+Rubrova es una plataforma de gestión comercial en desarrollo. Busca reunir la operación diaria de un negocio —ventas, caja, inventario, compras, proveedores y clientes— sobre datos consistentes, con movimientos que puedan rastrearse y resultados que se puedan explicar.
 
-**Dirección de producto:** experiencia simple en el mostrador, control operativo completo para la administración y datos confiables para decidir.
+La primera versión está enfocada en **kioscos, almacenes y minimercados**: una sucursal, una caja y un depósito. La prioridad es consolidar primero la operación minorista y su control; después ampliar el mismo núcleo hacia rotisería y panadería.
 
-### Product Ownership y evolución del producto
+## Qué aporta Rubrova
 
-Rubrova es un producto propio bajo dirección de producto y responsabilidad explícita sobre su evolución. Esto comprende la definición de visión y alcance funcional, priorización de módulos y roadmap, reglas de negocio, criterios de aceptación, evaluación de arquitectura y seguridad, y validación de cada entrega. Las capacidades planificadas se presentan como evolución progresiva; el estado técnico y la documentación distinguen qué está implementado, probado, en validación o pendiente.
+Rubrova parte de **MyCompany 6.2 y lsFusion 6.2**. Reutiliza sus documentos, reglas y ledgers cuando ya resuelven el problema, y desarrolla extensiones propias donde hace falta una experiencia o un control específico.
 
-### Diferenciadores propios en desarrollo
+| Área | Trabajo específico de Rubrova | Estado |
+|---|---|---|
+| Gastos de caja | Registrar gastos operativos asociados al turno, distinguir borradores de pagos confirmados y evitar cerrar con gastos pendientes | **Escenario RCE-01 aceptado en runtime** con datos sintéticos |
+| Devoluciones y reintegros | Limitar las cantidades devueltas según la venta original y el reintegro según el medio de pago cobrado | **Implementado con validación parcial**; falta completar autorizaciones y pruebas end-to-end |
+| Ticket comercial | Conservar una captura histórica de la venta y preparar un ticket interno detallado con plantilla Jasper de 80 mm | **Código incorporado**; runtime e impresora física pendientes |
+| Reposición | Exportar datos nativos en modo lectura y calcular sugerencias con adaptadores y un planificador Python propio | **Pruebas automatizadas aprobadas con fixtures**; falta conciliación con datos reales. No crea órdenes de compra |
+| Historial operativo | Incorporar un modelo transversal de eventos con actor, contexto, motivo y snapshots saneados | **Base en composición**; faltan instrumentación integral, permisos de consulta y aceptación end-to-end |
+| Conteo de efectivo | Registrar denominaciones y comparar el efectivo contado con el saldo esperado sin alterar el ledger | **Base inicial en main**; la ampliación del flujo sigue en revisión y no está aceptada |
+| Terminales de pago | Modelar proveedores, terminales, intentos, devoluciones y liquidaciones para futuras integraciones | **Modelo de configuración**; no ejecuta cobros bancarios |
+| Promociones | Diseñar descuentos determinísticos financiados por el comercio, configurables por local y aplicables a ventas anónimas cuando no se necesita identificar al cliente | **Diseño funcional**; todavía no existe el módulo ejecutable |
 
-Rubrova no se limita a instalar MyCompany con otro nombre. Las extensiones propias buscan elevar el control y la transparencia de la operación minorista:
+El detalle de cada capacidad, sus dependencias, límites y evidencia está en [Diferenciales de Rubrova](docs/PRODUCT_DIFFERENTIATORS.md). El inventario de módulos, scripts, algoritmos, pruebas, herramientas y adaptaciones propias está en [Desarrollo propio y procedencia](docs/OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
-- **Historial transversal:** eventos con actor, roles, equipo, operación, motivo, autorización y contexto de sucursal/caja, vinculados a la misma transacción. La base `RubrovaAuditTrail` ya está incorporada a la composición y al lock; todavía falta compilarla, instrumentar los módulos y aceptar su uso en runtime.
-- **Prevención de pérdidas:** solicitudes y aprobaciones separadas para anulaciones, devoluciones, cortesías, mermas y diferencias de stock; conteos ciegos y reconteos independientes; señales explicables para revisión humana.
-- **Salidas no comerciales transparentes:** reutilización del documento `Scrap` para registrar cortesías, consumo interno, muestras y mermas con efecto físico y costo, sin inventar ventas de importe cero.
-- **Datos preparados para gestión:** ventas, pagos, costos, inventario, disponibilidad, promociones y mermas relacionados para construir informes y explicar diferencias.
-- **Canales comerciales en expansión:** fiado con cuenta corriente y autorización, mayorista con lista/condiciones B2B y consignación con stock propio en terceros. La base nativa y las brechas están investigadas; estos tres circuitos requieren implementación y pruebas antes de habilitarse.
+## Estado del proyecto
 
-La investigación, el diseño y el nivel de aceptación de cada capacidad se documentan en [Seguridad, historial y prevención de pérdidas](docs/SECURITY_AND_AUDIT.md). **Estas capacidades están en desarrollo; no se presentan como funciones completas ni como garantías de prevención de robos.** El catálogo [Diferenciales Rubrova](docs/PRODUCT_DIFFERENTIATORS.md) detalla qué reutiliza de la base original, qué agrega el producto y qué evidencia tiene cada capacidad. La [ficha de fiado, consignación y mayorista](docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md) documenta las capacidades nativas, brechas y escenarios de aceptación.
+**Rubrova está en etapa de ingeniería y validación. No es todavía una versión productiva ni un piloto comercial.**
 
+La compilación y los smokes de CI prueban escenarios concretos sobre entornos y datos sintéticos. No demuestran por sí solos una jornada real de comercio, una instalación limpia en equipos de usuarios ni la aceptación de todas las funciones.
 
+Actualmente:
 
-> **Estado del proyecto · 8 de diciembre de 2026**
->
-> Rubrova sigue en etapa de ingeniería y validación; **no es una versión productiva**.
+- Hay una ruta de compilación desde las fuentes versionadas de la plataforma y extensiones propias.
+- Se han validado en runtime escenarios específicos de venta, devolución, persistencia y gastos de caja.
+- La reposición, los validadores y varias herramientas de desarrollo cuentan con pruebas automatizadas.
+- El conteo físico de efectivo sigue en revisión; no se considera aceptado hasta que el smoke del PR activo pase sobre su versión actual.
+- No hay integración fiscal productiva con ARCA ni adquirentes bancarios homologados.
+- La sincronización offline entre varias cajas y la operación diaria con datos reales siguen pendientes.
 
-> **Iteración de Retail y control interno (8 de diciembre):** el ticket comercial detallado ya está en fuente, con snapshot histórico de artículos, sucursal, caja, turno, pagos y saldo pendiente cuando se usa fiado; la aceptación runtime e impresora física siguen pendientes. `RubrovaAuditTrail` está en la composición, pero falta completar instrumentación y aceptación end-to-end. Se incorporó la investigación de fiado/cuenta corriente, consignación y venta mayorista: MyCompany aporta deuda, cobros, precios B2B, pedidos y expediciones; no encontramos consignación completa y requiere desarrollo Rubrova. Los tres canales todavía no están habilitados. Las últimas corridas #1038–#1041 fallaron antes de compilar por expectativas documentales desactualizadas; estamos corrigiendo el gate, no declarando la versión aceptada.
->
-> **Evidencia previa de plataforma — workflow #892 (3 de diciembre de 2026):** [ejecución](https://github.com/JavierGrecco/Rubrova/actions/runs/47222814864), SHA `a779444a093f3b140f287cb1f1b47f90246e28fd`. Prevalidación, Windows, build, WAR y smoke nativo Linux x86_64 terminaron correctamente. El WAR incluye Bean Validation 1.1; el runtime confirmó en UI una factura normal sin despacho con costo `ItemCost` ARS 70, cero `ShipmentLine`/`OutCostLedger` y persistencia tras reinicio. También repitió la venta/devolución FIFO con costo físico ARS 400 y conciliación después del reinicio. **Docker/Linux no quedó aceptado:** el job omitió la variable que crea la fixture de fallback antes de reiniciar y luego intentó leerla. La corrección del entorno y su test de política quedaron preparados en el siguiente commit; falta revalidar Docker.
->
->
-> **Historial de corrección del runtime — workflows #886–#888:** el WAR original no incluía `validation-api` y GitHub Actions había rechazado el workflow por jobs duplicados. Se corrigieron el empaquetado Maven (staging + `webResources`), la comprobación del WAR y las definiciones de jobs. El workflow #892 confirmó el build y el smoke Linux nativo; el diagnóstico Docker tiene un pendiente distinto, documentado arriba.
->
+El estado vigente, las ejecuciones, las decisiones y los criterios de aceptación se mantienen en el [manual técnico](docs/ENGINEERING_MASTER.md). No se duplican aquí los registros históricos de cada ejecución para evitar que la portada quede desactualizada.
 
-> **Último avance POS/Retail, inventario y costo de ventas (3 de diciembre de 2026):** el [workflow #872](https://github.com/JavierGrecco/Rubrova/actions/runs/47180334948), sobre `cca09457610e1552313d8e214cc6297d559c2fcc`, terminó `success`: prevalidación, validación Windows, compilación/empaquetado y smoke nativo Linux x86_64. La UI realizó una venta Retail FIFO de 1 unidad y su devolución con reintegro; tras reiniciar PostgreSQL, `SalesLedger` conservó la venta por ARS 400 y la devolución por -ARS 400, frente a `ItemCost` planificado de ARS 70. La línea de devolución produjo un ledger de costo de recepción (`costLedger(ReceiptLine)`) de +ARS 400, que `SalesLedgerBillReceipt` revierte como costo físico; cantidad devuelta -1 en `BillSalesLedger` y +1 en la recepción. **Esta aceptación corresponde sólo a ese escenario sintético en Linux nativo.** macOS ARM64 fue omitido. El job Docker/Linux no emitió la conciliación de devolución y registró `SQLTimeoutException`; no se presenta como prueba equivalente.
->
-La primera línea base POS end-to-end documentada fue el [run #600](https://github.com/JavierGrecco/Rubrova/actions/runs/46108699011), SHA `664aef83fd89a2dd404b3e35ac43e1f2400e825c`: venta sintética en efectivo, documento/pago, stock, turno, devoluciones, stocktake y backup/restauración PostgreSQL aislada. Es una referencia histórica de cobertura, no el estado más reciente ni una autorización de uso diario.
->
-> **Factura de proveedor — evidencia funcional disponible:** el [run #645](https://github.com/JavierGrecco/Rubrova/actions/runs/46197696231), SHA `839dde0adccbc7923f2ee47a250b8def114b1180`, compiló y arrancó el runtime nativo macOS ARM64. La UI creó la Bill `PDP/000001`; la lectura independiente confirmó una factura, qty=2, price=$1.000 y vínculos a la orden y a ReceiptLine. El costo observado fue $2.000, pero no demuestra qué productor prevalece porque el precio de pedido y factura eran iguales. La acción `Cancelar factura` se pulsó, pero el endpoint posterior no confirmó `canceled(Bill)`: **la cancelación no está aceptada**. Reemisión, costo diferencial y persistencia tras reinicio siguen pendientes.
->
-> **Corrección del diagnóstico:** el [run #647](https://github.com/JavierGrecco/Rubrova/actions/runs/46199159915), SHA `8414d8760990785027c6dfa19eb7d93076c7d01f`, pasó prevalidación, Windows y build, pero el runtime no inició porque una sonda usaba `FALSE` en una expresión lsFusion que requiere `NULL` para ausencia. La corrección está en `f76338e7bb8c639625f489e45e33f7f924e7421f`: usa `NULL` y protege la semántica con una regresión estática.
->
-> **Revalidación #648:** el [run #648](https://github.com/JavierGrecco/Rubrova/actions/runs/46200723855), sobre ese SHA, pasó prevalidación, Windows, compilación y empaquetado; el servidor nativo macOS ARM64 inició y autenticó UI. La Bill PDP/000001 se creó y se confirmó con sus vínculos a pedido/recepción. Tras pulsar Cancelar, 26 lecturas independientes no recuperaron las referencias y banderas de Bill de la fixture, por lo que el smoke no pudo confirmar canceled(Bill)=true. No se acepta cancelación ni reemisión. La revisión identificó que el endpoint preparatorio no ejecutaba APPLY para confirmar las referencias diagnósticas entre peticiones; se corrige en la fixture y se repetirá el runtime.
->
-> **Empaquetado de runtime — run #46202846306:** [la ejecución](https://github.com/JavierGrecco/Rubrova/actions/runs/46202846306) pasó prevalidación, Windows y compilación principal de lsFusion/MyCompany 6.2. El segundo empaquetado agotó su límite de 8 minutos con exit code 124 al intentar recuperar JAR opcionales de fuentes para dependencias del sombreado. Por eso la tercera etapa, smoke nativo macOS ARM64, quedó omitida; no llegó a probar la cancelación. La causa se localizó en `createSourcesJar=true` de los dos POM ensambladores. El patcher ahora lo desactiva de forma idempotente sólo para esos JAR auxiliares; falta validar el nuevo build y llegar al smoke.
->
-> **Revalidación del presupuesto — run #46204941590:** [la ejecución](https://github.com/JavierGrecco/Rubrova/actions/runs/46204941590) pasó prevalidación, Windows y compilación principal. El paso 7 comenzó a las 00:33:45 UTC, pero GitHub canceló el job a las 00:34:03 UTC al alcanzarse el límite global de 25 minutos; el empaquetado sólo tuvo unos 18 segundos y no llegó a probar el límite propio de ocho minutos. No hubo artefactos ni smoke macOS. No se interpreta como fallo del parche ni como validación del empaquetado. Este commit eleva el presupuesto global a 45 minutos y conserva los ocho minutos específicos del reempaquetado.
->
-> **Cancelación Supplier Bill y diagnóstico de reemisión — run #654 / #669:** el [run #654](https://github.com/JavierGrecco/Rubrova/actions/runs/46224941275) confirmó desde UI y lectura independiente que `PDP/000001` quedó cancelada, mientras la Receipt permanece activa/Done y el stock físico no se revierte. El [run #669](https://github.com/JavierGrecco/Rubrova/actions/runs/46301121593), SHA `bf0ba29cd33f22a485ef422b8922651eb85f9582`, pasó prevalidación, Windows, compilación/empaquetado y smoke nativo macOS ARM64. Reconfirmó que el vínculo singular ReceiptLine→BillLine persiste y que `toBillShipped=0`; `UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true` es un diagnóstico esperado. **Run #669 verde no significa que la reemisión esté resuelta:** no se creó Bill2; el historial tras reinicio, costo diferencial y ciclo completo siguen pendientes.
+## Decisiones técnicas
 
+**Reutilizar antes de construir.** Antes de agregar una capacidad, se inspeccionan MyCompany, lsFusion, sus utilidades y sus consumidores. La nueva lógica debe ampliar el sistema sin crear catálogos, saldos o ledgers paralelos.
 
-**Revalidación integral — run #670:** el [run #670](https://github.com/JavierGrecco/Rubrova/actions/runs/46304407048), sobre SHA `5ac7d9941e0ff240d6b6a3d65f1cd11002a5a4b7`, terminó `success`: prevalidación, validación Windows, compilación completa lsFusion/MyCompany 6.2, smoke nativo macOS ARM64, UI y prueba general de persistencia tras reinicio. Volvió a crear `PDP/000001` desde la UI y confirmó por lectura independiente `canceled(Bill)=true`; Receipt quedó activa/Done, stock 10→12 y sin reversión por cancelar. La relación ReceiptLine→BillLine permaneció; `billed(OrderLine)=0`, `toBillShipped(Order)=0` y `UI_SUPPLIER_BILL_DELIVERED_REISSUE_BLOCKED=true`. **Este run acepta la cancelación y conserva el diagnóstico del bloqueo; no crea Bill2 ni acepta reemisión.** El costo leído fue ARS 2.000 con PO y Bill al mismo precio de ARS 1.000, por lo que no distingue el productor. Linux nativo y Docker/Linux se omitieron; offline no se probó y el egreso no estuvo bloqueado.
- 
-**Documentación:** el validador documental [#134](https://github.com/JavierGrecco/Rubrova/actions/runs/46304407120) terminó `success` para la ficha individual `PurchaseOrderBillReceipt`, el directorio, el índice y el inventario documental.
->
-> **Ramas y PR:** el propietario eliminó `work/pos-refund-cumulative-method-guard` mediante `git push origin --delete ...`. La verificación remota devuelve sólo `main` y cero PR abiertos. La protección de `main` todavía debe configurarse.
->
-> **Dirección inicial del producto:** Rubrova Retail para kioscos, almacenes y minimercados, comenzando por una sucursal, una caja y un depósito. Después de aceptar el circuito comercial y realizar un piloto, ampliar a rotisería y luego panadería sobre el mismo núcleo. La estrategia queda desarrollada en el [brief ejecutivo](docs/EXECUTIVE_PRODUCT_BRIEF.md) y el [roadmap canónico](docs/ENGINEERING_MASTER.md#roadmap-técnico-único-y-definición-de-terminado).
->
-> **Límites vigentes:** los escenarios usan datos sintéticos. #872 acepta una ruta de venta y devolución Retail FIFO con despacho automático en Linux nativo, incluida conciliación de costo, reintegro, reingreso de stock y persistencia tras reinicio. No demuestra ventas sin despacho, devoluciones AVCO/standardPrice, múltiples monedas/impuestos, todos los escenarios parciales/acumulados, distintas ubicaciones ni recálculos FIFO retroactivos. macOS ARM64 fue omitido; Docker/Linux no validó el costo de la devolución; Windows tiene validación sintáctica, no un recorrido funcional completo. No hay homologación con terminales de pago, ARCA ni jornada comercial real. El backup/restauración PostgreSQL no acredita adjuntos ni recuperación integral en otra PC. No presentar `markupAmount` como ganancia bruta realizada aceptada.
->
-> **Mapeo y mantenimiento:** la puerta de relevamiento funcional de MyCompany/lsFusion sigue abierta en el [índice obligatorio](docs/platform-audit/README.md) y el [issue #18](https://github.com/JavierGrecco/Rubrova/issues/18); siguen abiertos también los warnings del build [#9](https://github.com/JavierGrecco/Rubrova/issues/9). La especificación alimentaria continúa siendo diseño: metadata de lotes, retención, vencimiento, FEFO y guardas de producción no están aceptados en runtime.
->
-> Seguimiento: [estado, evidencias y criterios de aceptación](docs/ENGINEERING_MASTER.md#estado-actual-de-main) · [roadmap técnico](docs/ENGINEERING_MASTER.md#roadmap-técnico-único-y-definición-de-terminado).
+**Una autoridad por dato.** Ventas, pagos, caja, inventario, costos y documentos relacionados conservan sus propios ciclos de vida. Un descuento no se convierte en un pago; una devolución no se resuelve borrando la venta; un conteo no modifica el saldo para hacerlo coincidir.
 
-## Mapeo obligatorio de MyCompany 6.2 y lsFusion 6.2
+**Suite integrada, modularidad pragmática.** La aplicación se construye como una suite lsFusion/MyCompany con extensiones separadas. No se fuerza una arquitectura de microservicios sin una necesidad de operación y propiedad de datos que la justifique.
 
-Rubrova parte de dos plataformas con cientos de módulos, utilidades, mecanismos de extensión, APIs y herramientas ya implementados. **Antes de crear una función, integración o módulo propio, el equipo debe verificar qué existe en MyCompany, qué aporta lsFusion y cómo se relaciona con el resto del sistema.**
+**Local-first como objetivo de arquitectura.** La prioridad es que la operación central pueda ejecutarse en el equipo del comercio y no dependa de servicios cloud para cada venta. La aceptación completa de instalación offline y continuidad local todavía está pendiente.
 
-El mapeo no es una investigación opcional ni conocimiento que dependa de quien inició el proyecto. Es una condición de diseño y desarrollo para evitar duplicaciones, preservar reglas nativas y aprovechar la inversión ya incorporada en `vendor/mycompany` y `vendor/platform`.
-
-- [Índice obligatorio de mapeo y estado de cobertura](docs/platform-audit/README.md): inventarios, dossiers por dominio, módulos fuera de la composición y pendientes reales.
-- [Mapa de capacidades de lsFusion 6.2](docs/platform-audit/LSFUSION_6_2_CAPABILITY_MAP.md): lenguaje, runtime, formularios, sesiones, persistencia, APIs, clientes y herramientas.
-- [Mapa funcional de MyCompany 6.2](docs/platform-audit/MYCOMPANY_6_2_FUNCTIONAL_MAP.md): composición, 800 módulos, dominios y documentación fuente.
-- [Guía obligatoria de Fabricación + Proyectos](docs/platform-audit/MYCOMPANY_6_2_MANUFACTURING_PROJECTS_INTEGRATION.md): BOM, órdenes, operaciones, ledgers, proyectos, asignaciones, partes de horas, costos e integración con ventas. Incluye arquitectura de comunicación, configuración y pruebas requeridas.
-- [Manual técnico canónico](docs/ENGINEERING_MASTER.md): decisiones, contratos, evidencias, estado y roadmap.
-
-El relevamiento sigue **EN CURSO**. Que una capacidad esté inventariada, documentada o incluida por `REQUIRE` no demuestra que esté cargada, habilitada, conciliada ni aceptada en runtime. Cada avance debe consultar los mapas, justificar si reutiliza/extiende/adapta/construye y actualizar el dossier y el manual en el mismo cambio.
-
-
-### Herramienta de consulta de integración por módulo
-
-El repositorio incluye un CLI para localizar el punto de entrada técnico de **cualquier módulo del catálogo de MyCompany 6.2, lsFusion 6.2 o las extensiones de Rubrova**. Evita depender de búsquedas manuales y permite empezar cada cambio desde el nombre real declarado en `MODULE`, su fuente y sus relaciones estructurales.
-
-**Uso desde la raíz del repositorio** (requiere Node.js; no inicia la aplicación ni necesita PostgreSQL, Tomcat o Docker):
-
-```bash
-# Consultar por el nombre exacto declarado en MODULE
-node scripts/platform/module-integration-route.mjs --module InvLedger
-
-# También acepta el nombre exacto del archivo .lsf o su ruta dentro del repositorio
-node scripts/platform/module-integration-route.mjs --module PurchaseOrder.lsf
-node scripts/platform/module-integration-route.mjs --module vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrder.lsf
-
-# Obtener las mismas relaciones en JSON para scripts o análisis automatizados
-node scripts/platform/module-integration-route.mjs --module InvLedger --json
-
-# Consultar la sintaxis
-node scripts/platform/module-integration-route.mjs --help
-```
-
-También admite `-m` como alias de `--module` y `--json` para emitir una respuesta JSON sin texto adicional, apta para scripts y otras validaciones. La coincidencia se hace por nombre de módulo, nombre de archivo o ruta exacta (sin distinguir mayúsculas/minúsculas). Si no encuentra una coincidencia exacta, devuelve sugerencias; si hay más de una coincidencia, informa la ambigüedad. Las sugerencias no se deben tratar como una resolución automática.
-
-**Qué devuelve la consulta:**
-
-- **Identidad y procedencia:** nombre `MODULE`, producto de origen, ruta LSF, namespace, dominio y commit/tag del snapshot.
-- **Composición:** indica si el módulo aparece dentro o fuera del cierre estático alcanzable desde `RubrovaCustom`. Un módulo fuera del cierre no debe considerarse activo; estar dentro tampoco demuestra por sí solo que esté cargado o habilitado en un runtime concreto.
-- **Relaciones de código:** lista `REQUIRE` y consumidores directos, además de sus dependencias y consumidores transitivos. Informa la profundidad de cada relación y separa referencias no resueltas o ambiguas. Es un grafo estructural, no el mapa completo de relaciones funcionales o de negocio.
-- **Ruta de lectura:** prioriza una ficha individual cuando existe, enlaza el dossier del dominio y propone lecturas transversales (datos maestros, utilidades compartidas, capacidades lsFusion, arquitectura, composición u otras según corresponda). Cuando falta una ficha individual, señala la plantilla para crearla sin completar vacíos por suposición.
-- **Resumen de fuente:** muestra conteos y nombres detectados de clases, propiedades, acciones, formularios, restricciones, eventos y anotaciones API, junto con las limitaciones del análisis. En JSON quedan disponibles los campos `transitiveRequires`, `transitiveConsumers`, `unresolvedTransitiveRequires` y las relaciones ambiguas.
-
-**Cómo usar el resultado:** leer primero la ficha/dossier recomendado, abrir la fuente LSF exacta, revisar por separado dependencias `REQUIRE` y consumidores, y seguir las relaciones de negocio que correspondan (documentos, estados, reservas, pagos, costos y ledgers). Confirmar además la composición real desde `RubrovaCustom`. Si el análisis individual no existe o es insuficiente, completar `docs/platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md` y enlazar la nueva ficha en el directorio antes de aprobar la integración.
-
-**Límites importantes:** el CLI genera una ruta de investigación a partir de un catálogo estático de los snapshots fijados en `platform/source-lock.json`. No ejecuta lsFusion/MyCompany, no inspecciona pantallas en funcionamiento, no resuelve por sí solo todas las relaciones de negocio, no expande metacódigo `META`/macros y no prueba permisos, transacciones, efectos, conciliación ni comportamiento de runtime. La detección de algunas declaraciones —en particular acciones— es heurística. Por eso, sus conteos no son una medida de funcionalidad disponible ni reemplazan la lectura de fuente, las fichas funcionales o las pruebas.
-
-**Validación de la herramienta:**
-
-```bash
-node --test scripts/platform/module-integration-route.test.mjs
-bash scripts/platform/local-preflight.sh --platform
-```
-
-El preflight de plataforma ejecuta las pruebas del CLI y varias consultas representativas. Esta herramienta y sus pruebas están versionadas en [`scripts/platform/module-integration-route.mjs`](scripts/platform/module-integration-route.mjs), [`scripts/platform/module-integration-route.test.mjs`](scripts/platform/module-integration-route.test.mjs) y [`scripts/platform/audit-lsf-source.mjs`](scripts/platform/audit-lsf-source.mjs). El procedimiento general de mapeo está en [el índice obligatorio de MyCompany/lsFusion](docs/platform-audit/README.md).
-
-## Propuesta de producto
-
-Rubrova está pensado para negocios que necesitan algo más que una caja registradora:
-
-- **POS y operación comercial:** catálogo, carrito editable, precios, descuentos, pagos, turnos, caja, comprobantes y devoluciones.
-- **ERP de gestión:** inventario, depósitos, compras, proveedores, recepción, costos, clientes, cuentas corrientes y sucursales.
-- **Múltiples canales y áreas:** local físico, online, WhatsApp, marketplaces, mayorista, distribución y servicios B2B, con lectura consolidada y por unidad de negocio.
-- **Control y trazabilidad:** permisos, auditoría, movimientos compensatorios e historial de las operaciones.
-- **Inteligencia comercial:** rentabilidad, demanda, estacionalidad, marcas, promociones, reposición y análisis por producto, categoría, canal y cliente.
-
-La primera entrada es Rubrova Retail para kioscos, almacenes y minimercados, con un piloto de una sucursal, una caja y un depósito. Primero se consolida la operación transaccional y el abastecimiento; luego se incorporan informes sobre datos reales. La rotisería será la primera expansión y la panadería la siguiente, ambas sobre el mismo núcleo. Las integraciones externas y la logística avanzada no son el centro de la primera entrega.
-
-La captura histórica se diseña desde la primera venta. La especificación [DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md](docs/DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md) define qué conservar y cómo hacerlo; es un contrato de diseño que debe validarse contra documentos y ledgers nativos, no una afirmación de que toda la capa analítica ya esté implementada.
-
-## Principios técnicos
-
-**Local-first.** La dirección es que el núcleo POS + ERP pueda ejecutarse en el equipo del negocio sin depender de la disponibilidad de servicios cloud. La sincronización y los conectores externos deben tolerar cortes sin detener la operación local.
-
-**Una autoridad por dato.** Ventas, pagos, caja, inventario y documentos fiscales tienen estados relacionados, pero ciclos de vida separados. Una venta no debe duplicarse ni facturarse dos veces.
-
-**Modularidad pragmática.** El núcleo reutiliza MyCompany/lsFusion como suite integrada. No se presenta como microservicios: se separan servicios propios sólo cuando exista un límite operativo y de datos demostrable.
-
-**Reutilización con control.** El código base está vendorizado y versionado en el directorio vendor; las extensiones Rubrova se mantienen separadas. Los cambios de upstream no se incorporan automáticamente.
-
-**Datos auditables.** Toda recomendación analítica debe distinguir hechos observados, supuestos y estimaciones. El planificador de reposición no crea ni confirma órdenes.
+**Evidencia antes que promesas.** Las métricas deben distinguir hechos, supuestos y estimaciones. Las funciones diseñadas no se describen como disponibles y los resultados de pruebas sintéticas no se presentan como resultados de clientes.
 
 ## Arquitectura y tecnología
 
-| Capa | Implementación |
+| Capa | Tecnología |
 |---|---|
-| Núcleo POS + ERP | MyCompany 6.2 sobre lsFusion 6.2 |
-| Backend y lógica | Java 21 / lsFusion |
-| Cliente web | GWT servido por Apache Tomcat 9 |
+| Base de gestión y POS | MyCompany 6.2 sobre lsFusion 6.2 |
+| Servidor y lógica | Java 21 / lsFusion |
+| Cliente web | GWT / Apache Tomcat 9 |
 | Persistencia | PostgreSQL 18 |
-| Extensiones | Módulos Rubrova en extensions/lsfusion |
-| Integración de reposición | API autenticada de solo lectura + adaptador Python |
-| Validación | GitHub Actions, pruebas Python, pruebas de contrato y smokes de runtime |
+| Extensiones de negocio | Módulos propios en extensions/lsfusion/ |
+| Adaptadores y herramientas | Python y Node.js |
+| Construcción y validación | Maven y GitHub Actions |
 
-El runtime local nativo es la ruta prioritaria para desarrollo en macOS Apple Silicon y Linux. Docker se conserva como entorno de diagnóstico y empaquetado, no como requisito de operación local.
+Los snapshots de MyCompany y lsFusion están versionados en vendor/ y mantienen sus licencias y avisos originales. Las extensiones, scripts, pruebas, fixtures, parches y documentación específicos de Rubrova se mantienen separados. La [guía de procedencia y reutilización](docs/SOURCE_OWNERSHIP_AND_OFFLINE_RUNTIME.md) explica esta división.
 
-### Mapa del piloto técnico
+## Desarrollo local
 
-```mermaid
-flowchart LR
-    OP["Operación en caja y administración"] --> WEB["Cliente web GWT"]
-    WEB --> TOM["Tomcat 9"]
-    TOM --> CORE["MyCompany 6.2 + lsFusion 6.2"]
-    EXT["Extensiones Rubrova"] --> CORE
-    CORE --> DB[("PostgreSQL 18")]
-    CI["GitHub Actions"] -. "compila y valida" .-> CORE
-```
+La vista previa nativa sirve para desarrollo y pruebas; **no es un instalador comercial ni una configuración productiva**.
 
-El diagrama representa el núcleo integrado que estamos construyendo y probando. No describe una arquitectura de microservicios ni implica que todas las integraciones externas estén habilitadas.
-
-## Fortalezas de ingeniería verificables
-
-| Fortaleza | Evidencia actual | Límite conocido |
-|---|---|---|
-| Control del código base | Fuentes upstream fijadas y compilación propia de lsFusion/MyCompany en CI | No equivale a una auditoría completa de dependencias ni a una SBOM |
-| Ejecución local nativa | Arranque, login y recorridos sintéticos verificados en runners macOS ARM64 y Linux x86_64 | Falta aceptación en equipos físicos, Windows y una instalación limpia offline |
-| Resiliencia de integraciones | Escenarios CI de timeout, respuestas HTTP 408/429/503, Retry-After y recuperación de proveedor simulado | Cobertura limitada; no valida todos los flujos de escritura ni conectores reales |
-| Trazabilidad operativa | Modelo y criterios definidos para relacionar ventas, pagos, caja, inventario y movimientos compensatorios | Devoluciones, arqueo completo y auditoría protegida todavía no están aceptados |
-| Permisos del workflow de plataforma | El workflow principal declara `contents: read` | Hay que revisar el mínimo permiso de todos los workflows y fijar las acciones a commits inmutables |
-
-La [postura de seguridad](docs/SECURITY_POSTURE.md) separa expresamente controles verificados, controles diseñados y puertas pendientes antes de producción. No se anuncian certificaciones ni garantías sin evidencia.
-
-
-
-## Estado de implementación
-
-| Área | Estado actual |
-|---|---|
-| Fuentes y compilación propia lsFusion/MyCompany | #872 pasó prevalidación, validación Windows, compilación completa lsFusion/GWT/MyCompany 6.2 y empaquetado |
-| Runtime nativo Linux/macOS | #872 aceptó smoke nativo Linux x86_64; macOS ARM64 fue omitido por ser manual/opt-in |
-| Diagnóstico POS Docker/Linux | #862 terminó el recorrido funcional; InventoryReport/Pivot pasó dos lecturas, filas ResLedger y limpieza |
-| POS básico | #872 ejercitó en UI Linux una venta, devolución y reintegro con conciliación tras reinicio; arqueo físico, otras variantes de devolución y cobertura fuera de la fixture siguen pendientes |
-| InventoryReport / R2 | #862 volvió a aceptar corte, filas ResLedger antes/después, Pivot y limpieza en Linux/Docker |
-| CostLedger / R3 | #862 aceptó secuencias FIFO/AVCO; #872 midió devolución con costo físico FIFO en Linux; standardPrice, devolución AVCO, recálculos y retroactividad siguen pendientes |
-| SalesLedger / COGS | #864 aceptó costo físico ARS 400 frente a ItemCost ARS 70 en venta FIFO; #872 aceptó su reversión -ARS 400 en una devolución UI. Fallback sin despacho y otros métodos siguen pendientes |
-| Exportación de reposición |
-| Planificador de reposición | Motor y adaptadores con suites aprobadas; no genera órdenes de compra |
-| Backup PostgreSQL | Creación, verificación y restauración a base nueva aprobadas en PostgreSQL 18 real de CI |
-| Backup completo del negocio | Pendiente: adjuntos, documentos externos, retención, copia a disco y asistente guiado |
-| Devoluciones, reintegros y arqueo físico | #872 verificó una devolución de 1 u. desde UI, reintegro, reingreso de stock y persistencia Linux; arqueo físico y variantes adicionales siguen pendientes |
-| Offline macOS y Windows nativo | Pendiente de prueba funcional completa |
-| Terminales de pago y ARCA | Sin adquirente homologado ni conexión fiscal productiva |
-| Uso diario con datos reales | No autorizado todavía |
-
-La evidencia y las limitaciones se mantienen en el [Manual técnico canónico](docs/ENGINEERING_MASTER.md#estado-actual-de-main); no se infieren de una compilación exitosa.
-
-## Ejecutar localmente
-
-El repositorio incluye una vista previa nativa sin Docker. Es un entorno de desarrollo, no un instalador comercial ni una configuración productiva.
-
-**Requisitos:** Java 21, Maven, Python 3, PostgreSQL 18 (herramientas initdb, pg_ctl, pg_isready, createdb y psql) y Tomcat 9.0.124. La primera compilación puede descargar dependencias Maven; la primera preparación también puede descargar Tomcat y verificar su SHA-512.
+Requisitos principales: Java 21, Maven, Python 3, PostgreSQL 18 y Apache Tomcat 9. La primera preparación puede descargar dependencias Maven y Tomcat.
 
 Desde la raíz del repositorio:
 
-```bash
+~~~bash
 python3 scripts/platform/runtime-config.py init
 
 mvn -B -ntp -f build/rubrova/pom.xml -Passemble -DskipTests package
@@ -261,70 +107,63 @@ mvn -B -ntp -f vendor/platform/pom.xml -pl server,web-client -am -DskipTests pac
 
 python3 scripts/platform/run-local-native-preview.py doctor
 python3 scripts/platform/run-local-native-preview.py --no-open start
-```
+~~~
 
-Abrí [http://127.0.0.1:8080/login](http://127.0.0.1:8080/login). El supervisor mantiene una base de datos aislada en el directorio de datos de Rubrova y la conserva al detener los procesos con Ctrl+C.
+La vista previa queda disponible en [http://127.0.0.1:8080/login](http://127.0.0.1:8080/login). El supervisor mantiene la base en el directorio local de datos de Rubrova.
 
-En macOS con Homebrew, indicá las herramientas de PostgreSQL 18 antes de ejecutar el diagnóstico:
+En macOS con Homebrew:
 
-```bash
+~~~bash
 export RUBROVA_POSTGRES_BIN="$(brew --prefix postgresql@18)/bin"
 export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 export PATH="$JAVA_HOME/bin:$RUBROVA_POSTGRES_BIN:$PATH"
-```
+~~~
 
-También existen los accesos **Iniciar Rubrova.command** y **Iniciar Rubrova - Demo.command** para macOS. La demostración usa una base separada. Consultá [Compatibilidad con macOS](docs/MACOS_SUPPORT.md) y [Instalación y runtime MyCompany](docs/MYCOMPANY_RUNTIME_INSTALL.md) antes de ejecutar.
+La configuración es local y de desarrollo: no se debe exponer a la red ni utilizar con información comercial real. Antes de una instalación productiva faltan endurecimiento de credenciales, permisos, firewall, backups y restauración integral.
 
-**Seguridad de la vista previa:** se enlaza a loopback y usa una configuración local de desarrollo. No la expongas a la red ni cargues información comercial real. La instalación productiva requiere endurecimiento de credenciales, permisos, firewall, backups y restauración verificada.
+## Validaciones
 
-### Prevalidación rápida antes de compilar
+Prevalidación de la plataforma:
 
-Desde la raíz del repositorio, ejecutá primero:
+~~~bash
+bash scripts/platform/local-preflight.sh --platform
+~~~
 
-```bash
-bash scripts/platform/local-preflight.sh
-```
+Pruebas del planificador:
 
-También podés ejecutar una capa por vez con `--platform` o `--replenishment`. Esta rutina compartida con GitHub Actions valida extensiones, contratos, tests Python/Node, fixtures y scripts sin iniciar servidores. No reemplaza Maven ni el smoke autenticado de lsFusion/MyCompany.
+~~~bash
+python3 -m unittest discover -s scripts/replenishment -p 'test_*.py'
+~~~
 
+Consulta de integración por módulo:
 
-## Organización del repositorio
+~~~bash
+node scripts/platform/module-integration-route.mjs --module InvLedger
+~~~
 
-- **main** es la fuente de verdad.
-- `main` es la única línea de trabajo persistente y la fuente de verdad.
-- No mantener ramas de desarrollo abiertas una vez validado e integrado un hito.
-- Usar una rama temporal sólo cuando el cambio necesite revisión aislada; integrarla y eliminarla al cerrar el hito.
-- No apilar PR ni reabrir ramas históricas sin diferencias de contenido demostrables.
-- Mantener los checks de CI como puerta previa; la protección obligatoria de `main` debe configurarse en GitHub Settings.
+Estas herramientas ayudan a reproducir validaciones y entender dependencias. No reemplazan la compilación completa, los smokes autenticados ni las pruebas funcionales de cada flujo.
 
-Ver [Política de ramas e integración](docs/BRANCHING_STRATEGY.md).
+## Estructura del repositorio
 
-## Documentación
-
-| Documento | Contenido |
+| Ruta | Contenido |
 |---|---|
-| [Brief ejecutivo](docs/EXECUTIVE_PRODUCT_BRIEF.md) | Propuesta de producto, segmentos, valor, diferenciadores y estado honesto |
-| [Manual técnico canónico](docs/ENGINEERING_MASTER.md) | Estado, evidencia, arquitectura, contratos, decisiones, reutilización y roadmap técnico en una sola fuente |
+| extensions/lsfusion/ | Composición y extensiones propias de Rubrova |
+| scripts/ | Algoritmos, adaptadores, validadores, runtime y herramientas |
+| docs/ | Producto, arquitectura, investigación, seguridad y criterios de aceptación |
+| docs/platform-audit/ | Mapeo de MyCompany/lsFusion y pasaportes de integración |
+| vendor/ | Fuentes upstream versionadas, con sus licencias originales |
+| platform/ y build/rubrova/ | Locks, configuración y construcción del runtime |
 
+## Documentación principal
 
-| [Visión de producto](docs/PRODUCT_VISION.md) | Problema, usuarios, objetivos y principios |
-| [Alcance funcional](docs/FUNCTIONAL_SCOPE.md) | Capacidades del producto y límites |
-| [Requisitos del POS](docs/POS_REQUIREMENTS.md) | Venta, caja, cobro, devoluciones y operación diaria |
-| [Arquitectura](docs/ARCHITECTURE.md) | Componentes, límites de dominio y decisiones técnicas |
-| [Modelo de dominio](docs/DOMAIN_MODEL.md) | Entidades, estados, movimientos y relaciones |
-| [Datos y base analítica](docs/DATA_CAPTURE_AND_ANALYTICAL_FOUNDATION.md) | Captura histórica y dimensiones necesarias para inteligencia |
-| [Demanda, rentabilidad y marcas](docs/DEMAND_AND_MARGIN_INTELLIGENCE.md) | Diseño analítico, estimaciones y evaluación reproducible |
-| [Stock proyectado y reposición](docs/PROJECTED_STOCK_AND_REPLENISHMENT.md) | Contrato del planificador y semántica de inventario |
-| [Resiliencia de integraciones](docs/INTEGRATION_RESILIENCE_AND_ERROR_HANDLING.md) | Timeouts, reintentos, idempotencia y recuperación |
-| [Postura de seguridad y evidencia](docs/SECURITY_POSTURE.md) | Qué está verificado, qué está diseñado y qué falta antes de producción |
-| [Seguridad y auditoría](docs/SECURITY_AND_AUDIT.md) | Requisitos de identidad, permisos, privacidad, pagos y auditoría |
-| [Continuidad y recuperación](docs/OPERATIONAL_RESILIENCE_AND_RECOVERY.md) | Backups, restore, rollback y fallos |
-| [Compatibilidad con macOS](docs/MACOS_SUPPORT.md) | Ejecución nativa en Apple Silicon |
+- [Brief de producto](docs/EXECUTIVE_PRODUCT_BRIEF.md): problema, usuarios, enfoque y etapas.
+- [Diferenciales propios](docs/PRODUCT_DIFFERENTIATORS.md): aportes, beneficios y estado de cada capacidad.
+- [Desarrollo propio y procedencia](docs/OWNERSHIP_AND_PRODUCT_CATALOG.md): código, herramientas, pruebas y límites de atribución.
+- [Arquitectura](docs/ARCHITECTURE.md): componentes, dependencias y límites de dominio.
+- [Seguridad y auditoría](docs/SECURITY_AND_AUDIT.md): permisos, historial, privacidad y control interno.
+- [Mapeo de MyCompany y lsFusion](docs/platform-audit/README.md): investigación reuse-first y rutas técnicas.
+- [Manual técnico y roadmap](docs/ENGINEERING_MASTER.md): estado vigente, evidencia, decisiones y próximos hitos.
 
+---
 
-
-## Alcance y responsabilidad
-
-Rubrova está en desarrollo activo. Los resultados de CI demuestran escenarios específicos sobre bases sintéticas y descartables; no equivalen a homologación fiscal, pruebas con adquirentes, instalación limpia, restauración de datos ni validación de operación diaria. Las marcas, integraciones y dominios comerciales se mantienen sujetos a verificación legal y técnica antes de cualquier lanzamiento.
-
-> **Revalidación de Gastos de caja — #751 y #754 (1 de diciembre de 2026):** #751 pasó prevalidación, validación Windows, compilación y empaquetado completos. El runtime nativo Linux x86_64 inició; el POS volvió a conciliar venta, devoluciones, stock y límites de reintegros. La UI creó RCE/000001 por ARS 300 como Draft, sin asiento ni movimiento de caja. El intento de cierre mostró visualmente el mensaje nativo de bloqueo y el botón Cerrar, pero un criterio geométrico del inspector consideró oculto el overlay y no hizo clic. #753 detectó una regresión en el alcance del test estático (46/47 tests); se corrigió el recorte al cuerpo de la función. En #754 la prevalidación y Windows pasaron, mientras la compilación está pendiente de runner. **El cierre, el pago, el informe y la persistencia tras reinicio continúan sin aceptación integrada.**
+Rubrova prioriza una operación comercial sencilla, con registros confiables y controles que puedan verificarse. Cada capacidad se incorpora cuando su comportamiento, sus efectos sobre los datos y su recuperación pueden probarse; lo que aún es diseño se mantiene identificado como tal.

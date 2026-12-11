@@ -88,24 +88,31 @@ Consulta realizada después de la revisión de ramas y PRs:
 - `fix/cash-count-reviewer-identity` no tiene contenido exclusivo frente a la rama activa; está contenida en su historial y puede retirarse después de integrar o descartar #23.
 - `work/retail-cash-reconciliation` no tiene commits exclusivos respecto de `main`; está atrasada y debe retirarse.
 - `fix/cash-count-lock-after-review` conserva 15 commits que no son ancestros directos de la rama activa, pero la revisión de declaraciones LSF, funciones Python y pruebas no encontró funciones ni casos de prueba exclusivos que no estén sustituidos por la rama de #23. No reactivar ni fusionar por separado; retirar después de aceptar e integrar #23.
-- La rama de #23 sigue en borrador. **Workflow #1174:** prevalidación, Windows, compilación y diagnóstico Docker/Linux pasaron; el smoke nativo Linux falló después de que el cajero llegara al POS, porque el helper exigía un selector que no se muestra cuando la caja ya viene preseleccionada. La matriz RBAC sí pasó en runtime (`UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true` para los once usuarios de fixture y las condiciones esperadas).
-- **Corrección en la rama activa:** HEAD `99c7977342d0927324c8a98c56c77e7d9d2668d2` expone `fixturePosName`/`openedPosName` en la API de lectura y sólo acepta POS preseleccionado si caja, turno abierto y vínculo de fixture coinciden exactamente. Conserva selección por input/radio cuando exista. Se agregó regresión estática; todavía requiere nuevo smoke nativo en runtime antes de aceptar #23.
-- **Validación documental:** #521 falló por conteos obsoletos (107/115). Se corrigieron inventario, rutas completas y pruebas a 109 documentos Markdown / 117 recursos en `docs/`; el workflow #525 terminó success. En el workflow #1179 de `main`, Windows y prevalidación pasaron; el build del fork estaba en ejecución al último corte.
-- No se creó rama de fidelización ni PR paralelo. El diseño de RubrovaLoyalty está en `docs/RETAIL_LOYALTY_AND_CASHBACK.md` y su pasaporte previo; el desarrollo LSF debe esperar a que #23 deje libre la única rama temporal.
+- La rama de #23 sigue en borrador. **Workflow #1174:** build y diagnósticos previos pasaron; el smoke nativo alcanzó el POS del segundo usuario pero no pudo verificar el contexto exacto. La matriz RBAC pasó en runtime para los once usuarios de fixture.
+- **Workflow #1182:** prevalidación, Windows, compilación lsFusion/GWT/MyCompany y diagnóstico Docker/Linux pasaron. El smoke nativo volvió a fallar al verificar el POS/turno del cajero. El log muestra que el contexto cajero llega al POS y tiene controles de turno visibles; la sonda de fixture se consultaba con credenciales del cajero y el helper dependía de un texto literal no estable.
+- **Corrección por etapas:** `b8556834` consulta la fixture desde contexto administrador y compara la caja/turno con lo que muestra el POS del cajero. Después, `ec810107` repara la extracción de valores de inputs que faltaba en el helper y `596dd12e` agrega una regresión estática. Estos dos últimos commits siguen pendientes de ejecución CI/runtime. **Workflow #1185** sobre `b8556834d01b5aaf790bd4b8042f22718843cdc3`: prevalidación, Windows, compilación y diagnóstico Docker/Linux terminaron correctamente; el smoke Linux nativo llegó a iniciar el servidor, autenticar y abrir POS, pero falló por `NameError: text_inputs is not defined` en el helper Python al inspeccionar el selector de caja. Es un defecto del harness de prueba, no evidencia de fallo de compilación ni del servidor. Se corrigió en `ec810107e856edf9b99520e2985cd3778e951603` y se añadió la regresión estática en `596dd12e37bbca01e8f82f990d5171503d438ae5`. **No hay aún una ejecución CI/runtime confirmada sobre esos commits**; el conteo no está aceptado.
+- **RBAC:** en #1174 y #1182 la matriz devolvió los once usuarios previstos y todas las condiciones de solicitud, denegación/aprobación y separación de funciones esperadas; `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`. Esto acredita esa matriz global en runtime, pero no constituye RBAC multiempresa/sucursal/caja/turno; esas asignaciones siguen pendientes en REP-195.
+- **Documentación y fidelización:** #525, #530, #537 y #540 validaron con éxito el catálogo/inventario tras incorporar la investigación y el pasaporte de RubrovaLoyalty. `docs/` conserva 110 Markdown/118 recursos (actualización del catálogo de autoría). REP-196/197 especifican OFF/Draft por defecto, tres plantillas editables + hasta tres estrategias custom por local, experimentos medibles y Producto Pendiente anónimo; no hay todavía módulo LSF/fixture/runtime y no se creó rama paralela.
+- **main #1179:** Windows, prevalidación, build y diagnóstico Docker/Linux pasaron, pero el smoke nativo también falló en la verificación del contexto POS anterior a la corrección. No usarlo como evidencia de la cabeza actual del PR.
+- El conector disponible permite inspeccionar/actualizar archivos y consultar workflows, pero no borrar referencias Git. Se mantienen las cinco ramas; las tres históricas están clasificadas para retiro. La limpieza física debe hacerse después del merge/descartado de #23, sin force-push ni reescritura de `main`.
 
+### Actualización — 11 de diciembre de 2026, después de REP-198
 
-### Limpieza física pendiente después del merge o descarte de #23
+- `main` incorpora REP-198: motor de descuentos propios y determinísticos financiados por el comercio, sin recargo por ticket ni fondo aportado por clientes; reglas anónimas cuando no dependan de identidad; diseño nativo Rubrova y distinción legal explícita entre descuento cierto y premio sujeto a azar.
+- README, ficha funcional, pasaporte RubrovaLoyalty, mapa de capacidades, modelo de dominio y diferenciales propios reflejan que el motor es **Planificado** y que aún no hay módulo LSF, fixture ni aceptación runtime. Se añadió autoría/dirección de producto a Javier Grecco, distinguiendo con precisión el código upstream de lsFusion/MyCompany.
+- Validación documental del estado actualizado: workflow run `48820064201` terminó `success`; verificó YAML/workflows, 118 recursos de `docs/`, catálogo de 1.152 documentos, CLI de integración por módulo y generadores de inventarios.
+- La corrección del helper de conteo se encuentra en la única rama temporal. Las consultas de estado del commit `ec810107e856edf9b99520e2985cd3778e951603` y `596dd12e37bbca01e8f82f990d5171503d438ae5` no muestran checks ni ejecución asociada todavía; no atribuirles aceptación automática.
+- Inventario remoto: cinco ramas y un PR abierto. La rama activa continúa siendo la de #23; las tres históricas siguen clasificadas para retiro posterior. Ninguna referencia fue borrada.
+- Comparación al 11/12/2026: la cabeza de #23 (`596dd12e37bbca01e8f82f990d5171503d438ae5`) está **126 commits adelante y 64 detrás de main**, con `mergeable=false`. La rama debe sincronizarse de forma controlada y revisarse antes de integrar; no usar force-push.
+### Cierre de limpieza remota — 11 de diciembre de 2026
 
-Ejecutar desde una terminal con permiso de escritura al remoto sólo después de comprobar que el contenido definitivo está en `main`:
+Verificación posterior a la limpieza y sincronización de referencias locales:
 
-```bash
-git push origin --delete fix/cash-count-reviewer-identity
-git push origin --delete work/retail-cash-reconciliation
-git push origin --delete fix/cash-count-lock-after-review
-git push origin --delete work/cash-count-review-lock-integration
-git fetch origin --prune
-git branch -r
-```
+- Ramas remotas: **2** — `main` y `work/cash-count-review-lock-integration`.
+- PR abierto: **#23**, todavía en borrador. Su rama es la única rama temporal activa.
+- Ramas históricas eliminadas del remoto: `fix/cash-count-reviewer-identity`, `fix/cash-count-lock-after-review`, `work/retail-cash-reconciliation` y `work/pos-refund-cumulative-method-guard`.
+- El seguimiento local se corrigió con `git remote set-branches origin '*'` y `git fetch origin --prune`; ahora reconoce ambas ramas remotas.
+- La etiqueta `archive/cash-count-lock-after-review-20261211` no se creó: los SHA intentados no pudieron resolverse localmente. No se considera archivado ese commit mediante una etiqueta.
+- La rama activa conserva los cambios de #23. La limpieza de ramas no equivale a aceptar ni fusionar el PR.
 
-Resultado esperado: únicamente `origin/main`. No borrar la rama activa antes de cerrar/integrar #23. Activar también la opción de GitHub “Automatically delete head branches” para evitar referencias temporales huérfanas en los próximos merges. No usar force-push ni reescribir la historia de `main`.
-
+La limpieza deja una sola rama temporal activa. Una vez aceptado e integrado #23, el objetivo vuelve a ser mantener únicamente `main`.

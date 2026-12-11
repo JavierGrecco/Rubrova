@@ -1,15 +1,16 @@
 # Diferenciales propios de Rubrova
 
-**Actualizado:** 8 de diciembre de 2026  
+**Actualizado:** 11 de diciembre de 2026  
 **Etapa del producto:** ingeniería y validación del primer producto Retail. Rubrova todavía no es una versión productiva.
 
-Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta.
+Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta. El inventario técnico completo de módulos, scripts, algoritmos, pruebas, automatización y roadmap está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
 ## Cómo leer los estados
 
 - **Aceptado en runtime:** el escenario definido fue recorrido en una instancia ejecutable y quedó evidencia enlazada. No implica que todos los casos de uso ni todos los sistemas operativos estén aceptados.
 - **Implementado con validación parcial:** hay fuente propia y pruebas de contrato o fixtures; falta una aceptación funcional más amplia, una conciliación real o ambas.
 - **En implementación:** existe código o un diseño técnico verificable, pero todavía no se demostró el comportamiento completo.
+- **Diseño / roadmap:** hay una especificación o decisión de producto, pero todavía no existe implementación ejecutable.
 - **Planificado:** es una dirección de producto, no una función disponible.
 
 Una prueba sintética no demuestra el comportamiento de un comercio real. Una interfaz o una API tampoco se consideran terminadas sólo porque compilen.
@@ -23,12 +24,16 @@ Una prueba sintética no demuestra el comportamiento de un comercio real. Una in
 | Fiado/cuenta corriente en POS | Venta identificada con saldo parcial, aprobación, límites, vencimientos, pagos e historial de precio al pagar | **Diseño funcional e investigación upstream**; no habilitado en POS |
 | Ventas mayoristas | Pedidos B2B, tarifas por cliente, plazos, embalajes, entrega parcial y facturación | **Base nativa investigada**; falta configuración Rubrova, experiencia y aceptación E2E |
 | Consignación comercial | Stock propio en ubicación externa, rendiciones, comisión, venta del sell-through y conciliación | **Brecha upstream identificada**; requiere desarrollo propio |
+| Motor propio de promociones y descuentos | Reglas determinísticas por local, aplicación también a tickets anónimos, límites de margen/presupuesto y medición experimental; coste asumido por el comercio sin recargo ni fondo de clientes | **Planificado**; diseño y pasaporte completos, módulo LSF/aceptación runtime pendientes |
 
 | Devoluciones con límites | Evita devolver más unidades de las vendidas o reintegrar por un medio más de lo cobrado por ese mismo medio | **Implementado con validación parcial**; falta aprobación gerencial |
 | Exportación de inventario y reposición | API autenticada de sólo lectura que expone existencias, reservas, compromisos y recepciones; separa hechos de políticas de compra | **Validación con fixtures y runtime CI**; conciliación real pendiente |
-| Historial transversal Rubrova | Registro propio de actor, equipo, operación, motivo, aprobación y cambios; independiente del interruptor de historial upstream | **En implementación/validación**; compilación de la iteración #997 en curso al redactar esta página |
+| Historial transversal Rubrova | Registro propio de actor, roles, equipo, operación, snapshots saneados, motivo y contexto | **Módulo en composición y compilación CI; aceptación funcional incompleta**. Falta instrumentación de productores, permisos por alcance, consulta y restore |
 | Control de pérdidas | Aprobaciones separadas, conteos ciegos, reconteos y seguimiento de cortesías/mermas/diferencias | **Diseño y primeras bases**; no es todavía un sistema preventivo completo |
 | Arqueo de efectivo | Conteo físico por denominación y comparación con saldo esperado sin alterar el ledger | **Fuente incorporada; aceptación funcional pendiente** |
+| Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son funciones comerciales desplegadas |
+| Roles operativos Rubrova | Roles comerciales separados del administrador técnico, con responsabilidades por operación | **Base en fuente**; alcance por empresa/sucursal/caja/turno pendiente |
+| Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son capacidades comerciales ya desplegadas |
 | Terminales de pago | Modelo de proveedores, terminales, asignaciones, intenciones, intentos, devoluciones y liquidaciones | **Base de configuración**; no ejecuta cobros reales |
 | Resiliencia de integraciones | Registro persistente de incidentes, clasificación de fallos y manejo de timeout/reintentos de lectura | **Base técnica**; no hay conectores de pago/marketplace productivos acreditados |
 | Localización argentina | Textos y captions propios para el primer flujo POS en español de Argentina | **Parcial**; todavía no cubre íntegramente los recursos upstream |
@@ -106,7 +111,7 @@ Ver [Stock proyectado y planificación de reposición](PROJECTED_STOCK_AND_REPLE
 
 **Beneficio para el comercio.** La meta es poder reconstruir una venta, un gasto, un ajuste o una devolución: qué ocurrió, quién intervino, qué cambió, qué motivo se registró y quién autorizó la excepción.
 
-**Estado.** El módulo está incorporado al punto de entrada, al lock reproducible, los scripts de instalación, el preview y el smoke. Las pruebas estáticas del contrato y las rutas de integración pasan. La compilación de la iteración #997 está en ejecución al redactar esta página; hasta que el build y el smoke terminen no debe afirmarse que está aceptado en runtime.
+**Estado.** El módulo está incorporado al punto de entrada, al lock reproducible, los scripts de instalación, el preview y el smoke. Las pruebas estáticas del contrato y las rutas de integración pasan. La compilación de plataforma de la iteración #1179 pasó, pero el smoke nativo no terminó aceptando el recorrido de conteo de caja. El PR #23 tiene cambios adicionales en una rama aparte. El módulo de auditoría no está aceptado end-to-end hasta instrumentar productores, permisos por alcance y consultas/restore.
 
 **Límites.** Todavía no se han instrumentado todos los productores de eventos. La restricción de la aplicación no protege frente a un administrador con acceso directo a PostgreSQL. Faltan roles de consulta por alcance, Timeline global, búsqueda/exportación, retención, anclaje de integridad y pruebas de volumen/restore. No es todavía una auditoría universal e inmutable.
 
@@ -132,6 +137,8 @@ Ver [Seguridad, permisos, auditoría y prevención de pérdidas](SECURITY_AND_AU
 **Límites.** Ningún software puede garantizar que no exista robo. Una alerta es una señal para revisión humana, no una acusación ni una sanción automática. La pantalla de conteo de efectivo por denominación es distinta del arqueo físico de mercadería.
 
 Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de inventario y ledgers](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md).
+
+**Catálogo completo:** [módulos LSF, scripts, algoritmos, pruebas, fixtures, automatización, parches y roadmap propio](OWNERSHIP_AND_PRODUCT_CATALOG.md).
 
 ## 7. Caja: conteo físico de efectivo por denominación
 

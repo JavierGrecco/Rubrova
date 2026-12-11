@@ -31,6 +31,25 @@ Un perfil sectorial configura qué capacidades y reglas usa una operación; no e
 - CustomerSite / Address: lugar de entrega o prestación.
 - CustomerCommercialProfile: listas, crédito, territorio y políticas por unidad.
 
+## Fidelización y beneficios de cliente — modelo objetivo
+
+La fidelización reutiliza el Partner existente y su relación comercial. No crea un segundo cliente ni usa el instrumento de pago como identidad.
+
+- LoyaltyProgram: reglas versionadas, canal de alcance (Retail/Wholesale), moneda de referencia, acumulación, canje, vencimiento y vigencia.
+- LoyaltyMember: adhesión explícita de un Partner a un programa; un Partner puede pertenecer a más de un programa con saldos separados.
+- LoyaltyTier: nivel calculado sobre actividad elegible y período definido.
+- LoyaltyLedgerEntry: libro append-only de puntos; acredita, canjea, revierte, vence o ajusta, con documento de origen, clave idempotente, actor y saldo posterior.
+- LoyaltyReward / LoyaltyRewardFulfillment: catálogo de premios y registro de solicitud, entrega, uso o reversión.
+- StoreCreditWallet / StoreCreditLedgerEntry: modelo separado y futuro para cashback monetario/crédito de tienda. No es un Payment ni efectivo disponible.
+- StoreLoyaltyProgram: instancia/alcance del programa para empresa, grupo de sucursales o local; define los canales Retail/Wholesale y el modo de compartir o aislar saldos.
+- LoyaltyStrategy / LoyaltyStrategyVersion: perfil de comportamiento comercial (Básica, Intermedia, Agresiva o custom), con versiones inmutables, reglas, presupuesto, límites, exclusiones, vigencia y aprobación.
+- LoyaltyExperiment / LoyaltyExperimentVariant / LoyaltyExperimentAssignment: hipótesis, control, variantes, cohortes predefinidas o ventanas temporales, asignación persistente, presupuesto y criterios de medición.
+- PromotionBudget / PromotionBudgetLedgerEntry: límite interno del gasto promocional y registro del descuento asumido por el comercio por campaña/local/período; no representa dinero cobrado, retenido ni aportado por compradores. Detiene nuevas aplicaciones al alcanzar topes.
+- PayItForwardPool / PayItForwardContribution / PayItForwardClaim: mecanismo comunitario opcional y separado para productos pendientes por local; registra prepago/aporte voluntario y retiro anónimo. No es necesario ni financia el motor estándar de descuentos.
+- ChancePromotionApproval: aprobación legal documentada para cualquier sorteo/ruleta; en Argentina queda bloqueado por defecto y no es parte del primer alcance.
+
+El primer caso de uso de promoción es el descuento propio del comercio: la regla se evalúa en la venta y reduce su precio/importe, sin cargo adicional, retención de dinero ni fondo aportado por clientes anteriores. La elegibilidad puede ser anónima. El gasto se compara contra el presupuesto promocional interno y el margen real; las reversiones se vinculan al documento original. Los movimientos de puntos, cuando se incorporen, se confirmarán junto con el documento comercial que los origina: en Retail después de la venta pagada y en Wholesale proporcionalmente a cobros aplicados a deuda. El canje se refleja como descuento comercial nativo, no como movimiento ficticio de caja. Los programas empiezan Disabled/Draft; las estrategias se publican por versión; el dueño administra límites globales y el gerente sólo su local. El fondo comunitario es opcional, independiente, y concilia aporte, inventario y obligación contable sin duplicar ventas. Este apartado es diseño objetivo, no implementación disponible; véase [RETAIL_LOYALTY_AND_CASHBACK.md](RETAIL_LOYALTY_AND_CASHBACK.md).
+
 ## Catálogo y reglas comerciales
 
 - Product / Service / Variant / SKU / Barcode.

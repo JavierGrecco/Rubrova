@@ -60,6 +60,7 @@ const requiredDossiers = [
   "modules/Session.md",
   "modules/PosDashboardCash.md",
   "modules/RubrovaRetailCashReconciliation.md",
+  "modules/RubrovaLoyalty.md",
   "MODULE_INTEGRATION_PASSPORT_TEMPLATE.md",
   "MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md",
   "MYCOMPANY_6_2_SALES_PRICING_LEDGER_MAP.md",
@@ -113,15 +114,18 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
     index.includes("docs/platform-audit/modules/RubrovaRetailCashExpenses.md") &&
     index.includes("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md") &&
     index.includes("docs/platform-audit/modules/RubrovaCustomerTicket.md") &&
-    index.includes("docs/PRODUCT_DIFFERENTIATORS.md"),
-    index.includes("docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md"),
-    "Falta la ruta completa de los pasaportes propios y del catálogo de diferenciales."
+    index.includes("docs/platform-audit/modules/RubrovaLoyalty.md") &&
+    index.includes("docs/PRODUCT_DIFFERENTIATORS.md") &&
+    index.includes("docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md") &&
+    index.includes("docs/RETAIL_LOYALTY_AND_CASHBACK.md") &&
+    index.includes("docs/OWNERSHIP_AND_PRODUCT_CATALOG.md"),
+    "Falta la ruta completa de los pasaportes propios, la investigación de fidelización y el catálogo de diferenciales."
   );
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
-  assert.equal(docsFiles.length, 107, "Cambió el inventario de docs/: actualizar el catálogo.");
-  assert.equal(files.length, 111, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
+  assert.equal(docsFiles.length, 110, "Cambió el inventario de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 114, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
   for (const file of files) {
     assert.ok(index.includes(file), `Documento fuera de vendor sin clasificar en el índice integral: ${file}`);
   }
@@ -147,7 +151,7 @@ test("los siete documentos Markdown auxiliares de vendor quedan identificados", 
 test("todos los archivos de docs, incluidos fixtures y recursos gráficos, están catalogados", () => {
   const index = read(indexPath);
   const files = filesUnder("docs");
-  assert.equal(files.length, 115, "Cambió el inventario completo de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 118, "Cambió el inventario completo de docs/: actualizar el catálogo.");
   for (const file of files) {
     assert.ok(index.includes(file), `Recurso de docs sin clasificar en el índice: ${file}`);
   }
@@ -196,13 +200,13 @@ test("el índice mantiene las rutas de lectura, relaciones cruzadas y anexos his
     "Inventario, stock, depósitos, conteos y costos",
     "Facturación, impuestos, deuda, pagos y contabilidad argentina",
     "800 módulos LSF",
-    "107 documentos Markdown en",
-    "1.149 archivos Markdown",
-    "111 documentos mantenidos por Rubrova",
+    "110 documentos Markdown en",
+    "1.152 archivos Markdown",
+    "114 documentos mantenidos por Rubrova",
     "1.038 archivos Markdown",
     "1.031 páginas de documentación upstream",
     "retención de 30 días",
-    "115 recursos",
+    "118 recursos",
     "demand-monthly-history.json",
     "mycompany-native-replenishment-export.json",
     "platform-evaluation.json",
@@ -210,10 +214,10 @@ test("el índice mantiene las rutas de lectura, relaciones cruzadas y anexos his
     "rubrova-hero.svg",
     "directorio de integración por módulo",
     "veinticinco fichas individuales disponibles",
-    "858 módulos",
-    "858 módulos del snapshot",
-    "721 módulos",
-    "9 módulos Rubrova",
+    "861 módulos",
+    "861 módulos del snapshot",
+    "724 módulos",
+    "12 declaraciones Rubrova",
     "86 entradas manuales",
     "25 fichas individuales upstream",
     "Ficha InvLedger",
