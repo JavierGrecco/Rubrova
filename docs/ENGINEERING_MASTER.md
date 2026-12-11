@@ -1010,3 +1010,13 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Siguiente gate de producto/seguridad:** administración de membresías `Employee.in(UserRole)); autorización y auditoría del catálogo global de denominaciones; alcance por empresa/sucursal/POS/turno y pruebas negativas; movimiento de caja concurrente que produzca `STALE`; persistencia de auditoría tras reinicio. Mantener PR #23 en draft y no fusionar hasta cerrar los gates.
 - **Alcance del cambio:** únicamente harness shell y documentación. No se modifica código LSF, composición, fuentes upstream ni contrato de negocio; la ruta de integración por módulo no se vuelve a ejecutar por este cambio de test.
 
+
+
+### 2026-12-11 — REP-203 — separar la identidad de la demo local de las cuentas CI
+
+- **Ejecución analizada:** workflow #1214, run `48864920986`, HEAD `0547e95ed918a97b53e6f697a4d3b46156835f76`. Prevalidación, Windows, compilación y empaquetado: success. El diagnóstico Docker/Linux: success. El smoke nativo completó el recorrido de arqueo y confirmó sus marcadores, además de la persistencia después del reinicio; falló en el paso final de demostración aislada al intentar iniciar sesión con `rubrova-ci-owner`, cuenta que no existe en esa base deliberadamente limpia.
+- **Causa:** el inspector reutilizaba el login de propietario de CI dentro de `RUBROVA_UI_DEMO_MODE`, aunque la demo no incorpora módulos ni usuarios de CI. También intentaba leer una API de fixture CI luego de abrir el turno, a pesar de que la demo debe verificar esa selección sólo por UI.
+- **Corrección:** la fixture local optativa crea un `Employee` independiente y le asigna la membresía nativa `rubrova_propietario`; la contraseña se genera una vez y se conserva en un archivo local protegido con permisos `0600` cuando están disponibles. El inspector mantiene `rubrova-ci-*` únicamente en CI y usa `rubrova-demo-owner` en la demo; la comprobación del turno en modo demo omite las APIs CI.
+- **Aislamiento:** no se agrega el usuario al módulo productivo ni a la base normal. La cuenta pertenece exclusivamente a la base de demostración separada; las contraseñas de CI no se reutilizan.
+- **Alcance:** tooling, fixture LSF de demostración, smoke y pruebas automatizadas. No cambia el contrato del POS, los ledgers ni el RBAC productivo.
+- **Aceptación pendiente:** repetir el workflow nativo completo sobre este commit y comprobar login demo, apertura del turno y búsqueda del producto. La corrida #1214 conserva valor como evidencia de arqueo y persistencia, pero sigue siendo failure global hasta que la etapa demo cierre correctamente.

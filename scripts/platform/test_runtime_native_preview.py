@@ -231,7 +231,9 @@ class NativePreviewTests(unittest.TestCase):
 
     def test_local_demo_fixture_is_added_to_temporary_runtime_only(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            logics_dir = Path(temporary)
+            logics_dir = Path(temporary) / "logic"
+            logics_dir.mkdir()
+            user_data = Path(temporary) / "private-user-data"
             entrypoint = logics_dir / "RubrovaCustom.lsf"
             entrypoint.write_text(
                 "MODULE RubrovaCustom;\\n"
@@ -239,8 +241,18 @@ class NativePreviewTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            native.ensure_local_demo_fixture(logics_dir)
-            native.ensure_local_demo_fixture(logics_dir)
+            with (
+                patch.object(native, "user_data_root", return_value=user_data),
+                patch.dict(native.os.environ, {"RUBROVA_LOCAL_DEMO_PASSWORD": "RubrovaDemoCI26_Only"}),
+            ):
+                native.ensure_local_demo_fixture(logics_dir)
+                native.ensure_local_demo_fixture(logics_dir)
+
+            owner_password_file = user_data / "demo-owner-password.txt"
+            self.assertTrue(owner_password_file.is_file())
+            self.assertEqual(owner_password_file.read_text(encoding="utf-8").strip(), "RubrovaDemoCI26_Only")
+            if native.os.name != "nt":
+                self.assertEqual(owner_password_file.stat().st_mode & 0o077, 0)
 
             updated_entrypoint = entrypoint.read_text(encoding="utf-8")
             self.assertEqual(updated_entrypoint.count("RubrovaLocalDemoRetail"), 1)
@@ -253,6 +265,10 @@ class NativePreviewTests(unittest.TestCase):
             retail_fixture = (logics_dir / "RubrovaLocalDemoRetail.lsf").read_text(encoding="utf-8")
             inventory_fixture = (logics_dir / "RubrovaLocalDemoInventory.lsf").read_text(encoding="utf-8")
             self.assertIn("Caja de demostración Rubrova", retail_fixture)
+            self.assertIn("rubrova-demo-owner", retail_fixture)
+            self.assertIn("rubrova_propietario", retail_fixture)
+            self.assertIn("setSHA256Password(demoOwner, 'RubrovaDemoCI26_Only')", retail_fixture)
+            self.assertNotIn("__RUBROVA_LOCAL_DEMO_OWNER_PASSWORD__", retail_fixture)
             self.assertIn("Producto de demostración Rubrova", retail_fixture)
             self.assertIn("canBeSold(item('rubrova-demo-product')) <- TRUE;", retail_fixture)
             self.assertIn("archived(item('rubrova-demo-product')) <- NULL;", retail_fixture)
@@ -271,6 +287,32 @@ class NativePreviewTests(unittest.TestCase):
             self.assertNotIn("rubrovaTest", retail_fixture + inventory_fixture)
             self.assertNotIn("mock-provider", retail_fixture + inventory_fixture)
 
+    def test_local_demo_owner_password_is_generated_once_and_persisted(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "private-user-data"
+            with (
+                patch.object(native, "user_data_root", return_value=root),
+                patch.dict(native.os.environ, {}, clear=True),
+            ):
+                first = native.local_demo_owner_password()
+                second = native.local_demo_owner_password()
+
+            self.assertEqual(first, second)
+            self.assertRegex(first, r"^[A-Za-z0-9_-]{20,128}$")
+            password_file = root / "demo-owner-password.txt"
+            self.assertTrue(password_file.is_file())
+            if native.os.name != "nt":
+                self.assertEqual(password_file.stat().st_mode & 0o077, 0)
+
+    def test_local_demo_owner_password_rejects_a_different_override(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "private-user-data"
+            with patch.object(native, "user_data_root", return_value=root):
+                with patch.dict(native.os.environ, {"RUBROVA_LOCAL_DEMO_PASSWORD": "RubrovaDemoCI26_Only"}):
+                    native.local_demo_owner_password()
+                with patch.dict(native.os.environ, {"RUBROVA_LOCAL_DEMO_PASSWORD": "RubrovaDemoCI26_Changed"}):
+                    with self.assertRaisesRegex(native.RuntimeErrorRubrova, "no se reemplazará automáticamente"):
+                        native.local_demo_owner_password()
     def test_demo_config_uses_an_isolated_database_and_distinct_ports(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -304,6 +346,22 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn('register_name: str = "Caja de prueba Rubrova"', inspector)
         self.assertIn("register_name=pos_register_name", inspector)
         self.assertIn('RUBROVA_UI_POS_REGISTER_NAME="Caja de demostración Rubrova"', smoke)
+        self.assertIn('RUBROVA_UI_DEMO_OWNER_USERNAME=rubrova-demo-owner', smoke)
+        self.assertIn('RUBROVA_UI_DEMO_OWNER_PASSWORD="$DEMO_OWNER_PASSWORD"', smoke)
+        self.assertIn('owner_username = os.environ.get(', inspector)
+        self.assertIn('owner_username = "rubrova-ci-owner"', inspector)
+        self.assertIn('owner_username = os.environ.get(', inspector)
+        owner_flow_start = inspector.index("if demo_mode:", inspector.index("admin_context = context"))
+        owner_flow_end = inspector.index('visible_snapshot(page, "UI_RETAIL_NAVIGATION")', owner_flow_start)
+        owner_flow = inspector[owner_flow_start:owner_flow_end]
+        self.assertIn("rubrova-demo-owner", owner_flow)
+        self.assertIn("rubrova-ci-owner", owner_flow)
+        session_start = inspector.index("wait_for_session_open(page, timeout_seconds=45)", owner_flow_end)
+        session_end = inspector.index("session_screenshot = screenshot_path.with_name(", session_start)
+        session_flow = inspector[session_start:session_end]
+        demo_branch = session_flow[:session_flow.index("                else:")]
+        self.assertNotIn("rubrovaTestPosSessionSelectionApi", demo_branch)
+        self.assertEqual(session_flow.count("rubrovaTestPosSessionSelectionApi"), 1)
         self.assertIn("name(cashRegisterDemo) <- 'Caja de demostración Rubrova'", fixture_text)
         self.assertIn("bank(cardAccountDemo) <- bankDemo;", fixture_text)
         self.assertLess(
