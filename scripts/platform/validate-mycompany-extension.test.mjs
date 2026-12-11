@@ -3345,7 +3345,7 @@ test("las devoluciones parciales usan el documento original y sólo permiten el 
   assert.match(nativeSalesFixtureSource, /returnReceiptCostLedgerCount = rubrovaCIReturnReceiptCostLedgerCount\(\)/);
   const returnCostProbeSource = nativeSalesFixtureSource
     .split("rubrovaCIReturnSalesLedgerRowCount() =")[1]
-    ?.split("rubrovaCITestSession() = GROUP MAX Retail.Session")[0] ?? "";
+    ?.split("rubrovaCIMainOpenSessionCount() = OVERRIDE")[0] ?? "";
   assert.ok(returnCostProbeSource.length > 0);
   assert.match(returnCostProbeSource, /Retail[.]pos\(Retail[.]session\(bill\(line\(sl\)\)\)\) = Retail[.]pos\('rubrova-ci'\)/);
   assert.doesNotMatch(returnCostProbeSource, /rubrovaCITestSession\(\)/);
