@@ -8,11 +8,14 @@ loadDefaultData () + {
     priceType(Invoicing.invoiceType('retail')) <- priceType('retail');
     Invoicing.currency(Invoicing.invoiceType('retail')) <- MasterData.defaultCurrency();
 
-    IF NOT rubrovaCITestOtherCompany() THEN
+    IF NOT rubrovaCITestOtherCompany() THEN {
+        // Preserve defaultCompany() before creating the second CI tenant.
+        MasterData.dataDefaultCompany() <- MasterData.defaultCompany();
         NEW otherCompanyCI = MasterData.Company {
             MasterData.id(otherCompanyCI) <- 'rubrova-ci-other-company';
             MasterData.name(otherCompanyCI) <- 'Empresa ajena de prueba CI';
         }
+    }
     Retail.rubrovaCreateDefaultRetailStore(rubrovaCITestOtherCompany());
 }
 
@@ -174,9 +177,6 @@ rubrovaCITestGrantCashCountScopesApi () {
             Retail.rubrovaEmployeeStoreAccess(
                 rubrovaCITestEmployee(rubrovaCITestCashManager()), rubrovaCITestStore()
             ) <- TRUE;
-            Retail.rubrovaEmployeeStoreAccess(
-                rubrovaCITestEmployee(rubrovaCITestOwner()), rubrovaCITestStore()
-            ) <- TRUE;
             APPLY SERIALIZABLE;
         }
     }
@@ -195,6 +195,7 @@ rubrovaCITestGrantCashCountScopesApi () {
         managerCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(rubrovaCITestCashManager(), rubrovaCITestSession()) THEN 1 ELSE 0,
         managerCanApproveScopedSession = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashier(), rubrovaCITestSession()) THEN 1 ELSE 0,
         ownerCanManageCompany = CASE WHEN Retail.rubrovaCanManageCompanyScope(rubrovaCITestOwner(), MasterData.defaultCompany()) THEN 1 ELSE 0,
+        ownerCanAccessStoreWithoutAssignment = CASE WHEN Retail.rubrovaCanAccessStore(rubrovaCITestOwner(), rubrovaCITestStore()) THEN 1 ELSE 0,
         technicalAdminCannotAccessCompany = CASE WHEN NOT Retail.rubrovaCanAccessCompany(rubrovaCITestTechnicalAdmin(), MasterData.defaultCompany()) THEN 1 ELSE 0;
 } @@api;
 
