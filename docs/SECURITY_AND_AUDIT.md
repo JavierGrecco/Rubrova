@@ -547,3 +547,12 @@ Los predicados centrales deberán expresar las comprobaciones por separado, por 
 
 **Estado:** investigación de datos upstream completada; el diseño del alcance está documentado. La matriz actual del conteo sigue siendo global por rol y no satisface todavía estos controles. No declarar RBAC comercial completo ni integrar el PR #23 hasta implementar y ejecutar las pruebas de alcance, además de los gates de concurrencia y STALE ya pendientes.
 
+
+
+## Endurecimiento del alcance ante revocaciones — 11 de diciembre de 2026
+
+El acceso del propietario se deriva de su empresa autorizada y alcanza todas sus sucursales; no necesita agregarse como empleado explícito de cada local. Gerentes, cajeros y demás roles siguen requiriendo asignación explícita de sucursal.
+
+Las restricciones específicas de caja y turno se conservan mediante indicadores independientes de los permisos individuales. Una vez activada la modalidad «sólo cajas asignadas» o «sólo turnos asignados», revocar el último permiso no vuelve a abrir todas las cajas o turnos automáticamente. El propietario debe cambiar expresamente el modo de alcance; ese cambio también queda auditado.
+
+Esta corrección evita que una revocación aparentemente restrictiva termine ampliando el acceso. Su aceptación de runtime permanece pendiente.

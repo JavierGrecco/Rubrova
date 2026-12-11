@@ -1169,7 +1169,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailRolesSource.includes("rubrovaCanAccessSession(User u, Session s)"));
   assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User approver, User operator, Session s)"));
   assert.ok(retailRolesSource.includes("MasterData.legalEntity(rubrovaEmployeeForUser(u)) = c"));
-  assert.ok(retailRolesSource.includes("rubrovaEmployeeSessionScopeConfiguredCount("));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeeSessionScopeRestricted("));
+  assert.ok(retailRolesSource.includes("NOT rubrovaEmployeePosScopeRestricted("));
+  assert.ok(retailRolesSource.includes("rubrovaIsOwner(u)"));
   assert.ok(retailRolesSource.includes("Rubrova.rubrovaAppendAuditEvent("));
   assert.ok(nativeSalesFixtureSource.includes("NEW cashierCI = MasterData.Employee"));
   assert.ok(nativeSalesFixtureSource.includes("MasterData.legalEntity(cashierCI) <- MasterData.defaultCompany();"));

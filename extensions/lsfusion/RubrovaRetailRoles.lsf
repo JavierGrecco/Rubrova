@@ -143,19 +143,12 @@ rubrovaEmployeeStoreAccess 'Acceso a sucursal' =
     DATA BOOLEAN (MasterData.Employee, RubrovaRetailStore);
 rubrovaEmployeePosAccess 'Acceso específico a caja' =
     DATA BOOLEAN (MasterData.Employee, Pos);
+rubrovaEmployeePosScopeRestricted 'Limitar a cajas asignadas' =
+    DATA BOOLEAN (MasterData.Employee, RubrovaRetailStore);
 rubrovaEmployeeSessionAccess 'Acceso específico a turno abierto' =
     DATA BOOLEAN (MasterData.Employee, Session);
-
-rubrovaEmployeePosScopeConfiguredCount (MasterData.Employee e, RubrovaRetailStore s) =
-    (OVERRIDE (GROUP SUM 1 IF Pos p
-        AND rubrovaStore(p) = s
-        AND rubrovaEmployeePosAccess(e, p) != NULL), 0);
-
-rubrovaEmployeeSessionScopeConfiguredCount (MasterData.Employee e, Pos p) =
-    (OVERRIDE (GROUP SUM 1 IF Session s
-        AND pos(s) = p
-        AND opened(s)
-        AND rubrovaEmployeeSessionAccess(e, s) != NULL), 0);
+rubrovaEmployeeSessionScopeRestricted 'Limitar a turnos asignados' =
+    DATA BOOLEAN (MasterData.Employee, Pos);
 
 rubrovaCanAccessCompany(User u, MasterData.Company c) =
     IF rubrovaEmployeeForUser(u) THEN
@@ -172,7 +165,10 @@ rubrovaCanManageCompanyScope(User u, MasterData.Company c) =
 rubrovaCanAccessStore(User u, RubrovaRetailStore s) =
     IF rubrovaEmployeeForUser(u) THEN
         rubrovaCanAccessCompany(u, rubrovaStoreCompany(s))
-        AND rubrovaEmployeeStoreAccess(rubrovaEmployeeForUser(u), s) = TRUE
+        AND (
+            rubrovaIsOwner(u)
+            OR rubrovaEmployeeStoreAccess(rubrovaEmployeeForUser(u), s) = TRUE
+        )
     ELSE NULL;
 
 rubrovaCanAccessPos(User u, Pos p) =
@@ -181,9 +177,9 @@ rubrovaCanAccessPos(User u, Pos p) =
         AND company(p) = rubrovaStoreCompany(rubrovaStore(p))
         AND rubrovaCanAccessStore(u, rubrovaStore(p))
         AND (
-            rubrovaEmployeePosScopeConfiguredCount(
+            NOT rubrovaEmployeePosScopeRestricted(
                 rubrovaEmployeeForUser(u), rubrovaStore(p)
-            ) = 0
+            )
             OR rubrovaEmployeePosAccess(rubrovaEmployeeForUser(u), p) = TRUE
         )
     ELSE NULL;
@@ -193,9 +189,9 @@ rubrovaCanAccessSession(User u, Session s) =
         opened(s)
         AND rubrovaCanAccessPos(u, pos(s))
         AND (
-            rubrovaEmployeeSessionScopeConfiguredCount(
+            NOT rubrovaEmployeeSessionScopeRestricted(
                 rubrovaEmployeeForUser(u), pos(s)
-            ) = 0
+            )
             OR rubrovaEmployeeSessionAccess(rubrovaEmployeeForUser(u), s) = TRUE
         )
     ELSE NULL;
@@ -210,6 +206,15 @@ rubrovaCanApproveCashCount(User approver, User operator, Session s) =
     rubrovaCanApproveCashCount(approver, operator)
     AND rubrovaCanAccessSession(approver, s)
     AND rubrovaCanAccessSession(operator, s);
+
+// POS/shift grants activate restrictive mode. Removing the final grant does
+// not silently broaden access; only the authorized owner may explicitly clear
+// the restriction mode after reviewing the broader scope.
+WHEN CHANGED(rubrovaEmployeePosAccess(MasterData.Employee e, Pos p)) DO
+    rubrovaEmployeePosScopeRestricted(e, rubrovaStore(p)) <- TRUE;
+
+WHEN CHANGED(rubrovaEmployeeSessionAccess(MasterData.Employee e, Session s)) DO
+    rubrovaEmployeeSessionScopeRestricted(e, pos(s)) <- TRUE;
 
 // Only the owner already authorized for the company can manage its scopes.
 // Technical platform admin has no exception.
@@ -238,6 +243,14 @@ CONSTRAINT CHANGED(rubrovaEmployeePosAccess(MasterData.Employee e, Pos p))
     AND NOT rubrovaCanManageCompanyScope(currentUser(), company(p))
     MESSAGE 'Sólo el propietario de esa empresa puede modificar el acceso a la caja';
 
+CONSTRAINT CHANGED(rubrovaEmployeePosScopeRestricted(MasterData.Employee e, RubrovaRetailStore s))
+    AND NOT rubrovaCanManageCompanyScope(currentUser(), rubrovaStoreCompany(s))
+    MESSAGE 'Sólo el propietario de esa empresa puede ampliar o limitar el alcance a cajas';
+
+CONSTRAINT CHANGED(rubrovaEmployeeSessionScopeRestricted(MasterData.Employee e, Pos p))
+    AND NOT rubrovaCanManageCompanyScope(currentUser(), company(p))
+    MESSAGE 'Sólo el propietario de esa empresa puede ampliar o limitar el alcance a turnos';
+
 CONSTRAINT CHANGED(rubrovaEmployeePosAccess(MasterData.Employee e, Pos p))
     AND rubrovaEmployeePosAccess(e, p) = TRUE
     AND (
@@ -264,7 +277,7 @@ WHEN CHANGED(rubrovaEmployeeCompanyAccess(MasterData.Employee e, MasterData.Comp
         'EMPLOYEE_COMPANY_SCOPE_CHANGED', 'ACCESS_CONTROL', 'INFO',
         IF rubrovaEmployeeCompanyAccess(e, c) = TRUE THEN 'GRANTED' ELSE 'REVOKED',
         'RubrovaRetailRoles', 'rubrovaEmployeeCompanyAccess',
-        e, 'Employee', STRING[120](e), MasterData.name(e),
+        e, 'Employee', MasterData.id(e), MasterData.name(e),
         'Se modificó el acceso del empleado a una empresa.',
         NULL, NULL, NULL, NULL, NULL,
         MasterData.id(c), NULL, NULL, NULL
@@ -275,10 +288,32 @@ WHEN CHANGED(rubrovaEmployeeStoreAccess(MasterData.Employee e, RubrovaRetailStor
         'EMPLOYEE_STORE_SCOPE_CHANGED', 'ACCESS_CONTROL', 'INFO',
         IF rubrovaEmployeeStoreAccess(e, s) = TRUE THEN 'GRANTED' ELSE 'REVOKED',
         'RubrovaRetailRoles', 'rubrovaEmployeeStoreAccess',
-        e, 'Employee', STRING[120](e), MasterData.name(e),
+        e, 'Employee', MasterData.id(e), MasterData.name(e),
         'Se modificó el acceso del empleado a una sucursal.',
         NULL, NULL, NULL, NULL, NULL,
         MasterData.id(rubrovaStoreCompany(s)), rubrovaRetailStoreId(s), NULL, NULL
+    );
+
+WHEN CHANGED(rubrovaEmployeePosScopeRestricted(MasterData.Employee e, RubrovaRetailStore s)) DO
+    Rubrova.rubrovaAppendAuditEvent(
+        'EMPLOYEE_POS_SCOPE_MODE_CHANGED', 'ACCESS_CONTROL', 'INFO',
+        IF rubrovaEmployeePosScopeRestricted(e, s) = TRUE THEN 'RESTRICTED' ELSE 'STORE_SCOPE',
+        'RubrovaRetailRoles', 'rubrovaEmployeePosScopeRestricted',
+        e, 'Employee', MasterData.id(e), MasterData.name(e),
+        'Se modificó el modo de alcance de cajas de la sucursal.',
+        NULL, NULL, NULL, NULL, NULL,
+        MasterData.id(rubrovaStoreCompany(s)), rubrovaRetailStoreId(s), NULL, NULL
+    );
+
+WHEN CHANGED(rubrovaEmployeeSessionScopeRestricted(MasterData.Employee e, Pos p)) DO
+    Rubrova.rubrovaAppendAuditEvent(
+        'EMPLOYEE_SESSION_SCOPE_MODE_CHANGED', 'ACCESS_CONTROL', 'INFO',
+        IF rubrovaEmployeeSessionScopeRestricted(e, p) = TRUE THEN 'RESTRICTED' ELSE 'POS_SCOPE',
+        'RubrovaRetailRoles', 'rubrovaEmployeeSessionScopeRestricted',
+        e, 'Employee', MasterData.id(e), MasterData.name(e),
+        'Se modificó el modo de alcance de turnos de la caja.',
+        NULL, NULL, NULL, NULL, NULL,
+        MasterData.id(company(p)), rubrovaRetailStoreId(rubrovaStore(p)), id(p), NULL
     );
 
 WHEN CHANGED(rubrovaEmployeePosAccess(MasterData.Employee e, Pos p)) DO
@@ -286,7 +321,7 @@ WHEN CHANGED(rubrovaEmployeePosAccess(MasterData.Employee e, Pos p)) DO
         'EMPLOYEE_POS_SCOPE_CHANGED', 'ACCESS_CONTROL', 'INFO',
         IF rubrovaEmployeePosAccess(e, p) = TRUE THEN 'GRANTED' ELSE 'REVOKED',
         'RubrovaRetailRoles', 'rubrovaEmployeePosAccess',
-        e, 'Employee', STRING[120](e), MasterData.name(e),
+        e, 'Employee', MasterData.id(e), MasterData.name(e),
         'Se modificó el acceso específico del empleado a una caja.',
         NULL, NULL, NULL, NULL, NULL,
         MasterData.id(company(p)), rubrovaRetailStoreId(rubrovaStore(p)),
@@ -298,7 +333,7 @@ WHEN CHANGED(rubrovaEmployeeSessionAccess(MasterData.Employee e, Session s)) DO
         'EMPLOYEE_SESSION_SCOPE_CHANGED', 'ACCESS_CONTROL', 'INFO',
         IF rubrovaEmployeeSessionAccess(e, s) = TRUE THEN 'GRANTED' ELSE 'REVOKED',
         'RubrovaRetailRoles', 'rubrovaEmployeeSessionAccess',
-        e, 'Employee', STRING[120](e), MasterData.name(e),
+        e, 'Employee', MasterData.id(e), MasterData.name(e),
         'Se modificó la delegación del empleado a un turno de caja.',
         NULL, NULL, NULL, NULL, NULL,
         MasterData.id(company(pos(s))), rubrovaRetailStoreId(rubrovaStore(pos(s))),
@@ -314,12 +349,12 @@ EXTEND FORM employee
     OBJECTS storeScope = RubrovaRetailStore
     PROPERTIES(storeScope) READONLY rubrovaRetailStoreId, rubrovaRetailStoreName,
         rubrovaStoreCompany
-    PROPERTIES(e, storeScope) rubrovaEmployeeStoreAccess
+    PROPERTIES(e, storeScope) rubrovaEmployeeStoreAccess, rubrovaEmployeePosScopeRestricted
     FILTERS rubrovaCanManageCompanyScope(currentUser(), rubrovaStoreCompany(storeScope))
 
     OBJECTS posScope = Pos
     PROPERTIES(posScope) READONLY namePos, id, company, rubrovaStore
-    PROPERTIES(e, posScope) rubrovaEmployeePosAccess
+    PROPERTIES(e, posScope) rubrovaEmployeePosAccess, rubrovaEmployeeSessionScopeRestricted
     FILTERS rubrovaCanManageCompanyScope(currentUser(), company(posScope))
 
     OBJECTS sessionScope = Session
