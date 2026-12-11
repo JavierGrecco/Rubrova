@@ -4511,6 +4511,7 @@ def verify_cash_count_workflow(
         or _cash_expense_number(reviewed_after, "reviewed", "review persisted") != 1
         or _cash_expense_number(reviewed_after, "reviewedAtFound", "review persisted") != 1
         or _cash_expense_number(reviewed_after, "reviewedByFound", "review persisted") != 1
+        or _cash_expense_number(reviewed_after, "activeDraftLockFound", "review persisted") != 1
         or not str(reviewed_after.get("reviewedByName") or "").strip()
         or not str(reviewed_after.get("operatorName") or "").strip()
         or reviewed_after.get("operatorIsReviewer") != 0
