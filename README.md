@@ -19,6 +19,7 @@
   <a href="docs/SECURITY_AND_AUDIT.md">Historial, control interno y prevención de pérdidas</a> ·
   <a href="docs/PRODUCT_DIFFERENTIATORS.md">Diferenciales Rubrova</a> ·
   <a href="docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md">Fiado, mayorista y consignación</a> ·
+  <a href="docs/RETAIL_LOYALTY_AND_CASHBACK.md">Promociones y fidelización</a> ·
   <a href="docs/ENGINEERING_MASTER.md#cómo-usar-y-mantener-este-manual">Calidad y pruebas</a>
 </p>
 
@@ -35,9 +36,13 @@ Rubrova es una plataforma de gestión comercial en desarrollo. Busca reunir la o
 
 **Dirección de producto:** experiencia simple en el mostrador, control operativo completo para la administración y datos confiables para decidir.
 
-### Product Ownership y evolución del producto
+### Autoría, dirección y desarrollo propio
+
+**Creación y dirección del producto: Javier Grecco (JavierGrecco).** La visión, el alcance, las decisiones funcionales y la evolución de Rubrova se originan y gobiernan dentro de este proyecto. El desarrollo específico de Rubrova —módulos propios, reglas de negocio, modelos, validadores, integraciones, pruebas y documentación— se mantendrá versionado en este repositorio y bajo sus criterios de aceptación.
 
 Rubrova es un producto propio bajo dirección de producto y responsabilidad explícita sobre su evolución. Esto comprende la definición de visión y alcance funcional, priorización de módulos y roadmap, reglas de negocio, criterios de aceptación, evaluación de arquitectura y seguridad, y validación de cada entrega. Las capacidades planificadas se presentan como evolución progresiva; el estado técnico y la documentación distinguen qué está implementado, probado, en validación o pendiente.
+
+**Alcance de la autoría:** Rubrova reconoce y reutiliza la plataforma lsFusion y los módulos upstream de MyCompany 6.2; sus fuentes, licencias y autorías siguen perteneciendo a sus respectivos titulares. La autoría propia se atribuye a la definición del producto y a las extensiones, adaptaciones, lógica, pruebas y documentación desarrolladas para Rubrova. No se presenta el código upstream como creación del proyecto ni se anuncian como implementadas las capacidades que sólo tienen diseño.
 
 ### Diferenciadores propios en desarrollo
 
@@ -50,6 +55,18 @@ Rubrova no se limita a instalar MyCompany con otro nombre. Las extensiones propi
 - **Canales comerciales en expansión:** fiado con cuenta corriente y autorización, mayorista con lista/condiciones B2B y consignación con stock propio en terceros. La base nativa y las brechas están investigadas; estos tres circuitos requieren implementación y pruebas antes de habilitarse.
 
 La investigación, el diseño y el nivel de aceptación de cada capacidad se documentan en [Seguridad, historial y prevención de pérdidas](docs/SECURITY_AND_AUDIT.md). **Estas capacidades están en desarrollo; no se presentan como funciones completas ni como garantías de prevención de robos.** El catálogo [Diferenciales Rubrova](docs/PRODUCT_DIFFERENTIATORS.md) detalla qué reutiliza de la base original, qué agrega el producto y qué evidencia tiene cada capacidad. La [ficha de fiado, consignación y mayorista](docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md) documenta las capacidades nativas, brechas y escenarios de aceptación.
+
+
+
+### Promociones y fidelización: lógica propia de Rubrova
+
+La primera capacidad prevista de esta línea es un **motor propio de promociones y descuentos comerciales**, integrado al POS y al cálculo nativo de las ventas. El beneficio lo financia el comercio como decisión comercial: no se agrega un cargo al ticket, no se retiene dinero de cada comprador, no se necesita que clientes anteriores aporten fondos y no se crea un pozo común. El costo se refleja como descuento comercial y reducción del ingreso/margen de la operación correspondiente.
+
+El motor deberá poder funcionar también en tickets anónimos cuando la regla no necesite conocer la identidad del cliente. Los beneficios serán ciertos y determinísticos: la misma condición publicada produce el mismo descuento para todas las operaciones elegibles, sin ruleta, sorteo ni elección de un comprador ganador. Cada local podrá partir de plantillas Básica, Intermedia y Agresiva editables y mantener hasta tres estrategias propias adicionales, con topes, vigencia, control de margen y comparación contra un grupo de control o ventanas temporales.
+
+La lógica de reglas, asignación de estrategias, límites, presupuesto promocional, registro de aplicación y medición será desarrollo nativo de Rubrova; no delegaremos el saldo ni las reglas comerciales a un SaaS externo. Se reutilizarán los módulos nativos de ventas, precios, clientes e inventario cuando corresponda. Puntos, cashback monetario y el fondo comunitario opcional «Producto Pendiente» son mecanismos distintos y no son requisitos para otorgar un descuento.
+
+**Estado real:** investigación, diseño funcional y pasaporte de integración documentados; el módulo LSF y la aceptación runtime todavía no existen. No confundir esta definición de producto con una función ya disponible. Ver [diseño de promociones y fidelización](docs/RETAIL_LOYALTY_AND_CASHBACK.md) y [pasaporte de integración](docs/platform-audit/modules/RubrovaLoyalty.md).
 
 
 
