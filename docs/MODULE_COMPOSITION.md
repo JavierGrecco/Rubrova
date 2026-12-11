@@ -45,6 +45,7 @@ Los módulos de la interfaz y las bibliotecas pueden agruparse por función, per
 | Stock físico y libro de movimientos | Inventario/WMS, con ámbito de autoridad explícito |
 | Pedido externo y fulfillment | Pedidos/Canales |
 | Cupón, gift card y puntos | Promociones/Fidelización |
+| Crédito de tienda/cashback monetario | Wallet y ledger de crédito de tienda separado de Payments/Cash; responsabilidad futura de Promociones/Fidelización con conciliación contable explícita |
 | Documento fiscal y autorización | Adaptador fiscal opcional, fuera del MVP |
 | Indicadores y pronósticos | Inteligencia (solo lectura, después de conciliar fuentes) |
 | Auditoría y autorizaciones | Seguridad/Auditoría |
