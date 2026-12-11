@@ -3990,11 +3990,16 @@ def open_cash_count_test_pos_context(
                 for index in range(exact_register_labels.count())
                 if exact_register_labels.nth(index).is_visible()
             ]
+            radio_selector_found = any(
+                (radio_id := candidate.get_attribute("for"))
+                and page.locator(f'input[type="radio"][id="{radio_id}"]').count() == 1
+                for candidate in visible_register_labels
+            )
 
             # If the native selector is present, use it once. A name in the page
-            # body may only be a label/header and is never sufficient evidence.
+            # body or an ordinary header label is never treated as a selector.
             if not selector_attempted and (
-                selector_value_found or len(visible_register_labels) == 1
+                selector_value_found or radio_selector_found
             ):
                 select_pos_register(page, register_name)
                 selector_attempted = True
