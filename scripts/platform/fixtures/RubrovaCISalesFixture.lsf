@@ -736,6 +736,7 @@ rubrovaTestCashCountStateApi () {
         cashCurrencyFound = CASE WHEN Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci'))) THEN 1 ELSE 0,
         activeDenominationCount = Retail.rubrovaActiveCashDenominationCount(Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci')))),
         pendingCashCountCount = Retail.rubrovaPendingCashCountCount(Retail.openedSession(Retail.pos('rubrova-ci'))),
+        activeDraftLockFound = CASE WHEN Retail.rubrovaCashCountActiveDraft(Retail.openedSession(Retail.pos('rubrova-ci'))) THEN 1 ELSE 0,
         allCashCountCount = rubrovaCITestCashCountGlobalCount(),
         allDraftCashCountCount = rubrovaCITestCashCountGlobalDraftCount(),
         allCashCountLineCount = rubrovaCITestCashCountGlobalLineCount(),

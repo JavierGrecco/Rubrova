@@ -4175,6 +4175,7 @@ def verify_cash_count_workflow(
         "cashCurrencyFound": 1,
         "activeDenominationCount": 3,
         "pendingCashCountCount": 0,
+        "activeDraftLockFound": 0,
         "cashCountByPosCount": 0,
         "cashCountBySessionCount": 0,
     }.items():
@@ -4294,6 +4295,7 @@ def verify_cash_count_workflow(
         or _cash_expense_number(created, "cashCountByPosCount", "cash count created") != 1
         or _cash_expense_number(created, "cashCountBySessionCount", "cash count created") != 1
         or _cash_expense_number(created, "pendingCashCountCount", "cash count created") != 1
+        or _cash_expense_number(created, "activeDraftLockFound", "cash count created") != 1
     ):
         visible_snapshot(page, "UI_CASH_COUNT_CREATE_FAILED")
         raise RuntimeError(
@@ -4788,6 +4790,7 @@ def verify_cash_count_workflow(
         "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
         "observedLedger": 200, "countedTotal": 190, "difference": -10,
         "reviewed": 1, "reviewedAtFound": 1, "reviewedByFound": 1,
+        "activeDraftLockFound": 0,
         "cashBalance": 200, "ledgerBalance": 200,
     }
     for field, wanted in expected.items():
@@ -4829,6 +4832,7 @@ def verify_cash_count_persistence(context: Any, url: str) -> None:
         "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
         "observedLedger": 200, "countedTotal": 190, "difference": -10,
         "reviewed": 1, "reviewedAtFound": 1, "reviewedByFound": 1,
+        "activeDraftLockFound": 0,
     }
     for field, wanted in expected.items():
         actual = _cash_expense_number(state, field, "cash count restart")

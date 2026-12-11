@@ -1167,6 +1167,12 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("(Currency cur)"));
   assert.ok(!retailCashReconciliationSource.includes("Invoicing.Currency"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLedgerSnapshot"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountActiveDraft 'Borrador activo del turno' = DATA RubrovaCashCount (Session);"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountActiveDraft(openedSession(p)) <- c;"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) <- NULL;"));
+  assert.ok(retailCashReconciliationSource.includes("CONSTRAINT CHANGED(rubrovaCashCountActiveDraft(Session s))"));
+  assert.ok(nativeSalesFixtureSource.includes("activeDraftLockFound = CASE WHEN Retail.rubrovaCashCountActiveDraft"));
+  assert.ok(uiSmokeSource.includes('"activeDraftLockFound": 0'));
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination100()"));
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination50()"));
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination20()"));

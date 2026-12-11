@@ -25,6 +25,8 @@ CLASS RubrovaCashCount 'Conteo físico de efectivo';
 TABLE rubrovaCashCount (RubrovaCashCount);
 
 rubrovaCashCountSession 'Turno' = DATA Session (RubrovaCashCount) NONULL;
+// A single persistent slot per Session serializes concurrent DRAFT creation.
+rubrovaCashCountActiveDraft 'Borrador activo del turno' = DATA RubrovaCashCount (Session);
 rubrovaCashCountPos 'Caja POS' = DATA Pos (RubrovaCashCount) NONULL;
 rubrovaCashCountAccount 'Cuenta de efectivo' = DATA Invoicing.Account (RubrovaCashCount) NONULL;
 rubrovaCashCountCurrency 'Moneda' = DATA Currency (RubrovaCashCount) NONULL;
@@ -106,6 +108,18 @@ CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
     AND rubrovaPendingCashCountCount(rubrovaCashCountSession(c)) > 1
     MESSAGE 'Ya existe un conteo físico en borrador para este turno';
 
+// The slot may point only to an active DRAFT. Terminal transitions release it
+// in the same transaction as the status change.
+CONSTRAINT CHANGED(rubrovaCashCountActiveDraft(Session s))
+    AND rubrovaCashCountActiveDraft(s)
+    AND rubrovaCashCountStatus(rubrovaCashCountActiveDraft(s)) != 'DRAFT'
+    MESSAGE 'El bloqueo del turno sólo puede apuntar a un conteo en borrador';
+
+CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
+    AND rubrovaCashCountStatus(c) != 'DRAFT'
+    AND rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) = c
+    MESSAGE 'La transición debe liberar el bloqueo activo del turno';
+
 rubrovaLastCashCount (Session s) = GROUP LAST RubrovaCashCount c
     ORDER rubrovaCashCountCreatedAt(c)
     WHERE rubrovaCashCountSession(c) = s
@@ -122,11 +136,13 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
         MESSAGE 'La cuenta de efectivo no tiene una moneda configurada';
     ELSE IF rubrovaActiveCashDenominationCount(Invoicing.currency(cashAccount(p))) = 0 THEN
         MESSAGE 'Configurá al menos una denominación habilitada para la moneda de esta caja';
-    ELSE IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
+    ELSE IF rubrovaCashCountActiveDraft(openedSession(p))
+        OR rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
         MESSAGE 'Terminá o anulá el conteo en borrador antes de iniciar otro';
     ELSE {
         NEWSESSION {
-            IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
+            IF rubrovaCashCountActiveDraft(openedSession(p))
+                OR rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
                 MESSAGE 'Terminá o anulá el conteo en borrador antes de iniciar otro';
             ELSE {
                 // Build the header and all denomination snapshots in the same
@@ -142,6 +158,8 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
                     rubrovaCashCountLedgerSnapshot(c) <- (OVERRIDE Invoicing.balance(cashAccount(p)), 0.0);
                     rubrovaCashCountReviewed(c) <- NULL;
                     rubrovaCashCountStatus(c) <- 'DRAFT';
+                    // The functional DATA(Session) slot is the write-write serialization point.
+                    rubrovaCashCountActiveDraft(openedSession(p)) <- c;
 
                     IF rubrovaLastCashCount(openedSession(p)) THEN {
                         rubrovaCashCountPrevious(c) <- rubrovaLastCashCount(openedSession(p));
@@ -240,6 +258,8 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
 
             IF rubrovaCashCountObservedLedger(c) != rubrovaCashCountLedgerSnapshot(c) THEN {
                 rubrovaCashCountStatus(c) <- 'STALE';
+                IF rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) = c THEN
+                    rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) <- NULL;
                 rubrovaCashCountStaleAt(c) <- currentDateTime();
                 rubrovaCashCountStaleBy(c) <- currentUser();
                 Rubrova.rubrovaAppendAuditEvent(
@@ -260,6 +280,8 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
                 rubrovaCashCountConfirmedAt(c) <- currentDateTime();
                 rubrovaCashCountConfirmedBy(c) <- currentUser();
                 rubrovaCashCountStatus(c) <- 'CONFIRMED';
+                IF rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) = c THEN
+                    rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) <- NULL;
                 Rubrova.rubrovaAppendAuditEvent(
                     'CASH_COUNT_CONFIRMED', 'CASH_CONTROL', 'INFO', 'CONFIRMED',
                     'RubrovaRetailCashReconciliation', 'rubrovaConfirmCashControlCount',
@@ -336,6 +358,8 @@ rubrovaCancelCashControlCount '{rubrova.cash_count.cancel}' (RubrovaCashCount c)
             MESSAGE 'Sólo quien autorizó la revisión puede anular un conteo revisado';
         ELSE {
             rubrovaCashCountStatus(c) <- 'CANCELLED';
+            IF rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) = c THEN
+                rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) <- NULL;
             rubrovaCashCountCancelledAt(c) <- currentDateTime();
             rubrovaCashCountCancelledBy(c) <- currentUser();
             Rubrova.rubrovaAppendAuditEvent(
