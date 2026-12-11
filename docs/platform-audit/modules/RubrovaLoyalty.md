@@ -276,6 +276,61 @@ Supuesto de test, no configuración comercial inicial: 1 punto por ARS100 de imp
 
 **Bloqueos de aceptación:** CLI exacto, contrato de eventos nativos, permisos por ámbito, cálculo de impuestos/descuento, idempotencia, reversión, concurrencia, vencimientos y restore.
 
+## 14. Gobierno por dueño/gerente, experimentos locales y premios anónimos
+
+### 14.1 Estado por defecto y ámbito de activación
+
+- Instalación nueva: todos los programas y capacidades Disabled/Draft; no enrolar clientes, emitir puntos o entregar beneficios automáticamente.
+- Los toggles separados (Earn, Redeem, Rewards/Coupons, Campaigns, Experiments, Store Credit y PayItForward) se verifican en servidor.
+- El dueño puede administrar todos los ámbitos y guardrails. El gerente sólo los locales asignados y dentro del máximo de presupuesto, margen, beneficio y canal fijado por el dueño.
+- Ámbito explícito: empresa/cadena, grupo de locales o local individual. El saldo compartido/aislado entre locales se decide explícitamente. Retail y Wholesale nunca comparten un mismo balance por accidente.
+- Desactivar detiene emisiones y nuevas campañas; no borra ni confisca puntos, cupones o obligaciones emitidas. Los derechos ya otorgados se cumplen según su versión original y política de cierre.
+- Estrategias publicadas son inmutables; toda modificación crea una nueva versión Draft. Earn/Redeem/Reward guarda la versión exacta aplicada.
+
+### 14.2 Plantillas y límites de estrategias
+
+El catálogo local presenta tres plantillas editables: Básica/Conservadora, Intermedia/Equilibrada y Agresiva/Crecimiento. Además, el local puede guardar hasta tres estrategias custom. Son perfiles de configuración, no tiers del cliente. Cada uno define acumulación, elegibilidad, exclusiones, canje, expiración, presupuesto, límites por ticket/cliente/período, categorías, margen mínimo y reglas de combinación.
+
+No se asignan ratios/ARS ni topes universales al instalar. Cada programa se previsualiza/simula con datos históricos y presupuesto antes de publicar. Como máximo una política comercial principal se ejecuta por local/canal, salvo experimento expresamente aprobado; no sumar promociones por accidente.
+
+### 14.3 Experimentos y resultados
+
+Experimentos requieren hipótesis, control, una o más variantes, población/ámbito, período, presupuesto individual, criterio de éxito, baseline y fecha de cierre. Primera modalidad recomendada: switchback por ventanas temporales comparables dentro del mismo local. Alternativa: cohortes determinísticas predefinidas (nuevos/recurrentes, grupos de compra o nivel). La asignación y versión quedan congeladas; las variantes no se superponen.
+
+Métricas obligatorias: ventas netas, unidades, ticket medio, margen de contribución, costo promocional, margen incremental después del costo, clientes/tickets identificados, frecuencia/retención por cohortes, Earn/Redeem/Expiry/Reversal, premios emitidos/redimidos/vencidos y pasivo promocional pendiente. Mostrar muestra, denominador y limitaciones; si la muestra es pequeña, no declarar ganador estadístico.
+
+No usar una ruleta o selección aleatoria de ganadores para el A/B de compradores argentinos. La asignación aleatoria de un premio también puede ser una promoción de azar vinculada a compra. Cualquier otro tipo de randomización de variante requiere evaluación legal; el modo predeterminado será por tiempo/cohorte predefinida.
+
+### 14.4 Fondo comunitario de productos pendientes
+
+El flujo independiente PayItForwardPool admite contribución voluntaria de un SKU o importe a un catálogo limitado, ligado a un local. La contribución se vincula a factura/actor/fecha/producto/importe; no genera una venta adicional al momento del retiro. Un tercero puede solicitar y retirar una unidad disponible sin registrarse y sin compra adicional. Cada retiro genera un PayItForwardClaim de uso único, un movimiento nativo de inventario y la liquidación de la obligación/prepago correspondiente. El aporte y el retiro jamás deben fabricar IncomingPayment/CashMovement ni duplicar Invoicing revenue.
+
+Estados mínimos: Funded → Available → Reserved → Redeemed, con Expired/Refunded/Cancelled según reglas. Definir sustitución, vencimiento, devolución previa a reclamo, tratamiento cuando ya fue retirado, tope por local/día, permisos del cajero y auditoría. No publicar hasta aprobar con contador el método de prepago/aporte, el documento fiscal, la cuenta de contrapartida y el reconocimiento de costo/IVA.
+
+### 14.5 Azar, ruletas y gate argentino
+
+Open Loyalty Fortune Wheels demuestra una implementación técnica real de premios aleatorios; el flujo es miembro + spin entry + draw, no un comprador anónimo sin perfil. Talon.One soporta sesiones anónimas y pools de giveaway, pero sus operaciones de loyalty requieren profile. En Rubrova, las ruletas/sorteos se mantienen ocultos y bloqueados por defecto. El artículo 14 DNU 274/2019 prohíbe premios o regalos vinculados directa/indirectamente a una compra si interviene azar y sorteos sujetos a compra. Decreto 961/2017 exige condiciones de participación gratuita e información para sorteos comprendidos; la aplicación exacta requiere evaluación legal por jurisdicción. No implementar ruleta post-compra como parte del estándar.
+
+Alternativa aprobada a nivel de diseño: producto pendiente/beneficio comunitario de primera solicitud, no aleatorio, sin registro ni compra para reclamar. Además, se pueden configurar beneficios determinísticos y garantizados para todos los tickets que cumplen la misma regla.
+
+### 14.6 Nuevos criterios de aceptación de diseño
+
+| ID | Caso | Resultado esperado |
+|---|---|---|
+| RL-15 | Instalación limpia | Todo OFF/Draft; ninguna venta anónima o registrada genera puntos/cupones automáticamente |
+| RL-16 | Gerente del local A intenta modificar local B | Rechazo servidor; dueño puede configurar A/B |
+| RL-17 | Estrategia publicada se modifica | Se crea versión nueva; la versión aplicada a ventas previas permanece intacta |
+| RL-18 | Dueño pausa el earn | Cero nuevas emisiones; saldo e historial previo conservados, canje/cierre según política publicada |
+| RL-19 | Presupuesto/cap diario/margen mínimo alcanzado | Se bloquea nueva emisión, registra razón y alerta; no hay sobreconsumo |
+| RL-20 | Prueba switchback A/control/B | Cada ticket queda asignado a una versión/ventana; se comparan margen neto y retención |
+| RL-21 | Seis estrategias disponibles | 3 presets editables + hasta 3 custom por local; sólo se ejecuta la estrategia publicada del alcance |
+| RL-22 | Producto Pendiente: una unidad financiada y un retiro anónimo | Una sola entrega, sin cliente ficticio, sin compra adicional y con stock/obligación conciliados |
+| RL-23 | Dos cajeros reclaman simultáneamente el último producto pendiente | Un solo claim exitoso y una sola salida de stock |
+| RL-24 | Anulación del aporte antes de su retiro | Se revierte la contribución y su saldo; no queda producto reclamable |
+| RL-25 | Aporte ya retirado intenta devolución | Se aplica política explícita de compensación; no borrar claim ni inventar ingreso |
+| RL-26 | Promoción aleatoria asociada a compra en locale AR | La regla no se puede publicar; necesita gate legal específico y ruta de participación gratuita si corresponde |
+| RL-27 | Campaña determinística anónima | Beneficio garantizado a todo ticket elegible o cupón único en ticket, sin perfil ni selección aleatoria |
+
 ## 13. Relaciones y rutas de lectura
 
 - [Fidelización, puntos y cashback](../../RETAIL_LOYALTY_AND_CASHBACK.md)
