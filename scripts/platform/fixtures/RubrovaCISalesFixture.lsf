@@ -46,9 +46,9 @@ loadDefaultData () + {
             MasterData.legalEntity(cashierCI) <- MasterData.defaultCompany();
             login(cashierCI) <- 'rubrova-ci-cashier';
             setSHA256Password(cashierCI, 'RubrovaCIcash26!');
-            firstName(cashierCI) <- 'CI';
-            lastName(cashierCI) <- 'Cashier';
-            email(cashierCI) <- 'rubrova-ci-cashier@invalid.local';
+            MasterData.firstName(cashierCI) <- 'CI';
+            MasterData.lastName(cashierCI) <- 'Cashier';
+            MasterData.email(cashierCI) <- 'rubrova-ci-cashier@invalid.local';
         }
 
     IF NOT rubrovaCITestSeller() THEN
@@ -56,9 +56,9 @@ loadDefaultData () + {
             MasterData.legalEntity(sellerCI) <- MasterData.defaultCompany();
             login(sellerCI) <- 'rubrova-ci-seller';
             setSHA256Password(sellerCI, 'RubrovaCIsell26!');
-            firstName(sellerCI) <- 'CI';
-            lastName(sellerCI) <- 'Seller';
-            email(sellerCI) <- 'rubrova-ci-seller@invalid.local';
+            MasterData.firstName(sellerCI) <- 'CI';
+            MasterData.lastName(sellerCI) <- 'Seller';
+            MasterData.email(sellerCI) <- 'rubrova-ci-seller@invalid.local';
         }
 
     IF NOT rubrovaCITestCashManager() THEN
@@ -66,9 +66,9 @@ loadDefaultData () + {
             MasterData.legalEntity(managerCI) <- MasterData.defaultCompany();
             login(managerCI) <- 'rubrova-ci-cash-manager';
             setSHA256Password(managerCI, 'RubrovaCIboss26!');
-            firstName(managerCI) <- 'CI';
-            lastName(managerCI) <- 'Manager';
-            email(managerCI) <- 'rubrova-ci-cash-manager@invalid.local';
+            MasterData.firstName(managerCI) <- 'CI';
+            MasterData.lastName(managerCI) <- 'Manager';
+            MasterData.email(managerCI) <- 'rubrova-ci-cash-manager@invalid.local';
         }
 
     IF NOT rubrovaCITestSupervisor() THEN
@@ -76,9 +76,9 @@ loadDefaultData () + {
             MasterData.legalEntity(supervisorCI) <- MasterData.defaultCompany();
             login(supervisorCI) <- 'rubrova-ci-supervisor';
             setSHA256Password(supervisorCI, 'RubrovaCIlead26!');
-            firstName(supervisorCI) <- 'CI';
-            lastName(supervisorCI) <- 'Supervisor';
-            email(supervisorCI) <- 'rubrova-ci-supervisor@invalid.local';
+            MasterData.firstName(supervisorCI) <- 'CI';
+            MasterData.lastName(supervisorCI) <- 'Supervisor';
+            MasterData.email(supervisorCI) <- 'rubrova-ci-supervisor@invalid.local';
         }
 
     IF NOT rubrovaCITestBusinessAdministrator() THEN
@@ -86,9 +86,9 @@ loadDefaultData () + {
             MasterData.legalEntity(businessAdminCI) <- MasterData.defaultCompany();
             login(businessAdminCI) <- 'rubrova-ci-business-admin';
             setSHA256Password(businessAdminCI, 'RubrovaCIadmin26!');
-            firstName(businessAdminCI) <- 'CI';
-            lastName(businessAdminCI) <- 'Business Admin';
-            email(businessAdminCI) <- 'rubrova-ci-business-admin@invalid.local';
+            MasterData.firstName(businessAdminCI) <- 'CI';
+            MasterData.lastName(businessAdminCI) <- 'Business Admin';
+            MasterData.email(businessAdminCI) <- 'rubrova-ci-business-admin@invalid.local';
         }
 
     IF NOT rubrovaCITestOwner() THEN
@@ -96,9 +96,9 @@ loadDefaultData () + {
             MasterData.legalEntity(ownerCI) <- MasterData.defaultCompany();
             login(ownerCI) <- 'rubrova-ci-owner';
             setSHA256Password(ownerCI, 'RubrovaCIown26!');
-            firstName(ownerCI) <- 'CI';
-            lastName(ownerCI) <- 'Owner';
-            email(ownerCI) <- 'rubrova-ci-owner@invalid.local';
+            MasterData.firstName(ownerCI) <- 'CI';
+            MasterData.lastName(ownerCI) <- 'Owner';
+            MasterData.email(ownerCI) <- 'rubrova-ci-owner@invalid.local';
         }
 
     IF NOT rubrovaCITestWarehouse() THEN
@@ -106,9 +106,9 @@ loadDefaultData () + {
             MasterData.legalEntity(warehouseCI) <- MasterData.defaultCompany();
             login(warehouseCI) <- 'rubrova-ci-warehouse';
             setSHA256Password(warehouseCI, 'RubrovaCIwh26!');
-            firstName(warehouseCI) <- 'CI';
-            lastName(warehouseCI) <- 'Warehouse';
-            email(warehouseCI) <- 'rubrova-ci-warehouse@invalid.local';
+            MasterData.firstName(warehouseCI) <- 'CI';
+            MasterData.lastName(warehouseCI) <- 'Warehouse';
+            MasterData.email(warehouseCI) <- 'rubrova-ci-warehouse@invalid.local';
         }
 
     IF NOT rubrovaCITestKitchen() THEN
@@ -116,9 +116,9 @@ loadDefaultData () + {
             MasterData.legalEntity(kitchenCI) <- MasterData.defaultCompany();
             login(kitchenCI) <- 'rubrova-ci-kitchen';
             setSHA256Password(kitchenCI, 'RubrovaCIkit26!');
-            firstName(kitchenCI) <- 'CI';
-            lastName(kitchenCI) <- 'Kitchen';
-            email(kitchenCI) <- 'rubrova-ci-kitchen@invalid.local';
+            MasterData.firstName(kitchenCI) <- 'CI';
+            MasterData.lastName(kitchenCI) <- 'Kitchen';
+            MasterData.email(kitchenCI) <- 'rubrova-ci-kitchen@invalid.local';
         }
 
     IF NOT rubrovaCITestAccountant() THEN
@@ -126,9 +126,9 @@ loadDefaultData () + {
             MasterData.legalEntity(accountantCI) <- MasterData.defaultCompany();
             login(accountantCI) <- 'rubrova-ci-accountant';
             setSHA256Password(accountantCI, 'RubrovaCIacc26!');
-            firstName(accountantCI) <- 'CI';
-            lastName(accountantCI) <- 'Accountant';
-            email(accountantCI) <- 'rubrova-ci-accountant@invalid.local';
+            MasterData.firstName(accountantCI) <- 'CI';
+            MasterData.lastName(accountantCI) <- 'Accountant';
+            MasterData.email(accountantCI) <- 'rubrova-ci-accountant@invalid.local';
         }
 
     IF NOT rubrovaCITestAuditor() THEN
@@ -136,9 +136,9 @@ loadDefaultData () + {
             MasterData.legalEntity(auditorCI) <- MasterData.defaultCompany();
             login(auditorCI) <- 'rubrova-ci-auditor';
             setSHA256Password(auditorCI, 'RubrovaCIaud26!');
-            firstName(auditorCI) <- 'CI';
-            lastName(auditorCI) <- 'Auditor';
-            email(auditorCI) <- 'rubrova-ci-auditor@invalid.local';
+            MasterData.firstName(auditorCI) <- 'CI';
+            MasterData.lastName(auditorCI) <- 'Auditor';
+            MasterData.email(auditorCI) <- 'rubrova-ci-auditor@invalid.local';
         }
 
 }

@@ -4084,3 +4084,17 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
   assert.doesNotMatch(audit, /NOT\s+disableHistory\(\)/);
   assert.doesNotMatch(audit, /DELETE\s+RubrovaAuditEvent/);
 });
+
+test("la fixture comercial califica las propiedades de identidad desde MasterData", () => {
+  for (const property of ["firstName", "lastName", "email"]) {
+    assert.ok(
+      nativeSalesFixtureSource.includes("MasterData." + property + "("),
+      "La fixture debe resolver " + property + " mediante MasterData para evitar colisiones de nombres."
+    );
+  }
+  assert.doesNotMatch(
+    nativeSalesFixtureSource,
+    /(^|[^.\w])(?:firstName|lastName|email)\s*\(/m,
+    "La fixture no debe dejar setters de identidad sin calificar."
+  );
+});

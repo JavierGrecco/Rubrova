@@ -1,3 +1,11 @@
+### 2026-12-11 — REP-200 — resolver colisiones de nombres en la fixture de identidades CI
+
+- **Evidencia:** el smoke nativo Linux del workflow [#1202](https://github.com/JavierGrecco/Rubrova/actions/runs/48847796051), sobre `0bc7d44fd5218130b4c92a775077f015bbd7174b`, se detuvo al inicializar `RubrovaCISalesFixture` en la línea 49: `firstName` era ambiguo entre `Authentication.firstName` e `Individual.firstName`.
+- **Causa:** la fixture crea objetos `MasterData.Employee`, pero usaba los setters heredados `firstName`, `lastName` y `email` sin namespace. La resolución global encuentra propiedades homónimas fuera del dominio de datos maestros.
+- **Corrección:** los diez registros CI califican explícitamente esos setters como `MasterData.firstName`, `MasterData.lastName` y `MasterData.email`. No cambia roles, permisos, empresas, sucursales ni datos productivos; sólo hace explícita la propiedad usada por la fixture efímera.
+- **Regresión:** `validate-mycompany-extension.test.mjs` exige los namespaces y rechaza setters de identidad sin calificar.
+- **Estado:** corrección preparada en la rama única del PR #23. Pendiente de prevalidación, compilación y repetición del arranque nativo sobre el nuevo SHA. No se considera aceptado el conteo ni el smoke hasta que runtime continúe más allá de la inicialización y ejecute los escenarios.
+
 ### 2026-12-11 — REP-199 — catálogo de autoría, aportes propios y señalización de producto
 
 - **Objetivo:** que cada aportación original de Rubrova esté visible y explicada en el proyecto, desde el código comercial hasta la ingeniería que permite construir, probar y operar el producto.
