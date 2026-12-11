@@ -3969,6 +3969,12 @@ def open_cash_count_test_pos_context(
         # La API de fixture es una sonda de CI y puede no estar autorizada para
         # una sesión de cajero. Leerla con el contexto de administración y cruzar
         # esos datos con el turno que la propia interfaz del cajero muestra.
+        text_inputs = {
+            str(value or "").strip()
+            for value in page.locator(
+                'input[type="text"], input[type="search"], input:not([type])'
+            ).evaluate_all("(elements) => elements.map((element) => element.value)")
+        }
         selector_value_found = register_name in text_inputs
         exact_register_labels = page.get_by_text(register_name, exact=True)
         visible_register_labels = [
