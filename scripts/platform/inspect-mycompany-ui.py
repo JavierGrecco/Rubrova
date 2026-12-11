@@ -8685,24 +8685,6 @@ def inspect_page(url: str) -> int:
                     print("UI_POS_SESSION_SELECTION_API=skipped_single_register_demo")
                     print("UI_POS_SESSION_SELECTION_CONFIRMED_BY_UI=true")
                 else:
-                    opened_session_state = fetch_sales_fixture_payload(
-                        admin_context,
-                        url,
-                        "rubrovaTestPosSessionSelectionApi",
-                        "owner_opened_pos_session",
-                    )
-                    print("UI_POS_SESSION_SELECTION=" + json.dumps(opened_session_state, ensure_ascii=False))
-                    if (
-                        _cash_expense_number(opened_session_state, "mainOpenSessions", "owner POS session") != 1
-                        or _cash_expense_number(opened_session_state, "refundOpenSessions", "owner POS session") != 0
-                    ):
-                        raise RuntimeError(
-                            "El propietario abrió una sesión en un POS distinto del seleccionado: "
-                            + json.dumps(opened_session_state, ensure_ascii=False)
-                        )
-                    print("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true")
-
-                # la venta sintética se confirmará explícitamente a través del flujo de UI, después de validar caja y turno.
                     # The CI sales fixture has two POS registers, so verify the selected
                     # register against MyCompany's persisted session state before selling.
                     session_api_base = application_endpoint_url(url, "exec/Sales.")
