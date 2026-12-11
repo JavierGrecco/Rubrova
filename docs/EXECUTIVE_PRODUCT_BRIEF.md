@@ -130,7 +130,7 @@ El código de la plataforma y de MyCompany está en vendor; las extensiones y lo
 | Conteo físico de efectivo | Fuente inicial en main; mejoras de revisión y RBAC en PR #23 | PR sigue en borrador; smoke nativo en la rama falló y corrección posterior aún sin nueva ejecución confirmada |
 | Terminales y pagos externos | Modelo de cuentas, terminales, intenciones, intentos y liquidaciones | No se ejecutan cobros bancarios/productivos ni webhooks reales |
 | Promociones y fidelización | REP-198, diseño funcional y pasaporte RubrovaLoyalty; lógica prevista nativa | No hay módulo LSF ni aceptación runtime; descuentos propios son primera fase, puntos/cashback posteriores |
-| Documentación y autoría | Catálogo integral propio e inventario vinculado; validación documental [última validación documental](https://github.com/JavierGrecco/Rubrova/actions/runs/48819564457) | La validación de catálogo no es aceptación funcional de runtime |
+| Documentación y autoría | Catálogo integral propio e inventario vinculado; validación documental [última validación documental](https://github.com/JavierGrecco/Rubrova/actions/runs/48820064201) | La validación de catálogo no es aceptación funcional de runtime |
 
 **Estado del PR #23:** permanece abierto y en borrador. El workflow #1185 sobre una cabeza anterior inició el servidor nativo y abrió POS, pero terminó por un NameError del helper Python de prueba. Se corrigió en dos commits posteriores de la rama; todavía no hay una nueva ejecución CI/runtime asociada. GitHub marca la rama divergente y no fusionable, por lo que no se considera integrado ni aceptado.
 
