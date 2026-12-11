@@ -1178,6 +1178,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailRolesSource.includes("PROPERTIES(posScope) READONLY name, id, company, rubrovaStore"));
   assert.ok(!retailRolesSource.includes("PROPERTIES(posScope) READONLY namePos, id, company, rubrovaStore"));
   assert.ok(retailRolesSource.includes("Rubrova.rubrovaAppendAuditEvent("));
+  const otherCompanySelectorIndex = nativeSalesFixtureSource.indexOf("rubrovaCITestOtherCompany() = GROUP MAX MasterData.Company c");
+  const startupLoaderIndex = nativeSalesFixtureSource.indexOf("loadDefaultData () + {");
+  assert.ok(otherCompanySelectorIndex >= 0 && otherCompanySelectorIndex < startupLoaderIndex,
+    "El selector de empresa de contraste debe declararse antes del cargador de datos iniciales.");
   assert.ok(nativeSalesFixtureSource.includes("NEW cashierCI = MasterData.Employee"));
   assert.ok(nativeSalesFixtureSource.includes("MasterData.legalEntity(cashierCI) <- MasterData.defaultCompany();"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestGrantCashCountScopesApi"));
