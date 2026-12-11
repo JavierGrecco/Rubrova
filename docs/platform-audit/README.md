@@ -4,10 +4,10 @@
 
 **Este es el punto de entrada obligatorio para cualquier integrante, desarrollador o agente que trabaje en Rubrova.** Su propósito es localizar toda la investigación existente, indicar el orden de lectura según la tarea y conectar los mapas de dominio con los documentos de arquitectura, producto, seguridad, runtime y reutilización. No alcanza con abrir un único mapa y asumir que la funcionalidad está aislada.
 
-**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.151 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
+**Estado del catálogo documental del repositorio:** el árbol recursivo de `main` registra **1.152 archivos Markdown** en total (corte de esta revisión, árbol sin truncar):
 
-El directorio `docs/` contiene **117 recursos versionados**: 109 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
-- **113 documentos mantenidos por Rubrova fuera de `vendor/`**: los **109 documentos Markdown en `docs/`** (58 generales + 51 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
+El directorio `docs/` contiene **118 recursos versionados**: 110 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
+- **114 documentos mantenidos por Rubrova fuera de `vendor/`**: los **110 documentos Markdown en `docs/`** (59 generales + 51 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
 - **1.038 archivos Markdown dentro de `vendor/`**: 1.031 páginas de documentación upstream incluidas en las cinco raíces que indexa `audit-source-docs.mjs` (347 MyCompany + 684 lsFusion), más 7 README/CHANGELOG/guías de soporte del snapshot.
 
 El catálogo de documentos mantenidos por Rubrova está enlazado en este archivo; las 1.031 páginas upstream se enumeran por ruta, idioma, título y encabezados en el registro generado `rubrova-source-document-catalog`. Los siete Markdown adicionales del snapshot se enumeran expresamente en la sección 9. Los archivos binarios/imagenes upstream también quedan listados en el catálogo generado, pero ni el índice ni el registro afirman que cada página o imagen haya sido leída funcionalmente.
@@ -42,11 +42,12 @@ Quedan allí `lsfusion-source-catalog.json`, `lsfusion-module-register.md`, `sou
 
 1. [README principal](../../README.md): propósito, estado actual, tecnología y enlaces de entrada.
 2. [AGENTS.md](../../AGENTS.md): instrucciones obligatorias para asistentes y agentes.
-3. Este índice: entender dónde está cada parte del conocimiento y qué secuencia seguir.
-4. [Manual técnico canónico](../ENGINEERING_MASTER.md): secciones vigentes 1–11 primero; en especial cómo se mantiene la fuente de verdad, estado de `main`, contratos, decisiones, evidencias, sección 9 y puerta 9.7.
-5. [Arquitectura](../ARCHITECTURE.md), [composición de módulos](../MODULE_COMPOSITION.md), [inicio de implementación](../IMPLEMENTATION_START.md) y [procedencia/fork](../SOURCE_OWNERSHIP_AND_OFFLINE_RUNTIME.md).
-6. [Forma de trabajo](../WORKFLOW.md): procedimiento de cambios, pruebas, revisión e integración.
-7. Elegir la ruta funcional de la sección 4. No es necesario leer de punta a punta los 83 documentos para cada tarea; sí es obligatorio consultar el recorrido relevante y los documentos relacionados que indique.
+3. [Autoría y catálogo integral de aportes propios](../OWNERSHIP_AND_PRODUCT_CATALOG.md): módulos, scripts, lógica, pruebas, herramientas, roadmap y límites de atribución.
+4. Este índice: entender dónde está cada parte del conocimiento y qué secuencia seguir.
+5. [Manual técnico canónico](../ENGINEERING_MASTER.md): secciones vigentes 1–11 primero; en especial cómo se mantiene la fuente de verdad, estado de `main`, contratos, decisiones, evidencias, sección 9 y puerta 9.7.
+6. [Arquitectura](../ARCHITECTURE.md), [composición de módulos](../MODULE_COMPOSITION.md), [inicio de implementación](../IMPLEMENTATION_START.md) y [procedencia/fork](../SOURCE_OWNERSHIP_AND_OFFLINE_RUNTIME.md).
+7. [Forma de trabajo](../WORKFLOW.md): procedimiento de cambios, pruebas, revisión e integración.
+8. Elegir la ruta funcional de la sección 4. No es necesario leer de punta a punta los 83 documentos para cada tarea; sí es obligatorio consultar el recorrido relevante y los documentos relacionados que indique.
 
 ### 2.2 Antes de implementar cualquier capacidad
 
@@ -89,7 +90,7 @@ Nunca saltar desde el requisito directamente a una implementación propia. No al
 
 - Snapshot: `lsfusion-solutions/mycompany`, commit `d21ca6978717b98b6300d90267f9767db7414008`.
 - **800 módulos LSF** identificados estructuralmente.
-- Cierre desde `RubrovaCustom`: **721 módulos** (688 MyCompany, 24 plataforma lsFusion y 9 módulos Rubrova: la raíz `RubrovaCustom` y ocho extensiones propias).
+- Cierre desde `RubrovaCustom`: **724 módulos** (688 MyCompany, 24 plataforma lsFusion y 12 declaraciones Rubrova: la raíz `RubrovaCustom` y once extensiones propias).
 - Fuera del cierre: **112 módulos MyCompany** (96 regionales y 16 no regionales), más sus dependencias y recursos por revisar.
 - Documentación upstream: **347 páginas Markdown** (112 inglés, 121 polaco, 114 ruso). El índice automatizado registra rutas/idiomas/títulos/encabezados; no demuestra lectura y asociación funcional completa. No hay bundle de documentación upstream en español.
 
