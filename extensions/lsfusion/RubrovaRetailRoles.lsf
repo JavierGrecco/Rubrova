@@ -135,7 +135,7 @@ rubrovaCanApproveCashCount(User approver, User operator) =
 rubrovaEmployeeForUser(User u) = GROUP MAX MasterData.Employee e IF e = u;
 
 rubrovaEmployeeIsActive(MasterData.Employee e) =
-    CASE WHEN isLocked(e) OR MasterData.archived(e) THEN FALSE ELSE TRUE;
+    CASE WHEN isLocked(e) OR MasterData.archived(e) THEN NULL ELSE TRUE;
 
 rubrovaEmployeeCompanyAccess 'Acceso adicional a empresa' =
     DATA BOOLEAN (MasterData.Employee, MasterData.Company);
@@ -164,7 +164,7 @@ rubrovaCanAccessCompany(User u, MasterData.Company c) =
             MasterData.legalEntity(rubrovaEmployeeForUser(u)) = c
             OR rubrovaEmployeeCompanyAccess(rubrovaEmployeeForUser(u), c) = TRUE
         )
-    ELSE FALSE;
+    ELSE NULL;
 
 rubrovaCanManageCompanyScope(User u, MasterData.Company c) =
     rubrovaIsOwner(u) AND rubrovaCanAccessCompany(u, c);
@@ -173,7 +173,7 @@ rubrovaCanAccessStore(User u, RubrovaRetailStore s) =
     IF rubrovaEmployeeForUser(u) THEN
         rubrovaCanAccessCompany(u, rubrovaStoreCompany(s))
         AND rubrovaEmployeeStoreAccess(rubrovaEmployeeForUser(u), s) = TRUE
-    ELSE FALSE;
+    ELSE NULL;
 
 rubrovaCanAccessPos(User u, Pos p) =
     IF rubrovaEmployeeForUser(u) THEN
@@ -186,7 +186,7 @@ rubrovaCanAccessPos(User u, Pos p) =
             ) = 0
             OR rubrovaEmployeePosAccess(rubrovaEmployeeForUser(u), p) = TRUE
         )
-    ELSE FALSE;
+    ELSE NULL;
 
 rubrovaCanAccessSession(User u, Session s) =
     IF rubrovaEmployeeForUser(u) THEN
@@ -198,7 +198,7 @@ rubrovaCanAccessSession(User u, Session s) =
             ) = 0
             OR rubrovaEmployeeSessionAccess(rubrovaEmployeeForUser(u), s) = TRUE
         )
-    ELSE FALSE;
+    ELSE NULL;
 
 // Production callers must use scoped overloads, not role-only predicates.
 rubrovaCanRequestCashCount(User u, Pos p) =
