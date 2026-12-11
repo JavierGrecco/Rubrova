@@ -2,6 +2,11 @@ MODULE RubrovaCISalesFixture;
 REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;
 NAMESPACE Sales;
 
+// Selectors needed by the startup loader must be declared before loadDefaultData.
+rubrovaCITestOtherCompany() = GROUP MAX MasterData.Company c
+    IF MasterData.id(c) = 'rubrova-ci-other-company';
+rubrovaCITestOtherStore() = Retail.rubrovaDefaultRetailStore(rubrovaCITestOtherCompany());
+
 // El POS convierte el precio de lista usando la moneda de la organización.
 loadDefaultData () + {
     currency(priceType('retail')) <- MasterData.defaultCurrency();
@@ -34,9 +39,6 @@ rubrovaCITestAuditor() = customUserLogin('rubrova-ci-auditor');
 rubrovaCITestTechnicalAdmin() = GROUP MAX User u IF login(u) = 'admin';
 rubrovaCITestEmployee(User u) = GROUP MAX MasterData.Employee e IF e = u;
 rubrovaCITestStore() = Retail.rubrovaDefaultRetailStore(MasterData.defaultCompany());
-rubrovaCITestOtherCompany() = GROUP MAX MasterData.Company c
-    IF MasterData.id(c) = 'rubrova-ci-other-company';
-rubrovaCITestOtherStore() = Retail.rubrovaDefaultRetailStore(rubrovaCITestOtherCompany());
 
 loadDefaultData () + {
     IF NOT rubrovaCITestCashier() THEN
