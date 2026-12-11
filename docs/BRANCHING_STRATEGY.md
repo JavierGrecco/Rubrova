@@ -80,25 +80,23 @@ El resultado esperado del último comando es que sólo aparezca `origin/main`. D
 
 ## Estado del repositorio — 11 de diciembre de 2026
 
-Este corte reemplaza el inventario histórico del 26 de noviembre. La fuente de verdad sigue siendo `main`; el único trabajo funcional activo está concentrado en el PR borrador [#23](https://github.com/JavierGrecco/Rubrova/pull/23), rama `work/cash-count-review-lock-integration`.
+Consulta realizada después de la revisión de ramas y PRs:
 
-Ramas remotas observadas: **5**.
+- Ramas remotas: **5** — `main`, `work/cash-count-review-lock-integration`, `fix/cash-count-reviewer-identity`, `fix/cash-count-lock-after-review` y `work/retail-cash-reconciliation`.
+- Pull requests abiertos: **1** — #23, borrador `fix(pos): integrate audited cash count review and quantity lock`.
+- No se creó una rama de fidelización ni un PR paralelo. El único trabajo temporal activo sigue siendo `work/cash-count-review-lock-integration`.
+- `fix/cash-count-reviewer-identity` no tiene contenido exclusivo frente a la rama activa; está contenida en su historial y puede retirarse después de integrar o descartar #23.
+- `work/retail-cash-reconciliation` no tiene commits exclusivos respecto de `main`; está atrasada y debe retirarse.
+- `fix/cash-count-lock-after-review` conserva 15 commits que no son ancestros directos de la rama activa, pero la revisión de declaraciones LSF, funciones Python y pruebas no encontró funciones ni casos de prueba exclusivos que no estén sustituidos por la rama de #23. No reactivar ni fusionar por separado; retirar después de aceptar e integrar #23.
+- La rama de #23 sigue en borrador. **Workflow #1174:** prevalidación, Windows, compilación y diagnóstico Docker/Linux pasaron; el smoke nativo Linux falló después de que el cajero llegara al POS, porque el helper exigía un selector que no se muestra cuando la caja ya viene preseleccionada. La matriz RBAC sí pasó en runtime (`UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true` para los once usuarios de fixture y las condiciones esperadas).
+- **Corrección en la rama activa:** HEAD `99c7977342d0927324c8a98c56c77e7d9d2668d2` expone `fixturePosName`/`openedPosName` en la API de lectura y sólo acepta POS preseleccionado si caja, turno abierto y vínculo de fixture coinciden exactamente. Conserva selección por input/radio cuando exista. Se agregó regresión estática; todavía requiere nuevo smoke nativo en runtime antes de aceptar #23.
+- **Validación documental:** #521 falló por conteos obsoletos (107/115). Se corrigieron inventario, rutas completas y pruebas a 109 documentos Markdown / 117 recursos en `docs/`; el workflow #525 terminó success. En el workflow #1179 de `main`, Windows y prevalidación pasaron; el build del fork estaba en ejecución al último corte.
+- No se creó rama de fidelización ni PR paralelo. El diseño de RubrovaLoyalty está en `docs/RETAIL_LOYALTY_AND_CASHBACK.md` y su pasaporte previo; el desarrollo LSF debe esperar a que #23 deje libre la única rama temporal.
 
-| Rama | Estado comprobado | Acción |
-|---|---|---|
-| `main` | Rama canónica, base del PR #23 | Conservar |
-| `work/cash-count-review-lock-integration` | Única rama activa; PR #23 abierto en borrador | Conservar hasta integrar o descartar el PR |
-| `fix/cash-count-reviewer-identity` | No tiene commits exclusivos frente a la rama activa; está contenida en su historial | Eliminar después de verificar que el PR #23 queda como única línea activa |
-| `work/retail-cash-reconciliation` | No tiene commits exclusivos frente a `main`; está detrás de `main` | Eliminar |
-| `fix/cash-count-lock-after-review` | Conserva historial de commits no ancestro de la rama activa, pero su implementación y pruebas fueron sustituidas por versiones más completas en el PR #23. No aporta funciones Python ni casos de test exclusivos | No fusionar. Eliminar después de la aceptación e integración del PR #23 |
 
-**Regla de consolidación:** no recuperar ni fusionar las ramas antiguas por separado. Los cambios vigentes de bloqueo de cantidades, probe server-side, autorización por rol, separación de funciones, auditoría y pruebas deben viajar únicamente por el PR #23. Si una revisión posterior descubre un comportamiento exclusivo que no esté cubierto en esa rama, recuperarlo selectivamente sobre la rama activa y agregar su prueba; nunca reactivar la rama histórica.
+### Limpieza física pendiente después del merge o descarte de #23
 
-### Limpieza física pendiente
-
-La conexión de GitHub utilizada para esta revisión permite leer ramas, comparar commits y actualizar archivos, pero no expone una operación de eliminación de referencias Git. Por eso el inventario anterior clasifica las ramas para su retiro, pero no afirma que estén borradas.
-
-Una vez aceptado y fusionado el PR #23, desde una terminal con acceso de escritura al remoto:
+Ejecutar desde una terminal con permiso de escritura al remoto sólo después de comprobar que el contenido definitivo está en `main`:
 
 ```bash
 git push origin --delete fix/cash-count-reviewer-identity
@@ -109,5 +107,5 @@ git fetch origin --prune
 git branch -r
 ```
 
-El resultado esperado es únicamente `origin/main`. No ejecutar estos borrados antes de terminar la aceptación y confirmar que `main` contiene el cambio definitivo. Activar también “Automatically delete head branches” en la configuración del repositorio para las futuras integraciones.
+Resultado esperado: únicamente `origin/main`. No borrar la rama activa antes de cerrar/integrar #23. Activar también la opción de GitHub “Automatically delete head branches” para evitar referencias temporales huérfanas en los próximos merges. No usar force-push ni reescribir la historia de `main`.
 
