@@ -175,6 +175,12 @@ El [pasaporte integrado SupplierBillLifecycle](modules/SupplierBillLifecycle.md)
 | `RubrovaRetailCashReconciliation` | [Ficha RubrovaRetailCashReconciliation](modules/RubrovaRetailCashReconciliation.md) · `docs/platform-audit/modules/RubrovaRetailCashReconciliation.md` | Conteo de control por denominación y comparación con saldo contable; aceptación runtime pendiente |
 | `RubrovaCustomerTicket` | [Ficha RubrovaCustomerTicket](modules/RubrovaCustomerTicket.md) · `docs/platform-audit/modules/RubrovaCustomerTicket.md` | Ticket comercial interno, snapshot histórico de venta/líneas, sucursal, caja, turno, medios de pago e impresión Jasper de 80 mm; compile/runtime e impresora pendientes |
 
+### Diseño previo de una extensión futura (aún no tiene fuente LSF)
+
+| Nombre propuesto | Pasaporte | Estado |
+|---|---|---|
+| `RubrovaLoyalty` | [Pasaporte de diseño previo](modules/RubrovaLoyalty.md) · `docs/platform-audit/modules/RubrovaLoyalty.md` | Sólo diseño; no existe declaración `MODULE`, no está en `RubrovaCustom` y no se cuenta entre los módulos inventariados |
+
 Para cualquier otro módulo MyCompany, el CLI indica que todavía no hay ficha individual y deriva al dossier y a la plantilla obligatoria. Las extensiones propias deben tener pasaporte separado para no mezclarse con el inventario de upstream.
 
 ### 4.0 Integración por módulo exacto — ruta obligatoria
