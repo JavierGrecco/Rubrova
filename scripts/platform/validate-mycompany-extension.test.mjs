@@ -509,6 +509,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(uiSmokeSource.includes("radio.check(timeout=10_000)"));
   assert.ok(uiSmokeSource.includes("UI_POS_REGISTER_SELECTION_VERIFIED=true"));
   assert.match(uiSmokeSource, /select_pos_register\(page, pos_register_name\)/);
+  assert.match(uiSmokeSource, /pos_register_name: str \| None = None/);
+  assert.ok(uiSmokeSource.includes("pos_register_name=pos_register_name,"));
   assert.match(uiSmokeSource, /rubrovaTestPosSessionSelectionApi/);
   const demoSessionGuard = uiSmokeSource.indexOf("if demo_mode:");
   const serverSessionApi = uiSmokeSource.indexOf('session_api_base + "rubrovaTestPosSessionSelectionApi"');
@@ -520,7 +522,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeSalesFixtureSource, /mainOpenSessions = rubrovaCIMainOpenSessionCount\(\)/);
   assert.match(nativeSalesFixtureSource, /refundOpenSessions = rubrovaCIRefundOpenSessionCount\(\)/);
   assert.match(uiSmokeSource, /RUBROVA_UI_POS_REGISTER_NAME/);
-  assert.match(uiSmokeSource, /wait_until_form_loaded\([\s\S]*?"UI_POS_SCREEN",[\s\S]*?register_name=pos_register_name,[\s\S]*?\)/);
+  assert.match(uiSmokeSource, /wait_until_form_loaded\([\s\S]*?label \+ "_POS_BEFORE_OPEN",[\s\S]*?register_name=pos_register_name,[\s\S]*?\)/);
   assert.match(uiSmokeSource, /UI_POS_SCREEN_AVAILABLE=true/);
   assert.doesNotMatch(uiSmokeSource, /UI_POS_SCREEN_AVAILABLE=false/);
   assert.ok(uiSmokeSource.includes("def click_exact_action(page: Any, label: str, *, require_spanish: bool = False) -> bool"));
@@ -1275,8 +1277,8 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("fixture_state = fetch_sales_fixture_payload("));
     assert.match(uiSmokeSource, /fetch_sales_fixture_payload\(\s*parent_context,\s*url,\s*"rubrovaTestCashCountStateApi"/);
   assert.ok(uiSmokeSource.includes('visible_snapshot(page, "UI_RETAIL_NAVIGATION")'));
-  assert.ok(uiSmokeSource.includes('fixture_state.get("fixturePosName") == register_name'));
-  assert.ok(uiSmokeSource.includes('fixture_state.get("openedPosName") == register_name'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("fixturePosName") == pos_register_name'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("openedPosName") == pos_register_name'));
   assert.ok(uiSmokeSource.includes('fixture_state.get("sessionStatus") == "OPEN"'));
   assert.ok(uiSmokeSource.includes('fixture_state.get("fixtureSessionNumber") or ""'));
   assert.ok(uiSmokeSource.includes('"openedSessionMatchesFixture"'));

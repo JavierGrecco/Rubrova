@@ -1,3 +1,10 @@
+### 2026-12-11 — REP-207 — alinear las regresiones estáticas con el contexto POS preapertura
+
+- **Evidencia:** prevalidación del workflow #1209 sobre `712a634d02bf464e29a2114a6f045f3f22d9d70a`. Dos aserciones del test principal seguían describiendo la espera de pantalla POS en el caller antiguo y la variable local `register_name`, aunque el comportamiento se trasladó al helper de propietario.
+- **Corrección:** la prueba verifica ahora que `wait_until_form_loaded` corre dentro de la rama preapertura del helper, recibe `register_name=pos_register_name`, y que la lectura de la caja y la sesión compara contra el mismo identificador. Se agrega una aserción para el parámetro explícito del helper y su caller.
+- **Alcance:** sólo aserciones estáticas; no se eliminan comprobaciones de UI ni de alcance comercial.
+- **Estado:** pendiente de una nueva prevalidación, build y smoke en el nuevo SHA. #1209 falló en preflight; los smokes no se ejecutaron.
+
 ### 2026-12-11 — REP-206 — usar una única variable para la caja seleccionada por el smoke
 
 - **Evidencia:** prevalidación del workflow #1208 sobre `06f22a4b80d91f1fbaffbe62d8437d1cb061313f`. La verificación estática restante exigía que la selección nativa usara el mismo nombre de caja que se valida en pantalla y que se pasa al formulario.
