@@ -407,6 +407,11 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn("onWebClientStarted() + {", fixture_text)
         self.assertIn("IF currentUser() = rubrovaLocalDemoOwner() AND pos('rubrova-demo') THEN {", fixture_text)
         self.assertIn("in(pos('rubrova-demo'), currentComputer()) <- TRUE;", fixture_text)
+        self.assertIn("IF NOT rubrovaDemoCashDenomination100() THEN", fixture_text)
+        self.assertIn("rubrovaCashDenominationCompany(demoCashDenomination100) <- defaultCompany();", fixture_text)
+        self.assertIn("rubrovaCashDenominationCompany(demoCashDenomination50) <- defaultCompany();", fixture_text)
+        self.assertIn("rubrovaCashDenominationCompany(demoCashDenomination20) <- defaultCompany();", fixture_text)
+        self.assertNotIn("NEW demoCashDenomination100 = RubrovaCashDenomination", fixture_text.split("onWebClientStarted() + {", 1)[0])
         self.assertNotIn("FOR Computer c IS Computer DO", fixture_text)
         self.assertNotIn("in(Pos p, Computer c) <- TRUE;", fixture_text)
 
