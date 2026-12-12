@@ -80,8 +80,9 @@ loadDefaultData () + {
     // equipos del entorno aislado; completar esta relación también repara
     // bases demo existentes, sin tocar asignaciones de cajas ajenas.
     IF pos('rubrova-demo') THEN
-        FOR Computer c DO
+        FOR Computer c IS Computer DO {
             in(pos('rubrova-demo'), c) <- TRUE;
+        }
 
     IF NOT uom('1') THEN
         NEW unitDemo = Uom {
