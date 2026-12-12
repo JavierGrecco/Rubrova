@@ -376,9 +376,9 @@ class NativePreviewTests(unittest.TestCase):
     def test_local_demo_pos_is_visible_under_the_native_current_computer_filter(self) -> None:
         fixture = Path(__file__).with_name("fixtures") / "RubrovaLocalDemoRetail.lsf"
         fixture_text = fixture.read_text(encoding="utf-8")
+        vendor = Path(__file__).parents[2] / "vendor"
         dashboard = (
-            Path(__file__).parents[2]
-            / "vendor"
+            vendor
             / "mycompany"
             / "src"
             / "main"
@@ -388,8 +388,16 @@ class NativePreviewTests(unittest.TestCase):
             / "dashboard"
             / "PosDashboard.lsf"
         ).read_text(encoding="utf-8")
+        authentication = (
+            vendor / "platform" / "server" / "src" / "main" / "lsfusion" / "system" / "Authentication.lsf"
+        ).read_text(encoding="utf-8")
+        security = (
+            vendor / "platform" / "server" / "src" / "main" / "lsfusion" / "system" / "Security.lsf"
+        ).read_text(encoding="utf-8")
 
         # Protect the exact upstream availability rule rather than weakening the UI smoke.
+        self.assertIn("currentComputer = NATIVE Computer ();", authentication)
+        self.assertIn("onWebClientStarted()", security)
         self.assertIn(
             "FILTERS in(p, currentComputer()) OR NOT countPos(currentComputer())",
             dashboard,
