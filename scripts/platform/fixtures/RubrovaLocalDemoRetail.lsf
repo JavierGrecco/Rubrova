@@ -75,14 +75,9 @@ loadDefaultData () + {
 
     // MyCompany PosDashboard aplica:
     // in(p, currentComputer()) OR NOT countPos(currentComputer()).
-    // Si el equipo ya tiene otras cajas asignadas, una caja sin vínculo queda
-    // fuera del selector. La demo es una única caja local compartida por los
-    // equipos del entorno aislado; completar esta relación también repara
-    // bases demo existentes, sin tocar asignaciones de cajas ajenas.
-    IF pos('rubrova-demo') THEN
-        FOR Computer c IS Computer DO {
-            in(pos('rubrova-demo'), c) <- TRUE;
-        }
+    // currentComputer() es una Computer nativa ligada a la conexión. Durante
+    // loadDefaultData todavía puede no existir la computadora del navegador;
+    // la asignación de la demo se realiza al iniciar la sesión web del propietario.
 
     IF NOT uom('1') THEN
         NEW unitDemo = Uom {
@@ -122,4 +117,13 @@ loadDefaultData () + {
 onFinallyStarted() + {
     IF rubrovaLocalDemoOwner() THEN
         in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;
+}
+
+// currentComputer() is a connection-scoped native Computer. Bind the isolated
+// demo POS after its owner opens a web session, so PosDashboard's native
+// current-computer filter sees the computer actually being used.
+onWebClientStarted() + {
+    IF currentUser() = rubrovaLocalDemoOwner() AND pos('rubrova-demo') THEN {
+        in(pos('rubrova-demo'), currentComputer()) <- TRUE;
+    }
 }
