@@ -4210,6 +4210,24 @@ def verify_cash_count_workflow(
                 + json.dumps(scope_state, ensure_ascii=False)
             )
     print("UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true")
+
+    denomination_scope = fetch_sales_fixture_payload(
+        scope_owner_context, url, "rubrovaTestSeedCashDenominationsApi", "cash_denomination_company_scope"
+    )
+    expected_denomination_scope = {
+        "ownerCanManagePrimaryCompany": 1,
+        "primaryCompanyDenominationCount": 3,
+        "otherCompanyDenominationCount": 0,
+    }
+    for field, expected in expected_denomination_scope.items():
+        actual = _cash_expense_number(denomination_scope, field, "cash-denomination company isolation")
+        if actual != expected:
+            raise RuntimeError(
+                f"El catálogo de denominaciones no está aislado por empresa en {field}: "
+                f"esperado {expected}, recibido {actual}. "
+                + json.dumps(denomination_scope, ensure_ascii=False)
+            )
+    print("UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true")
     scope_owner_context.close()
 
     cashier_context, cashier_page = open_cash_count_test_pos_context(
