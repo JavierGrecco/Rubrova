@@ -4,13 +4,16 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado:** módulo fuente y despliegue incorporados. El smoke nativo #1135 aceptó el flujo probado de alta, revisión, bloqueo de cantidades, motivo, confirmación y persistencia tras reinicio. Siguen pendientes de aceptación independiente la autorización comercial/RBAC, la segregación de funciones, la carrera de conteos simultáneos y la revalidación ante movimientos concurrentes de caja.
+**Estado:** el conteo y el snapshot histórico por línea están incorporados; el aislamiento del catálogo por empresa se implementó en la rama activa, pero aún requiere build y smoke nativo. El flujo anterior aceptado por #1135 cubrió alta, revisión, bloqueo de cantidades, motivo, confirmación y persistencia tras reinicio en su versión de entonces. La ampliación actual no hereda automáticamente esa aceptación. Siguen pendientes la prueba de aislamiento entre empresas, la autorización comercial/RBAC general, la segregación de funciones, la carrera de conteos simultáneos y la revalidación ante movimientos concurrentes de caja.
 
 ## Alcance de esta iteración
 
 Registra un conteo físico de control durante un turno POS abierto. No es aún el arqueo de apertura/cierre y no modifica el ledger.
 
-- Denominaciones configurables por moneda, con clave, código, nombre, valor facial, versión, orden y estado.
+- Denominaciones configurables por **empresa y moneda**, con clave, código, nombre, valor facial, versión, orden y estado. El catálogo queda filtrado por empresa; las escrituras requieren que el usuario actual sea propietario de esa empresa y pasan por restricciones server-side, no sólo por filtros de formulario.
+- Una misma empresa/moneda/código admite una sola versión habilitada y no repite el número de versión. Cuando una denominación ya fue usada en un conteo, sus campos históricos (moneda, código, nombre, valor, versión y orden) no se pueden alterar: se deshabilita la versión y se crea otra. La eliminación está bloqueada.
+- Los cambios de alta, actualización y deshabilitación generan `CASH_DENOMINATION_CONFIG_CHANGED` mediante `RubrovaAuditTrail` dentro de la transacción de escritura. Las líneas de conteo siguen conservando sus snapshots de clave/código/nombre/valor/versión/orden.
+- **Datos legacy:** denominaciones creadas antes de incorporar empresa quedan con empresa nula, no aparecen en el catálogo de ningún comercio y no se asignan automáticamente. Requieren una migración revisada por negocio o recreación explícita por el propietario; esto evita adjudicar un catálogo global anterior al comercio incorrecto.
 - Al iniciar el conteo se copia el saldo actual de MyCompany y cada denominación a una cabecera y sus líneas.
 - Las cantidades son enteras y no negativas; el sistema calcula total y diferencia. La revisión se ejecuta con una acción nativa que registra en la cabecera el usuario autenticado y la hora; la columna Revisado queda como indicador de sólo lectura.
 - Una diferencia distinta de cero requiere motivo.
@@ -18,6 +21,19 @@ Registra un conteo físico de control durante un turno POS abierto. No es aún e
 - La creación vuelve a consultar los borradores dentro de `NEWSESSION` y aplica `APPLY SERIALIZABLE` antes de guardar. El siguiente conteo se enlaza al anterior no anulado. La colisión real entre dos altas simultáneas sigue pendiente de prueba; no se confía en una constraint sobre el agregado para resolverla.
 - No crea `IncomingPayment`, `OutgoingPayment`, `Payment` ni ajustes contables.
 
+## Aislamiento del catálogo de denominaciones — cambio en curso, 12 de diciembre de 2026
+
+El catálogo se transformó de una lista global por moneda a una configuración propiedad de empresa:
+
+- `rubrovaCashDenominationCompany` guarda la empresa titular. El cálculo de denominaciones disponibles y el snapshot de cada conteo reciben la empresa de su POS, además de la moneda. Una segunda empresa con ARS no hereda las denominaciones de la primera.
+- El formulario muestra el catálogo de la empresa accesible, pero la protección importante está en las restricciones de escritura del servidor: sólo el propietario con alcance a esa empresa puede crear, editar o deshabilitar. El rol técnico `admin` no se usa como bypass.
+- Se bloquean transferencia de una denominación a otra empresa, duplicación de versión dentro de empresa/moneda/código, dos versiones activas simultáneas y modificación de propiedades que ya estén referenciadas por conteos históricos. No se elimina el registro.
+- La auditoría `CASH_DENOMINATION_CONFIG_CHANGED` conserva la operación de configuración en el mismo ciclo transaccional.
+- La fixture CI ya no crea denominaciones en el `loadDefaultData()` técnico. El smoke autentica al propietario de CI, crea las tres denominaciones sintéticas y comprueba que la empresa de prueba recibe tres y la segunda empresa recibe cero con la misma moneda. La demo local hace lo mismo al iniciar la sesión del propietario de esa base aislada.
+
+**Migración:** los registros previos sin empresa quedan deliberadamente fuera del selector. No hay una migración automática que reparta un catálogo global a varios comercios. Antes de habilitar comercios existentes debe decidirse quién es su dueño y crear o migrar sus versiones explícitamente.
+
+**Estado de prueba:** las corridas #1235–#1239 fallaron en una aserción estática antigua que aún buscaba la firma global `(Currency cur)`; 69/70 pruebas de esa suite pasaron en esas revisiones. La aserción se actualizó para exigir la firma empresa+moneda, la protección, auditoría, fixtures de propietario y la verificación UI. La corrida [#1242](https://github.com/JavierGrecco/Rubrova/actions/runs/48930823751), SHA `95edf2843a385d2e9c86d4eff0dc0766a58dec4d`, aprobó Windows y prevalidación compartida; la compilación lsFusion/GWT/MyCompany está pendiente al registrar esta ficha. Todavía no se considera aceptada la nueva lógica en runtime.
 ## Estado de aceptación
 
 El workflow nativo #1135 aceptó compilación, arranque, interacción UI, alta del conteo, revisión, bloqueo de cambios server-side, captura y lectura independiente del motivo, confirmación sin efecto contable y persistencia tras reinicio en el escenario sintético descrito abajo. La aceptación es funcional para ese flujo y no se extiende a concurrencia ni autorización comercial.
