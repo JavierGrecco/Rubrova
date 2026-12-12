@@ -165,10 +165,14 @@ WHEN (
         d, 'RubrovaCashDenomination', rubrovaCashDenominationKey(d),
         rubrovaCashDenominationCode(d),
         'Se creó o modificó una versión del catálogo de denominaciones de efectivo.',
-        CONCAT ' ', PREV(rubrovaCashDenominationCode(d)), PREV(rubrovaCashDenominationValue(d)),
-            PREV(rubrovaCashDenominationVersion(d)), PREV(rubrovaCashDenominationEnabled(d)),
-        CONCAT ' ', rubrovaCashDenominationCode(d), rubrovaCashDenominationValue(d),
-            rubrovaCashDenominationVersion(d), rubrovaCashDenominationEnabled(d),
+        PREV(rubrovaCashDenominationCode(d))
+            + ' | ' + STRING[30](PREV(rubrovaCashDenominationValue(d)))
+            + ' | ' + STRING[20](PREV(rubrovaCashDenominationVersion(d)))
+            + ' | ' + (IF PREV(rubrovaCashDenominationEnabled(d)) THEN 'HABILITADA' ELSE 'DESHABILITADA'),
+        rubrovaCashDenominationCode(d)
+            + ' | ' + STRING[30](rubrovaCashDenominationValue(d))
+            + ' | ' + STRING[20](rubrovaCashDenominationVersion(d))
+            + ' | ' + (IF rubrovaCashDenominationEnabled(d) THEN 'HABILITADA' ELSE 'DESHABILITADA'),
         NULL, NULL, NULL,
         MasterData.id(rubrovaCashDenominationCompany(d)), NULL, NULL, NULL
     );
