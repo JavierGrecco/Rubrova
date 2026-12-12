@@ -26,6 +26,10 @@ Clase `Pos` con:
 
 La empresa se propone desde `defaultCompany()`. La asignación a computadora puede limitar qué cajas ve el dashboard; si no hay asignación, el comportamiento del consumidor puede permitir selección entre las cajas disponibles.
 
+**Filtro nativo confirmado en `PosDashboard`:** el selector aplica `in(p, currentComputer()) OR NOT countPos(currentComputer())`. En consecuencia, cuando el equipo actual ya tiene al menos una caja asignada, sólo aparecen las cajas vinculadas a ese equipo. Una caja puede estar correctamente creada y titularizada por la empresa y aun así no aparecer en el POS si falta `in(Pos, Computer)`. Esta relación es disponibilidad/selección por equipo; no es autorización comercial por usuario y no reemplaza el RBAC de Rubrova.
+
+La demostración local aislada asigna su única caja de demo a los equipos del entorno de demostración en cada arranque. La corrección es idempotente, permite reparar bases demo ya creadas y no cambia la asignación de otras cajas. El despliegue comercial debe conservar la asignación explícita de cada POS a los equipos que realmente lo operan.
+
 ## 3. Formularios y navegación
 
 - `pos`: pantalla de edición de caja con nombre, ID, empresa y asignación a computadora/hostname.
