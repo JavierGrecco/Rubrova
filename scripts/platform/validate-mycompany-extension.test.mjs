@@ -3775,6 +3775,13 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(security.includes("CLASS UserRole"));
   assert.ok(security.includes("TABLE customUserRole (CustomUser, UserRole);"));
   assert.ok(security.includes("has '{security.in}' (User user, UserRole role)"));
+  assert.ok(security.includes("in '{security.in}' = DATA BOOLEAN (CustomUser, UserRole);"));
+  const customUserMembershipForm = security.slice(
+    security.indexOf("EXTEND FORM customUser"),
+    security.indexOf("// ------------------- User permissions"),
+  );
+  assert.ok(customUserMembershipForm.includes("PROPERTIES(u, ur) in"));
+  assert.ok(employee.includes("PROPERTIES(e,ur) in"));
   assert.ok(security.includes("permit '{security.permit}'"));
   assert.ok(security.includes("forbid '{security.forbid}'"));
   assert.ok(security.includes("TABLE userRoleActionOrProperty (UserRole, ActionOrProperty);"));
