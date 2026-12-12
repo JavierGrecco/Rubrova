@@ -124,8 +124,12 @@ CONSTRAINT (
 ) AND rubrovaCashDenominationSameVersionCount(d) > 0
     MESSAGE 'Ya existe esa versión de denominación para la empresa, moneda y código indicados';
 
-CONSTRAINT CHANGED(rubrovaCashDenominationEnabled(RubrovaCashDenomination d))
-    AND rubrovaCashDenominationEnabled(d)
+CONSTRAINT (
+    CHANGED(rubrovaCashDenominationEnabled(RubrovaCashDenomination d)) OR
+    CHANGED(rubrovaCashDenominationCompany(d)) OR
+    CHANGED(rubrovaCashDenominationCurrency(d)) OR
+    CHANGED(rubrovaCashDenominationCode(d))
+) AND rubrovaCashDenominationEnabled(d)
     AND rubrovaCashDenominationActiveCodeCount(d) > 1
     MESSAGE 'Sólo puede haber una versión habilitada por empresa, moneda y código';
 
