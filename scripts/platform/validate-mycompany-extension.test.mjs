@@ -1196,10 +1196,21 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true"));
   assert.ok(uiSmokeSource.includes("technicalAdminCannotAccessCompany"));
 
-  assert.ok(retailCashReconciliationSource.includes("DATA Currency (RubrovaCashDenomination)"));
-  assert.ok(retailCashReconciliationSource.includes("DATA Currency (RubrovaCashCount)"));
-  assert.ok(retailCashReconciliationSource.includes("(Currency cur)"));
+  assert.ok(retailCashReconciliationSource.includes("DATA MasterData.Company (RubrovaCashDenomination)"));
+  assert.ok(retailCashReconciliationSource.includes("DATA MasterData.Company (RubrovaCashCount)"));
+  assert.ok(retailCashReconciliationSource.includes("(MasterData.Company companyValue, Currency cur)"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashDenominationCompany(d) = companyValue"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountCompany(c) <- company(p);"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashDenominationCompany(d) = rubrovaCashCountCompany(c)"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCanManageCompanyScope(currentUser(), rubrovaCashDenominationCompany(d))"));
+  assert.ok(retailCashReconciliationSource.includes("CASH_DENOMINATION_CONFIG_CHANGED"));
+  assert.ok(retailCashReconciliationSource.includes("Ya existe esa versión de denominación"));
+  assert.ok(retailCashReconciliationSource.includes("La denominación ya participa en conteos históricos"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineValue(l) <- rubrovaCashDenominationValue(d);"));
   assert.ok(!retailCashReconciliationSource.includes("Invoicing.Currency"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestSeedCashDenominationsApi"));
+  assert.ok(nativeSalesFixtureSource.includes("otherCompanyDenominationCount ="));
+  assert.ok(uiSmokeSource.includes("UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLedgerSnapshot"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountActiveDraft 'Borrador activo del turno' = DATA RubrovaCashCount (Session);"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountActiveDraft(openedSession(p)) <- c;"));
