@@ -397,11 +397,11 @@ class NativePreviewTests(unittest.TestCase):
         # The isolated demo repairs this assignment on every startup and leaves all other
         # POS/computer relationships untouched.
         self.assertIn("IF pos('rubrova-demo') THEN", fixture_text)
-        self.assertIn("FOR Computer c DO", fixture_text)
+        self.assertIn("FOR Computer c IS Computer DO", fixture_text)
         self.assertIn("in(pos('rubrova-demo'), c) <- TRUE;", fixture_text)
         self.assertLess(
             fixture_text.index("IF pos('rubrova-demo') THEN"),
-            fixture_text.index("FOR Computer c DO"),
+            fixture_text.index("FOR Computer c IS Computer DO"),
         )
         self.assertEqual(fixture_text.count("in(pos('rubrova-demo'), c) <- TRUE;"), 1)
         self.assertNotIn("in(Pos p, Computer c) <- TRUE;", fixture_text)
