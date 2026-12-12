@@ -8,6 +8,13 @@ rubrovaLocalDemoOwner() = customUserLogin('rubrova-demo-owner');
 rubrovaDemoCardBank() = GROUP MAX Bank b IF id(b) = 'rubrova-demo-bank';
 rubrovaDemoCardAccount() = GROUP MAX BankAccount a IF number(a) = '000000000099' AND bank(a) = rubrovaDemoCardBank();
 
+rubrovaDemoCashDenomination100() = GROUP MAX RubrovaCashDenomination d
+    IF rubrovaCashDenominationKey(d) = 'rubrova-demo-cash-100';
+rubrovaDemoCashDenomination50() = GROUP MAX RubrovaCashDenomination d
+    IF rubrovaCashDenominationKey(d) = 'rubrova-demo-cash-50';
+rubrovaDemoCashDenomination20() = GROUP MAX RubrovaCashDenomination d
+    IF rubrovaCashDenominationKey(d) = 'rubrova-demo-cash-20';
+
 loadDefaultData () + {
     IF NOT rubrovaLocalDemoOwner() THEN
         NEW demoOwner = MasterData.Employee {
@@ -125,5 +132,45 @@ onFinallyStarted() + {
 onWebClientStarted() + {
     IF currentUser() = rubrovaLocalDemoOwner() AND pos('rubrova-demo') THEN {
         in(pos('rubrova-demo'), currentComputer()) <- TRUE;
+
+        // Provisionar denominaciones sintéticas sólo cuando inicia sesión el
+        // propietario de la base demo aislada. La carga de datos inicial corre
+        // en contexto técnico y no puede saltarse el control de empresa.
+        IF NOT rubrovaDemoCashDenomination100() THEN
+            NEW demoCashDenomination100 = RubrovaCashDenomination {
+                rubrovaCashDenominationKey(demoCashDenomination100) <- 'rubrova-demo-cash-100';
+                rubrovaCashDenominationCompany(demoCashDenomination100) <- defaultCompany();
+                rubrovaCashDenominationCurrency(demoCashDenomination100) <- defaultCurrency();
+                rubrovaCashDenominationCode(demoCashDenomination100) <- 'DEMO-100';
+                rubrovaCashDenominationName(demoCashDenomination100) <- 'Billete de muestra 100';
+                rubrovaCashDenominationValue(demoCashDenomination100) <- 100;
+                rubrovaCashDenominationVersion(demoCashDenomination100) <- 1;
+                rubrovaCashDenominationSort(demoCashDenomination100) <- 1;
+                rubrovaCashDenominationEnabled(demoCashDenomination100) <- TRUE;
+            }
+        IF NOT rubrovaDemoCashDenomination50() THEN
+            NEW demoCashDenomination50 = RubrovaCashDenomination {
+                rubrovaCashDenominationKey(demoCashDenomination50) <- 'rubrova-demo-cash-50';
+                rubrovaCashDenominationCompany(demoCashDenomination50) <- defaultCompany();
+                rubrovaCashDenominationCurrency(demoCashDenomination50) <- defaultCurrency();
+                rubrovaCashDenominationCode(demoCashDenomination50) <- 'DEMO-50';
+                rubrovaCashDenominationName(demoCashDenomination50) <- 'Billete de muestra 50';
+                rubrovaCashDenominationValue(demoCashDenomination50) <- 50;
+                rubrovaCashDenominationVersion(demoCashDenomination50) <- 1;
+                rubrovaCashDenominationSort(demoCashDenomination50) <- 2;
+                rubrovaCashDenominationEnabled(demoCashDenomination50) <- TRUE;
+            }
+        IF NOT rubrovaDemoCashDenomination20() THEN
+            NEW demoCashDenomination20 = RubrovaCashDenomination {
+                rubrovaCashDenominationKey(demoCashDenomination20) <- 'rubrova-demo-cash-20';
+                rubrovaCashDenominationCompany(demoCashDenomination20) <- defaultCompany();
+                rubrovaCashDenominationCurrency(demoCashDenomination20) <- defaultCurrency();
+                rubrovaCashDenominationCode(demoCashDenomination20) <- 'DEMO-20';
+                rubrovaCashDenominationName(demoCashDenomination20) <- 'Billete de muestra 20';
+                rubrovaCashDenominationValue(demoCashDenomination20) <- 20;
+                rubrovaCashDenominationVersion(demoCashDenomination20) <- 1;
+                rubrovaCashDenominationSort(demoCashDenomination20) <- 3;
+                rubrovaCashDenominationEnabled(demoCashDenomination20) <- TRUE;
+            }
     }
 }
