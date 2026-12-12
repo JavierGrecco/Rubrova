@@ -556,3 +556,42 @@ El acceso del propietario se deriva de su empresa autorizada y alcanza todas sus
 Las restricciones específicas de caja y turno se conservan mediante indicadores independientes de los permisos individuales. Una vez activada la modalidad «sólo cajas asignadas» o «sólo turnos asignados», revocar el último permiso no vuelve a abrir todas las cajas o turnos automáticamente. El propietario debe cambiar expresamente el modo de alcance; ese cambio también queda auditado.
 
 Esta corrección evita que una revocación aparentemente restrictiva termine ampliando el acceso. Su aceptación de runtime permanece pendiente.
+
+## Gobierno de las membresías comerciales nativas `UserRole` — gate de seguridad
+
+### Fuente y brecha comprobada
+
+La identidad y las membresías deben seguir siendo las de MyCompany/lsFusion; no se agrega una tabla paralela de usuarios ni de roles:
+
+- `Employee` hereda de `Individual` y `CustomUser`.
+- El formulario nativo `MasterData.Employee` expone `UserRole` y la propiedad `in(Employee, UserRole)` como editable.
+- El formulario nativo `customUser` también expone la misma propiedad `in(CustomUser, UserRole)`.
+- `Security.lsf` define `has(User, UserRole)` combinando la membresía directa `in` con la relación heredada `overIn`.
+
+La extensión propia `RubrovaRetailRoles.lsf` crea los diez roles comerciales y define predicados de rol y alcance. Sus restricciones actuales protegen las asignaciones de empresa, sucursal, caja y turno, pero **no interceptan ni auditan los cambios de membresía `in(Employee, UserRole)`**. Proteger el alcance no equivale a proteger la concesión del rol.
+
+Este es un vacío de diseño/implementación observado en las fuentes. No se afirma que exista una vía de explotación productiva confirmada: el impacto efectivo también depende de los permisos que tenga cada sesión sobre los formularios y propiedades nativos, que aún deben verificarse en runtime.
+
+### Política obligatoria antes de habilitar asignaciones comerciales
+
+1. **Autoridad:** en la primera versión sólo un propietario de Rubrova con acceso comprobado a la empresa del empleado puede conceder o revocar roles comerciales de esa empresa. No se infiere autoridad por ser gerente, encargado, administrador de negocio ni auditor.
+2. **Denegación del admin técnico:** la membresía comercial no puede concederse por el mero hecho de tener el rol técnico `admin` de lsFusion. No debe existir una excepción oculta en formularios, propiedades, acciones ni API.
+3. **Ámbito del objetivo:** el empleado debe existir, estar activo y no archivado/bloqueado; su empresa legal y cualquier asignación adicional deben autorizar la empresa objetivo. Una persona de otra empresa no puede ser administrada por el propietario actual.
+4. **Roles protegidos:** la política se limita a los SID de negocio `rubrova_*`. No debe bloquear la inicialización idempotente del catálogo ni alterar automáticamente los roles técnicos `admin`, `default`, `readonly` o `selfRegister`.
+5. **Superficie completa:** la validación se aplica en servidor a la propiedad nativa compartida, independientemente de que el cambio provenga del formulario `employee`, del formulario `customUser`, de una acción, de importación o de una llamada API autorizada. Ocultar el control visual no es suficiente.
+6. **Auditoría y atomicidad:** cada concesión o revocación registra actor, empleado afectado, SID del rol, empresa, fecha/hora, resultado y motivo. La auditoría y el cambio de membresía deben confirmarse o revertirse juntos. El evento no debe contener contraseñas ni credenciales.
+7. **Último propietario:** no se puede retirar o desactivar la última membresía de propietario que mantiene administrable una empresa, salvo un procedimiento de transferencia de titularidad que deje otro propietario activo y auditado.
+8. **Alta inicial:** el primer propietario comercial no se debe crear mediante una excepción permanente para `admin`, una cuenta compartida o una API pública. Hace falta un flujo de bootstrap de instalación de un solo uso, protegido, verificable y separado de las identidades efímeras de CI y de la demostración local. Hasta diseñarlo y probarlo, no se habilitan asignaciones comerciales en instalaciones nuevas.
+
+### Pruebas de aceptación
+
+La aceptación requiere pruebas positivas y negativas sobre la relación nativa, no sólo sobre la interfaz:
+
+- Propietario autorizado concede y revoca un rol dentro de su empresa; el cambio persiste tras reinicio y genera el evento de auditoría correspondiente.
+- Usuario sin autoridad, gerente/encargado sin delegación explícita, auditor y `admin` técnico reciben denegación server-side sin cambio parcial.
+- Se rechazan objetivos de otra empresa, empleados inexistentes, bloqueados o archivados, y la retirada del último propietario.
+- Se comprueba el mismo resultado desde `employee`, `customUser`, escritura directa de la propiedad y cualquier API/importación que la exponga.
+- Se prueba el bootstrap inicial exactamente una vez, su rechazo al segundo uso y la recuperación/transferencia sin dejar una empresa huérfana.
+- La inicialización de roles y las identidades de CI/demo siguen aisladas; las pruebas no relajan permisos productivos para hacer pasar el smoke.
+
+**Estado:** diseño y gate documentados; la restricción LSF, el flujo de bootstrap y la aceptación runtime todavía no están implementados. No presentar la administración de roles ni el RBAC de Rubrova como completos.
