@@ -28,7 +28,9 @@ La empresa se propone desde `defaultCompany()`. La asignación a computadora pue
 
 **Filtro nativo confirmado en `PosDashboard`:** el selector aplica `in(p, currentComputer()) OR NOT countPos(currentComputer())`. En consecuencia, cuando el equipo actual ya tiene al menos una caja asignada, sólo aparecen las cajas vinculadas a ese equipo. Una caja puede estar correctamente creada y titularizada por la empresa y aun así no aparecer en el POS si falta `in(Pos, Computer)`. Esta relación es disponibilidad/selección por equipo; no es autorización comercial por usuario y no reemplaza el RBAC de Rubrova.
 
-La demostración local aislada asigna su única caja de demo a los equipos del entorno de demostración en cada arranque. La corrección es idempotente, permite reparar bases demo ya creadas y no cambia la asignación de otras cajas. El despliegue comercial debe conservar la asignación explícita de cada POS a los equipos que realmente lo operan.
+La demostración local aislada asigna su única caja de demo a los equipos del entorno de demostración en cada arranque mediante la iteración explícita `FOR Computer c IS Computer DO`. La condición `IS Computer` es parte necesaria de la sintaxis lsFusion para iterar la clase; omitirla hace fallar el parseo de la fixture. La corrección es idempotente, permite reparar bases demo ya creadas y no cambia la asignación de otras cajas. El despliegue comercial debe conservar la asignación explícita de cada POS a los equipos que realmente lo operan.
+
+**Última validación cruzada (12-12-2026):** la compilación de lsFusion/GWT/MyCompany y empaquetado terminaron correctamente; el diagnóstico Docker/Linux informó inicio de MyCompany, venta sintética desde la UI POS y conciliación CI de pago/caja/inventario. El smoke nativo sin Docker detectó un error de gramática en la fixture demo (`RubrovaLocalDemoRetail:85:4`); fue corregido con la sintaxis `FOR ... IS ...` y todavía requiere una nueva ejecución nativa. Este resultado no equivale a aceptación de permisos, devoluciones, arqueo físico ni hardware.
 
 ## 3. Formularios y navegación
 
