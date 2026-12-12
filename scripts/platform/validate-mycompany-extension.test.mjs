@@ -1206,6 +1206,12 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("CASH_DENOMINATION_CONFIG_CHANGED"));
   assert.ok(retailCashReconciliationSource.includes("Ya existe esa versión de denominación"));
   assert.ok(retailCashReconciliationSource.includes("La denominación ya participa en conteos históricos"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CHANGED(rubrovaCashDenominationCompany(d)) OR\\n    CHANGED(rubrovaCashDenominationCurrency(d)) OR\\n    CHANGED(rubrovaCashDenominationCode(d))"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND rubrovaCashDenominationActiveCodeCount(d) > 1"
+  ));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineValue(l) <- rubrovaCashDenominationValue(d);"));
   assert.ok(!retailCashReconciliationSource.includes("Invoicing.Currency"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestSeedCashDenominationsApi"));
