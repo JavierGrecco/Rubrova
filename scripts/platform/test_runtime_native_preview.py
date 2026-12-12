@@ -396,11 +396,9 @@ class NativePreviewTests(unittest.TestCase):
         )
         # The isolated demo repairs this assignment on every startup and leaves all other
         # POS/computer relationships untouched.
-        self.assertIn(
-            "IF pos('rubrova-demo') THEN\\n"
-            "        FOR Computer c DO\\n"
-            "            in(pos('rubrova-demo'), c) <- TRUE;",
+        self.assertRegex(
             fixture_text,
+            r"IF pos\\('rubrova-demo'\\) THEN\\s+FOR Computer c DO\\s+in\\(pos\\('rubrova-demo'\\), c\\) <- TRUE;",
         )
         self.assertEqual(fixture_text.count("in(pos('rubrova-demo'), c) <- TRUE;"), 1)
         self.assertNotIn("in(Pos p, Computer c) <- TRUE;", fixture_text)
