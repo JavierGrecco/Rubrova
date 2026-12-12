@@ -26,6 +26,12 @@ Clase `Pos` con:
 
 La empresa se propone desde `defaultCompany()`. La asignación a computadora puede limitar qué cajas ve el dashboard; si no hay asignación, el comportamiento del consumidor puede permitir selección entre las cajas disponibles.
 
+**Filtro nativo confirmado en `PosDashboard`:** el selector aplica `in(p, currentComputer()) OR NOT countPos(currentComputer())`. En consecuencia, cuando el equipo actual ya tiene al menos una caja asignada, sólo aparecen las cajas vinculadas a ese equipo. Una caja puede estar correctamente creada y titularizada por la empresa y aun así no aparecer en el POS si falta `in(Pos, Computer)`. Esta relación es disponibilidad/selección por equipo; no es autorización comercial por usuario y no reemplaza el RBAC de Rubrova.
+
+La demostración local aislada vincula su única caja con `currentComputer()` en `onWebClientStarted()`, y sólo cuando inicia sesión el usuario `rubrova-demo-owner`. `currentComputer` está declarado en Authentication como `NATIVE Computer()`: pertenece a la conexión del cliente y puede no existir todavía durante `loadDefaultData()`. Por eso la enumeración de computadoras en la carga inicial no garantizaba que la relación `in(Pos, Computer)` cubriera al navegador real. El hook completa la relación en la sesión web activa, sin tocar otras cajas y únicamente en la base demo aislada. El despliegue comercial debe conservar la asignación explícita de cada POS a los equipos que realmente lo operan.
+
+**Última evidencia (12-12-2026):** la compilación y empaquetado pasaron; el smoke nativo volvió a iniciar servidor, PostgreSQL, Tomcat y autenticó al propietario demo, pero la pantalla `Punto de venta` no mostró la caja. El parser aceptó la forma `FOR ... IS ...`; sin embargo, la captura mostró que la UI seguía en el navegador y no permitía atribuir la ausencia a la asignación por sí sola. La revisión de fuente encontró que `currentComputer()` es nativo y ligado a la conexión; la iteración durante `loadDefaultData()` puede ocurrir antes de que exista la computadora activa. Se movió la asignación a `onWebClientStarted()` para la identidad demo. La corrección necesita una nueva aceptación nativa; el diagnóstico Docker/Linux no reemplaza esa prueba. Este resultado no equivale a aceptación de permisos, devoluciones, arqueo físico ni hardware.
+
 ## 3. Formularios y navegación
 
 - `pos`: pantalla de edición de caja con nombre, ID, empresa y asignación a computadora/hostname.

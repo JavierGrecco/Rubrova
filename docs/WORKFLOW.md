@@ -2,17 +2,18 @@
 
 ## Regla de ramas
 
-El repositorio tiene una sola rama viva: `main`.
+El repositorio mantiene `main` como única rama permanente y admite **como máximo una rama temporal de trabajo/integración**, además de `main`. El objetivo operativo es tener una o dos ramas activas, nunca un conjunto de ramas por cada subproblema.
 
-- No crear ramas de funcionalidades.
-- No crear ramas de corrección, experimento o release.
-- No mantener ramas paralelas.
-- No dejar cambios pendientes en otra rama.
-- Todo trabajo integrado y vigente queda en `main`.
+- Antes de crear una rama, inventariar ramas y PRs activos y comprobar si ya existe una rama de trabajo para el mismo objetivo. Si existe, continuar sobre ella.
+- No crear una rama por cada corrección, test, componente o capa de una misma entrega. Integrar los cambios relacionados en una única rama y un único PR.
+- No crear ramas paralelas para dividir el mismo circuito de negocio; no abrir PRs independientes que dependan unos de otros para completar una función.
+- Si hay una rama temporal activa, las tareas nuevas se secuencian o se incorporan a esa misma rama cuando forman parte del mismo alcance. No crear una segunda rama de trabajo.
+- No iniciar trabajo desde ramas obsoletas ni desde snapshots antiguos; toda rama temporal parte de `main` actualizado.
+- Después de fusionar o cerrar un PR, eliminar su rama temporal. Las ramas sin PR que no tengan commits exclusivos respecto de `main` también se eliminan.
+- Cerrar explícitamente como reemplazados los PRs redundantes antes de eliminar sus ramas; conservar la rama canónica hasta que su PR se integre o se descarte de manera deliberada.
+- Nunca borrar ni reescribir `main`, ni usar force-push para limpiar historia compartida.
 
-El trabajo se prepara sobre una copia actualizada de `main`. Se revisa el cambio, se ejecutan validaciones, se comprueba que no se pierda trabajo existente y luego se registra mediante commits pequeños en `main`.
-
-Esta regla es deliberada y tiene prioridad para este proyecto sobre flujos convencionales basados en múltiples ramas. No se usa force-push para reescribir la historia.
+El trabajo se concentra en `main` y, sólo mientras sea necesario revisar/validar una entrega, en una única rama temporal. La consolidación se hace con commits pequeños y verificaciones antes de integrar.
 
 ## Antes de modificar
 

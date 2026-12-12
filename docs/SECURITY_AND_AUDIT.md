@@ -177,6 +177,20 @@ La primera versión es una **base de captura**, no un historial universal termin
 
 Asignar operador, caja, sucursal y período. Registrar fondo inicial, medios de pago, entradas, retiros, gastos y reembolsos. Permitir arqueo ciego, diferencia explicada y autorización para reapertura o ajuste.
 
+### Autorización del conteo físico de efectivo
+
+El conteo físico de efectivo implementa una matriz propia, más estricta que la de fiado:
+
+- **Pueden iniciar y cargar el conteo:** cajero, vendedor, encargado, gerente y propietario. El operador queda fijado en el documento y sólo esa identidad puede cargar cantidades mientras el conteo siga sin revisar.
+- **Pueden revisar y confirmar:** gerente o propietario con usuario individual, siempre distinto del operador. El administrador de negocio, encargado, cajero, vendedor, depósito, cocina, contador, auditor y el usuario técnico admin no obtienen permiso de aprobación por pertenecer a esos perfiles.
+- La misma persona gerente/propietaria que revisó debe confirmar; el sistema no permite sustituir ni borrar la identidad o fecha histórica de revisión. Esto separa al operador del responsable de control sin simular dos aprobaciones distintas.
+- El operador puede anular su propio borrador antes de la revisión. Una vez revisado, sólo el gerente/propietario que hizo esa revisión puede anularlo.
+- El motivo de una diferencia sólo lo registra quien revisó. Es obligatorio para confirmar si la diferencia no es cero.
+- Las acciones y constraints de servidor vuelven a comprobar el rol y las identidades. No alcanza con ocultar botones: CHANGED protege las escrituras directas de revisión, motivo, estado y cantidades; las operaciones usan APPLY SERIALIZABLE y registran eventos de auditoría.
+- Al confirmar se compara otra vez el saldo contable con el snapshot. Si cambió, el documento queda STALE; si coincide, queda CONFIRMED. Un conteo no crea ajustes ni movimientos de caja.
+
+**Límite pendiente antes de habilitarlo en producción:** la matriz actual autoriza por rol global, pero aún debe integrarse y probarse el alcance por empresa, sucursal, caja y turno. También faltan pruebas de concurrencia para dos altas sobre la misma caja/turno y para un movimiento de caja durante el conteo. La prueba histórica #1135 valida el flujo funcional anterior a la incorporación de este RBAC; la aceptación runtime del control de roles corresponde a una nueva ejecución de CI.
+
 Los indicadores de desempeño deben contextualizar volumen, horas, función y permisos. Una mayor cantidad de anulaciones no prueba por sí sola una conducta incorrecta.
 
 ## Anulaciones y devoluciones
@@ -474,6 +488,8 @@ La extensión `RubrovaRetailRoles.lsf` ya forma parte del `REQUIRE` de `RubrovaC
 
 **Hallazgo verificado en las fuentes 6.2:** la asignación de roles a una persona ya está disponible en la pantalla nativa `MasterData.Employee`: el formulario presenta `UserRole` y la propiedad `in` sobre el empleado. Por tanto, Rubrova debe reutilizar esta pantalla/membresía `CustomUser` y no crear otra tabla o formulario de credenciales.
 
+**La relación de membresía es una sola, no dos controles independientes:** `Security.lsf` declara `TABLE customUserRole (CustomUser, UserRole)` y la propiedad `in` sobre `CustomUser`. El formulario nativo `customUser` escribe `PROPERTIES(u, ur) in`; `Employee` hereda `CustomUser` y su formulario escribe `PROPERTIES(e,ur) in`. En consecuencia, proteger únicamente una pantalla deja abierta la otra vía nativa. El control pendiente debe aplicarse a la propiedad compartida en el servidor y cubrir también cualquier acción/API que modifique esa relación, verificando como mínimo altas y revocaciones desde ambas pantallas, cambios programáticos, usuarios sin Employee, empleados bloqueados/archivados y la protección del último propietario. La regresión estática fija este contrato de fuente; no demuestra que la protección ya exista ni sustituye las pruebas negativas runtime.
+
 La extensión `RubrovaRetailRoles.lsf` crea los diez roles de negocio y predicados de consulta/autorización, pero no configura `dataPermission`, `dataPermissionView`, `dataPermissionChange`, `dataPermissionEditObjects`, permisos de navegación ni `disableRole` para esos perfiles. En `Security.lsf`, `permit(User, NavigatorElement)` devuelve acceso si algún rol activo concede el elemento **o si ningún rol activo lo prohíbe explícitamente**. En consecuencia, un rol nuevo sin prohibiciones no constituye por sí mismo una restricción de navegación por función. Esta observación se limita a la política de navegación verificada; las políticas de acciones, propiedades y datos deben auditarse por separado antes de concluir su comportamiento efectivo.
 
 `createSystemUserRoles()` crea los roles técnicos `admin`, `readonly`, `default` y `selfRegister`, pero no asigna un perfil de permisos comercial a los diez roles Rubrova. Tampoco se debe inferir que un usuario con membresía `rubrova_cajero` o `rubrova_encargado` queda automáticamente limitado a su pantalla operativa.
@@ -487,3 +503,97 @@ Una búsqueda de referencias sobre `rubrovaCanRequestCredit`, `rubrovaCanApprove
 **Consecuencia:** estos predicados todavía no protegen una solicitud, aprobación, política de crédito, operación mayorista ni movimiento de consignación. No hay autorización efectiva hasta que cada acción de servidor consuma el predicado correcto, valide el solicitante/documento/ámbito, y registre el resultado en la misma transacción que el efecto comercial. La variante de dos argumentos para aprobación debe recibir el solicitante real; la variante de un argumento no demuestra separación de funciones.
 
 Este estado se suma a la brecha de permisos predeterminados documentada arriba: los roles no están completos como RBAC, y sus predicados no tienen consumidores. Antes de activar usuarios reales se requiere matriz de permisos, llamadores de servidor, denegaciones, pruebas positivas/negativas y auditoría transaccional.
+
+
+## Diseño verificado de alcance por empresa, sucursal, caja y turno — 11 de diciembre de 2026
+
+### Evidencia de las fuentes MyCompany 6.2 y Rubrova
+
+La lectura directa confirma qué dimensiones existen y cuáles no están modeladas como permisos de usuario:
+
+- `Employee` hereda de `CustomUser`. Su formulario nativo ya presenta `UserRole` y la membresía `in(Employee, UserRole)`; la asignación de roles debe seguir usando ese circuito.
+- `Individual.legalEntity(Employee)` identifica la empresa del empleado. `Individual.department(Employee)` es un departamento organizativo y MyCompany comprueba que pertenezca a la misma entidad legal. No equivale automáticamente a una sucursal comercial.
+- MyCompany `Pos` tiene una empresa y asignaciones a computadoras, pero no una asignación de permisos a empleados.
+- MyCompany `Session` conserva caja POS, apertura y cierre. No contiene por sí misma un empleado responsable ni una lista de usuarios autorizados.
+- Rubrova ya tiene `RubrovaRetailStore` como entidad de local/sucursal. `rubrovaStore(Pos)` vincula una caja con el local y una constraint exige que la empresa del local coincida con la empresa del POS. El local comercial se mantiene separado de `Inventory.Location`, que representa depósitos/ubicaciones de inventario.
+
+Fuentes revisadas:
+- `vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf`
+- `vendor/mycompany/src/main/lsfusion/masterdata/partners/individuals/Individual.lsf`
+- `vendor/platform/server/src/main/lsfusion/system/Security.lsf`
+- `vendor/mycompany/src/main/lsfusion/retail/pos/Pos.lsf`
+- `vendor/mycompany/src/main/lsfusion/retail/sessions/Session.lsf`
+- `extensions/lsfusion/RubrovaCustomerTicket.lsf`
+- `extensions/lsfusion/RubrovaRetailRoles.lsf`
+- `extensions/lsfusion/RubrovaRetailCashReconciliation.lsf`
+
+### Diseño de autorización, todavía no implementado
+
+Los roles y el alcance son dos verificaciones diferentes. `has(User, UserRole)` identifica el perfil de negocio; no concede acceso universal a cada empresa, sucursal, caja o turno.
+
+1. **Empresa:** exigir una identidad comercial `Employee/CustomUser` y validar su `legalEntity` contra `company(Pos)` y `rubrovaStoreCompany(rubrovaStore(Pos))`. Los usuarios sin empleado/empresa asociada deben denegarse por defecto. Queda por decidir y probar cómo un propietario que administra más de una empresa obtiene ese alcance sin duplicar credenciales.
+2. **Sucursal:** reutilizar `RubrovaRetailStore`; no crear otra tabla de sucursales ni reutilizar `Department` como sucursal por suposición. Se necesita una asignación explícita de empleados a uno o varios locales, con validación de pertenencia a la empresa.
+3. **Caja:** derivar el local y empresa desde el POS, y permitir una asignación más estrecha a POS concretos cuando el puesto requiera limitar a un cajero a determinadas cajas. Toda asignación directa a POS debe ser coherente con la empresa y local autorizados.
+4. **Turno:** derivar la caja con `pos(Session)` y evaluar empresa/local/POS a partir de ella. Como `Session` no registra un usuario asignado, no inventar una propiedad de operador upstream ni considerar que conocer el número de turno concede acceso. Si el negocio requiere delegar un turno exacto, crear una autorización temporal explícita, acotada a Session y con vigencia, actor y auditoría.
+
+Los predicados centrales deberán expresar las comprobaciones por separado, por ejemplo `rubrovaCanAccessCompany`, `rubrovaCanAccessStore`, `rubrovaCanAccessPos` y `rubrovaCanAccessSession`, y componerse con el rol requerido para cada acción. La decisión sobre una concesión de sucursal frente a una concesión de caja debe quedar inequívoca: una concesión de sucursal habilita las cajas de ese local; una concesión de caja no habilita las demás cajas del local.
+
+### Aceptación obligatoria antes de habilitar RBAC comercial
+
+- Acceso positivo al propio negocio/local/caja/turno autorizado.
+- Rechazo por servidor y API al cruzar empresa, local, caja o turno no asignado, aunque el usuario tenga el rol correcto.
+- Rechazo de usuario sin `Employee`, empleado bloqueado/archivado, asignación revocada y caja cuyo local no coincide con la empresa.
+- Pruebas con varios roles simultáneos y con el rol técnico `admin`; el rol de plataforma no debe saltar el alcance comercial.
+- Cambio de alcance y revocación auditados; una autorización ya emitida no se puede reutilizar si cambia el documento o su alcance.
+- Verificación de que las restricciones operan dentro de acciones/constraints de servidor. Los filtros de formularios sólo reducen exposición visual y no son el límite de seguridad.
+
+**Estado:** investigación de datos upstream completada; el diseño del alcance está documentado. La matriz actual del conteo sigue siendo global por rol y no satisface todavía estos controles. No declarar RBAC comercial completo ni integrar el PR #23 hasta implementar y ejecutar las pruebas de alcance, además de los gates de concurrencia y STALE ya pendientes.
+
+
+
+## Endurecimiento del alcance ante revocaciones — 11 de diciembre de 2026
+
+El acceso del propietario se deriva de su empresa autorizada y alcanza todas sus sucursales; no necesita agregarse como empleado explícito de cada local. Gerentes, cajeros y demás roles siguen requiriendo asignación explícita de sucursal.
+
+Las restricciones específicas de caja y turno se conservan mediante indicadores independientes de los permisos individuales. Una vez activada la modalidad «sólo cajas asignadas» o «sólo turnos asignados», revocar el último permiso no vuelve a abrir todas las cajas o turnos automáticamente. El propietario debe cambiar expresamente el modo de alcance; ese cambio también queda auditado.
+
+Esta corrección evita que una revocación aparentemente restrictiva termine ampliando el acceso. Su aceptación de runtime permanece pendiente.
+
+## Gobierno de las membresías comerciales nativas `UserRole` — gate de seguridad
+
+### Fuente y brecha comprobada
+
+La identidad y las membresías deben seguir siendo las de MyCompany/lsFusion; no se agrega una tabla paralela de usuarios ni de roles:
+
+- `Employee` hereda de `Individual` y `CustomUser`.
+- El formulario nativo `MasterData.Employee` expone `UserRole` y la propiedad `in(Employee, UserRole)` como editable.
+- El formulario nativo `customUser` también expone la misma propiedad `in(CustomUser, UserRole)`.
+- `Security.lsf` define `has(User, UserRole)` combinando la membresía directa `in` con la relación heredada `overIn`.
+
+La extensión propia `RubrovaRetailRoles.lsf` crea los diez roles comerciales y define predicados de rol y alcance. Sus restricciones actuales protegen las asignaciones de empresa, sucursal, caja y turno, pero **no interceptan ni auditan los cambios de membresía `in(Employee, UserRole)`**. Proteger el alcance no equivale a proteger la concesión del rol.
+
+Este es un vacío de diseño/implementación observado en las fuentes. No se afirma que exista una vía de explotación productiva confirmada: el impacto efectivo también depende de los permisos que tenga cada sesión sobre los formularios y propiedades nativos, que aún deben verificarse en runtime.
+
+### Política obligatoria antes de habilitar asignaciones comerciales
+
+1. **Autoridad:** en la primera versión sólo un propietario de Rubrova con acceso comprobado a la empresa del empleado puede conceder o revocar roles comerciales de esa empresa. No se infiere autoridad por ser gerente, encargado, administrador de negocio ni auditor.
+2. **Denegación del admin técnico:** la membresía comercial no puede concederse por el mero hecho de tener el rol técnico `admin` de lsFusion. No debe existir una excepción oculta en formularios, propiedades, acciones ni API.
+3. **Ámbito del objetivo:** el empleado debe existir, estar activo y no archivado/bloqueado; su empresa legal y cualquier asignación adicional deben autorizar la empresa objetivo. Una persona de otra empresa no puede ser administrada por el propietario actual.
+4. **Roles protegidos:** la política se limita a los SID de negocio `rubrova_*`. No debe bloquear la inicialización idempotente del catálogo ni alterar automáticamente los roles técnicos `admin`, `default`, `readonly` o `selfRegister`.
+5. **Superficie completa:** la validación se aplica en servidor a la propiedad nativa compartida, independientemente de que el cambio provenga del formulario `employee`, del formulario `customUser`, de una acción, de importación o de una llamada API autorizada. Ocultar el control visual no es suficiente.
+6. **Auditoría y atomicidad:** cada concesión o revocación registra actor, empleado afectado, SID del rol, empresa, fecha/hora, resultado y motivo. La auditoría y el cambio de membresía deben confirmarse o revertirse juntos. El evento no debe contener contraseñas ni credenciales.
+7. **Último propietario:** no se puede retirar o desactivar la última membresía de propietario que mantiene administrable una empresa, salvo un procedimiento de transferencia de titularidad que deje otro propietario activo y auditado.
+8. **Alta inicial:** el primer propietario comercial no se debe crear mediante una excepción permanente para `admin`, una cuenta compartida o una API pública. Hace falta un flujo de bootstrap de instalación de un solo uso, protegido, verificable y separado de las identidades efímeras de CI y de la demostración local. Hasta diseñarlo y probarlo, no se habilitan asignaciones comerciales en instalaciones nuevas.
+
+### Pruebas de aceptación
+
+La aceptación requiere pruebas positivas y negativas sobre la relación nativa, no sólo sobre la interfaz:
+
+- Propietario autorizado concede y revoca un rol dentro de su empresa; el cambio persiste tras reinicio y genera el evento de auditoría correspondiente.
+- Usuario sin autoridad, gerente/encargado sin delegación explícita, auditor y `admin` técnico reciben denegación server-side sin cambio parcial.
+- Se rechazan objetivos de otra empresa, empleados inexistentes, bloqueados o archivados, y la retirada del último propietario.
+- Se comprueba el mismo resultado desde `employee`, `customUser`, escritura directa de la propiedad y cualquier API/importación que la exponga.
+- Se prueba el bootstrap inicial exactamente una vez, su rechazo al segundo uso y la recuperación/transferencia sin dejar una empresa huérfana.
+- La inicialización de roles y las identidades de CI/demo siguen aisladas; las pruebas no relajan permisos productivos para hacer pasar el smoke.
+
+**Estado:** diseño y gate documentados; la restricción LSF, el flujo de bootstrap y la aceptación runtime todavía no están implementados. No presentar la administración de roles ni el RBAC de Rubrova como completos.

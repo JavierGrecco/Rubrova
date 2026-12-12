@@ -1,13 +1,302 @@
 MODULE RubrovaCISalesFixture;
-REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket;
+REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;
 NAMESPACE Sales;
+
+// Declare the session selector before startup callbacks and API actions use it.
+rubrovaCITestSession() = GROUP MAX Retail.Session s
+    IF Retail.pos(s) = Retail.pos('rubrova-ci');
+
+// Selectors needed by the startup loader must be declared before loadDefaultData.
+rubrovaCITestOtherCompany() = GROUP MAX MasterData.Company c
+    IF MasterData.id(c) = 'rubrova-ci-other-company';
+rubrovaCITestOtherStore() = Retail.rubrovaDefaultRetailStore(rubrovaCITestOtherCompany());
 
 // El POS convierte el precio de lista usando la moneda de la organización.
 loadDefaultData () + {
     currency(priceType('retail')) <- MasterData.defaultCurrency();
     priceType(Invoicing.invoiceType('retail')) <- priceType('retail');
     Invoicing.currency(Invoicing.invoiceType('retail')) <- MasterData.defaultCurrency();
+
+    IF NOT rubrovaCITestOtherCompany() THEN {
+        // Preserve defaultCompany() before creating the second CI tenant.
+        MasterData.dataDefaultCompany() <- MasterData.defaultCompany();
+        NEW otherCompanyCI = MasterData.Company {
+            MasterData.id(otherCompanyCI) <- 'rubrova-ci-other-company';
+            MasterData.name(otherCompanyCI) <- 'Empresa ajena de prueba CI';
+        }
+    }
+    Retail.rubrovaCreateDefaultRetailStore(rubrovaCITestOtherCompany());
 }
+
+// Cuentas de prueba aisladas: este MODULE sólo se agrega al runtime efímero de CI.
+// Se usan identidades CustomUser reales y roles nativos; no se simula currentUser().
+rubrovaCITestCashier() = customUserLogin('rubrova-ci-cashier');
+rubrovaCITestSeller() = customUserLogin('rubrova-ci-seller');
+rubrovaCITestCashManager() = customUserLogin('rubrova-ci-cash-manager');
+rubrovaCITestSupervisor() = customUserLogin('rubrova-ci-supervisor');
+rubrovaCITestBusinessAdministrator() = customUserLogin('rubrova-ci-business-admin');
+rubrovaCITestOwner() = customUserLogin('rubrova-ci-owner');
+rubrovaCITestWarehouse() = customUserLogin('rubrova-ci-warehouse');
+rubrovaCITestKitchen() = customUserLogin('rubrova-ci-kitchen');
+rubrovaCITestAccountant() = customUserLogin('rubrova-ci-accountant');
+rubrovaCITestAuditor() = customUserLogin('rubrova-ci-auditor');
+rubrovaCITestTechnicalAdmin() = GROUP MAX User u IF login(u) = 'admin';
+rubrovaCITestEmployee(User u) = GROUP MAX MasterData.Employee e IF e = u;
+rubrovaCITestStore() = Retail.rubrovaDefaultRetailStore(MasterData.defaultCompany());
+
+loadDefaultData () + {
+    IF NOT rubrovaCITestCashier() THEN
+        NEW cashierCI = MasterData.Employee {
+            MasterData.legalEntity(cashierCI) <- MasterData.defaultCompany();
+            login(cashierCI) <- 'rubrova-ci-cashier';
+            setSHA256Password(cashierCI, 'RubrovaCIcash26!');
+            MasterData.firstName(cashierCI) <- 'CI';
+            MasterData.lastName(cashierCI) <- 'Cashier';
+            MasterData.email(cashierCI) <- 'rubrova-ci-cashier@invalid.local';
+        }
+
+    IF NOT rubrovaCITestSeller() THEN
+        NEW sellerCI = MasterData.Employee {
+            MasterData.legalEntity(sellerCI) <- MasterData.defaultCompany();
+            login(sellerCI) <- 'rubrova-ci-seller';
+            setSHA256Password(sellerCI, 'RubrovaCIsell26!');
+            MasterData.firstName(sellerCI) <- 'CI';
+            MasterData.lastName(sellerCI) <- 'Seller';
+            MasterData.email(sellerCI) <- 'rubrova-ci-seller@invalid.local';
+        }
+
+    IF NOT rubrovaCITestCashManager() THEN
+        NEW managerCI = MasterData.Employee {
+            MasterData.legalEntity(managerCI) <- MasterData.defaultCompany();
+            login(managerCI) <- 'rubrova-ci-cash-manager';
+            setSHA256Password(managerCI, 'RubrovaCIboss26!');
+            MasterData.firstName(managerCI) <- 'CI';
+            MasterData.lastName(managerCI) <- 'Manager';
+            MasterData.email(managerCI) <- 'rubrova-ci-cash-manager@invalid.local';
+        }
+
+    IF NOT rubrovaCITestSupervisor() THEN
+        NEW supervisorCI = MasterData.Employee {
+            MasterData.legalEntity(supervisorCI) <- MasterData.defaultCompany();
+            login(supervisorCI) <- 'rubrova-ci-supervisor';
+            setSHA256Password(supervisorCI, 'RubrovaCIlead26!');
+            MasterData.firstName(supervisorCI) <- 'CI';
+            MasterData.lastName(supervisorCI) <- 'Supervisor';
+            MasterData.email(supervisorCI) <- 'rubrova-ci-supervisor@invalid.local';
+        }
+
+    IF NOT rubrovaCITestBusinessAdministrator() THEN
+        NEW businessAdminCI = MasterData.Employee {
+            MasterData.legalEntity(businessAdminCI) <- MasterData.defaultCompany();
+            login(businessAdminCI) <- 'rubrova-ci-business-admin';
+            setSHA256Password(businessAdminCI, 'RubrovaCIadmin26!');
+            MasterData.firstName(businessAdminCI) <- 'CI';
+            MasterData.lastName(businessAdminCI) <- 'Business Admin';
+            MasterData.email(businessAdminCI) <- 'rubrova-ci-business-admin@invalid.local';
+        }
+
+    IF NOT rubrovaCITestOwner() THEN
+        NEW ownerCI = MasterData.Employee {
+            MasterData.legalEntity(ownerCI) <- MasterData.defaultCompany();
+            login(ownerCI) <- 'rubrova-ci-owner';
+            setSHA256Password(ownerCI, 'RubrovaCIown26!');
+            MasterData.firstName(ownerCI) <- 'CI';
+            MasterData.lastName(ownerCI) <- 'Owner';
+            MasterData.email(ownerCI) <- 'rubrova-ci-owner@invalid.local';
+        }
+
+    IF NOT rubrovaCITestWarehouse() THEN
+        NEW warehouseCI = MasterData.Employee {
+            MasterData.legalEntity(warehouseCI) <- MasterData.defaultCompany();
+            login(warehouseCI) <- 'rubrova-ci-warehouse';
+            setSHA256Password(warehouseCI, 'RubrovaCIwh26!');
+            MasterData.firstName(warehouseCI) <- 'CI';
+            MasterData.lastName(warehouseCI) <- 'Warehouse';
+            MasterData.email(warehouseCI) <- 'rubrova-ci-warehouse@invalid.local';
+        }
+
+    IF NOT rubrovaCITestKitchen() THEN
+        NEW kitchenCI = MasterData.Employee {
+            MasterData.legalEntity(kitchenCI) <- MasterData.defaultCompany();
+            login(kitchenCI) <- 'rubrova-ci-kitchen';
+            setSHA256Password(kitchenCI, 'RubrovaCIkit26!');
+            MasterData.firstName(kitchenCI) <- 'CI';
+            MasterData.lastName(kitchenCI) <- 'Kitchen';
+            MasterData.email(kitchenCI) <- 'rubrova-ci-kitchen@invalid.local';
+        }
+
+    IF NOT rubrovaCITestAccountant() THEN
+        NEW accountantCI = MasterData.Employee {
+            MasterData.legalEntity(accountantCI) <- MasterData.defaultCompany();
+            login(accountantCI) <- 'rubrova-ci-accountant';
+            setSHA256Password(accountantCI, 'RubrovaCIacc26!');
+            MasterData.firstName(accountantCI) <- 'CI';
+            MasterData.lastName(accountantCI) <- 'Accountant';
+            MasterData.email(accountantCI) <- 'rubrova-ci-accountant@invalid.local';
+        }
+
+    IF NOT rubrovaCITestAuditor() THEN
+        NEW auditorCI = MasterData.Employee {
+            MasterData.legalEntity(auditorCI) <- MasterData.defaultCompany();
+            login(auditorCI) <- 'rubrova-ci-auditor';
+            setSHA256Password(auditorCI, 'RubrovaCIaud26!');
+            MasterData.firstName(auditorCI) <- 'CI';
+            MasterData.lastName(auditorCI) <- 'Auditor';
+            MasterData.email(auditorCI) <- 'rubrova-ci-auditor@invalid.local';
+        }
+
+}
+
+// RubrovaRetailRoles crea UserRole en onStarted(); MyCompany también termina
+// de cargar CustomUser durante esa fase. Usar onFinallyStarted garantiza que
+// ambos extremos existan y estén aplicados antes de persistir cada membresía.
+// in(CustomUser, UserRole) es la relación persistente nativa de Security.
+onFinallyStarted() + {
+    in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;
+    in(rubrovaCITestSeller(), userRoleSID('rubrova_vendedor')) <- TRUE;
+    in(rubrovaCITestCashManager(), userRoleSID('rubrova_gerente')) <- TRUE;
+    in(rubrovaCITestSupervisor(), userRoleSID('rubrova_encargado')) <- TRUE;
+    in(rubrovaCITestBusinessAdministrator(), userRoleSID('rubrova_administrador')) <- TRUE;
+    in(rubrovaCITestOwner(), userRoleSID('rubrova_propietario')) <- TRUE;
+    in(rubrovaCITestWarehouse(), userRoleSID('rubrova_deposito')) <- TRUE;
+    in(rubrovaCITestKitchen(), userRoleSID('rubrova_cocina')) <- TRUE;
+    in(rubrovaCITestAccountant(), userRoleSID('rubrova_contador')) <- TRUE;
+    in(rubrovaCITestAuditor(), userRoleSID('rubrova_auditor')) <- TRUE;
+}
+ 
+// Owner-only scope bootstrap for disposable CI. It exercises the same audited
+// server constraints as production Employee scope maintenance.
+// Seed the disposable cash-count catalogue only from the authenticated owner session.
+// This deliberately exercises the same tenant guard and audit hook as production.
+rubrovaTestSeedCashDenominationsApi () {
+    IF NOT Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN
+        MESSAGE 'Sólo el propietario autenticado puede provisionar denominaciones de su empresa';
+    ELSE NEWSESSION {
+        IF NOT Retail.rubrovaCICashDenomination100() THEN
+            NEW cashDenomination100CI = Retail.RubrovaCashDenomination {
+                Retail.rubrovaCashDenominationKey(cashDenomination100CI) <- 'rubrova-ci-company-cash-100';
+                Retail.rubrovaCashDenominationCompany(cashDenomination100CI) <- MasterData.defaultCompany();
+                Retail.rubrovaCashDenominationCurrency(cashDenomination100CI) <- MasterData.defaultCurrency();
+                Retail.rubrovaCashDenominationCode(cashDenomination100CI) <- 'CI-100';
+                Retail.rubrovaCashDenominationName(cashDenomination100CI) <- 'Billete CI 100';
+                Retail.rubrovaCashDenominationValue(cashDenomination100CI) <- 100;
+                Retail.rubrovaCashDenominationVersion(cashDenomination100CI) <- 1;
+                Retail.rubrovaCashDenominationSort(cashDenomination100CI) <- 1;
+                Retail.rubrovaCashDenominationEnabled(cashDenomination100CI) <- TRUE;
+            }
+        IF NOT Retail.rubrovaCICashDenomination50() THEN
+            NEW cashDenomination50CI = Retail.RubrovaCashDenomination {
+                Retail.rubrovaCashDenominationKey(cashDenomination50CI) <- 'rubrova-ci-company-cash-50';
+                Retail.rubrovaCashDenominationCompany(cashDenomination50CI) <- MasterData.defaultCompany();
+                Retail.rubrovaCashDenominationCurrency(cashDenomination50CI) <- MasterData.defaultCurrency();
+                Retail.rubrovaCashDenominationCode(cashDenomination50CI) <- 'CI-50';
+                Retail.rubrovaCashDenominationName(cashDenomination50CI) <- 'Billete CI 50';
+                Retail.rubrovaCashDenominationValue(cashDenomination50CI) <- 50;
+                Retail.rubrovaCashDenominationVersion(cashDenomination50CI) <- 1;
+                Retail.rubrovaCashDenominationSort(cashDenomination50CI) <- 2;
+                Retail.rubrovaCashDenominationEnabled(cashDenomination50CI) <- TRUE;
+            }
+        IF NOT Retail.rubrovaCICashDenomination20() THEN
+            NEW cashDenomination20CI = Retail.RubrovaCashDenomination {
+                Retail.rubrovaCashDenominationKey(cashDenomination20CI) <- 'rubrova-ci-company-cash-20';
+                Retail.rubrovaCashDenominationCompany(cashDenomination20CI) <- MasterData.defaultCompany();
+                Retail.rubrovaCashDenominationCurrency(cashDenomination20CI) <- MasterData.defaultCurrency();
+                Retail.rubrovaCashDenominationCode(cashDenomination20CI) <- 'CI-20';
+                Retail.rubrovaCashDenominationName(cashDenomination20CI) <- 'Billete CI 20';
+                Retail.rubrovaCashDenominationValue(cashDenomination20CI) <- 20;
+                Retail.rubrovaCashDenominationVersion(cashDenomination20CI) <- 1;
+                Retail.rubrovaCashDenominationSort(cashDenomination20CI) <- 3;
+                Retail.rubrovaCashDenominationEnabled(cashDenomination20CI) <- TRUE;
+            }
+        APPLY SERIALIZABLE;
+    }
+    EXPORT JSON FROM
+        ownerCanManagePrimaryCompany = CASE WHEN Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN 1 ELSE 0,
+        primaryCompanyDenominationCount = Retail.rubrovaActiveCashDenominationCount(MasterData.defaultCompany(), MasterData.defaultCurrency()),
+        otherCompanyDenominationCount = Retail.rubrovaActiveCashDenominationCount(rubrovaCITestOtherCompany(), MasterData.defaultCurrency());
+} @@api;
+
+
+rubrovaCITestGrantCashCountScopesApi () {
+    IF NOT Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN
+        MESSAGE 'Sólo el propietario autenticado de la empresa puede asignar alcances';
+    ELSE {
+        NEWSESSION {
+            Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestStore()
+            ) <- TRUE;
+            Retail.rubrovaEmployeePosAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+            ) <- TRUE;
+            Retail.rubrovaEmployeeSessionAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestSession()
+            ) <- TRUE;
+            Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashManager()), rubrovaCITestStore()
+            ) <- TRUE;
+            APPLY SERIALIZABLE;
+        }
+    }
+
+    EXPORT JSON FROM
+        cashierHasEmployee = CASE WHEN rubrovaCITestEmployee(rubrovaCITestCashier()) THEN 1 ELSE 0,
+        cashierCanAccessCompany = CASE WHEN Retail.rubrovaCanAccessCompany(rubrovaCITestCashier(), MasterData.defaultCompany()) THEN 1 ELSE 0,
+        cashierCanAccessStore = CASE WHEN Retail.rubrovaCanAccessStore(rubrovaCITestCashier(), rubrovaCITestStore()) THEN 1 ELSE 0,
+        cashierCanAccessPos = CASE WHEN Retail.rubrovaCanAccessPos(rubrovaCITestCashier(), Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        cashierCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(rubrovaCITestCashier(), rubrovaCITestSession()) THEN 1 ELSE 0,
+        cashierCanRequestScopedSession = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestCashier(), Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        cashierCannotAccessRefundPos = CASE WHEN NOT Retail.rubrovaCanAccessPos(rubrovaCITestCashier(), Retail.pos('rubrova-ci-refund')) THEN 1 ELSE 0,
+        cashierCannotAccessOtherCompany = CASE WHEN NOT Retail.rubrovaCanAccessCompany(rubrovaCITestCashier(), rubrovaCITestOtherCompany()) THEN 1 ELSE 0,
+        cashierCannotAccessOtherStore = CASE WHEN NOT Retail.rubrovaCanAccessStore(rubrovaCITestCashier(), rubrovaCITestOtherStore()) THEN 1 ELSE 0,
+        sellerCannotAccessStore = CASE WHEN NOT Retail.rubrovaCanAccessStore(rubrovaCITestSeller(), rubrovaCITestStore()) THEN 1 ELSE 0,
+        managerCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(rubrovaCITestCashManager(), rubrovaCITestSession()) THEN 1 ELSE 0,
+        managerCanApproveScopedSession = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashier(), rubrovaCITestSession()) THEN 1 ELSE 0,
+        ownerCanManageCompany = CASE WHEN Retail.rubrovaCanManageCompanyScope(rubrovaCITestOwner(), MasterData.defaultCompany()) THEN 1 ELSE 0,
+        ownerCanAccessStoreWithoutAssignment = CASE WHEN Retail.rubrovaCanAccessStore(rubrovaCITestOwner(), rubrovaCITestStore()) THEN 1 ELSE 0,
+        technicalAdminCannotAccessCompany = CASE WHEN NOT Retail.rubrovaCanAccessCompany(rubrovaCITestTechnicalAdmin(), MasterData.defaultCompany()) THEN 1 ELSE 0;
+} @@api;
+
+
+rubrovaTestCashCountAuthorizationApi () {
+    EXPORT JSON FROM
+        cashierFound = CASE WHEN rubrovaCITestCashier() THEN 1 ELSE 0,
+        sellerFound = CASE WHEN rubrovaCITestSeller() THEN 1 ELSE 0,
+        managerFound = CASE WHEN rubrovaCITestCashManager() THEN 1 ELSE 0,
+        supervisorFound = CASE WHEN rubrovaCITestSupervisor() THEN 1 ELSE 0,
+        businessAdministratorFound = CASE WHEN rubrovaCITestBusinessAdministrator() THEN 1 ELSE 0,
+        ownerFound = CASE WHEN rubrovaCITestOwner() THEN 1 ELSE 0,
+        warehouseFound = CASE WHEN rubrovaCITestWarehouse() THEN 1 ELSE 0,
+        kitchenFound = CASE WHEN rubrovaCITestKitchen() THEN 1 ELSE 0,
+        accountantFound = CASE WHEN rubrovaCITestAccountant() THEN 1 ELSE 0,
+        auditorFound = CASE WHEN rubrovaCITestAuditor() THEN 1 ELSE 0,
+        technicalAdminFound = CASE WHEN rubrovaCITestTechnicalAdmin() THEN 1 ELSE 0,
+        cashierCanRequest = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestCashier()) THEN 1 ELSE 0,
+        sellerCanRequest = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestSeller()) THEN 1 ELSE 0,
+        supervisorCanRequest = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestSupervisor()) THEN 1 ELSE 0,
+        managerCanRequest = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestCashManager()) THEN 1 ELSE 0,
+        ownerCanRequest = CASE WHEN Retail.rubrovaCanRequestCashCount(rubrovaCITestOwner()) THEN 1 ELSE 0,
+        businessAdministratorCannotRequest = CASE WHEN NOT Retail.rubrovaCanRequestCashCount(rubrovaCITestBusinessAdministrator()) THEN 1 ELSE 0,
+        technicalAdminCannotRequest = CASE WHEN NOT Retail.rubrovaCanRequestCashCount(rubrovaCITestTechnicalAdmin()) THEN 1 ELSE 0,
+        warehouseCannotRequest = CASE WHEN NOT Retail.rubrovaCanRequestCashCount(rubrovaCITestWarehouse()) THEN 1 ELSE 0,
+        kitchenCannotRequest = CASE WHEN NOT Retail.rubrovaCanRequestCashCount(rubrovaCITestKitchen()) THEN 1 ELSE 0,
+        accountantCannotRequest = CASE WHEN NOT Retail.rubrovaCanRequestCashCount(rubrovaCITestAccountant()) THEN 1 ELSE 0,
+        auditorCannotRequest = CASE WHEN NOT Retail.rubrovaCanRequestCashCount(rubrovaCITestAuditor()) THEN 1 ELSE 0,
+        cashierCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestCashier()) THEN 1 ELSE 0,
+        sellerCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestSeller()) THEN 1 ELSE 0,
+        supervisorCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestSupervisor()) THEN 1 ELSE 0,
+        businessAdministratorCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestBusinessAdministrator()) THEN 1 ELSE 0,
+        warehouseCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestWarehouse()) THEN 1 ELSE 0,
+        kitchenCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestKitchen()) THEN 1 ELSE 0,
+        accountantCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestAccountant()) THEN 1 ELSE 0,
+        auditorCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestAuditor()) THEN 1 ELSE 0,
+        technicalAdminCannotApprove = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestTechnicalAdmin()) THEN 1 ELSE 0,
+        managerCanApprove = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager()) THEN 1 ELSE 0,
+        managerCanApproveDifferentOperator = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashier()) THEN 1 ELSE 0,
+        managerCannotApproveSelf = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashManager()) THEN 1 ELSE 0,
+        ownerCanApprove = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestOwner()) THEN 1 ELSE 0,
+        ownerCanApproveDifferentOperator = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestOwner(), rubrovaCITestCashier()) THEN 1 ELSE 0,
+        ownerCannotApproveSelf = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestOwner(), rubrovaCITestOwner()) THEN 1 ELSE 0;
+} @@api;
 
 // Identidades y stock sintéticos del depósito de CI.
 rubrovaCITestLocation() = GROUP MAX Inventory.Location l
@@ -316,8 +605,6 @@ rubrovaCINoShipmentOutCostLedgerAmount() = (OVERRIDE (GROUP SUM amount(outCostLe
        AND product(sl) = rubrovaCITestProduct()), 0.0);
 
 
-rubrovaCITestSession() = GROUP MAX Retail.Session s
-    IF Retail.pos(s) = Retail.pos('rubrova-ci');
 
 rubrovaTestSessionCloseApi () {
     EXPORT JSON FROM
@@ -471,10 +758,71 @@ rubrovaSetCITestCashCountLinesApi () {
         reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        operatorName = Retail.rubrovaCashCountOperatorName(rubrovaCITestCashCount()),
+        operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedByName = Retail.rubrovaCashCountReviewedByName(rubrovaCITestCashCount()),
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
+} @@api;
+
+// Local nested results survive a canceled APPLY so CI can verify the exact constraint message.
+rubrovaCICashCountQuantityMutationCompleted = DATA LOCAL NESTED BOOLEAN ();
+rubrovaCICashCountQuantityMutationApplyMessage = DATA LOCAL NESTED STRING[1000] ();
+
+// Adversarial server-side regression: change a non-NULL denomination after review.
+// Production never ships these fixture-only endpoints.
+rubrovaAttemptReviewedCashCountQuantityMutationApi () {
+    rubrovaCICashCountQuantityMutationCompleted() <- NULL;
+    rubrovaCICashCountQuantityMutationApplyMessage() <- NULL;
+    IF NOT rubrovaCITestCashCount() THEN
+        MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
+    ELSE IF NOT Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN
+        MESSAGE 'El conteo de prueba todavía no está revisado';
+    ELSE {
+        NEWSESSION {
+            FOR Retail.RubrovaCashCountLine l
+                AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-100' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- 99;
+            }
+            APPLY SERIALIZABLE;
+            IF canceled() THEN
+                rubrovaCICashCountQuantityMutationApplyMessage() <- applyMessage();
+            ELSE
+                rubrovaCICashCountQuantityMutationCompleted() <- TRUE;
+        }
+    }
+    EXPORT JSON FROM
+        mutationAttemptCompleted = CASE WHEN rubrovaCICashCountQuantityMutationCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCICashCountQuantityMutationApplyMessage();
+} @@api;
+
+// Adversarial drop regression: a reviewed count must also reject clearing a quantity to NULL.
+rubrovaAttemptReviewedCashCountQuantityDropApi () {
+    rubrovaCICashCountQuantityMutationCompleted() <- NULL;
+    rubrovaCICashCountQuantityMutationApplyMessage() <- NULL;
+    IF NOT rubrovaCITestCashCount() THEN
+        MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
+    ELSE IF NOT Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN
+        MESSAGE 'El conteo de prueba todavía no está revisado';
+    ELSE {
+        NEWSESSION {
+            FOR Retail.RubrovaCashCountLine l
+                AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-50' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- NULL;
+            }
+            APPLY SERIALIZABLE;
+            IF canceled() THEN
+                rubrovaCICashCountQuantityMutationApplyMessage() <- applyMessage();
+            ELSE
+                rubrovaCICashCountQuantityMutationCompleted() <- TRUE;
+        }
+    }
+    EXPORT JSON FROM
+        mutationAttemptCompleted = CASE WHEN rubrovaCICashCountQuantityMutationCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCICashCountQuantityMutationApplyMessage();
 } @@api;
 
 // Depend on mandatory business fields, not only class membership. The native
@@ -502,12 +850,20 @@ rubrovaTestCashCountStateApi () {
         status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
         sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED',
         fixtureSessionNumber = Retail.number(rubrovaCITestSession()),
+        fixturePosName = Retail.namePos(rubrovaCITestSession()),
         openedSessionNumber = Retail.number(Retail.openedSession(Retail.pos('rubrova-ci'))),
+        openedPosName = Retail.namePos(Retail.openedSession(Retail.pos('rubrova-ci'))),
         openedSessionMatchesFixture = CASE WHEN Retail.openedSession(Retail.pos('rubrova-ci')) = rubrovaCITestSession() THEN 1 ELSE 0,
         cashAccountFound = CASE WHEN Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
         cashCurrencyFound = CASE WHEN Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci'))) THEN 1 ELSE 0,
-        activeDenominationCount = Retail.rubrovaActiveCashDenominationCount(Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci')))),
+        activeDenominationCount = Retail.rubrovaActiveCashDenominationCount(
+            Retail.company(Retail.pos('rubrova-ci')), Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci')))
+        ),
+        otherCompanyDenominationCount = Retail.rubrovaActiveCashDenominationCount(
+            rubrovaCITestOtherCompany(), Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci')))
+        ),
         pendingCashCountCount = Retail.rubrovaPendingCashCountCount(Retail.openedSession(Retail.pos('rubrova-ci'))),
+        activeDraftLockFound = CASE WHEN Retail.rubrovaCashCountActiveDraft(Retail.openedSession(Retail.pos('rubrova-ci'))) THEN 1 ELSE 0,
         allCashCountCount = rubrovaCITestCashCountGlobalCount(),
         allDraftCashCountCount = rubrovaCITestCashCountGlobalDraftCount(),
         allCashCountLineCount = rubrovaCITestCashCountGlobalLineCount(),
@@ -521,11 +877,33 @@ rubrovaTestCashCountStateApi () {
         reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        operatorName = Retail.rubrovaCashCountOperatorName(rubrovaCITestCashCount()),
+        operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedByName = Retail.rubrovaCashCountReviewedByName(rubrovaCITestCashCount()),
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
+ 
+// Exercise the actual guarded action using the authenticated platform-admin session.
+// The endpoint intentionally avoids POS navigation: technical admin must not receive it.
+rubrovaCITechnicalAdminReviewDeniedEventCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'CASH_COUNT_REVIEW_DENIED'
+       AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()
+       AND Rubrova.actor(e) = rubrovaCITestTechnicalAdmin()), 0);
+
+rubrovaTestTechnicalAdminCashCountReviewApi () {
+    IF rubrovaCITestCashCount() THEN
+        Retail.rubrovaMarkCashControlCountReviewed(rubrovaCITestCashCount());
+    EXPORT JSON FROM
+        countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
+        status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
+        reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        deniedReviewAuditCount = rubrovaCITechnicalAdminReviewDeniedEventCount();
+} @@api;
+
 
 // Acceptance fixture for the native deposit/withdraw actions in PosDashboardCash.
 // The opening amount belongs to the central account; drawer operations remain linked

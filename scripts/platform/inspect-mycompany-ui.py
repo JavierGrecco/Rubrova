@@ -768,10 +768,12 @@ def click_exact_action(page: Any, label: str, *, require_spanish: bool = False) 
 
 
 
-def lsfusion_property_editor(page: Any, property_expression: str) -> Any:
-    """Resolve one visible native editor by its exact lsFusion property container."""
+def lsfusion_property_editor(
+    page: Any, property_expression: str, *, dialog_title: str | None = None
+) -> Any:
+    """Resolve one native editor by its property container or scoped DIALOG title."""
     container_id = f"PROPERTY({property_expression})"
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + (3 if dialog_title else 20)
     diagnostics: list[dict[str, Any]] = []
     visible_count = 0
 
@@ -821,6 +823,133 @@ def lsfusion_property_editor(page: Any, property_expression: str) -> Any:
             return editors[0]
         page.wait_for_timeout(250)
 
+    # A built-in value object inside a DIALOG may render as a native GWT editor
+    # without the PROPERTY(VALUE(...)) container used by ordinary properties.
+    # Resolve it only inside the visible dialog titled by the caller, not among
+    # the POS page's background barcode/search fields.
+    if dialog_title:
+        dialog_diagnostic = page.evaluate(
+            """title => {
+                const isVisible = element => {
+                    const rect = element.getBoundingClientRect();
+                    const style = window.getComputedStyle(element);
+                    return rect.width > 0 && rect.height > 0 &&
+                        style.display !== "none" && style.visibility !== "hidden" &&
+                        style.opacity !== "0";
+                };
+                const editableSelector =
+                    'input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), ' +
+                    'textarea, [contenteditable="true"], [role="textbox"]';
+                const getEditors = root => Array.from(
+                    root.querySelectorAll(editableSelector)
+                ).filter(element =>
+                    isVisible(element) && !element.disabled && !element.readOnly
+                );
+                const cssPath = element => {
+                    const parts = [];
+                    let current = element;
+                    while (current && current !== document.body) {
+                        let part = current.tagName.toLowerCase();
+                        if (current.id) {
+                            part += "#" + CSS.escape(current.id);
+                        } else if (current.parentElement) {
+                            const siblings = Array.from(current.parentElement.children)
+                                .filter(sibling => sibling.tagName === current.tagName);
+                            if (siblings.length > 1) {
+                                part += ":nth-of-type(" + (siblings.indexOf(current) + 1) + ")";
+                            }
+                        }
+                        parts.unshift(part);
+                        current = current.parentElement;
+                    }
+                    return "body > " + parts.join(" > ");
+                };
+                const titleNodes = Array.from(document.querySelectorAll("body *"))
+                    .filter(element =>
+                        (element.innerText || element.textContent || "").trim() === title &&
+                        isVisible(element)
+                    );
+                const candidates = [];
+                const chains = [];
+                for (const titleNode of titleNodes) {
+                    let ancestor = titleNode.parentElement;
+                    const chain = [];
+                    while (ancestor && ancestor !== document.body) {
+                        const editors = getEditors(ancestor);
+                        const rect = ancestor.getBoundingClientRect();
+                        chain.push({
+                            tag: ancestor.tagName.toLowerCase(),
+                            className: typeof ancestor.className === "string" ? ancestor.className : "",
+                            role: ancestor.getAttribute("role") || "",
+                            lsfusionContainer: ancestor.getAttribute("lsfusion-container") || "",
+                            text: (ancestor.innerText || "").trim().slice(0, 260),
+                            editorCount: editors.length,
+                            editorDetails: editors.map(editor => ({
+                                tag: editor.tagName.toLowerCase(),
+                                type: editor.type || "",
+                                role: editor.getAttribute("role") || "",
+                                placeholder: editor.getAttribute("placeholder") || "",
+                                value: editor.value || "",
+                                contentEditable: editor.getAttribute("contenteditable") || "",
+                                lsfusionContainer: editor.getAttribute("lsfusion-container") || "",
+                                outerHTML: editor.outerHTML.slice(0, 900)
+                            })),
+                            area: rect.width * rect.height,
+                            outerHTML: ancestor.outerHTML.slice(0, 1800)
+                        });
+                        if (editors.length === 1 &&
+                            (ancestor.innerText || "").includes(title)) {
+                            candidates.push({
+                                selector: cssPath(editors[0]),
+                                rootSelector: cssPath(ancestor),
+                                rootArea: rect.width * rect.height,
+                                editor: {
+                                    tag: editors[0].tagName.toLowerCase(),
+                                    type: editors[0].type || "",
+                                    role: editors[0].getAttribute("role") || "",
+                                    placeholder: editors[0].getAttribute("placeholder") || "",
+                                    value: editors[0].value || "",
+                                    lsfusionContainer: editors[0].getAttribute("lsfusion-container") || "",
+                                    outerHTML: editors[0].outerHTML.slice(0, 1200)
+                                }
+                            });
+                            break;
+                        }
+                        ancestor = ancestor.parentElement;
+                    }
+                    chains.push(chain);
+                }
+                candidates.sort((a, b) => a.rootArea - b.rootArea);
+                return {
+                    titleNodeCount: titleNodes.length,
+                    candidates,
+                    ancestorChains: chains.slice(0, 4)
+                };
+            }""",
+            dialog_title,
+        )
+        selector = (
+            dialog_diagnostic.get("candidates", [{}])[0].get("selector")
+            if dialog_diagnostic.get("candidates")
+            else None
+        )
+        if selector:
+            candidate = page.locator(selector)
+            try:
+                if candidate.count() == 1 and candidate.is_visible() and candidate.is_enabled():
+                    print("UI_LSFUSION_DIALOG_EDITOR_FALLBACK=true")
+                    print(
+                        "UI_LSFUSION_DIALOG_EDITOR_INFO="
+                        + json.dumps(dialog_diagnostic["candidates"][0], ensure_ascii=False)
+                    )
+                    return candidate
+            except PlaywrightError:
+                pass
+        print(
+            "UI_LSFUSION_DIALOG_EDITOR_DIAGNOSTIC="
+            + json.dumps(dialog_diagnostic, ensure_ascii=False)
+        )
+
     print(f"UI_LSFUSION_EDITOR_{property_expression}_MATCH_COUNT={visible_count}")
     print(
         f"UI_LSFUSION_EDITOR_{property_expression}_DIAGNOSTIC="
@@ -831,7 +960,6 @@ def lsfusion_property_editor(page: Any, property_expression: str) -> Any:
         f"Se esperaba un único editor visible para PROPERTY({property_expression}); "
         f"se encontraron {visible_count} tras esperar el renderizado nativo."
     )
-
 
 def click_lsfusion_property_action(
     page: Any, property_expression: str, label: str
@@ -852,10 +980,19 @@ def click_lsfusion_property_action(
                 if not container.is_visible():
                     continue
                 tag_name = str(container.evaluate("element => element.tagName.toLowerCase()"))
+                class_tokens = set(str(container.get_attribute("class") or "").split())
+                is_focusable_native_action = (
+                    tag_name in {"div", "span"}
+                    and str(container.get_attribute("tabindex") or "") == "0"
+                    and ("btn" in class_tokens or container.get_attribute("role") == "button")
+                )
                 if tag_name == "button" or (
                     tag_name == "input"
                     and str(container.get_attribute("type") or "").lower() == "submit"
-                ):
+                ) or is_focusable_native_action:
+                    # lsFusion 6.2 can render DRAW actions as a focusable div
+                    # rather than a button. The exact PROPERTY container is still
+                    # the authoritative selector; keep its native pointer checks.
                     actions.append(container)
                 else:
                     descendants = container.locator('button, input[type="submit"]')
@@ -3774,10 +3911,332 @@ def wait_for_cash_count_state(
     return payload
 
 
+def open_cash_count_test_pos_context(
+    parent_context: Any,
+    url: str,
+    username: str,
+    password: str,
+    label: str,
+    expect_open_session: bool = True,
+    pos_register_name: str | None = None,
+) -> tuple[Any, Any]:
+    """Open an independently authenticated browser session for a CI cash-count role."""
+    browser = parent_context.browser
+    if browser is None:
+        raise RuntimeError("No se pudo resolver el navegador para la prueba RBAC del conteo de efectivo.")
+
+    test_context = browser.new_context(
+        locale="es-AR",
+        viewport={"width": 1440, "height": 1000},
+        color_scheme="light",
+    )
+    page = test_context.new_page()
+    page.set_default_timeout(10_000)
+    response = page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+    if response is None or response.status >= 400:
+        test_context.close()
+        raise RuntimeError(
+            f"{label}: no se pudo abrir la aplicación para la identidad temporal {username!r}."
+        )
+
+    try:
+        wait_for_application_server(page)
+        previous_username = os.environ.get("RUBROVA_UI_TEST_USERNAME")
+        previous_password = os.environ.get("RUBROVA_UI_TEST_PASSWORD")
+        os.environ["RUBROVA_UI_TEST_USERNAME"] = username
+        os.environ["RUBROVA_UI_TEST_PASSWORD"] = password
+        try:
+            login_to_ephemeral_instance(page)
+        finally:
+            if previous_username is None:
+                os.environ.pop("RUBROVA_UI_TEST_USERNAME", None)
+            else:
+                os.environ["RUBROVA_UI_TEST_USERNAME"] = previous_username
+            if previous_password is None:
+                os.environ.pop("RUBROVA_UI_TEST_PASSWORD", None)
+            else:
+                os.environ["RUBROVA_UI_TEST_PASSWORD"] = previous_password
+
+        if not click_exact_link(page, "Comercio", submenu_label="Punto de venta"):
+            raise RuntimeError(f"{label}: no se pudo abrir el menú Comercio / Punto de venta.")
+        if not click_exact_link(page, "Punto de venta"):
+            raise RuntimeError(f"{label}: no se pudo abrir la pantalla Punto de venta.")
+
+        pos_register_name = (
+            pos_register_name
+            or os.environ.get("RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova")
+        ).strip()
+        if not pos_register_name:
+            raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
+
+        # La API de fixture es una sonda de CI y puede no estar autorizada para
+        # una sesión de cajero. Leerla con el contexto de administración y cruzar
+        # esos datos con el turno que la propia interfaz del cajero muestra.
+        text_inputs = {
+            str(value or "").strip()
+            for value in page.locator(
+                'input[type="text"], input[type="search"], input:not([type])'
+            ).evaluate_all("(elements) => elements.map((element) => element.value)")
+        }
+        selector_value_found = pos_register_name in text_inputs
+        exact_register_labels = page.get_by_text(pos_register_name, exact=True)
+        visible_register_labels = [
+            exact_register_labels.nth(index)
+            for index in range(exact_register_labels.count())
+            if exact_register_labels.nth(index).is_visible()
+        ]
+        radio_selector_found = any(
+            (radio_id := candidate.get_attribute("for"))
+            and page.locator(f'input[type="radio"][id="{radio_id}"]').count() == 1
+            for candidate in visible_register_labels
+        )
+        selector_verified = False
+        if selector_value_found or radio_selector_found:
+            select_pos_register(page, pos_register_name)
+            selector_attempted = True
+            selector_verified = True
+
+        normalized_register = re.sub(r"\s+", " ", pos_register_name).strip().casefold()
+        if expect_open_session:
+            fixture_state = fetch_sales_fixture_payload(
+                parent_context,
+                url,
+                "rubrovaTestCashCountStateApi",
+                label + "_pos_context",
+                log_payload=False,
+            )
+            fixture_matches = (
+                fixture_state.get("fixturePosName") == pos_register_name
+                and fixture_state.get("openedPosName") == pos_register_name
+                and fixture_state.get("sessionStatus") == "OPEN"
+                and str(fixture_state.get("fixtureSessionNumber") or "")
+                == str(fixture_state.get("openedSessionNumber") or "")
+                and _cash_expense_number(
+                    fixture_state,
+                    "openedSessionMatchesFixture",
+                    label + " POS context",
+                ) == 1
+            )
+            if not fixture_matches:
+                raise RuntimeError(
+                    f"{label}: la fixture no confirma la caja y el turno esperados. "
+                    + json.dumps(fixture_state, ensure_ascii=False)
+                )
+            print(f"{label}_FIXTURE_POS_AND_SESSION_VERIFIED=true")
+
+            session_body = wait_until_pos_session_ready(
+                page, label + "_POS", timeout_seconds=45
+            )
+            fixture_session_number = str(
+                fixture_state.get("fixtureSessionNumber") or ""
+            ).strip()
+        else:
+            # A business owner is allowed to open the shift before any session exists.
+            # Do not require the post-open session selector/API state in this branch.
+            session_body = wait_until_form_loaded(
+                page,
+                label + "_POS_BEFORE_OPEN",
+                timeout_seconds=45,
+                register_name=pos_register_name,
+            )
+            fixture_session_number = ""
+
+        # Compare normalized visible text instead of relying on an exact substring:
+        # lsFusion can split labels/values into adjacent GWT nodes or non-breaking spaces.
+        normalized_body = re.sub(
+            r"[\s\u200b\u200c\u200d\ufeff]+",
+            " ",
+            session_body,
+        ).strip().casefold()
+        if normalized_register not in normalized_body:
+            raise RuntimeError(
+                f"{label}: la interfaz POS no muestra la caja "
+                f"{pos_register_name!r}."
+            )
+        if expect_open_session and (
+            not fixture_session_number
+            or fixture_session_number.casefold() not in normalized_body.casefold()
+        ):
+            raise RuntimeError(
+                f"{label}: la interfaz POS no muestra el turno de fixture "
+                f"{fixture_session_number!r}."
+            )
+        if expect_open_session:
+            print(f"{label}_POS_REGISTER_AND_SESSION_VISIBLE=true")
+            if not selector_verified:
+                print(f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true")
+        else:
+            print(f"{label}_POS_REGISTER_READY_FOR_OPEN=true")
+
+        print(f"{label}_AUTHENTICATED_AS={username}")
+        return test_context, page
+    except Exception:
+        test_context.close()
+        raise
+
+
+def select_cash_count_header_on_pos(page: Any, label: str) -> None:
+    """Select the native cash-count header row on an already open POS session."""
+    session_tabs = visible_tab_bar_items(page, "Turno")
+    if len(session_tabs) != 1:
+        visible_snapshot(page, label + "_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{label}: se esperaba una única pestaña visible Turno; se encontraron {len(session_tabs)}."
+        )
+    session_tabs[0].click(no_wait_after=True)
+
+    count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
+    if len(count_tabs) != 1:
+        visible_snapshot(page, label + "_COUNT_TAB_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{label}: se esperaba una única pestaña Conteos físicos del turno; "
+            f"se encontraron {len(count_tabs)}."
+        )
+    count_tabs[0].click(no_wait_after=True)
+
+    grids = page.locator('[lsfusion-container="GRID(rcc)"]')
+    visible_grids = [
+        grids.nth(index)
+        for index in range(grids.count())
+        if grids.nth(index).is_visible()
+    ]
+    if len(visible_grids) != 1:
+        visible_snapshot(page, label + "_COUNT_GRID_NOT_UNIQUE")
+        raise RuntimeError(
+            f"{label}: se esperaba una única grilla GRID(rcc); se encontraron {len(visible_grids)}."
+        )
+    rows = visible_grids[0].locator("tr.data-grid-row:not(.data-grid-column-row)")
+    rows.first.wait_for(state="visible", timeout=15_000)
+    if rows.count() != 1:
+        raise RuntimeError(
+            f"{label}: se esperaba un único conteo CI; filas={json.dumps(rows.all_inner_texts(), ensure_ascii=False)}"
+        )
+    rows.first.click(no_wait_after=True)
+    print(f"{label}_COUNT_SELECTED=true")
+
+
 def verify_cash_count_workflow(
-    context: Any, url: str, page: Any, screenshot_path: Path
+    context: Any,
+    url: str,
+    page: Any,
+    screenshot_path: Path,
+    *,
+    admin_context: Any | None = None,
 ) -> None:
-    """Create and confirm a physical cash count using the native POS controls."""
+    """Create a cash count as cashier, reject technical admin, then approve as manager."""
+    admin_context = admin_context or context
+
+    authorization = fetch_sales_fixture_payload(
+        admin_context, url, "rubrovaTestCashCountAuthorizationApi", "cash_count_authorization"
+    )
+    expected_authorization = {
+        "cashierFound": 1,
+        "sellerFound": 1,
+        "managerFound": 1,
+        "supervisorFound": 1,
+        "businessAdministratorFound": 1,
+        "ownerFound": 1,
+        "warehouseFound": 1,
+        "kitchenFound": 1,
+        "accountantFound": 1,
+        "auditorFound": 1,
+        "technicalAdminFound": 1,
+        "cashierCanRequest": 1,
+        "sellerCanRequest": 1,
+        "supervisorCanRequest": 1,
+        "managerCanRequest": 1,
+        "ownerCanRequest": 1,
+        "businessAdministratorCannotRequest": 1,
+        "technicalAdminCannotRequest": 1,
+        "warehouseCannotRequest": 1,
+        "kitchenCannotRequest": 1,
+        "accountantCannotRequest": 1,
+        "auditorCannotRequest": 1,
+        "cashierCannotApprove": 1,
+        "sellerCannotApprove": 1,
+        "supervisorCannotApprove": 1,
+        "businessAdministratorCannotApprove": 1,
+        "warehouseCannotApprove": 1,
+        "kitchenCannotApprove": 1,
+        "accountantCannotApprove": 1,
+        "auditorCannotApprove": 1,
+        "technicalAdminCannotApprove": 1,
+        "managerCanApprove": 1,
+        "managerCanApproveDifferentOperator": 1,
+        "managerCannotApproveSelf": 1,
+        "ownerCanApprove": 1,
+        "ownerCanApproveDifferentOperator": 1,
+        "ownerCannotApproveSelf": 1,
+    }
+    for field, expected in expected_authorization.items():
+        actual = _cash_expense_number(authorization, field, "cash-count authorization")
+        if actual != expected:
+            raise RuntimeError(
+                f"El mapa RBAC del conteo no coincide en {field}: esperado {expected}, recibido {actual}. "
+                + json.dumps(authorization, ensure_ascii=False)
+            )
+    print("UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true")
+
+    scope_owner_context, scope_owner_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-owner", "RubrovaCIown26!",
+        "UI_CASH_COUNT_SCOPE_OWNER",
+    )
+    scope_state = fetch_sales_fixture_payload(
+        scope_owner_context, url, "rubrovaCITestGrantCashCountScopesApi", "cash_count_scope_grants"
+    )
+    expected_scope = {
+        "cashierHasEmployee": 1,
+        "cashierCanAccessCompany": 1,
+        "cashierCanAccessStore": 1,
+        "cashierCanAccessPos": 1,
+        "cashierCanAccessSession": 1,
+        "cashierCanRequestScopedSession": 1,
+        "cashierCannotAccessRefundPos": 1,
+        "cashierCannotAccessOtherCompany": 1,
+        "cashierCannotAccessOtherStore": 1,
+        "sellerCannotAccessStore": 1,
+        "managerCanAccessSession": 1,
+        "managerCanApproveScopedSession": 1,
+        "ownerCanManageCompany": 1,
+        "ownerCanAccessStoreWithoutAssignment": 1,
+        "technicalAdminCannotAccessCompany": 1,
+    }
+    for field, expected in expected_scope.items():
+        actual = _cash_expense_number(scope_state, field, "cash-count scope matrix")
+        if actual != expected:
+            raise RuntimeError(
+                f"El alcance comercial RBAC no coincide en {field}: esperado {expected}, recibido {actual}. "
+                + json.dumps(scope_state, ensure_ascii=False)
+            )
+    print("UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true")
+
+    denomination_scope = fetch_sales_fixture_payload(
+        scope_owner_context, url, "rubrovaTestSeedCashDenominationsApi", "cash_denomination_company_scope"
+    )
+    expected_denomination_scope = {
+        "ownerCanManagePrimaryCompany": 1,
+        "primaryCompanyDenominationCount": 3,
+        "otherCompanyDenominationCount": 0,
+    }
+    for field, expected in expected_denomination_scope.items():
+        actual = _cash_expense_number(denomination_scope, field, "cash-denomination company isolation")
+        if actual != expected:
+            raise RuntimeError(
+                f"El catálogo de denominaciones no está aislado por empresa en {field}: "
+                f"esperado {expected}, recibido {actual}. "
+                + json.dumps(denomination_scope, ensure_ascii=False)
+            )
+    print("UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true")
+    scope_owner_context.close()
+
+    cashier_context, cashier_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cashier", "RubrovaCIcash26!",
+        "UI_CASH_COUNT_CASHIER",
+    )
+    context, page = cashier_context, cashier_page
+
     session_tabs = visible_tab_bar_items(page, "Turno")
     if len(session_tabs) != 1:
         visible_snapshot(page, "UI_CASH_COUNT_SESSION_TAB_NOT_UNIQUE")
@@ -3797,6 +4256,7 @@ def verify_cash_count_workflow(
         "cashCurrencyFound": 1,
         "activeDenominationCount": 3,
         "pendingCashCountCount": 0,
+        "activeDraftLockFound": 0,
         "cashCountByPosCount": 0,
         "cashCountBySessionCount": 0,
     }.items():
@@ -3823,10 +4283,48 @@ def verify_cash_count_workflow(
     print("UI_CASH_COUNT_BASELINE=" + json.dumps(baseline_counts, ensure_ascii=False))
     print("UI_CASH_COUNT_PRECONDITIONS=passed")
 
+    # Open a second, independently authenticated cashier session on the same POS
+    # and same active shift. Dispatch both native actions back-to-back so the
+    # server receives competing DRAFT creations instead of testing a UI-only guard.
+    concurrent_cashier_context, concurrent_cashier_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cashier", "RubrovaCIcash26!",
+        "UI_CASH_COUNT_CONCURRENT_CASHIER",
+    )
+    concurrent_session_tabs = visible_tab_bar_items(concurrent_cashier_page, "Turno")
+    if len(concurrent_session_tabs) != 1:
+        visible_snapshot(concurrent_cashier_page, "UI_CASH_COUNT_CONCURRENT_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError("La segunda sesión no pudo seleccionar la pestaña Turno.")
+    concurrent_session_tabs[0].click(no_wait_after=True)
+    concurrent_before = fetch_sales_fixture_payload(
+        concurrent_cashier_context, url, "rubrovaTestCashCountStateApi", "concurrent_before"
+    )
+    if (
+        _cash_expense_number(concurrent_before, "countFound", "concurrent count precondition") != 0
+        or _cash_expense_number(concurrent_before, "pendingCashCountCount", "concurrent count precondition") != 0
+        or _cash_expense_number(concurrent_before, "openedSessionMatchesFixture", "concurrent count precondition") != 1
+    ):
+        concurrent_cashier_context.close()
+        raise RuntimeError(
+            "La segunda sesión no comparte el turno de prueba aún vacío: "
+            + json.dumps(concurrent_before, ensure_ascii=False)
+        )
+
     if not click_exact_action(page, "Nuevo conteo físico"):
+        concurrent_cashier_context.close()
         visible_snapshot(page, "UI_CASH_COUNT_ACTION_NOT_AVAILABLE")
         raise RuntimeError("No se encontró la acción nativa 'Nuevo conteo físico' en el POS.")
-    print("UI_CASH_COUNT_ACTION_CLICKED=true")
+    first_request_dispatched_at = time.monotonic()
+    if not click_exact_action(concurrent_cashier_page, "Nuevo conteo físico"):
+        concurrent_cashier_context.close()
+        visible_snapshot(concurrent_cashier_page, "UI_CASH_COUNT_CONCURRENT_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("La segunda sesión no pudo disparar el alta concurrente.")
+    second_request_dispatch_delta_ms = int(
+        (time.monotonic() - first_request_dispatched_at) * 1000
+    )
+    print("UI_CASH_COUNT_CONCURRENT_CREATE_REQUESTS_DISPATCHED=true")
+    print(f"UI_CASH_COUNT_CONCURRENT_CREATE_DISPATCH_DELTA_MS={second_request_dispatch_delta_ms}")
+
 
     # A GWT action click returns before the RemoteForm event necessarily commits.
     # Poll the read-only fixture API until the server exposes the new DRAFT, rather than
@@ -3853,6 +4351,12 @@ def verify_cash_count_workflow(
             break
         page.wait_for_timeout(min(250, max(1, int(remaining * 1000))))
 
+    # Let the second RemoteForm request settle, then re-read the persisted aggregate.
+    page.wait_for_timeout(1500)
+    created = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "concurrent_create_settled"
+    )
+    print("UI_CASH_COUNT_CONCURRENT_CREATE_FINAL=" + json.dumps(created, ensure_ascii=False, sort_keys=True))
     print(f"UI_CASH_COUNT_CREATE_POLL_ATTEMPTS={create_attempts}")
     print(
         "UI_CASH_COUNT_CREATE_FINAL_PAYLOAD="
@@ -3871,6 +4375,8 @@ def verify_cash_count_workflow(
             != baseline_counts["allCashCountLineCount"] + 3
         or _cash_expense_number(created, "cashCountByPosCount", "cash count created") != 1
         or _cash_expense_number(created, "cashCountBySessionCount", "cash count created") != 1
+        or _cash_expense_number(created, "pendingCashCountCount", "cash count created") != 1
+        or _cash_expense_number(created, "activeDraftLockFound", "cash count created") != 1
     ):
         visible_snapshot(page, "UI_CASH_COUNT_CREATE_FAILED")
         raise RuntimeError(
@@ -3878,6 +4384,20 @@ def verify_cash_count_workflow(
             + json.dumps(created, ensure_ascii=False)
         )
     print("UI_CASH_COUNT_CREATED=true")
+    print("UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true")
+    concurrent_cashier_context.close()
+    cashier_context.close()
+    cashier_context, cashier_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cashier", "RubrovaCIcash26!",
+        "UI_CASH_COUNT_CASHIER_RELOADED",
+    )
+    context, page = cashier_context, cashier_page
+    refreshed_session_tabs = visible_tab_bar_items(page, "Turno")
+    if len(refreshed_session_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_COUNT_RELOADED_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError("La sesión de caja no recuperó la pestaña Turno después de la carrera.")
+    refreshed_session_tabs[0].click(no_wait_after=True)
 
     prepared = fetch_sales_fixture_payload(
         context, url, "rubrovaSetCITestCashCountLinesApi", "denominations"
@@ -3975,7 +4495,42 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REVIEW_REQUIRED=true")
 
+    # Technical admin has no retail navigation. Exercise the real guarded action
+    # through its authenticated server context; do not grant access to a Turno tab.
+    admin_denied_state = fetch_sales_fixture_payload(
+        admin_context,
+        url,
+        "rubrovaTestTechnicalAdminCashCountReviewApi",
+        "technical_admin_denied",
+    )
+    if (
+        admin_denied_state.get("status") != "DRAFT"
+        or _cash_expense_number(admin_denied_state, "countFound", "technical admin denied") != 1
+        or _cash_expense_number(admin_denied_state, "reviewed", "technical admin denied") != 0
+        or _cash_expense_number(admin_denied_state, "reviewedByFound", "technical admin denied") != 0
+        or _cash_expense_number(admin_denied_state, "deniedReviewAuditCount", "technical admin denied") < 1
+    ):
+        raise RuntimeError(
+            "El servidor no rechazó y auditó la revisión del admin técnico: "
+            + json.dumps(admin_denied_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_TECHNICAL_ADMIN_SERVER_ACTION_DENIED=true")
+    print("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true")
+
+    # Open a second, independent login as a native business manager.
+    # This proves currentUser() and the reviewer identity are real account identities.
+    manager_context, manager_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cash-manager", "RubrovaCIboss26!",
+        "UI_CASH_COUNT_MANAGER",
+    )
+    context, page = manager_context, manager_page
+    select_cash_count_header_on_pos(
+        page, "UI_CASH_COUNT_MANAGER"
+    )
+
     # Review is a business action, not an inline boolean edit. It stores
+    # the authenticated user and timestamp in the same serializable session.
     # the authenticated user and timestamp in the same serializable session.
     if not click_lsfusion_property_action(
         page, "rubrovaMarkCashControlCountReviewed(rcc)", "Marcar como revisado"
@@ -3993,7 +4548,10 @@ def verify_cash_count_workflow(
         or _cash_expense_number(reviewed_after, "reviewed", "review persisted") != 1
         or _cash_expense_number(reviewed_after, "reviewedAtFound", "review persisted") != 1
         or _cash_expense_number(reviewed_after, "reviewedByFound", "review persisted") != 1
+        or _cash_expense_number(reviewed_after, "activeDraftLockFound", "review persisted") != 1
         or not str(reviewed_after.get("reviewedByName") or "").strip()
+        or not str(reviewed_after.get("operatorName") or "").strip()
+        or reviewed_after.get("operatorIsReviewer") != 0
         or abs(_cash_expense_number(reviewed_after, "difference", "review persisted") + 10) > 0.001
         or abs(_cash_expense_number(reviewed_after, "cashBalance", "review persisted") - 200) > 0.001
         or abs(_cash_expense_number(reviewed_after, "ledgerBalance", "review persisted") - 200) > 0.001
@@ -4014,6 +4572,178 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REVIEWED_UI_STATE=true")
     print("UI_CASH_COUNT_REVIEWED_PERSISTED=true")
+
+    # A reviewed DRAFT is immutable in its denomination quantities. Verify the
+    # native grid disables every quantity cell and that the read-only state API
+    # still reports the exact reconciled total after attempted edits.
+    reviewed_denomination_tabs = visible_tab_bar_items(
+        page, "Denominaciones del conteo seleccionado"
+    )
+    if len(reviewed_denomination_tabs) != 1:
+        raise RuntimeError(
+            "No se encontró una única pestaña de denominaciones después de revisar."
+        )
+    reviewed_denomination_tabs[0].click(no_wait_after=True)
+    reviewed_line_grids = page.locator('[lsfusion-container="GRID(rccl)"]')
+    visible_reviewed_line_grids = [
+        reviewed_line_grids.nth(index)
+        for index in range(reviewed_line_grids.count())
+        if reviewed_line_grids.nth(index).is_visible()
+    ]
+    if len(visible_reviewed_line_grids) != 1:
+        raise RuntimeError(
+            "No se pudo resolver una única grilla de denominaciones revisadas: "
+            f"{len(visible_reviewed_line_grids)}."
+        )
+    reviewed_line_grid = visible_reviewed_line_grids[0]
+    reviewed_line_rows = reviewed_line_grid.locator(
+        "tr.data-grid-row:not(.data-grid-column-row)"
+    )
+    reviewed_line_rows.first.wait_for(state="visible", timeout=10_000)
+    if reviewed_line_rows.count() != 3:
+        raise RuntimeError(
+            "El conteo revisado no conserva sus tres líneas: "
+            + json.dumps(reviewed_line_rows.all_inner_texts(), ensure_ascii=False)
+        )
+    reviewed_quantity_values: list[str] = []
+    for row_index in range(reviewed_line_rows.count()):
+        row = reviewed_line_rows.nth(row_index)
+        cells = row.locator("td")
+        if cells.count() != 6:
+            raise RuntimeError(
+                "Cambió el contrato de seis columnas de GRID(rccl) al probar el bloqueo: "
+                f"fila={row_index}, celdas={cells.count()}."
+            )
+        quantity_cell = cells.nth(5)
+        before_value = quantity_cell.inner_text().strip()
+        quantity_cell.dblclick(no_wait_after=True)
+        page.wait_for_timeout(150)
+        # lsFusion attaches the is-editing class directly to the editor input.
+        active_editors = reviewed_line_grid.locator(".is-editing")
+        if active_editors.count() != 0:
+            visible_snapshot(page, "UI_CASH_COUNT_REVIEWED_QUANTITY_EDITOR_OPENED")
+            raise RuntimeError(
+                "Una cantidad siguió siendo editable después de marcar el conteo como revisado."
+            )
+        after_value = quantity_cell.inner_text().strip()
+        if after_value != before_value:
+            raise RuntimeError(
+                "Un intento de edición modificó una cantidad revisada: "
+                + json.dumps(
+                    {"row": row_index, "before": before_value, "after": after_value},
+                    ensure_ascii=False,
+                )
+            )
+        reviewed_quantity_values.append(after_value)
+    print(
+        "UI_CASH_COUNT_REVIEWED_QUANTITIES_READONLY="
+        + json.dumps(reviewed_quantity_values, ensure_ascii=False)
+    )
+    locked_state = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "reviewed_quantities_locked"
+    )
+    if (
+        locked_state.get("status") != "DRAFT"
+        or _cash_expense_number(locked_state, "reviewed", "reviewed quantities locked") != 1
+        or abs(_cash_expense_number(locked_state, "countedTotal", "reviewed quantities locked") - 190) > 0.001
+        or abs(_cash_expense_number(locked_state, "difference", "reviewed quantities locked") + 10) > 0.001
+        or abs(_cash_expense_number(locked_state, "cashBalance", "reviewed quantities locked") - 200) > 0.001
+        or abs(_cash_expense_number(locked_state, "ledgerBalance", "reviewed quantities locked") - 200) > 0.001
+    ):
+        raise RuntimeError(
+            "El intento de editar cantidades revisadas alteró conteo o ledger: "
+            + json.dumps(locked_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_REVIEWED_QUANTITIES_LOCKED=true")
+
+    # Test both value-to-value edits and value-to-NULL drops on the server.
+    # The disposable endpoints capture applyMessage() to prove the domain constraint fired.
+    expected_constraint_message = (
+        "Un conteo revisado o finalizado no se puede modificar"
+    )
+
+    def assert_server_quantity_change_rejected(api_name: str, label: str) -> None:
+        response = context.request.get(
+            application_endpoint_url(url, "exec/Sales.") + api_name,
+            timeout=30_000,
+        )
+        body = response.text()[:2500]
+        print(f"UI_CASH_COUNT_SERVER_{label}_HTTP={response.status}")
+        print(
+            f"UI_CASH_COUNT_SERVER_{label}_BODY="
+            + json.dumps(body, ensure_ascii=False)
+        )
+        if response.status == 404:
+            raise RuntimeError(f"No se encontró el probe temporal {api_name}.")
+        payload: dict[str, Any] = {}
+        try:
+            value = response.json()
+            if isinstance(value, list):
+                value = value[0] if value else {}
+            if isinstance(value, dict):
+                payload = value
+        except ValueError:
+            pass
+        if payload.get("mutationAttemptCompleted") == 1:
+            raise RuntimeError(
+                f"El servidor permitió {label}: "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+        apply_message = str(payload.get("applyMessage") or "")
+        if expected_constraint_message not in apply_message:
+            raise RuntimeError(
+                f"El servidor no confirmó que la constraint rechazara {label}: "
+                + json.dumps(
+                    {"http": response.status, "payload": payload, "body": body},
+                    ensure_ascii=False,
+                )
+            )
+
+    assert_server_quantity_change_rejected(
+        "rubrovaAttemptReviewedCashCountQuantityMutationApi",
+        "QUANTITY_MUTATION",
+    )
+    mutation_locked_state = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "reviewed_server_mutation"
+    )
+    if (
+        mutation_locked_state.get("status") != "DRAFT"
+        or _cash_expense_number(mutation_locked_state, "reviewed", "reviewed server mutation") != 1
+        or abs(_cash_expense_number(mutation_locked_state, "countedTotal", "reviewed server mutation") - 190) > 0.001
+        or abs(_cash_expense_number(mutation_locked_state, "difference", "reviewed server mutation") + 10) > 0.001
+        or abs(_cash_expense_number(mutation_locked_state, "cashBalance", "reviewed server mutation") - 200) > 0.001
+        or abs(_cash_expense_number(mutation_locked_state, "ledgerBalance", "reviewed server mutation") - 200) > 0.001
+    ):
+        raise RuntimeError(
+            "La escritura de una cantidad revisada alteró conteo o ledger: "
+            + json.dumps(mutation_locked_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_REJECTED=true")
+
+    assert_server_quantity_change_rejected(
+        "rubrovaAttemptReviewedCashCountQuantityDropApi",
+        "QUANTITY_DROP",
+    )
+    server_locked_state = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashCountStateApi", "reviewed_server_drop"
+    )
+    if (
+        server_locked_state.get("status") != "DRAFT"
+        or _cash_expense_number(server_locked_state, "reviewed", "reviewed server drop") != 1
+        or abs(_cash_expense_number(server_locked_state, "countedTotal", "reviewed server drop") - 190) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "difference", "reviewed server drop") + 10) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "cashBalance", "reviewed server drop") - 200) > 0.001
+        or abs(_cash_expense_number(server_locked_state, "ledgerBalance", "reviewed server drop") - 200) > 0.001
+    ):
+        raise RuntimeError(
+            "El borrado adversarial alteró el conteo revisado o el ledger: "
+            + json.dumps(server_locked_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_SERVER_QUANTITY_DROP_REJECTED=true")
+    reviewed_count_tabs = visible_tab_bar_items(page, "Conteos físicos del turno")
+    if len(reviewed_count_tabs) != 1:
+        raise RuntimeError("No se pudo volver a la pestaña de cabecera después de revisar cantidades.")
+    reviewed_count_tabs[0].click(no_wait_after=True)
 
     if not click_lsfusion_property_action(
         page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo sin motivo"
@@ -4036,70 +4766,59 @@ def verify_cash_count_workflow(
         )
     print("UI_CASH_COUNT_REASON_REQUIRED=true")
 
-    # The reason is another editable GRID(rcc) column; open its native cell editor.
+    # The native #1126 smoke clicked the previous toolbar INPUT action but observed
+    # no value editor. The action now opens a named DIALOG form whose VALUE(motivo)
+    # property is the actual editable field.
     reason_value = "Diferencia de prueba CI"
-    reason_cell, _ = cash_count_grid_property_cell(
-        page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_COLUMN"
+    if not click_lsfusion_property_action(
+        page, "rubrovaSetCashControlCountReason(rcc)", "Registrar motivo de diferencia"
+    ):
+        visible_snapshot(page, "UI_CASH_COUNT_REASON_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("No se pudo abrir la acción nativa para registrar el motivo.")
+
+    reason_input = lsfusion_property_editor(
+        page, "VALUE(motivo)", dialog_title="Motivo de la diferencia"
     )
-    reason_cell.scroll_into_view_if_needed()
-    reason_cell.dblclick(no_wait_after=True)
-    reason_grid = page.locator('[lsfusion-container="GRID(rcc)"]')
-    reason_editor = None
-    editor_deadline = time.monotonic() + 6.0
-    editor_diagnostics: list[dict[str, Any]] = []
-    while time.monotonic() < editor_deadline and reason_editor is None:
-        editor_locators = [
-            reason_cell.locator(
-                'input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]'
-            ),
-            reason_grid.locator(
-                'input:focus:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), textarea:focus, [contenteditable="true"]:focus'
-            ),
+    # This is a native GWT input editor inside DIALOG, not an inline GRID cell.
+    # Type real keyboard events and leave the editor so its value-change handler
+    # updates the form object before formOk() returns it through DIALOG INPUT.
+    reason_input.click()
+    reason_input.fill("")
+    reason_input.press_sequentially(reason_value, delay=75)
+    reason_input.press("Tab")
+    page.wait_for_timeout(500)
+    entered_reason = reason_input.input_value()
+    print("UI_CASH_COUNT_REASON_DIALOG_VALUE_INPUT=" + json.dumps(entered_reason, ensure_ascii=False))
+    if entered_reason != reason_value:
+        raise RuntimeError(
+            "El diálogo nativo no recibió el motivo completo: "
+            + json.dumps({"expected": reason_value, "actual": entered_reason}, ensure_ascii=False)
+        )
+
+    if not click_lsfusion_property_action(page, "formOk()", "Guardar motivo de diferencia"):
+        visible_snapshot(page, "UI_CASH_COUNT_REASON_DIALOG_CONFIRM_FAILED")
+        raise RuntimeError("No se pudo confirmar el diálogo nativo del motivo.")
+    reason_dialog_ok = page.locator('[lsfusion-container="PROPERTY(formOk())"]')
+    reason_dialog_deadline = time.monotonic() + 15
+    while time.monotonic() < reason_dialog_deadline:
+        visible_reason_ok = [
+            reason_dialog_ok.nth(index)
+            for index in range(reason_dialog_ok.count())
+            if reason_dialog_ok.nth(index).is_visible()
         ]
-        for editor_locator in editor_locators:
-            visible_editors = []
-            for editor_index in range(editor_locator.count()):
-                candidate = editor_locator.nth(editor_index)
-                try:
-                    if candidate.is_visible():
-                        visible_editors.append(candidate)
-                except PlaywrightError:
-                    continue
-            if len(visible_editors) == 1:
-                reason_editor = visible_editors[0]
-                break
-            if visible_editors:
-                editor_diagnostics.append({
-                    "visibleCount": len(visible_editors),
-                    "html": [
-                        candidate.evaluate("element => element.outerHTML.slice(0, 1000)")
-                        for candidate in visible_editors
-                    ],
-                })
-        if reason_editor is None:
-            page.wait_for_timeout(200)
+        if not visible_reason_ok:
+            break
+        page.wait_for_timeout(250)
+    else:
+        visible_snapshot(page, "UI_CASH_COUNT_REASON_DIALOG_STILL_OPEN")
+        raise RuntimeError("El diálogo del motivo no se cerró mediante formOk().")
+    print("UI_CASH_COUNT_REASON_DIALOG_CLOSED=true")
 
-    if reason_editor is None:
-        cell_diagnostic = reason_cell.evaluate("element => element.outerHTML.slice(0, 5000)")
-        active_diagnostic = page.evaluate(
-            """() => ({
-                tag: document.activeElement ? document.activeElement.tagName : "",
-                type: document.activeElement ? document.activeElement.type || "" : "",
-                html: document.activeElement ? document.activeElement.outerHTML.slice(0, 1600) : ""
-            })"""
+    reason_message = dismiss_ls_fusion_message(page, "Motivo de la diferencia guardado")
+    if "Motivo de la diferencia guardado" not in reason_message:
+        raise RuntimeError(
+            "La acción nativa no confirmó el guardado del motivo: " + reason_message
         )
-        print(
-            "UI_CASH_COUNT_REASON_EDITOR_DIAGNOSTIC="
-            + json.dumps(
-                {"cell": cell_diagnostic, "active": active_diagnostic, "candidates": editor_diagnostics},
-                ensure_ascii=False,
-            )
-        )
-        visible_snapshot(page, "UI_CASH_COUNT_REASON_EDITOR_MISSING")
-        raise RuntimeError("La columna Motivo de la diferencia no abrió un editor nativo visible.")
-
-    reason_editor.fill(reason_value)
-    reason_editor.press("Tab")
     reason_after = wait_for_cash_count_state(
         context, url, page, "reason_persisted", "reason", reason_value
     )
@@ -4113,8 +4832,18 @@ def verify_cash_count_workflow(
     ):
         visible_snapshot(page, "UI_CASH_COUNT_REASON_PERSISTENCE_FAILED")
         raise RuntimeError(
-            "El motivo escrito desde la grilla no persistió o alteró el conteo/ledger: "
+            "El motivo ingresado desde la acción nativa no persistió o alteró el conteo/ledger: "
             + json.dumps(reason_after, ensure_ascii=False)
+        )
+    reason_cell_after_save, _ = cash_count_grid_property_cell(
+        page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_AFTER_NATIVE_ACTION"
+    )
+    rendered_reason = reason_cell_after_save.inner_text().strip()
+    print("UI_CASH_COUNT_REASON_RENDERED_AFTER_SAVE=" + json.dumps(rendered_reason, ensure_ascii=False))
+    if rendered_reason != reason_value:
+        raise RuntimeError(
+            "La grilla no muestra el motivo confirmado: "
+            + json.dumps(rendered_reason, ensure_ascii=False)
         )
     print("UI_CASH_COUNT_REASON_PERSISTED=true")
 
@@ -4133,6 +4862,7 @@ def verify_cash_count_workflow(
         "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
         "observedLedger": 200, "countedTotal": 190, "difference": -10,
         "reviewed": 1, "reviewedAtFound": 1, "reviewedByFound": 1,
+        "activeDraftLockFound": 0,
         "cashBalance": 200, "ledgerBalance": 200,
     }
     for field, wanted in expected.items():
@@ -4146,6 +4876,8 @@ def verify_cash_count_workflow(
         confirmed.get("status") != "CONFIRMED"
         or confirmed.get("reason") != reason_value
         or not str(confirmed.get("reviewedByName") or "").strip()
+        or confirmed.get("operatorIsReviewer") != 0
+        or not str(confirmed.get("operatorName") or "").strip()
     ):
         raise RuntimeError(
             "El estado, motivo o responsable de revisión no persistió en el conteo confirmado: "
@@ -4172,6 +4904,7 @@ def verify_cash_count_persistence(context: Any, url: str) -> None:
         "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
         "observedLedger": 200, "countedTotal": 190, "difference": -10,
         "reviewed": 1, "reviewedAtFound": 1, "reviewedByFound": 1,
+        "activeDraftLockFound": 0,
     }
     for field, wanted in expected.items():
         actual = _cash_expense_number(state, field, "cash count restart")
@@ -7901,41 +8634,55 @@ def inspect_page(url: str) -> int:
                     print("UI_LOGIN_AND_LOCAL_NAVIGATION_VERIFIED=true")
                     return 0
 
-                # El servidor corre sobre PostgreSQL descartable de CI; el turno y sus datos se destruyen al finalizar.
-                if not click_exact_link(page, "Comercio", submenu_label="Punto de venta"):
-                    page.screenshot(path=str(retail_screenshot), full_page=True)
-                    print(f"UI_RETAIL_SCREENSHOT={retail_screenshot}")
-                    raise RuntimeError("El menú Comercio no se expandió para mostrar 'Punto de venta'.")
-
-                visible_snapshot(page, "UI_RETAIL_NAVIGATION")
-                page.screenshot(path=str(retail_screenshot), full_page=True)
-                print(f"UI_RETAIL_SCREENSHOT={retail_screenshot}")
-
-                if not click_exact_link(page, "Punto de venta"):
-                    raise RuntimeError("La opción 'Punto de venta' desapareció antes de abrirse.")
-
-                # The isolated demo database seeds a distinct POS name from the CI sales fixture.
+                # The technical platform admin is deliberately not a retail operator.
+                # Keep it authenticated for negative RBAC checks, but use a real business
+                # owner identity for POS/session/sales operations.
+                admin_context = context
+                demo_mode = os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() == "true"
                 pos_register_name = os.environ.get(
                     "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
                 ).strip()
                 if not pos_register_name:
                     raise RuntimeError("RUBROVA_UI_POS_REGISTER_NAME no puede estar vacío.")
 
-                # The menu click can return before the GWT form finishes rendering.
-                pos_text = wait_until_form_loaded(
-                    page,
-                    "UI_POS_SCREEN",
-                    timeout_seconds=45,
-                    register_name=pos_register_name,
+                if demo_mode:
+                    owner_username = os.environ.get(
+                        "RUBROVA_UI_DEMO_OWNER_USERNAME", "rubrova-demo-owner"
+                    )
+                    owner_password = os.environ.get("RUBROVA_UI_DEMO_OWNER_PASSWORD", "")
+                    if not owner_password:
+                        raise RuntimeError(
+                            "La demostración local requiere la contraseña persistida de rubrova-demo-owner."
+                        )
+                    owner_label = "UI_LOCAL_DEMO_OWNER_PREOPEN"
+                else:
+                    owner_username = "rubrova-ci-owner"
+                    owner_password = "RubrovaCIown26!"
+                    owner_label = "UI_POS_OWNER_PREOPEN"
+
+                owner_context, owner_page = open_cash_count_test_pos_context(
+                    admin_context,
+                    url,
+                    owner_username,
+                    owner_password,
+                    owner_label,
+                    expect_open_session=False,
+                    pos_register_name=pos_register_name,
                 )
-                visible_snapshot(page, "UI_POS_SCREEN")
+                context, page = owner_context, owner_page
+                browser_diagnostics = attach_browser_diagnostics(page)
+                print(f"UI_POS_SESSION_OPERATOR={owner_username}")
+
+                visible_snapshot(page, "UI_RETAIL_NAVIGATION")
+                page.screenshot(path=str(retail_screenshot), full_page=True)
+                print(f"UI_RETAIL_SCREENSHOT={retail_screenshot}")
+
+                pos_text = visible_snapshot(page, "UI_POS_SCREEN")
                 page.screenshot(path=str(pos_screenshot), full_page=True)
                 print(f"UI_POS_SCREENSHOT={pos_screenshot}")
                 print("UI_POS_SCREEN_AVAILABLE=true")
                 if not pos_text.strip():
                     raise RuntimeError("La pantalla POS se abrió, pero no mostró contenido.")
-
-                select_pos_register(page, pos_register_name)
 
                 markdown_requests = browser_diagnostics["markdown_requests"]
                 print(f"UI_MARKDOWN_EXTERNAL_REQUESTS_DURING_POS={len(markdown_requests)}")
@@ -7946,16 +8693,13 @@ def inspect_page(url: str) -> int:
                     )
                 print("UI_MARKDOWN_DEPENDENCIES_LAZY_LOADED=true")
 
-                # Abrir un turno en la base efímera de CI; la venta sintética se confirmará explícitamente más adelante.
+                # Abrir el turno con un propietario comercial real, no con el usuario técnico.
                 if not click_exact_action(page, "Abrir turno"):
-                    raise RuntimeError("El botón 'Abrir turno' no estaba disponible para la prueba aislada.")
+                    raise RuntimeError("El botón 'Abrir turno' no estaba disponible para el propietario CI.")
                 wait_for_session_open(page, timeout_seconds=45)
-
-                demo_mode = os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() == "true"
                 if demo_mode:
-                    # The persistent local demo intentionally loads no CI-only API modules.
-                    # Its fixture has one POS; select_pos_register verified its exact unique
-                    # value and wait_for_session_open verified the native open-session action.
+                    # The isolated local demo has one POS and deliberately loads no CI API.
+                    # The exact POS and native open-session result were checked against the UI.
                     print("UI_POS_SESSION_SELECTION_API=skipped_single_register_demo")
                     print("UI_POS_SESSION_SELECTION_CONFIRMED_BY_UI=true")
                 else:
@@ -8015,6 +8759,8 @@ def inspect_page(url: str) -> int:
                             + json.dumps(catalog_product, ensure_ascii=False)
                         )
                     print("UI_POS_CATALOG_FIXTURE_STATE_VALID=true")
+                    print("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true")
+                # la venta sintética se confirmará explícitamente a través del flujo de UI, después de validar caja y turno.
                 session_screenshot = screenshot_path.with_name(
                     screenshot_path.stem + "-session" + screenshot_path.suffix
                 )
@@ -8527,7 +9273,13 @@ def inspect_page(url: str) -> int:
                 if os.environ.get("RUBROVA_UI_VERIFY_FIFO_COST", "false").lower() == "true":
                     verify_no_shipment_cost_fallback(context, url)
                 verify_cash_expense_workflow(context, url, page, screenshot_path)
-                verify_cash_count_workflow(context, url, page, screenshot_path)
+                verify_cash_count_workflow(
+                    context,
+                    url,
+                    page,
+                    screenshot_path,
+                    admin_context=admin_context,
+                )
                 verify_cash_transfer_workflow(context, url, page, screenshot_path)
 
                 sale_screenshot = screenshot_path.with_name(
