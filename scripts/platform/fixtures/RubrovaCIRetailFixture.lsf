@@ -5,11 +5,11 @@ REQUIRE MyCompany, RubrovaPOSLocalization;
 NAMESPACE Retail;
 
 rubrovaCICashDenomination100() = GROUP MAX RubrovaCashDenomination d
-    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-cash-100';
+    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-company-cash-100';
 rubrovaCICashDenomination50() = GROUP MAX RubrovaCashDenomination d
-    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-cash-50';
+    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-company-cash-50';
 rubrovaCICashDenomination20() = GROUP MAX RubrovaCashDenomination d
-    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-cash-20';
+    IF rubrovaCashDenominationKey(d) = 'rubrova-ci-company-cash-20';
 
 // Datos descartables para la aceptación visual del POS en CI.
 // Este bloque se agrega sólo al archivo temporal de docker-server; no está en el despliegue.
