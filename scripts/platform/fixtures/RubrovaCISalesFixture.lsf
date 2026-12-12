@@ -166,6 +166,57 @@ onFinallyStarted() + {
  
 // Owner-only scope bootstrap for disposable CI. It exercises the same audited
 // server constraints as production Employee scope maintenance.
+// Seed the disposable cash-count catalogue only from the authenticated owner session.
+// This deliberately exercises the same tenant guard and audit hook as production.
+rubrovaTestSeedCashDenominationsApi () {
+    IF NOT Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN
+        MESSAGE 'Sólo el propietario autenticado puede provisionar denominaciones de su empresa';
+    ELSE NEWSESSION {
+        IF NOT Retail.rubrovaCICashDenomination100() THEN
+            NEW cashDenomination100CI = Retail.RubrovaCashDenomination {
+                Retail.rubrovaCashDenominationKey(cashDenomination100CI) <- 'rubrova-ci-company-cash-100';
+                Retail.rubrovaCashDenominationCompany(cashDenomination100CI) <- MasterData.defaultCompany();
+                Retail.rubrovaCashDenominationCurrency(cashDenomination100CI) <- MasterData.defaultCurrency();
+                Retail.rubrovaCashDenominationCode(cashDenomination100CI) <- 'CI-100';
+                Retail.rubrovaCashDenominationName(cashDenomination100CI) <- 'Billete CI 100';
+                Retail.rubrovaCashDenominationValue(cashDenomination100CI) <- 100;
+                Retail.rubrovaCashDenominationVersion(cashDenomination100CI) <- 1;
+                Retail.rubrovaCashDenominationSort(cashDenomination100CI) <- 1;
+                Retail.rubrovaCashDenominationEnabled(cashDenomination100CI) <- TRUE;
+            }
+        IF NOT Retail.rubrovaCICashDenomination50() THEN
+            NEW cashDenomination50CI = Retail.RubrovaCashDenomination {
+                Retail.rubrovaCashDenominationKey(cashDenomination50CI) <- 'rubrova-ci-company-cash-50';
+                Retail.rubrovaCashDenominationCompany(cashDenomination50CI) <- MasterData.defaultCompany();
+                Retail.rubrovaCashDenominationCurrency(cashDenomination50CI) <- MasterData.defaultCurrency();
+                Retail.rubrovaCashDenominationCode(cashDenomination50CI) <- 'CI-50';
+                Retail.rubrovaCashDenominationName(cashDenomination50CI) <- 'Billete CI 50';
+                Retail.rubrovaCashDenominationValue(cashDenomination50CI) <- 50;
+                Retail.rubrovaCashDenominationVersion(cashDenomination50CI) <- 1;
+                Retail.rubrovaCashDenominationSort(cashDenomination50CI) <- 2;
+                Retail.rubrovaCashDenominationEnabled(cashDenomination50CI) <- TRUE;
+            }
+        IF NOT Retail.rubrovaCICashDenomination20() THEN
+            NEW cashDenomination20CI = Retail.RubrovaCashDenomination {
+                Retail.rubrovaCashDenominationKey(cashDenomination20CI) <- 'rubrova-ci-company-cash-20';
+                Retail.rubrovaCashDenominationCompany(cashDenomination20CI) <- MasterData.defaultCompany();
+                Retail.rubrovaCashDenominationCurrency(cashDenomination20CI) <- MasterData.defaultCurrency();
+                Retail.rubrovaCashDenominationCode(cashDenomination20CI) <- 'CI-20';
+                Retail.rubrovaCashDenominationName(cashDenomination20CI) <- 'Billete CI 20';
+                Retail.rubrovaCashDenominationValue(cashDenomination20CI) <- 20;
+                Retail.rubrovaCashDenominationVersion(cashDenomination20CI) <- 1;
+                Retail.rubrovaCashDenominationSort(cashDenomination20CI) <- 3;
+                Retail.rubrovaCashDenominationEnabled(cashDenomination20CI) <- TRUE;
+            }
+        APPLY SERIALIZABLE;
+    }
+    EXPORT JSON FROM
+        ownerCanManagePrimaryCompany = CASE WHEN Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN 1 ELSE 0,
+        primaryCompanyDenominationCount = Retail.rubrovaActiveCashDenominationCount(MasterData.defaultCompany(), MasterData.defaultCurrency()),
+        otherCompanyDenominationCount = Retail.rubrovaActiveCashDenominationCount(rubrovaCITestOtherCompany(), MasterData.defaultCurrency());
+} @@api;
+
+
 rubrovaCITestGrantCashCountScopesApi () {
     IF NOT Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN
         MESSAGE 'Sólo el propietario autenticado de la empresa puede asignar alcances';
@@ -805,7 +856,12 @@ rubrovaTestCashCountStateApi () {
         openedSessionMatchesFixture = CASE WHEN Retail.openedSession(Retail.pos('rubrova-ci')) = rubrovaCITestSession() THEN 1 ELSE 0,
         cashAccountFound = CASE WHEN Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
         cashCurrencyFound = CASE WHEN Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci'))) THEN 1 ELSE 0,
-        activeDenominationCount = Retail.rubrovaActiveCashDenominationCount(Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci')))),
+        activeDenominationCount = Retail.rubrovaActiveCashDenominationCount(
+            Retail.company(Retail.pos('rubrova-ci')), Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci')))
+        ),
+        otherCompanyDenominationCount = Retail.rubrovaActiveCashDenominationCount(
+            rubrovaCITestOtherCompany(), Invoicing.currency(Retail.cashAccount(Retail.pos('rubrova-ci')))
+        ),
         pendingCashCountCount = Retail.rubrovaPendingCashCountCount(Retail.openedSession(Retail.pos('rubrova-ci'))),
         activeDraftLockFound = CASE WHEN Retail.rubrovaCashCountActiveDraft(Retail.openedSession(Retail.pos('rubrova-ci'))) THEN 1 ELSE 0,
         allCashCountCount = rubrovaCITestCashCountGlobalCount(),
