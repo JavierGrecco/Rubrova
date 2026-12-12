@@ -16,10 +16,118 @@ rubrovaCashDenominationSort 'Orden' = DATA INTEGER (RubrovaCashDenomination) NON
 rubrovaCashDenominationEnabled 'Habilitada' = DATA BOOLEAN (RubrovaCashDenomination);
 rubrovaCashDenominationEnabled(RubrovaCashDenomination d) <- TRUE WHEN SET(d IS RubrovaCashDenomination);
 
+ // Cada catálogo pertenece a una empresa. Los registros históricos sin empresa
+ // quedan fuera del selector y requieren migración explícita; nunca se atribuyen
+ // automáticamente a un comercio al desplegar esta extensión.
+rubrovaCashDenominationCompany 'Empresa' = DATA MasterData.Company (RubrovaCashDenomination);
+rubrovaCashDenominationCompany(RubrovaCashDenomination d) <-
+    MasterData.legalEntity(rubrovaEmployeeForUser(currentUser()))
+    WHEN SET(d IS RubrovaCashDenomination);
+
 CONSTRAINT rubrovaCashDenominationValue(RubrovaCashDenomination d) <= 0
     MESSAGE 'El valor facial de una denominación debe ser mayor que cero';
 CONSTRAINT rubrovaCashDenominationVersion(RubrovaCashDenomination d) < 1
     MESSAGE 'La versión de una denominación debe ser mayor que cero';
+
+rubrovaCashDenominationCountUsage (RubrovaCashDenomination d) = (OVERRIDE
+    (GROUP SUM 1 IF RubrovaCashCountLine l
+        AND rubrovaCashCountLineDenomination(l) = d), 0);
+
+rubrovaCashDenominationSameVersionCount (RubrovaCashDenomination d) = (OVERRIDE
+    (GROUP SUM 1 IF RubrovaCashDenomination other
+        AND other != d
+        AND rubrovaCashDenominationCompany(other) = rubrovaCashDenominationCompany(d)
+        AND rubrovaCashDenominationCurrency(other) = rubrovaCashDenominationCurrency(d)
+        AND rubrovaCashDenominationCode(other) = rubrovaCashDenominationCode(d)
+        AND rubrovaCashDenominationVersion(other) = rubrovaCashDenominationVersion(d)), 0);
+
+rubrovaCashDenominationActiveCodeCount (RubrovaCashDenomination d) = (OVERRIDE
+    (GROUP SUM 1 IF RubrovaCashDenomination other
+        AND rubrovaCashDenominationCompany(other) = rubrovaCashDenominationCompany(d)
+        AND rubrovaCashDenominationCurrency(other) = rubrovaCashDenominationCurrency(d)
+        AND rubrovaCashDenominationCode(other) = rubrovaCashDenominationCode(d)
+        AND rubrovaCashDenominationEnabled(other)), 0);
+
+// Tenant ownership is checked on the server for every editable field; hiding
+// or filtering the form is only a presentation layer, never the authorization.
+CONSTRAINT (
+    CHANGED(rubrovaCashDenominationKey(RubrovaCashDenomination d)) OR
+    CHANGED(rubrovaCashDenominationCompany(d)) OR
+    CHANGED(rubrovaCashDenominationCurrency(d)) OR
+    CHANGED(rubrovaCashDenominationCode(d)) OR
+    CHANGED(rubrovaCashDenominationName(d)) OR
+    CHANGED(rubrovaCashDenominationValue(d)) OR
+    CHANGED(rubrovaCashDenominationVersion(d)) OR
+    CHANGED(rubrovaCashDenominationSort(d)) OR
+    CHANGED(rubrovaCashDenominationEnabled(d))
+) AND (
+    NOT rubrovaCashDenominationCompany(d)
+    OR NOT rubrovaCanManageCompanyScope(currentUser(), rubrovaCashDenominationCompany(d))
+)
+    MESSAGE 'Sólo el propietario de la empresa puede configurar sus denominaciones de efectivo';
+
+CONSTRAINT CHANGED(rubrovaCashDenominationCompany(RubrovaCashDenomination d))
+    AND PREV(rubrovaCashDenominationCompany(d))
+    MESSAGE 'Una denominación no se puede transferir entre empresas; creá otra en la empresa de destino';
+
+CONSTRAINT CHANGED(rubrovaCashDenominationEnabled(RubrovaCashDenomination d))
+    AND rubrovaCashDenominationEnabled(d)
+    AND NOT rubrovaCashDenominationCompany(d)
+    MESSAGE 'La denominación debe pertenecer a una empresa antes de habilitarse';
+
+CONSTRAINT (
+    CHANGED(rubrovaCashDenominationCode(RubrovaCashDenomination d)) OR
+    CHANGED(rubrovaCashDenominationCurrency(d)) OR
+    CHANGED(rubrovaCashDenominationVersion(d)) OR
+    CHANGED(rubrovaCashDenominationCompany(d))
+) AND rubrovaCashDenominationSameVersionCount(d) > 0
+    MESSAGE 'Ya existe esa versión de denominación para la empresa, moneda y código indicados';
+
+CONSTRAINT CHANGED(rubrovaCashDenominationEnabled(RubrovaCashDenomination d))
+    AND rubrovaCashDenominationEnabled(d)
+    AND rubrovaCashDenominationActiveCodeCount(d) > 1
+    MESSAGE 'Sólo puede haber una versión habilitada por empresa, moneda y código';
+
+CONSTRAINT (
+    CHANGED(rubrovaCashDenominationCurrency(RubrovaCashDenomination d)) OR
+    CHANGED(rubrovaCashDenominationCode(d)) OR
+    CHANGED(rubrovaCashDenominationName(d)) OR
+    CHANGED(rubrovaCashDenominationValue(d)) OR
+    CHANGED(rubrovaCashDenominationVersion(d)) OR
+    CHANGED(rubrovaCashDenominationSort(d))
+) AND rubrovaCashDenominationCountUsage(d) > 0
+    MESSAGE 'La denominación ya participa en conteos históricos; deshabilitala y creá una nueva versión';
+
+CONSTRAINT DROPPED(RubrovaCashDenomination d IS RubrovaCashDenomination)
+    MESSAGE 'Las denominaciones no se eliminan: deshabilitá la versión y conservá su historial';
+
+// One event covers create, disable and version changes in the same transaction.
+WHEN (
+    CHANGED(rubrovaCashDenominationKey(RubrovaCashDenomination d)) OR
+    CHANGED(rubrovaCashDenominationCompany(d)) OR
+    CHANGED(rubrovaCashDenominationCurrency(d)) OR
+    CHANGED(rubrovaCashDenominationCode(d)) OR
+    CHANGED(rubrovaCashDenominationName(d)) OR
+    CHANGED(rubrovaCashDenominationValue(d)) OR
+    CHANGED(rubrovaCashDenominationVersion(d)) OR
+    CHANGED(rubrovaCashDenominationSort(d)) OR
+    CHANGED(rubrovaCashDenominationEnabled(d))
+) DO {
+    Rubrova.rubrovaAppendAuditEvent(
+        'CASH_DENOMINATION_CONFIG_CHANGED', 'CASH_CONTROL', 'INFO',
+        IF PREV(d IS RubrovaCashDenomination) THEN 'UPDATED' ELSE 'CREATED',
+        'RubrovaRetailCashReconciliation', 'rubrovaCashDenominations',
+        d, 'RubrovaCashDenomination', rubrovaCashDenominationKey(d),
+        rubrovaCashDenominationCode(d),
+        'Se creó o modificó una versión del catálogo de denominaciones de efectivo.',
+        CONCAT ' ', PREV(rubrovaCashDenominationCode(d)), PREV(rubrovaCashDenominationValue(d)),
+            PREV(rubrovaCashDenominationVersion(d)), PREV(rubrovaCashDenominationEnabled(d)),
+        CONCAT ' ', rubrovaCashDenominationCode(d), rubrovaCashDenominationValue(d),
+            rubrovaCashDenominationVersion(d), rubrovaCashDenominationEnabled(d),
+        NULL, NULL, NULL,
+        MasterData.id(rubrovaCashDenominationCompany(d)), NULL, NULL, NULL
+    );
+}
 
 CLASS RubrovaCashCount 'Conteo físico de efectivo';
 TABLE rubrovaCashCount (RubrovaCashCount);
@@ -28,6 +136,7 @@ rubrovaCashCountSession 'Turno' = DATA Session (RubrovaCashCount) NONULL;
 // A single persistent slot per Session serializes concurrent DRAFT creation.
 rubrovaCashCountActiveDraft 'Borrador activo del turno' = DATA RubrovaCashCount (Session);
 rubrovaCashCountPos 'Caja POS' = DATA Pos (RubrovaCashCount) NONULL;
+rubrovaCashCountCompany 'Empresa (snapshot)' = DATA MasterData.Company (RubrovaCashCount);
 rubrovaCashCountAccount 'Cuenta de efectivo' = DATA Invoicing.Account (RubrovaCashCount) NONULL;
 rubrovaCashCountCurrency 'Moneda' = DATA Currency (RubrovaCashCount) NONULL;
 rubrovaCashCountPrevious 'Conteo anterior' = DATA RubrovaCashCount (RubrovaCashCount);
@@ -93,8 +202,9 @@ rubrovaCashCountStatusName 'Estado' (RubrovaCashCount c) =
     ELSE IF rubrovaCashCountStatus(c) = 'CANCELLED' THEN 'Anulado'
     ELSE rubrovaCashCountStatus(c);
 
-rubrovaActiveCashDenominationCount (Currency cur) = (OVERRIDE
+rubrovaActiveCashDenominationCount (MasterData.Company companyValue, Currency cur) = (OVERRIDE
     (GROUP SUM 1 IF RubrovaCashDenomination d
+        AND rubrovaCashDenominationCompany(d) = companyValue
         AND rubrovaCashDenominationCurrency(d) = cur
         AND rubrovaCashDenominationEnabled(d)), 0);
 
@@ -134,7 +244,7 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
         MESSAGE 'La caja POS no tiene una cuenta de efectivo configurada';
     ELSE IF NOT Invoicing.currency(cashAccount(p)) THEN
         MESSAGE 'La cuenta de efectivo no tiene una moneda configurada';
-    ELSE IF rubrovaActiveCashDenominationCount(Invoicing.currency(cashAccount(p))) = 0 THEN
+    ELSE IF rubrovaActiveCashDenominationCount(company(p), Invoicing.currency(cashAccount(p))) = 0 THEN
         MESSAGE 'Configurá al menos una denominación habilitada para la moneda de esta caja';
     ELSE IF rubrovaCashCountActiveDraft(openedSession(p))
         OR rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN
@@ -151,6 +261,7 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
                 NEW c = RubrovaCashCount {
                     rubrovaCashCountSession(c) <- openedSession(p);
                     rubrovaCashCountPos(c) <- p;
+                    rubrovaCashCountCompany(c) <- company(p);
                     rubrovaCashCountAccount(c) <- cashAccount(p);
                     rubrovaCashCountCurrency(c) <- Invoicing.currency(cashAccount(p));
                     rubrovaCashCountCreatedAt(c) <- currentDateTime();
@@ -168,6 +279,7 @@ rubrovaNewCashControlCount '{rubrova.pos.new_cash_count}' (Pos p) {
                         rubrovaCashCountKind(c) <- 'CONTROL';
 
                     FOR RubrovaCashDenomination d
+                        AND rubrovaCashDenominationCompany(d) = rubrovaCashCountCompany(c)
                         AND rubrovaCashDenominationCurrency(d) = rubrovaCashCountCurrency(c)
                         AND rubrovaCashDenominationEnabled(d) DO {
                         NEW l = RubrovaCashCountLine {
@@ -456,11 +568,13 @@ CONSTRAINT CHANGED(rubrovaCashCountConfirmedAt(RubrovaCashCount c))
 
 FORM rubrovaCashDenominations '{rubrova.cash_count.denominations}'
     OBJECTS d = RubrovaCashDenomination
+    PROPERTIES(d) READONLY rubrovaCashDenominationCompany
     PROPERTIES(d) rubrovaCashDenominationKey, rubrovaCashDenominationCurrency,
                   rubrovaCashDenominationCode, rubrovaCashDenominationName,
                   rubrovaCashDenominationValue, rubrovaCashDenominationVersion,
                   rubrovaCashDenominationSort, rubrovaCashDenominationEnabled
     PROPERTIES(d) NEWSESSION NEW, EDIT
+    FILTERS rubrovaCanAccessCompany(currentUser(), rubrovaCashDenominationCompany(d))
     LIST RubrovaCashDenomination OBJECT d
 ;
 
