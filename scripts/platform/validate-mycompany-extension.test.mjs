@@ -1206,6 +1206,14 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("CASH_DENOMINATION_CONFIG_CHANGED"));
   assert.ok(retailCashReconciliationSource.includes("STRING[30](PREV(rubrovaCashDenominationValue(d)))"));
   assert.ok(retailCashReconciliationSource.includes("STRING[20](PREV(rubrovaCashDenominationVersion(d)))"));
+  assert.ok(retailCashReconciliationSource.includes("'Cambio de denominación. Anterior: '"));
+  assert.ok(retailCashReconciliationSource.includes("+ '. Nuevo: ' + rubrovaCashDenominationCode(d)"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "STRING[20](rubrovaCashDenominationVersion(d))"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "NULL, NULL, NULL, NULL, NULL,\n        MasterData.id(rubrovaCashDenominationCompany(d))"
+  ), "Los snapshots TEXT se dejan NULL y el antes/después tipado se conserva en summary para usar la firma nativa completa.");
   assert.ok(!retailCashReconciliationSource.includes("CONCAT ' ', PREV(rubrovaCashDenominationCode(d))"));
   assert.ok(retailCashReconciliationSource.includes("Ya existe esa versión de denominación"));
   assert.ok(retailCashReconciliationSource.includes("La denominación ya participa en conteos históricos"));
