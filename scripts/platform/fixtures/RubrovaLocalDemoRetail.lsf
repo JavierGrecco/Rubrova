@@ -73,6 +73,16 @@ loadDefaultData () + {
             account(pos('rubrova-demo'), PaymentMethod pm) <- rubrovaDemoCardAccount() WHERE id(pm) = 'card';
     }
 
+    // MyCompany PosDashboard aplica:
+    // in(p, currentComputer()) OR NOT countPos(currentComputer()).
+    // Si el equipo ya tiene otras cajas asignadas, una caja sin vínculo queda
+    // fuera del selector. La demo es una única caja local compartida por los
+    // equipos del entorno aislado; completar esta relación también repara
+    // bases demo existentes, sin tocar asignaciones de cajas ajenas.
+    IF pos('rubrova-demo') THEN
+        FOR Computer c DO
+            in(pos('rubrova-demo'), c) <- TRUE;
+
     IF NOT uom('1') THEN
         NEW unitDemo = Uom {
             id(unitDemo) <- '1';
