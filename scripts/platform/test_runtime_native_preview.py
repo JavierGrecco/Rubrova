@@ -373,6 +373,39 @@ class NativePreviewTests(unittest.TestCase):
             fixture_text.index("NEW cashRegisterDemo = Pos {"),
         )
 
+    def test_local_demo_pos_is_visible_under_the_native_current_computer_filter(self) -> None:
+        fixture = Path(__file__).with_name("fixtures") / "RubrovaLocalDemoRetail.lsf"
+        fixture_text = fixture.read_text(encoding="utf-8")
+        dashboard = (
+            Path(__file__).parents[2]
+            / "vendor"
+            / "mycompany"
+            / "src"
+            / "main"
+            / "lsfusion"
+            / "retail"
+            / "pos"
+            / "dashboard"
+            / "PosDashboard.lsf"
+        ).read_text(encoding="utf-8")
+
+        # Protect the exact upstream availability rule rather than weakening the UI smoke.
+        self.assertIn(
+            "FILTERS in(p, currentComputer()) OR NOT countPos(currentComputer())",
+            dashboard,
+        )
+        # The isolated demo repairs this assignment on every startup and leaves all other
+        # POS/computer relationships untouched.
+        self.assertIn(
+            "IF pos('rubrova-demo') THEN\\n"
+            "        FOR Computer c DO\\n"
+            "            in(pos('rubrova-demo'), c) <- TRUE;",
+            fixture_text,
+        )
+        self.assertEqual(fixture_text.count("in(pos('rubrova-demo'), c) <- TRUE;"), 1)
+        self.assertNotIn("in(Pos p, Computer c) <- TRUE;", fixture_text)
+
+
     def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             data_dir = Path(temporary) / "postgres-data"
