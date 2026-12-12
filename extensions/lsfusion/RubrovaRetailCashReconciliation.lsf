@@ -29,6 +29,47 @@ CONSTRAINT rubrovaCashDenominationValue(RubrovaCashDenomination d) <= 0
 CONSTRAINT rubrovaCashDenominationVersion(RubrovaCashDenomination d) < 1
     MESSAGE 'La versión de una denominación debe ser mayor que cero';
 
+CLASS RubrovaCashCount 'Conteo físico de efectivo';
+TABLE rubrovaCashCount (RubrovaCashCount);
+
+rubrovaCashCountSession 'Turno' = DATA Session (RubrovaCashCount) NONULL;
+// A single persistent slot per Session serializes concurrent DRAFT creation.
+rubrovaCashCountActiveDraft 'Borrador activo del turno' = DATA RubrovaCashCount (Session);
+rubrovaCashCountPos 'Caja POS' = DATA Pos (RubrovaCashCount) NONULL;
+rubrovaCashCountCompany 'Empresa (snapshot)' = DATA MasterData.Company (RubrovaCashCount);
+rubrovaCashCountAccount 'Cuenta de efectivo' = DATA Invoicing.Account (RubrovaCashCount) NONULL;
+rubrovaCashCountCurrency 'Moneda' = DATA Currency (RubrovaCashCount) NONULL;
+rubrovaCashCountPrevious 'Conteo anterior' = DATA RubrovaCashCount (RubrovaCashCount);
+rubrovaCashCountKind 'Tipo' = DATA STRING[20] (RubrovaCashCount) NONULL;
+rubrovaCashCountStatus 'Estado' = DATA STRING[20] (RubrovaCashCount) NONULL;
+rubrovaCashCountCreatedAt 'Creado' = DATA DATETIME (RubrovaCashCount) NONULL;
+rubrovaCashCountOperator 'Operador' = DATA User (RubrovaCashCount) NONULL;
+rubrovaCashCountLedgerSnapshot 'Saldo contable al iniciar' = DATA NUMERIC[14,2] (RubrovaCashCount) NONULL;
+rubrovaCashCountObservedLedger 'Saldo contable revalidado' = DATA NUMERIC[14,2] (RubrovaCashCount);
+rubrovaCashCountReason '{rubrova.cash_count.reason}' = DATA ISTRING[300] (RubrovaCashCount);
+rubrovaCashCountReviewed '{rubrova.cash_count.reviewed}' = DATA BOOLEAN (RubrovaCashCount);
+rubrovaCashCountReviewedAt 'Revisado el' = DATA DATETIME (RubrovaCashCount);
+rubrovaCashCountReviewedBy 'Revisado por' = DATA User (RubrovaCashCount);
+rubrovaCashCountConfirmedAt 'Confirmado' = DATA DATETIME (RubrovaCashCount);
+rubrovaCashCountConfirmedBy 'Confirmado por' = DATA User (RubrovaCashCount);
+rubrovaCashCountStaleAt 'Desactualizado' = DATA DATETIME (RubrovaCashCount);
+rubrovaCashCountStaleBy 'Revalidado por' = DATA User (RubrovaCashCount);
+rubrovaCashCountCancelledAt 'Anulado' = DATA DATETIME (RubrovaCashCount);
+rubrovaCashCountCancelledBy 'Anulado por' = DATA User (RubrovaCashCount);
+
+CLASS RubrovaCashCountLine 'Denominación contada';
+TABLE rubrovaCashCountLine (RubrovaCashCountLine);
+
+rubrovaCashCountLineCount 'Conteo' = DATA RubrovaCashCount (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineDenomination 'Denominación configurada' = DATA RubrovaCashDenomination (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineKey 'Clave de denominación' = DATA STRING[60] (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineCode 'Código' = DATA STRING[30] (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineName 'Denominación' = DATA ISTRING[80] (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineValue 'Valor facial' = DATA NUMERIC[14,2] (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineVersion 'Versión' = DATA INTEGER (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineSort 'Orden' = DATA INTEGER (RubrovaCashCountLine) NONULL;
+rubrovaCashCountLineQuantity 'Cantidad' = DATA INTEGER (RubrovaCashCountLine);
+
 rubrovaCashDenominationCountUsage (RubrovaCashDenomination d) = (OVERRIDE
     (GROUP SUM 1 IF RubrovaCashCountLine l
         AND rubrovaCashCountLineDenomination(l) = d), 0);
@@ -128,47 +169,6 @@ WHEN (
         MasterData.id(rubrovaCashDenominationCompany(d)), NULL, NULL, NULL
     );
 }
-
-CLASS RubrovaCashCount 'Conteo físico de efectivo';
-TABLE rubrovaCashCount (RubrovaCashCount);
-
-rubrovaCashCountSession 'Turno' = DATA Session (RubrovaCashCount) NONULL;
-// A single persistent slot per Session serializes concurrent DRAFT creation.
-rubrovaCashCountActiveDraft 'Borrador activo del turno' = DATA RubrovaCashCount (Session);
-rubrovaCashCountPos 'Caja POS' = DATA Pos (RubrovaCashCount) NONULL;
-rubrovaCashCountCompany 'Empresa (snapshot)' = DATA MasterData.Company (RubrovaCashCount);
-rubrovaCashCountAccount 'Cuenta de efectivo' = DATA Invoicing.Account (RubrovaCashCount) NONULL;
-rubrovaCashCountCurrency 'Moneda' = DATA Currency (RubrovaCashCount) NONULL;
-rubrovaCashCountPrevious 'Conteo anterior' = DATA RubrovaCashCount (RubrovaCashCount);
-rubrovaCashCountKind 'Tipo' = DATA STRING[20] (RubrovaCashCount) NONULL;
-rubrovaCashCountStatus 'Estado' = DATA STRING[20] (RubrovaCashCount) NONULL;
-rubrovaCashCountCreatedAt 'Creado' = DATA DATETIME (RubrovaCashCount) NONULL;
-rubrovaCashCountOperator 'Operador' = DATA User (RubrovaCashCount) NONULL;
-rubrovaCashCountLedgerSnapshot 'Saldo contable al iniciar' = DATA NUMERIC[14,2] (RubrovaCashCount) NONULL;
-rubrovaCashCountObservedLedger 'Saldo contable revalidado' = DATA NUMERIC[14,2] (RubrovaCashCount);
-rubrovaCashCountReason '{rubrova.cash_count.reason}' = DATA ISTRING[300] (RubrovaCashCount);
-rubrovaCashCountReviewed '{rubrova.cash_count.reviewed}' = DATA BOOLEAN (RubrovaCashCount);
-rubrovaCashCountReviewedAt 'Revisado el' = DATA DATETIME (RubrovaCashCount);
-rubrovaCashCountReviewedBy 'Revisado por' = DATA User (RubrovaCashCount);
-rubrovaCashCountConfirmedAt 'Confirmado' = DATA DATETIME (RubrovaCashCount);
-rubrovaCashCountConfirmedBy 'Confirmado por' = DATA User (RubrovaCashCount);
-rubrovaCashCountStaleAt 'Desactualizado' = DATA DATETIME (RubrovaCashCount);
-rubrovaCashCountStaleBy 'Revalidado por' = DATA User (RubrovaCashCount);
-rubrovaCashCountCancelledAt 'Anulado' = DATA DATETIME (RubrovaCashCount);
-rubrovaCashCountCancelledBy 'Anulado por' = DATA User (RubrovaCashCount);
-
-CLASS RubrovaCashCountLine 'Denominación contada';
-TABLE rubrovaCashCountLine (RubrovaCashCountLine);
-
-rubrovaCashCountLineCount 'Conteo' = DATA RubrovaCashCount (RubrovaCashCountLine) NONULL;
-rubrovaCashCountLineDenomination 'Denominación configurada' = DATA RubrovaCashDenomination (RubrovaCashCountLine) NONULL;
-rubrovaCashCountLineKey 'Clave de denominación' = DATA STRING[60] (RubrovaCashCountLine) NONULL;
-rubrovaCashCountLineCode 'Código' = DATA STRING[30] (RubrovaCashCountLine) NONULL;
-rubrovaCashCountLineName 'Denominación' = DATA ISTRING[80] (RubrovaCashCountLine) NONULL;
-rubrovaCashCountLineValue 'Valor facial' = DATA NUMERIC[14,2] (RubrovaCashCountLine) NONULL;
-rubrovaCashCountLineVersion 'Versión' = DATA INTEGER (RubrovaCashCountLine) NONULL;
-rubrovaCashCountLineSort 'Orden' = DATA INTEGER (RubrovaCashCountLine) NONULL;
-rubrovaCashCountLineQuantity 'Cantidad' = DATA INTEGER (RubrovaCashCountLine);
 
 rubrovaCashCountLineAmount (RubrovaCashCountLine l) =
     rubrovaCashCountLineValue(l) * (OVERRIDE rubrovaCashCountLineQuantity(l), 0);
