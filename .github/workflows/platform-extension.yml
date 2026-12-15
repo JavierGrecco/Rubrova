@@ -199,7 +199,7 @@ jobs:
     timeout-minutes: 45
     concurrency:
       group: rubrova-native-runtime-smoke-${{ github.ref }}
-      cancel-in-progress: false
+      cancel-in-progress: true
     steps:
       - name: Obtener el repositorio
         uses: actions/checkout@v7
