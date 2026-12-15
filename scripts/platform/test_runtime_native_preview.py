@@ -460,7 +460,11 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn("rubrovaCreateCashCountStaleMovementApi", sales_fixture)
         self.assertLess(
             sales_fixture.index("rubrovaCITestCashCountStaleAuditCount() ="),
-            sales_fixture.index("rubrovaTestCashCountStateApi ()"),
+            sales_fixture.index("staleAuditEventCount = rubrovaCITestCashCountStaleAuditCount()"),
+        )
+        self.assertLess(
+            sales_fixture.index("rubrovaCITestCashCountStaleAuditCount() ="),
+            sales_fixture.index("rubrovaSetCITestCashCountLinesApi ()"),
         )
         self.assertIn("Retail.rubrovaMarkCashExpensePaid(rubrovaCITestStaleCashMovement())", sales_fixture)
         self.assertIn("Rubrova.eventCode(e) = 'CASH_COUNT_STALE'", sales_fixture)
