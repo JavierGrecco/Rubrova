@@ -773,6 +773,10 @@ rubrovaSetCITestCashCountLinesApi () {
         operatorName = Retail.rubrovaCashCountOperatorName(rubrovaCITestCashCount()),
         operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedByName = Retail.rubrovaCashCountReviewedByName(rubrovaCITestCashCount()),
+        staleAtFound = CASE WHEN Retail.rubrovaCashCountStaleAt(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        staleByFound = CASE WHEN Retail.rubrovaCashCountStaleBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        staleByName = name(Retail.rubrovaCashCountStaleBy(rubrovaCITestCashCount())),
+        staleAuditEventCount = rubrovaCITestCashCountStaleAuditCount(),
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
@@ -897,6 +901,103 @@ rubrovaTestCashCountStateApi () {
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
  
+
+rubrovaCITestCashCountStaleAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'CASH_COUNT_STALE'
+       AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()), 0);
+
+// Keep the successful record addressable after the later stale-count regression.
+rubrovaCITestConfirmedCashCount() = GROUP MAX Retail.RubrovaCashCount c
+    IF Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()
+       AND Retail.rubrovaCashCountPos(c) = Retail.pos('rubrova-ci')
+       AND Retail.rubrovaCashCountStatus(c) = 'CONFIRMED';
+
+rubrovaCITestConfirmedCashCountLineCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.RubrovaCashCountLine l
+        AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestConfirmedCashCount()), 0);
+
+rubrovaTestConfirmedCashCountStateApi () {
+    EXPORT JSON FROM
+        countFound = CASE WHEN rubrovaCITestConfirmedCashCount() THEN 1 ELSE 0,
+        status = Retail.rubrovaCashCountStatus(rubrovaCITestConfirmedCashCount()),
+        lineCount = rubrovaCITestConfirmedCashCountLineCount(),
+        ledgerSnapshot = Retail.rubrovaCashCountLedgerSnapshot(rubrovaCITestConfirmedCashCount()),
+        observedLedger = Retail.rubrovaCashCountObservedLedger(rubrovaCITestConfirmedCashCount()),
+        countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestConfirmedCashCount()),
+        difference = Retail.rubrovaCashCountDifference(rubrovaCITestConfirmedCashCount()),
+        reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestConfirmedCashCount()) THEN 1 ELSE 0,
+        reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt(rubrovaCITestConfirmedCashCount()) THEN 1 ELSE 0,
+        reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestConfirmedCashCount()) THEN 1 ELSE 0,
+        reviewedByName = Retail.rubrovaCashCountReviewedByName(rubrovaCITestConfirmedCashCount()),
+        operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestConfirmedCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestConfirmedCashCount()) THEN 1 ELSE 0,
+        reason = Retail.rubrovaCashCountReason(rubrovaCITestConfirmedCashCount()),
+        activeDraftLockFound = CASE WHEN Retail.rubrovaCashCountActiveDraft(Retail.rubrovaCashCountSession(rubrovaCITestConfirmedCashCount())) THEN 1 ELSE 0;
+} @@api;
+
+// Create a native outgoing-payment document, then pay it using the same native
+// cash-expense action available in POS. No ledger or balance is assigned directly.
+rubrovaCITestStaleCashMovement = DATA Invoicing.OutgoingPayment ();
+rubrovaCITestStaleMovementCreateCompleted = DATA LOCAL NESTED BOOLEAN ();
+rubrovaCITestStaleMovementApplyMessage = DATA LOCAL NESTED STRING[1000] ();
+
+rubrovaCreateCashCountStaleMovementApi () {
+    rubrovaCITestStaleMovementCreateCompleted() <- NULL;
+    rubrovaCITestStaleMovementApplyMessage() <- NULL;
+    IF NOT rubrovaCITestCashCount()
+       OR Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()) != 'DRAFT'
+       OR NOT Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN
+        MESSAGE 'El segundo conteo debe estar revisado antes del movimiento concurrente';
+    ELSE IF NOT Retail.rubrovaCanApproveCashCount(
+        currentUser(),
+        Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()),
+        Retail.rubrovaCashCountSession(rubrovaCITestCashCount())
+    ) OR currentUser() != Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN
+        MESSAGE 'Sólo el gerente revisor del conteo puede ejecutar la prueba de movimiento';
+    ELSE {
+        NEWSESSION {
+            NEW staleMovement = Invoicing.OutgoingPayment {
+                Invoicing.type(staleMovement) <- Retail.rubrovaRetailCashExpenseType();
+                Invoicing.company(staleMovement) <- Retail.company(Retail.pos('rubrova-ci'));
+                Invoicing.companyAccount(staleMovement) <- Retail.cashAccount(Retail.pos('rubrova-ci'));
+                Retail.session(staleMovement) <- rubrovaCITestSession();
+                Invoicing.analyticAccount(staleMovement) <- Retail.rubrovaRetailExpenseOther();
+                Invoicing.amount(staleMovement) <- 1;
+                Invoicing.note(staleMovement) <- 'Movimiento concurrente para prueba STALE de arqueo';
+
+                IF NOT Invoicing.number(staleMovement)
+                    AND Invoicing.numerator(Invoicing.type(staleMovement)) THEN {
+                    Invoicing.number(staleMovement) <- CONCAT '/',
+                        series(Invoicing.numerator(Invoicing.type(staleMovement))),
+                        curStringValue(Invoicing.numerator(Invoicing.type(staleMovement)));
+                    incrementValueSession(Invoicing.numerator(Invoicing.type(staleMovement)));
+                }
+
+                rubrovaCITestStaleCashMovement() <- staleMovement;
+                APPLY SERIALIZABLE;
+                IF canceled() THEN
+                    rubrovaCITestStaleMovementApplyMessage() <- applyMessage();
+                ELSE
+                    rubrovaCITestStaleMovementCreateCompleted() <- TRUE;
+            }
+        }
+
+        IF rubrovaCITestStaleMovementCreateCompleted() THEN
+            Retail.rubrovaMarkCashExpensePaid(rubrovaCITestStaleCashMovement());
+    }
+
+    EXPORT JSON FROM
+        movementFound = CASE WHEN rubrovaCITestStaleCashMovement() THEN 1 ELSE 0,
+        movementCreated = CASE WHEN rubrovaCITestStaleMovementCreateCompleted() THEN 1 ELSE 0,
+        movementDone = CASE WHEN Invoicing.done(rubrovaCITestStaleCashMovement()) THEN 1 ELSE 0,
+        movementAmount = Invoicing.amount(rubrovaCITestStaleCashMovement()),
+        movementNumber = Invoicing.number(rubrovaCITestStaleCashMovement()),
+        movementApplyMessage = rubrovaCITestStaleMovementApplyMessage(),
+        movementAccountMatches = CASE WHEN Invoicing.companyAccount(rubrovaCITestStaleCashMovement()) = Retail.cashAccount(Retail.pos('rubrova-ci')) THEN 1 ELSE 0,
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
+} @@api;
+
 // Exercise the actual guarded action using the authenticated platform-admin session.
 // The endpoint intentionally avoids POS navigation: technical admin must not receive it.
 rubrovaCITechnicalAdminReviewDeniedEventCount() = (OVERRIDE (GROUP SUM 1
