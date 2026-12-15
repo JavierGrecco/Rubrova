@@ -4402,8 +4402,16 @@ def verify_cash_count_workflow(
     prepared = fetch_sales_fixture_payload(
         context, url, "rubrovaSetCITestCashCountLinesApi", "denominations"
     )
+    if _cash_expense_number(prepared, "lineSetupCompleted", "cash count line setup") != 1:
+        raise RuntimeError(
+            "La fixture no pudo guardar las cantidades de las denominaciones: "
+            + str(prepared.get("lineSetupApplyMessage") or "APPLY sin confirmación")
+            + ". " + json.dumps(prepared, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_LINE_SETUP_APPLIED=true")
+
     for field, expected in {
-        "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
+        "countFound": 1, "lineSetupCompleted": 1, "lineCount": 3, "ledgerSnapshot": 200,
         "countedTotal": 190, "difference": -10, "reviewed": 0,
         "cashBalance": 200, "ledgerBalance": 200,
     }.items():
