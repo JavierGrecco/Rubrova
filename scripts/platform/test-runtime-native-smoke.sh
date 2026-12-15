@@ -265,6 +265,27 @@ print(f"Directorio temporal de datos del smoke: {data_directory}")
 PY
 python3 "$SCRIPT_DIR/runtime-config.py" validate
 
+echo "2/5 Preparando las dependencias nativas antes de la prueba offline"
+echo "RUBROVA_NATIVE_TOMCAT_PREFLIGHT_START=true"
+python3 -u - "$SCRIPT_DIR/run-local-native-preview.py" <<'PY'
+import subprocess
+import sys
+
+command = [sys.executable, "-u", sys.argv[1], "doctor"]
+try:
+    result = subprocess.run(command, timeout=210, check=False)
+except subprocess.TimeoutExpired:
+    print(
+        "ERROR: la preparación de dependencias nativas superó 210 segundos; "
+        "no se iniciará el servidor con una descarga pendiente.",
+        file=sys.stderr,
+    )
+    raise SystemExit(124)
+if result.returncode:
+    raise SystemExit(result.returncode)
+PY
+echo "RUBROVA_NATIVE_TOMCAT_PREFLIGHT_PASSED=true"
+
 echo "2/5 Iniciando el proveedor simulado local y PostgreSQL, lsFusion/MyCompany y Tomcat sin Docker"
 python3 -u "$SCRIPT_DIR/mock-integration-provider.py" --host 127.0.0.1 --port "$MOCK_PROVIDER_PORT" >"$MOCK_PROVIDER_LOG_FILE" 2>&1 &
 MOCK_PROVIDER_PID=$!
@@ -286,11 +307,11 @@ if [[ "$MOCK_PROVIDER_READY" != "true" ]]; then
 fi
 echo "RUBROVA_NATIVE_MOCK_PROVIDER_READY=true"
 RUBROVA_CI_SALES_FIXTURE=true RUBROVA_CI_MOCK_PROVIDER_PORT="$MOCK_PROVIDER_PORT" \
-  python3 -u "$SCRIPT_DIR/run-local-native-preview.py" --no-open start >"$LOG_FILE" 2>&1 &
+  python3 -u "$SCRIPT_DIR/run-local-native-preview.py" --offline --no-open start >"$LOG_FILE" 2>&1 &
 SUPERVISOR_PID=$!
 SUPERVISOR_LOG_FILE="$LOG_FILE"
 
-STARTUP_TIMEOUT="${RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS:-1200}"
+STARTUP_TIMEOUT="${RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS:-600}"
 SECONDS=0
 HTTP_STATUS=""
 while (( SECONDS < STARTUP_TIMEOUT )); do
