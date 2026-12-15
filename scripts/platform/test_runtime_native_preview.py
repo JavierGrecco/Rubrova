@@ -458,6 +458,10 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn("lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0", sales_fixture)
         self.assertIn("lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage()", sales_fixture)
         self.assertIn("rubrovaCreateCashCountStaleMovementApi", sales_fixture)
+        self.assertLess(
+            sales_fixture.index("rubrovaCITestCashCountStaleAuditCount() ="),
+            sales_fixture.index("rubrovaTestCashCountStateApi ()"),
+        )
         self.assertIn("Retail.rubrovaMarkCashExpensePaid(rubrovaCITestStaleCashMovement())", sales_fixture)
         self.assertIn("Rubrova.eventCode(e) = 'CASH_COUNT_STALE'", sales_fixture)
         self.assertIn("rubrovaTestConfirmedCashCountStateApi", sales_fixture)
