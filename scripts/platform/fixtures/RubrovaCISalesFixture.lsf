@@ -860,6 +860,11 @@ rubrovaCITestCashCountBySessionCount() = (OVERRIDE
     (GROUP SUM 1 IF Retail.RubrovaCashCount c
         AND Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()), 0);
 
+rubrovaCITestCashCountStaleAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'CASH_COUNT_STALE'
+       AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()), 0);
+
 rubrovaTestCashCountStateApi () {
     EXPORT JSON FROM
         countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
@@ -901,11 +906,6 @@ rubrovaTestCashCountStateApi () {
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
  
-
-rubrovaCITestCashCountStaleAuditCount() = (OVERRIDE (GROUP SUM 1
-    IF Rubrova.RubrovaAuditEvent e
-       AND Rubrova.eventCode(e) = 'CASH_COUNT_STALE'
-       AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()), 0);
 
 // Keep the successful record addressable after the later stale-count regression.
 rubrovaCITestConfirmedCashCount() = GROUP MAX Retail.RubrovaCashCount c
