@@ -387,6 +387,21 @@ class NativePreviewTests(unittest.TestCase):
             fixture_text.index("NEW cashRegisterDemo = Pos {"),
         )
 
+    def test_pos_acceptance_preserves_single_register_selector_values(self) -> None:
+        inspector = Path(__file__).with_name("inspect-mycompany-ui.py").read_text(encoding="utf-8")
+        start = inspector.index("def wait_until_form_loaded(")
+        end = inspector.index("\\ndef wait_until_pos_session_ready(", start)
+        form_wait = inspector[start:end]
+
+        # MyCompany renders a single available POS as an input value. The wait
+        # helper must return that visible selector value as part of its snapshot;
+        # otherwise the caller rejects a valid POS because body.innerText omits it.
+        self.assertIn("'input, select, [role=\\\"combobox\\\"], [role=\\\"listbox\\\"], [role=\\\"option\\\"]'", form_wait)
+        self.assertIn('value: "value" in element ? element.value || "" : ""', form_wait)
+        self.assertIn("register_available = register_name in searchable", form_wait)
+        self.assertIn("return searchable", form_wait)
+        self.assertNotIn("return last_text", form_wait)
+
     def test_local_demo_pos_is_visible_under_the_native_current_computer_filter(self) -> None:
         fixture = Path(__file__).with_name("fixtures") / "RubrovaLocalDemoRetail.lsf"
         fixture_text = fixture.read_text(encoding="utf-8")
