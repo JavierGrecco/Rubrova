@@ -502,6 +502,22 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn("UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true", smoke)
         self.assertIn("UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true", smoke)
 
+    def test_cash_transfer_smoke_accounts_for_stale_cash_movement(self) -> None:
+        ui_script = (Path(__file__).with_name("inspect-mycompany-ui.py")).read_text(encoding="utf-8")
+        transfer_flow = ui_script.split("def verify_cash_transfer_workflow(", 1)[1]
+
+        # The prior STALE test posts a real ARS 1 expense and deliberately
+        # retains it. Transfer assertions must preserve that ledger effect.
+        self.assertIn('"cashBalance": 199', transfer_flow)
+        self.assertIn('"combinedBalance": 100199', transfer_flow)
+        self.assertIn('"cashBalance": 5199', transfer_flow)
+        self.assertIn('"cashBalance": 3199', transfer_flow)
+        self.assertNotIn('"cashBalance": 200', transfer_flow)
+        self.assertNotIn('"cashBalance": 5200', transfer_flow)
+        self.assertNotIn('"cashBalance": 3200', transfer_flow)
+        self.assertNotIn('"combinedBalance": 100200', transfer_flow)
+
+
     def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             data_dir = Path(temporary) / "postgres-data"
