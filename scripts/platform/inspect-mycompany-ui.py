@@ -5204,11 +5204,13 @@ def verify_cash_transfer_workflow(
     )
     if opening.get("sessionStatus") != "OPEN":
         raise RuntimeError("La preparación de transferencias no encontró el turno CI abierto.")
+    # The preceding STALE regression posts a real ARS 1 cash expense. Its
+    # ledger effect remains in the same POS, so transfers start at ARS 199.
     for field, expected in {
         "centralOpeningAmount": 100000,
         "centralBalance": 100000,
-        "cashBalance": 200,
-        "combinedBalance": 100200,
+        "cashBalance": 199,
+        "combinedBalance": 100199,
     }.items():
         actual = _cash_expense_number(opening, field, "cash transfers opening")
         if abs(actual - expected) > 0.001:
@@ -5343,9 +5345,9 @@ def verify_cash_transfer_workflow(
         "depositCentralPartnerAccountMatches": 1,
         "depositMirrorCentralAccountMatches": 1,
         "depositMirrorCashAccountMatches": 1,
-        "cashBalance": 5200,
+        "cashBalance": 5199,
         "centralBalance": 95000,
-        "combinedBalance": 100200,
+        "combinedBalance": 100199,
     })
     if deposited.get("sessionStatus") != "OPEN":
         raise RuntimeError("El depósito dejó de estar vinculado al turno abierto.")
@@ -5376,9 +5378,9 @@ def verify_cash_transfer_workflow(
         "withdrawCentralPartnerAccountMatches": 1,
         "withdrawMirrorCentralAccountMatches": 1,
         "withdrawMirrorCashAccountMatches": 1,
-        "cashBalance": 3200,
+        "cashBalance": 3199,
         "centralBalance": 97000,
-        "combinedBalance": 100200,
+        "combinedBalance": 100199,
     })
     if withdrawn.get("sessionStatus") != "OPEN":
         raise RuntimeError("El retiro dejó de estar vinculado al turno abierto.")
@@ -7123,7 +7125,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "paidAmount": 1250,
         "cashPaidAmount": 1250,
         "incomingPaymentCount": 1,
-        "cashBalance": 3200,
+        "cashBalance": 3199,
     }
     for field, expected in expected_sales.items():
         try:
@@ -7345,7 +7347,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "returnsAmount": 1250,
         "netAmount": 0,
         "cashPaid": 0,
-        "cashBalance": 3200,
+        "cashBalance": 3199,
     }.items():
         try:
             actual = float(session.get(field) or 0)
@@ -7373,7 +7375,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         "paidAmount": 300,
         "incomingMirrorCount": 0,
         "openingCashAmount": 500,
-        "cashBalance": 3200,
+        "cashBalance": 3199,
         "expenseAmount": 300,
     }.items():
         actual = _cash_expense_number(cash_expense, field, "restart")
@@ -7429,8 +7431,8 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     for field, expected in {
         "centralOpeningAmount": 100000,
         "centralBalance": 97000,
-        "cashBalance": 3200,
-        "combinedBalance": 100200,
+        "cashBalance": 3199,
+        "combinedBalance": 100199,
         "depositCount": 1,
         "depositAmount": 5000,
         "depositActiveCount": 1,
@@ -9799,7 +9801,7 @@ def inspect_page(url: str) -> int:
                     "returnsAmount": 1250,
                     "netAmount": 0,
                     "cashPaid": 0,
-                    "cashBalance": 3200,
+                    "cashBalance": 3199,
                 }
                 for field, expected in expected_close.items():
                     try:
