@@ -727,7 +727,13 @@ rubrovaCITestCashCountLineCount() = (OVERRIDE
     (GROUP SUM 1 IF Retail.RubrovaCashCountLine l
         AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount()), 0);
 
+// Expose APPLY outcome so the UI smoke cannot silently accept a rejected fixture write.
+rubrovaCICashCountLineSetupCompleted = DATA LOCAL NESTED BOOLEAN ();
+rubrovaCICashCountLineSetupApplyMessage = DATA LOCAL NESTED STRING[1000] ();
+
 rubrovaSetCITestCashCountLinesApi () {
+    rubrovaCICashCountLineSetupCompleted() <- NULL;
+    rubrovaCICashCountLineSetupApplyMessage() <- NULL;
     IF NOT rubrovaCITestCashCount() THEN
         MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
     ELSE IF Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()) != 'DRAFT' THEN
@@ -736,18 +742,24 @@ rubrovaSetCITestCashCountLinesApi () {
         NEWSESSION {
             FOR Retail.RubrovaCashCountLine l
                 AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
-                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-100' THEN
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-company-cash-100' THEN
                     Retail.rubrovaCashCountLineQuantity(l) <- 1;
-                ELSE IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-50' THEN
+                ELSE IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-company-cash-50' THEN
                     Retail.rubrovaCashCountLineQuantity(l) <- 1;
-                ELSE IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-20' THEN
+                ELSE IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-company-cash-20' THEN
                     Retail.rubrovaCashCountLineQuantity(l) <- 2;
             }
             APPLY SERIALIZABLE;
+            IF canceled() THEN
+                rubrovaCICashCountLineSetupApplyMessage() <- applyMessage();
+            ELSE
+                rubrovaCICashCountLineSetupCompleted() <- TRUE;
         }
     }
 
     EXPORT JSON FROM
+        lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0,
+        lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage(),
         countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
         status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
         lineCount = rubrovaCITestCashCountLineCount(),
@@ -783,7 +795,7 @@ rubrovaAttemptReviewedCashCountQuantityMutationApi () {
         NEWSESSION {
             FOR Retail.RubrovaCashCountLine l
                 AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
-                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-100' THEN
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-company-cash-100' THEN
                     Retail.rubrovaCashCountLineQuantity(l) <- 99;
             }
             APPLY SERIALIZABLE;
@@ -810,7 +822,7 @@ rubrovaAttemptReviewedCashCountQuantityDropApi () {
         NEWSESSION {
             FOR Retail.RubrovaCashCountLine l
                 AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
-                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-cash-50' THEN
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-company-cash-50' THEN
                     Retail.rubrovaCashCountLineQuantity(l) <- NULL;
             }
             APPLY SERIALIZABLE;
