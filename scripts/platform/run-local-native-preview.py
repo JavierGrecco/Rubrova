@@ -249,11 +249,15 @@ def download_tomcat(
     archive = cache_root / archive_name
     temporary = archive.with_suffix(archive.suffix + ".download")
 
-    print(f"Descargando Tomcat {TOMCAT_VERSION} desde el servidor oficial de Apache...")
+    download_timeout_seconds = 180
+    download_deadline = time.monotonic() + download_timeout_seconds
+    print(f"Descargando Tomcat {TOMCAT_VERSION} desde el servidor oficial de Apache (límite total: {download_timeout_seconds}s)...", flush=True)
     try:
         digest = hashlib.sha512()
-        with urllib.request.urlopen(url, timeout=45) as response, temporary.open("wb") as output:
+        with urllib.request.urlopen(url, timeout=15) as response, temporary.open("wb") as output:
             while True:
+                if time.monotonic() >= download_deadline:
+                    raise TimeoutError(f"La descarga de Tomcat superó {download_timeout_seconds} segundos.")
                 chunk = response.read(1024 * 1024)
                 if not chunk:
                     break
