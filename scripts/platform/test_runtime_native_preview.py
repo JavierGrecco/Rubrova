@@ -457,6 +457,18 @@ class NativePreviewTests(unittest.TestCase):
 
         self.assertIn("lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0", sales_fixture)
         self.assertIn("lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage()", sales_fixture)
+        self.assertIn("rubrovaCreateCashCountStaleMovementApi", sales_fixture)
+        self.assertIn("Retail.rubrovaMarkCashExpensePaid(rubrovaCITestStaleCashMovement())", sales_fixture)
+        self.assertIn("Rubrova.eventCode(e) = 'CASH_COUNT_STALE'", sales_fixture)
+        self.assertIn("rubrovaTestConfirmedCashCountStateApi", sales_fixture)
+
+        ui_script = (Path(__file__).with_name("inspect-mycompany-ui.py")).read_text(encoding="utf-8")
+        smoke = (Path(__file__).with_name("test-runtime-native-smoke.sh")).read_text(encoding="utf-8")
+        self.assertIn("def verify_cash_count_stale_balance(", ui_script)
+        self.assertIn("UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true", ui_script)
+        self.assertIn("draft_indexes = [", ui_script)
+        self.assertIn("UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true", smoke)
+        self.assertIn("UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true", smoke)
 
     def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
