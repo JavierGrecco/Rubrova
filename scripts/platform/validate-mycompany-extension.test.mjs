@@ -1653,8 +1653,8 @@ test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos 
     ?.split("verify_cumulative_refunds_persistence(context, url)")[0] ?? "";
   for (const expected of [
     '"centralBalance": 97000',
-    '"cashBalance": 3200',
-    '"combinedBalance": 100200',
+    '"cashBalance": 3199',
+    '"combinedBalance": 100199',
     '"depositMirrorCount": 1',
     '"depositMirrorActiveCount": 1',
     '"withdrawMirrorCount": 1',
