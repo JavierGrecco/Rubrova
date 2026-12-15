@@ -274,7 +274,8 @@ def download_tomcat(
         temporary.unlink(missing_ok=True)
         raise RuntimeErrorRubrova(
             "No se pudo obtener Tomcat. La primera preparación necesita conexión; "
-            "una vez descargado y verificado, el runtime puede iniciarse sin Internet."
+            "una vez descargado y verificado, el runtime puede iniciarse sin Internet. "
+            f"Motivo: {exc}"
         ) from exc
     except Exception:
         temporary.unlink(missing_ok=True)
