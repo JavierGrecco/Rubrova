@@ -1476,6 +1476,15 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
     "Después de crear el encabezado y todas las líneas, se cierra NEW, se aplica SERIALIZABLE y se abandona la acción si se cancela."
   );
   assert.ok(uiSmokeSource.includes('visible_snapshot(page, "UI_CASH_COUNT_CREATE_FAILED")'));
+  for (const code of ["100", "50", "20"]) {
+    const key = `rubrova-ci-company-cash-${code}`;
+    assert.ok(nativeRetailFixtureSource.includes("rubrovaCashDenominationKey(d) = '" + key + "'"));
+    assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaCashCountLineKey(l) = '" + key + "'"));
+  }
+  assert.doesNotMatch(nativeSalesFixtureSource, /rubrova-ci-cash-(?:100|50|20)/);
+  assert.ok(nativeSalesFixtureSource.includes("lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0"));
+  assert.ok(nativeSalesFixtureSource.includes("lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage()"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_LINE_SETUP_APPLIED=true"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestCashCountGlobalCount()"));
   assert.ok(nativeSalesFixtureSource.includes("AND Retail.rubrovaCashCountCreatedAt(c)"));
   assert.ok(nativeSalesFixtureSource.includes("AND Retail.rubrovaCashCountLineCount(l)"));
