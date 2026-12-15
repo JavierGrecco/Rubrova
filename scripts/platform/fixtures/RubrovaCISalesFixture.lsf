@@ -731,6 +731,11 @@ rubrovaCITestCashCountLineCount() = (OVERRIDE
 rubrovaCICashCountLineSetupCompleted = DATA LOCAL NESTED BOOLEAN ();
 rubrovaCICashCountLineSetupApplyMessage = DATA LOCAL NESTED STRING[1000] ();
 
+rubrovaCITestCashCountStaleAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'CASH_COUNT_STALE'
+       AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()), 0);
+
 rubrovaSetCITestCashCountLinesApi () {
     rubrovaCICashCountLineSetupCompleted() <- NULL;
     rubrovaCICashCountLineSetupApplyMessage() <- NULL;
@@ -859,11 +864,6 @@ rubrovaCITestCashCountByPosCount() = (OVERRIDE
 rubrovaCITestCashCountBySessionCount() = (OVERRIDE
     (GROUP SUM 1 IF Retail.RubrovaCashCount c
         AND Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()), 0);
-
-rubrovaCITestCashCountStaleAuditCount() = (OVERRIDE (GROUP SUM 1
-    IF Rubrova.RubrovaAuditEvent e
-       AND Rubrova.eventCode(e) = 'CASH_COUNT_STALE'
-       AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()), 0);
 
 rubrovaTestCashCountStateApi () {
     EXPORT JSON FROM
