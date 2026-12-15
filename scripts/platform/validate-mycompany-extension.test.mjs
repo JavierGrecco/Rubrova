@@ -376,6 +376,23 @@ test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS
   );
 });
 
+test("el smoke nativo instala PostgreSQL sin depender del feed Microsoft del runner", () => {
+  const postgresInstallStep = runtimeWorkflowSource
+    .split("- name: Instalar PostgreSQL 18 nativo en el runner")[1]
+    ?.split("\\n      - name: Preparar Chromium para la inspección de interfaz")[0] ?? "";
+  assert.ok(postgresInstallStep.length > 0, "Debe existir un paso explícito de instalación nativa de PostgreSQL.");
+  assert.match(postgresInstallStep, /packages[.]microsoft[.]com/);
+  assert.match(postgresInstallStep, /RUBROVA_APT_DISABLED_MICROSOFT_ENTRIES/);
+  assert.match(postgresInstallStep, /source[.]suffix == "[.]sources"/);
+  assert.match(postgresInstallStep, /sudo apt-get update/);
+  assert.ok(
+    postgresInstallStep.indexOf("RUBROVA_APT_DISABLED_MICROSOFT_ENTRIES")
+      < postgresInstallStep.indexOf("sudo apt-get update"),
+    "El feed Microsoft no requerido debe aislarse antes de actualizar los índices APT."
+  );
+  assert.match(postgresInstallStep, /postgresql-18 postgresql-client-18 iproute2/);
+});
+
 test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con opt-in", () => {
   assert.match(runtimeSmokeSource, /uname -s/);
   assert.match(runtimeSmokeSource, /uname -m/);
