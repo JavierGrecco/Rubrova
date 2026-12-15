@@ -429,7 +429,8 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn("lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0", sales_fixture)
         self.assertIn("lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage()", sales_fixture)
 
-    def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:        with tempfile.TemporaryDirectory() as temporary:
+    def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
             data_dir = Path(temporary) / "postgres-data"
             data_dir.mkdir()
             (data_dir / "PG_VERSION").write_text("18\n", encoding="utf-8")
