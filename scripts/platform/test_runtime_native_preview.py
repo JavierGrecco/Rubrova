@@ -117,8 +117,21 @@ class NativePreviewTests(unittest.TestCase):
             )
             self.assertEqual(selected, tomcat_home.resolve())
 
-    def test_configured_tomcat_with_wrong_version_is_rejected(self) -> None:
+    def test_offline_tomcat_preflight_fails_fast_when_cache_is_missing(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(native.RuntimeErrorRubrova, "No se encontró Tomcat 9"):
+                native.download_tomcat(Path(temporary) / "empty-cache", allow_download=False)
+
+    def test_native_smoke_prepares_tomcat_before_offline_server_start(self) -> None:
+        smoke = Path(__file__).with_name("test-runtime-native-smoke.sh").read_text(encoding="utf-8")
+        self.assertIn("RUBROVA_NATIVE_TOMCAT_PREFLIGHT_START=true", smoke)
+        self.assertIn("timeout=210", smoke)
+        self.assertIn("RUBROVA_NATIVE_TOMCAT_PREFLIGHT_PASSED=true", smoke)
+        self.assertIn("run-local-native-preview.py\\" --offline --no-open start", smoke)
+        self.assertIn("RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS:-600", smoke)
+        self.assertLess(smoke.index("RUBROVA_NATIVE_TOMCAT_PREFLIGHT_PASSED=true"), smoke.index("--offline --no-open start"))
+
+    def test_configured_tomcat_with_wrong_version_is_rejected(self) -> None:        with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             tomcat_home = root / "wrong-tomcat"
             (tomcat_home / "bin").mkdir(parents=True)
