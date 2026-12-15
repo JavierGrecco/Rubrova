@@ -392,7 +392,17 @@ def wait_until_form_loaded(
                 print(f"{label}_POS_REGISTER_FOUND=true")
                 print(f"{label}_OPEN_SESSION_ACTION_FOUND=true")
                 print(f"{label}_RENDER_STATUS=ready")
-                return last_text
+                print(
+                    f"{label}_POS_REGISTER_MATCHED_IN_BODY_TEXT="
+                    + str(register_name in last_text).lower()
+                )
+                print(
+                    f"{label}_POS_REGISTER_MATCHED_IN_VISIBLE_UI="
+                    + str(register_available).lower()
+                )
+                # Keep the selector's visible value as part of the acceptance snapshot.
+                # MyCompany renders a single POS as an input value rather than a text node.
+                return searchable
         else:
             stable_reads = 0
 
