@@ -416,8 +416,20 @@ class NativePreviewTests(unittest.TestCase):
         self.assertNotIn("in(Pos p, Computer c) <- TRUE;", fixture_text)
 
 
-    def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
+    def test_cash_count_ci_fixture_keys_match_company_scoped_denominations(self) -> None:
+        fixture_dir = Path(__file__).with_name("fixtures")
+        sales_fixture = (fixture_dir / "RubrovaCISalesFixture.lsf").read_text(encoding="utf-8")
+        retail_fixture = (fixture_dir / "RubrovaCIRetailFixture.lsf").read_text(encoding="utf-8")
+
+        for code in ("100", "50", "20"):
+            key = f"rubrova-ci-company-cash-{code}"
+            self.assertIn("rubrovaCashDenominationKey(d) = '" + key + "'", retail_fixture)
+            self.assertIn("Retail.rubrovaCashCountLineKey(l) = '" + key + "'", sales_fixture)
+
+        self.assertIn("lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0", sales_fixture)
+        self.assertIn("lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage()", sales_fixture)
+
+    def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:        with tempfile.TemporaryDirectory() as temporary:
             data_dir = Path(temporary) / "postgres-data"
             data_dir.mkdir()
             (data_dir / "PG_VERSION").write_text("18\n", encoding="utf-8")
