@@ -470,6 +470,30 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn("Rubrova.eventCode(e) = 'CASH_COUNT_STALE'", sales_fixture)
         self.assertIn("rubrovaTestConfirmedCashCountStateApi", sales_fixture)
 
+        # The same read endpoint used by the runtime smoke must export the
+        # persisted STALE metadata and its linked audit event. Checking a
+        # similarly named field in another fixture endpoint is insufficient.
+        self.assertIn("rubrovaTestCashCountStateApi () {", sales_fixture)
+        stale_state_api = sales_fixture.split(
+            "rubrovaTestCashCountStateApi () {", 1
+        )[1].split("} @@api;", 1)[0]
+        self.assertIn(
+            "staleAtFound = CASE WHEN Retail.rubrovaCashCountStaleAt(rubrovaCITestCashCount()) THEN 1 ELSE 0",
+            stale_state_api,
+        )
+        self.assertIn(
+            "staleByFound = CASE WHEN Retail.rubrovaCashCountStaleBy(rubrovaCITestCashCount()) THEN 1 ELSE 0",
+            stale_state_api,
+        )
+        self.assertIn(
+            "staleByName = name(Retail.rubrovaCashCountStaleBy(rubrovaCITestCashCount()))",
+            stale_state_api,
+        )
+        self.assertIn(
+            "staleAuditEventCount = rubrovaCITestCashCountStaleAuditCount()",
+            stale_state_api,
+        )
+
         ui_script = (Path(__file__).with_name("inspect-mycompany-ui.py")).read_text(encoding="utf-8")
         smoke = (Path(__file__).with_name("test-runtime-native-smoke.sh")).read_text(encoding="utf-8")
         self.assertIn("def verify_cash_count_stale_balance(", ui_script)
