@@ -379,7 +379,7 @@ test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS
 test("el smoke nativo instala PostgreSQL sin depender del feed Microsoft del runner", () => {
   const postgresInstallStep = runtimeWorkflowSource
     .split("- name: Instalar PostgreSQL 18 nativo en el runner")[1]
-    ?.split("\\n      - name: Preparar Chromium para la inspección de interfaz")[0] ?? "";
+    ?.split("\n      - name: Preparar Chromium para la inspección de interfaz")[0] ?? "";
   assert.ok(postgresInstallStep.length > 0, "Debe existir un paso explícito de instalación nativa de PostgreSQL.");
   assert.match(postgresInstallStep, /packages[.]microsoft[.]com/);
   assert.match(postgresInstallStep, /RUBROVA_APT_DISABLED_MICROSOFT_ENTRIES/);
