@@ -4117,11 +4117,24 @@ def select_cash_count_header_on_pos(page: Any, label: str) -> None:
         )
     rows = visible_grids[0].locator("tr.data-grid-row:not(.data-grid-column-row)")
     rows.first.wait_for(state="visible", timeout=15_000)
-    if rows.count() != 1:
-        raise RuntimeError(
-            f"{label}: se esperaba un único conteo CI; filas={json.dumps(rows.all_inner_texts(), ensure_ascii=False)}"
-        )
-    rows.first.click(no_wait_after=True)
+    row_count = rows.count()
+    row_texts = rows.all_inner_texts()
+    if row_count == 1:
+        selected_row = rows.first
+    else:
+        # Once a confirmed count exists, the stale-balance regression creates a
+        # second DRAFT. Select that active row by its rendered status, not row order.
+        draft_indexes = [
+            index for index, text in enumerate(row_texts)
+            if "borrador" in text.lower() or "draft" in text.lower()
+        ]
+        if len(draft_indexes) != 1:
+            raise RuntimeError(
+                f"{label}: no se pudo identificar un único conteo Borrador; "
+                f"filas={json.dumps(row_texts, ensure_ascii=False)}"
+            )
+        selected_row = rows.nth(draft_indexes[0])
+    selected_row.click(no_wait_after=True)
     print(f"{label}_COUNT_SELECTED=true")
 
 
@@ -4911,12 +4924,216 @@ def verify_cash_count_workflow(
     page.screenshot(path=str(count_screenshot), full_page=True)
     print(f"UI_CASH_COUNT_SCREENSHOT={count_screenshot}")
 
+    # Preserve the successful confirmation, then prove that a real cash movement
+    # between a second snapshot and confirmation marks that count STALE.
+    verify_cash_count_stale_balance(admin_context, url, screenshot_path)
+    cashier_context.close()
+    manager_context.close()
+
+
+
+def verify_cash_count_stale_balance(
+    parent_context: Any, url: str, screenshot_path: Path
+) -> None:
+    """Create a second count, post a native cash expense, and require STALE."""
+    cashier_context: Any | None = None
+    manager_context: Any | None = None
+    try:
+        cashier_context, cashier_page = open_cash_count_test_pos_context(
+            parent_context, url,
+            "rubrova-ci-cashier", "RubrovaCIcash26!",
+            "UI_CASH_COUNT_STALE_CASHIER",
+        )
+        session_tabs = visible_tab_bar_items(cashier_page, "Turno")
+        if len(session_tabs) != 1:
+            visible_snapshot(cashier_page, "UI_CASH_COUNT_STALE_SESSION_TAB_NOT_UNIQUE")
+            raise RuntimeError("No se encontró la pestaña Turno para el segundo conteo.")
+        session_tabs[0].click(no_wait_after=True)
+
+        before = fetch_sales_fixture_payload(
+            cashier_context, url, "rubrovaTestCashCountStateApi", "stale_before"
+        )
+        if (
+            before.get("status") != "CONFIRMED"
+            or _cash_expense_number(before, "activeDraftLockFound", "stale precondition") != 0
+            or abs(_cash_expense_number(before, "cashBalance", "stale precondition") - 200) > 0.001
+            or abs(_cash_expense_number(before, "ledgerBalance", "stale precondition") - 200) > 0.001
+        ):
+            raise RuntimeError(
+                "El primer conteo no quedó confirmado o la caja no está en ARS 200 antes del segundo: "
+                + json.dumps(before, ensure_ascii=False)
+            )
+
+        if not click_exact_action(cashier_page, "Nuevo conteo físico"):
+            visible_snapshot(cashier_page, "UI_CASH_COUNT_STALE_CREATE_ACTION_MISSING")
+            raise RuntimeError("No se encontró Nuevo conteo físico para el escenario STALE.")
+
+        created = wait_for_cash_count_state(
+            cashier_context, url, cashier_page, "stale_draft_created", "status", "DRAFT",
+            timeout_seconds=10.0,
+        )
+        expected_created = {
+            "countFound": 1,
+            "lineCount": 3,
+            "ledgerSnapshot": 200,
+            "cashBalance": 200,
+            "ledgerBalance": 200,
+            "pendingCashCountCount": 1,
+            "activeDraftLockFound": 1,
+            "cashCountByPosCount": 2,
+            "cashCountBySessionCount": 2,
+        }
+        for field, expected in expected_created.items():
+            actual = _cash_expense_number(created, field, "stale count creation")
+            if abs(actual - expected) > 0.001:
+                raise RuntimeError(
+                    f"El segundo conteo no quedó preparado en {field}: esperado {expected}, "
+                    f"recibido {actual}. {json.dumps(created, ensure_ascii=False)}"
+                )
+
+        prepared = fetch_sales_fixture_payload(
+            cashier_context, url, "rubrovaSetCITestCashCountLinesApi", "stale_denominations"
+        )
+        for field, expected in {
+            "lineSetupCompleted": 1,
+            "lineCount": 3,
+            "ledgerSnapshot": 200,
+            "countedTotal": 190,
+            "difference": -10,
+            "cashBalance": 200,
+            "ledgerBalance": 200,
+        }.items():
+            actual = _cash_expense_number(prepared, field, "stale denomination setup")
+            if abs(actual - expected) > 0.001:
+                raise RuntimeError(
+                    f"El segundo conteo no concilió {field}: esperado {expected}, recibido {actual}. "
+                    + json.dumps(prepared, ensure_ascii=False)
+                )
+        print("UI_CASH_COUNT_STALE_SECOND_SNAPSHOT_CREATED=true")
+        cashier_context.close()
+        cashier_context = None
+
+        manager_context, manager_page = open_cash_count_test_pos_context(
+            parent_context, url,
+            "rubrova-ci-cash-manager", "RubrovaCIboss26!",
+            "UI_CASH_COUNT_STALE_MANAGER",
+        )
+        select_cash_count_header_on_pos(manager_page, "UI_CASH_COUNT_STALE_MANAGER")
+        if not click_lsfusion_property_action(
+            manager_page, "rubrovaMarkCashControlCountReviewed(rcc)", "Marcar como revisado"
+        ):
+            visible_snapshot(manager_page, "UI_CASH_COUNT_STALE_REVIEW_ACTION_MISSING")
+            raise RuntimeError("No se pudo revisar el segundo conteo.")
+        review_message = dismiss_ls_fusion_message(manager_page, "Conteo marcado como revisado")
+        if "Conteo marcado como revisado" not in review_message:
+            raise RuntimeError("No se confirmó la revisión del segundo conteo: " + review_message)
+
+        reviewed = wait_for_cash_count_state(
+            manager_context, url, manager_page, "stale_count_reviewed", "reviewed", 1
+        )
+        if (
+            reviewed.get("status") != "DRAFT"
+            or _cash_expense_number(reviewed, "operatorIsReviewer", "stale count review") != 0
+            or _cash_expense_number(reviewed, "reviewedByFound", "stale count review") != 1
+        ):
+            raise RuntimeError(
+                "El segundo conteo no quedó revisado por un usuario distinto del operador: "
+                + json.dumps(reviewed, ensure_ascii=False)
+            )
+
+        movement = fetch_sales_fixture_payload(
+            manager_context, url, "rubrovaCreateCashCountStaleMovementApi", "stale_cash_movement"
+        )
+        expected_movement = {
+            "movementFound": 1,
+            "movementCreated": 1,
+            "movementDone": 1,
+            "movementAmount": 1,
+            "movementAccountMatches": 1,
+            "cashBalance": 199,
+            "ledgerBalance": 199,
+        }
+        for field, expected in expected_movement.items():
+            actual = _cash_expense_number(movement, field, "native stale cash movement")
+            if abs(actual - expected) > 0.001:
+                raise RuntimeError(
+                    f"El gasto nativo no modificó el ledger como se esperaba en {field}: "
+                    f"esperado {expected}, recibido {actual}. "
+                    + json.dumps(movement, ensure_ascii=False)
+                )
+        if not str(movement.get("movementNumber") or "").strip():
+            raise RuntimeError("El movimiento nativo de prueba no recibió numeración documental.")
+        print("UI_CASH_COUNT_STALE_MOVEMENT_PAID=true")
+
+        if not click_lsfusion_property_action(
+            manager_page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo con saldo obsoleto"
+        ):
+            visible_snapshot(manager_page, "UI_CASH_COUNT_STALE_CONFIRM_ACTION_MISSING")
+            raise RuntimeError("No se pudo invocar la confirmación del conteo con saldo obsoleto.")
+        stale_message = dismiss_ls_fusion_message(
+            manager_page, "El saldo de caja cambió durante el conteo"
+        )
+        if "El saldo de caja cambió durante el conteo" not in stale_message:
+            raise RuntimeError(
+                "La confirmación no informó que el saldo cambió y el conteo quedó obsoleto: "
+                + stale_message
+            )
+
+        stale = fetch_sales_fixture_payload(
+            manager_context, url, "rubrovaTestCashCountStateApi", "stale_confirmed"
+        )
+        expected_stale = {
+            "countFound": 1,
+            "lineCount": 3,
+            "ledgerSnapshot": 200,
+            "observedLedger": 199,
+            "countedTotal": 190,
+            "difference": -10,
+            "reviewed": 1,
+            "reviewedByFound": 1,
+            "staleAtFound": 1,
+            "staleByFound": 1,
+            "staleAuditEventCount": 1,
+            "activeDraftLockFound": 0,
+            "cashBalance": 199,
+            "ledgerBalance": 199,
+        }
+        for field, expected in expected_stale.items():
+            actual = _cash_expense_number(stale, field, "stale count confirmation")
+            if abs(actual - expected) > 0.001:
+                raise RuntimeError(
+                    f"El conteo no quedó STALE de forma consistente en {field}: esperado {expected}, "
+                    f"recibido {actual}. {json.dumps(stale, ensure_ascii=False)}"
+                )
+        if (
+            stale.get("status") != "STALE"
+            or not str(stale.get("staleByName") or "").strip()
+            or stale.get("operatorIsReviewer") != 0
+        ):
+            raise RuntimeError(
+                "El conteo obsoleto no conserva estado o identidades distintas: "
+                + json.dumps(stale, ensure_ascii=False)
+            )
+        print("UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true")
+        print("UI_CASH_COUNT_STALE_AUDIT_RECORDED=true")
+        stale_screenshot = screenshot_path.with_name(
+            screenshot_path.stem + "-cash-count-stale" + screenshot_path.suffix
+        )
+        visible_snapshot(manager_page, "UI_CASH_COUNT_STALE")
+        manager_page.screenshot(path=str(stale_screenshot), full_page=True)
+        print(f"UI_CASH_COUNT_STALE_SCREENSHOT={stale_screenshot}")
+    finally:
+        if manager_context is not None:
+            manager_context.close()
+        if cashier_context is not None:
+            cashier_context.close()
+
 
 def verify_cash_count_persistence(context: Any, url: str) -> None:
     """Read the confirmed denomination count after the native runtime restart."""
     base = application_endpoint_url(url, "exec/Sales.")
     state = fetch_restart_api_payload(
-        context, base + "rubrovaTestCashCountStateApi", "cash_count"
+        context, base + "rubrovaTestConfirmedCashCountStateApi", "cash_count_confirmed"
     )
     expected = {
         "countFound": 1, "lineCount": 3, "ledgerSnapshot": 200,
@@ -4941,6 +5158,41 @@ def verify_cash_count_persistence(context: Any, url: str) -> None:
             + json.dumps(state, ensure_ascii=False)
         )
     print("UI_RESTART_PERSISTENCE_CASH_COUNT=true")
+
+
+def verify_cash_count_stale_persistence(context: Any, url: str) -> None:
+    """Read the STALE cash-count and linked audit event after server restart."""
+    base = application_endpoint_url(url, "exec/Sales.")
+    state = fetch_restart_api_payload(
+        context, base + "rubrovaTestCashCountStateApi", "cash_count_stale"
+    )
+    expected = {
+        "countFound": 1,
+        "lineCount": 3,
+        "ledgerSnapshot": 200,
+        "observedLedger": 199,
+        "countedTotal": 190,
+        "difference": -10,
+        "reviewed": 1,
+        "reviewedByFound": 1,
+        "staleAtFound": 1,
+        "staleByFound": 1,
+        "staleAuditEventCount": 1,
+        "activeDraftLockFound": 0,
+    }
+    for field, wanted in expected.items():
+        actual = _cash_expense_number(state, field, "stale cash count restart")
+        if abs(actual - wanted) > 0.001:
+            raise RuntimeError(
+                f"El conteo STALE no sobrevivió al reinicio en {field}: esperado {wanted}, "
+                f"recibido {actual}. {json.dumps(state, ensure_ascii=False)}"
+            )
+    if state.get("status") != "STALE" or not str(state.get("staleByName") or "").strip():
+        raise RuntimeError(
+            "El estado o responsable del conteo STALE no sobrevivió al reinicio: "
+            + json.dumps(state, ensure_ascii=False)
+        )
+    print("UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true")
 
 
 def verify_cash_transfer_workflow(
@@ -7224,6 +7476,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     verify_cumulative_refunds_persistence(context, url)
     verify_stocktake_persistence(context, url)
     verify_cash_count_persistence(context, url)
+    verify_cash_count_stale_persistence(context, url)
 
     incidents = fetch_restart_api_payload(
         context,
