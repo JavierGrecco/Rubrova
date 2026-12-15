@@ -901,6 +901,10 @@ rubrovaTestCashCountStateApi () {
         operatorName = Retail.rubrovaCashCountOperatorName(rubrovaCITestCashCount()),
         operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
         reviewedByName = Retail.rubrovaCashCountReviewedByName(rubrovaCITestCashCount()),
+        staleAtFound = CASE WHEN Retail.rubrovaCashCountStaleAt(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        staleByFound = CASE WHEN Retail.rubrovaCashCountStaleBy(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        staleByName = name(Retail.rubrovaCashCountStaleBy(rubrovaCITestCashCount())),
+        staleAuditEventCount = rubrovaCITestCashCountStaleAuditCount(),
         reason = Retail.rubrovaCashCountReason(rubrovaCITestCashCount()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
