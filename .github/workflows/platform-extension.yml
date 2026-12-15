@@ -244,7 +244,7 @@ jobs:
 
               if source.suffix == ".sources":
                   retained = []
-                  for stanza in re.split(r"\\n\\s*\\n", original.strip()):
+                  for stanza in re.split(r"\n\s*\n", original.strip()):
                       lines = stanza.splitlines()
                       uri_index = next(
                           (index for index, line in enumerate(lines)
@@ -265,19 +265,19 @@ jobs:
                           disabled += len(urls) - len(remaining_urls)
                           if remaining_urls:
                               lines[uri_index] = f"{key}: {' '.join(remaining_urls)}"
-                              retained.append("\\n".join(lines))
+                              retained.append("\n".join(lines))
                           # A Deb822 stanza with no remaining URI is intentionally omitted.
                       else:
                           retained.append(stanza)
-                  updated = "\\n\\n".join(retained).rstrip()
-                  updated = f"{updated}\\n" if updated else ""
+                  updated = "\n\n".join(retained).rstrip()
+                  updated = f"{updated}\n" if updated else ""
               else:
                   retained_lines = [
                       line for line in original.splitlines()
                       if "packages.microsoft.com" not in line
                   ]
-                  updated = "\\n".join(retained_lines)
-                  updated = f"{updated}\\n" if updated else ""
+                  updated = "\n".join(retained_lines)
+                  updated = f"{updated}\n" if updated else ""
                   disabled += sum(
                       1 for line in original.splitlines()
                       if "packages.microsoft.com" in line
