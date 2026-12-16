@@ -3908,6 +3908,8 @@ test("la revocación de turno y caja se prueba por separado y persiste con audit
     "cashierSessionScopeRestricted",
     "cashierCanAccessPos",
     "cashierCanAccessSession",
+    "cashierCanRequestScopedSession",
+    "managerCannotApproveRevokedCashierSession",
   ]) {
     assert.ok(nativeSalesFixtureSource.includes(marker), "Falta cobertura de auditoría o denegación: " + marker);
   }

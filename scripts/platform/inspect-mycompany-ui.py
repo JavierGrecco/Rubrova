@@ -5153,6 +5153,8 @@ def verify_cash_count_scope_revocation(parent_context: Any, url: str) -> None:
             "cashierSessionScopeRestricted": 1,
             "cashierCanAccessPos": 1,
             "cashierCanAccessSession": 0,
+            "cashierCanRequestScopedSession": 0,
+            "managerCannotApproveRevokedCashierSession": 1,
             "sessionRevocationAuditCount": 1,
         }
         for field, expected in expected_session.items():
@@ -5179,6 +5181,8 @@ def verify_cash_count_scope_revocation(parent_context: Any, url: str) -> None:
             "cashierSessionScopeRestricted": 1,
             "cashierCanAccessPos": 0,
             "cashierCanAccessSession": 0,
+            "cashierCanRequestScopedSession": 0,
+            "managerCannotApproveRevokedCashierSession": 1,
             "posRevocationAuditCount": 1,
             "sessionRevocationAuditCount": 1,
         }
@@ -5279,6 +5283,8 @@ def verify_cash_count_scope_revocation_persistence(context: Any, url: str) -> No
         "cashierSessionScopeRestricted": 1,
         "cashierCanAccessPos": 0,
         "cashierCanAccessSession": 0,
+        "cashierCanRequestScopedSession": 0,
+        "managerCannotApproveRevokedCashierSession": 1,
         "posRevocationAuditCount": 1,
         "sessionRevocationAuditCount": 1,
     }

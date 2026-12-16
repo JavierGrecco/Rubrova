@@ -291,6 +291,12 @@ rubrovaTestRevokeCashCountSessionScopeApi () {
         cashierCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(
             rubrovaCITestCashier(), rubrovaCITestSession()
         ) THEN 1 ELSE 0,
+        cashierCanRequestScopedSession = CASE WHEN Retail.rubrovaCanRequestCashCount(
+            rubrovaCITestCashier(), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        managerCannotApproveRevokedCashierSession = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(
+            rubrovaCITestCashManager(), rubrovaCITestCashier(), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
         sessionRevocationAuditCount = rubrovaCITestCashierSessionScopeRevocationAuditCount();
 } @@api;
 
@@ -327,6 +333,12 @@ rubrovaTestRevokeCashCountPosScopeApi () {
         cashierCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(
             rubrovaCITestCashier(), rubrovaCITestSession()
         ) THEN 1 ELSE 0,
+        cashierCanRequestScopedSession = CASE WHEN Retail.rubrovaCanRequestCashCount(
+            rubrovaCITestCashier(), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        managerCannotApproveRevokedCashierSession = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(
+            rubrovaCITestCashManager(), rubrovaCITestCashier(), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
         posRevocationAuditCount = rubrovaCITestCashierPosScopeRevocationAuditCount(),
         sessionRevocationAuditCount = rubrovaCITestCashierSessionScopeRevocationAuditCount();
 } @@api;
@@ -353,6 +365,12 @@ rubrovaTestCashCountScopeRevocationStateApi () {
         ) THEN 1 ELSE 0,
         cashierCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(
             rubrovaCITestCashier(), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
+        cashierCanRequestScopedSession = CASE WHEN Retail.rubrovaCanRequestCashCount(
+            rubrovaCITestCashier(), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        managerCannotApproveRevokedCashierSession = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(
+            rubrovaCITestCashManager(), rubrovaCITestCashier(), rubrovaCITestSession()
         ) THEN 1 ELSE 0,
         posRevocationAuditCount = rubrovaCITestCashierPosScopeRevocationAuditCount(),
         sessionRevocationAuditCount = rubrovaCITestCashierSessionScopeRevocationAuditCount();
