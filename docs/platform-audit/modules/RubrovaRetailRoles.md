@@ -59,6 +59,8 @@ La nueva sonda temporal de CI consulta directamente el módulo nativo Reflection
 
 El test discrimina nombres locales repetidos —en particular Purchase.orders y Sales.orders— y verifica desde metadata real que Authentication.customUser y MasterData.employee presentan la misma propiedad in. Las etiquetas visibles se conservan como dato de presentación, nunca como clave de permiso.
 
+El catálogo estructural se conserva como `security-policy-runtime-catalog.json` y se adjunta como artefacto independiente del smoke después de validarse.
+
 **Límite:** hasta que el smoke nativo lo apruebe, el extractor no se considera evidencia runtime. Incluso aprobado, sólo ofrece el mapa estructural necesario para diseñar la matriz; no concede permisos ni acredita mínimo privilegio.
 
 ## Estado de la política nativa de Security

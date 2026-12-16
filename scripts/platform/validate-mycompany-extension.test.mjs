@@ -1042,6 +1042,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeReplenishmentFixtureSource, /increaseAvailableStock.*<- NULL/);
   assert.match(nativeSmokeSource, /native-diagnostics[.]log/);
   assert.match(runtimeWorkflowSource, /rubrova-native-smoke\/native-diagnostics[.]log/);
+  assert.ok(runtimeWorkflowSource.includes("${{ runner.temp }}/rubrova-native-smoke/security-policy-runtime-catalog.json"));
+  assert.ok(runtimeWorkflowSource.includes("${{ runner.temp }}/rubrova-native-smoke-macos-arm64/security-policy-runtime-catalog.json"));
   assert.doesNotMatch(nativeSmokeSource, /(^|[ \\t])docker([ \\t]|$)|docker-compose/);
   assert.match(nativePreviewSource, /RUBROVA_BUILD_ARTIFACTS_DIR/);
   assert.match(nativePreviewSource, /def validate_client_validation_api\(client_war: Path\)/);
@@ -4084,6 +4086,8 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_MEMBERSHIP_FORM_DRAWS="));
+  assert.ok(uiSmokeSource.includes("security-policy-runtime-catalog.json"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT="));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(User u, MasterData.Company c) ="));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, c)"));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, rubrovaStoreCompany(s))"));

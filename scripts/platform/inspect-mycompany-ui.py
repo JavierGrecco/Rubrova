@@ -3916,10 +3916,44 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         for name in sorted(expected_navigators)
     }
     selected_draws = [
-        {"form": row[0], "drawSid": row[1], "canonicalName": row[2], "parentGroupSid": row[4]}
-        for form_name in membership_forms
-        for row in form_draw_map[form_name]
+        {"form": row[0], "drawSid": row[1], "canonicalName": row[2], "caption": row[3], "parentGroupSid": row[4]}
+        for form_rows in form_draw_map.values()
+        for row in form_rows
     ]
+    membership_draw_details = [
+        {"form": row[0], "drawSid": row[1], "canonicalName": row[2], "caption": row[3], "parentGroupSid": row[4]}
+        for row in membership_draws
+    ]
+    property_groups = []
+    for row in property_group_rows:
+        parts = row.split("|", 2)
+        if len(parts) != 3 or not parts[0]:
+            raise RuntimeError("Fila PropertyGroup sin SID/caption/parent: " + row[:500])
+        property_groups.append({"sid": parts[0], "caption": parts[1], "parentSid": parts[2]})
+
+    smoke_dir_value = os.environ.get("RUBROVA_NATIVE_SMOKE_DIR", "").strip()
+    if not smoke_dir_value:
+        raise RuntimeError("RUBROVA_NATIVE_SMOKE_DIR es obligatorio para conservar el catálogo Security.")
+    smoke_dir = Path(smoke_dir_value)
+    smoke_dir.mkdir(parents=True, exist_ok=True)
+    catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
+    catalog = {
+        "schemaVersion": 1,
+        "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
+        "counts": counts,
+        "navigatorElements": [
+            {"canonicalName": name, "caption": item["caption"], "parentCanonicalName": item["parent"]}
+            for name, item in sorted(navigator.items())
+        ],
+        "propertyGroups": property_groups,
+        "selectedFormPropertyDraws": selected_draws,
+        "membershipPropertyDraws": membership_draw_details,
+    }
+    serialized_catalog = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
+    temporary_catalog = catalog_path.with_suffix(".json.tmp")
+    temporary_catalog.write_text(serialized_catalog, encoding="utf-8")
+    temporary_catalog.replace(catalog_path)
+    print("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT=" + str(catalog_path))
     print(
         "UI_SECURITY_POLICY_NAVIGATOR_CANONICAL_NAMES="
         + json.dumps(selected_navigation, ensure_ascii=False, sort_keys=True)

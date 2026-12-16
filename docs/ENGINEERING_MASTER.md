@@ -6,7 +6,9 @@
 - **Alcance:** el extractor no siembra ni modifica dataPermission, dataPermissionView, dataPermissionChange, dataPermissionEditObjects, dataPermissionGroupChange, disableRole ni UserRole. La matriz queda sin aplicar hasta revisar el catálogo y las precedencias de cada tipo de permiso. Los resultados del extractor no son evidencia hasta que el smoke nativo termine correctamente.
 - **Archivos:** fixture CI, inspección Playwright, regresión estática, inventario de superficies, pasaporte RubrovaRetailRoles, SECURITY_AND_AUDIT.md y este manual.
 - **Prevalidación inicial (#1352):** Windows pasó; el test estático falló porque una regresión previa fijaba por regex la lista REQUIRE exacta anterior y no contemplaba Reflection directo. Compilación y smokes quedaron omitidos. Se actualiza esa expectativa para conservar la dependencia directa requerida por el nuevo extractor.
-- **Estado:** extractor y aserciones escritos; prevalidación corregida, compilación y smoke nativo del nuevo HEAD pendientes.
+- **Prevalidación #1353:** Windows pasó; la regresión restante estaba en `test_runtime_native_preview.py`, que todavía exigía el REQUIRE anterior sin la dependencia directa Reflection. Se alinea ese test con el módulo real.
+- **Artefacto:** la inspección UI guarda `security-policy-runtime-catalog.json`; el workflow lo publica con rutas exactas para Linux y macOS ARM64 y evita adjuntar otros JSON de configuración.
+- **Estado:** extractor, aserciones y persistencia escritos; prevalidación corregida, compilación y smoke nativo del nuevo HEAD pendientes.
 
 ### 2026-12-16 — REP-224 — discriminar la ruta nativa de mainRole en el smoke CI
 

@@ -350,6 +350,7 @@ jobs:
             ${{ runner.temp }}/rubrova-native-smoke/demo-ui-smoke.log
             ${{ runner.temp }}/rubrova-native-smoke/*.png
             ${{ runner.temp }}/rubrova-native-smoke/ui-smoke.log
+            ${{ runner.temp }}/rubrova-native-smoke/security-policy-runtime-catalog.json
           if-no-files-found: warn
 
   runtime-smoke:
@@ -610,4 +611,5 @@ jobs:
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/demo-ui-smoke.log
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/*.png
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/ui-smoke.log
+            ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/security-policy-runtime-catalog.json
           if-no-files-found: warn
