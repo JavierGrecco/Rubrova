@@ -3898,6 +3898,20 @@ test("la revocación de turno y caja se prueba por separado y persiste con audit
   ]) {
     assert.ok(nativeSalesFixtureSource.includes(api), "Falta el endpoint de aceptación de revocación: " + api);
   }
+  const firstRevocationApi = nativeSalesFixtureSource.indexOf(
+    "rubrovaTestRevokeCashCountSessionScopeApi () {"
+  );
+  assert.ok(firstRevocationApi >= 0, "Falta el endpoint de revocación del turno");
+  for (const counter of [
+    "rubrovaCITestCashierPosScopeRevocationAuditCount() =",
+    "rubrovaCITestCashierSessionScopeRevocationAuditCount() =",
+  ]) {
+    const definition = nativeSalesFixtureSource.indexOf(counter);
+    assert.ok(
+      definition >= 0 && definition < firstRevocationApi,
+      "El contador de auditoría debe declararse antes de los endpoints que lo usan: " + counter
+    );
+  }
   for (const marker of [
     "EMPLOYEE_POS_SCOPE_CHANGED",
     "EMPLOYEE_SESSION_SCOPE_CHANGED",

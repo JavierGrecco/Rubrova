@@ -44,6 +44,21 @@ rubrovaCITestTechnicalAdmin() = GROUP MAX User u IF login(u) = 'admin';
 rubrovaCITestEmployee(User u) = GROUP MAX MasterData.Employee e IF e = u;
 rubrovaCITestStore() = Retail.rubrovaDefaultRetailStore(MasterData.defaultCompany());
 
+// Audit aggregates are declared before the API actions that use them.
+rubrovaCITestCashierPosScopeRevocationAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'EMPLOYEE_POS_SCOPE_CHANGED'
+       AND Rubrova.outcome(e) = 'REVOKED'
+       AND Rubrova.sourceAction(e) = 'rubrovaEmployeePosAccess'
+       AND Rubrova.subjectObject(e) = rubrovaCITestEmployee(rubrovaCITestCashier())), 0);
+
+rubrovaCITestCashierSessionScopeRevocationAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'EMPLOYEE_SESSION_SCOPE_CHANGED'
+       AND Rubrova.outcome(e) = 'REVOKED'
+       AND Rubrova.sourceAction(e) = 'rubrovaEmployeeSessionAccess'
+       AND Rubrova.subjectObject(e) = rubrovaCITestEmployee(rubrovaCITestCashier())), 0);
+
 loadDefaultData () + {
     IF NOT rubrovaCITestCashier() THEN
         NEW cashierCI = MasterData.Employee {
@@ -857,19 +872,7 @@ rubrovaCITestCashCountStaleAuditCount() = (OVERRIDE (GROUP SUM 1
        AND Rubrova.eventCode(e) = 'CASH_COUNT_STALE'
        AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()), 0);
 
-rubrovaCITestCashierPosScopeRevocationAuditCount() = (OVERRIDE (GROUP SUM 1
-    IF Rubrova.RubrovaAuditEvent e
-       AND Rubrova.eventCode(e) = 'EMPLOYEE_POS_SCOPE_CHANGED'
-       AND Rubrova.outcome(e) = 'REVOKED'
-       AND Rubrova.sourceAction(e) = 'rubrovaEmployeePosAccess'
-       AND Rubrova.subjectObject(e) = rubrovaCITestEmployee(rubrovaCITestCashier())), 0);
 
-rubrovaCITestCashierSessionScopeRevocationAuditCount() = (OVERRIDE (GROUP SUM 1
-    IF Rubrova.RubrovaAuditEvent e
-       AND Rubrova.eventCode(e) = 'EMPLOYEE_SESSION_SCOPE_CHANGED'
-       AND Rubrova.outcome(e) = 'REVOKED'
-       AND Rubrova.sourceAction(e) = 'rubrovaEmployeeSessionAccess'
-       AND Rubrova.subjectObject(e) = rubrovaCITestEmployee(rubrovaCITestCashier())), 0);
 
 rubrovaSetCITestCashCountLinesApi () {
     rubrovaCICashCountLineSetupCompleted() <- NULL;
