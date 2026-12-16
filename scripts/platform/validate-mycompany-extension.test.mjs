@@ -1873,7 +1873,6 @@ test("las inspecciones Playwright nativas usan un watchdog compartido en POS, re
     assert.ok(nativeSmokeSource.includes("RUBROVA_NATIVE_UI_PHASE=" + phase), `Falta identificar la fase protegida por watchdog: ${phase}`);
   }
   assert.equal(
-  assert.equal(
     runtimeSmokeSource.split('"$RUBROVA_PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
     2,
     "Las dos pasadas del smoke Docker deben ejecutar Python sin buffering."
