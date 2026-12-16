@@ -258,6 +258,49 @@ function findLsfAssignedCalls(source, propertyName) {
   return assignments;
 }
 
+function findUserRoleVariables(source) {
+  const masked = maskLsfCommentsAndStrings(source);
+  const variables = new Set();
+  const patterns = [
+    /\bUserRole\s+([A-Za-z_][A-Za-z0-9_]*)/g,
+    /\bOBJECTS\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*UserRole\b/g,
+    /\bNEW\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*UserRole\b/g,
+  ];
+
+  for (const pattern of patterns) {
+    let match;
+    while ((match = pattern.exec(masked)) !== null) variables.add(match[1]);
+  }
+
+  return variables;
+}
+
+function splitLsfArguments(argumentsSource) {
+  const masked = maskLsfCommentsAndStrings(argumentsSource);
+  const result = [];
+  let start = 0;
+  let parentheses = 0;
+  let brackets = 0;
+  let braces = 0;
+
+  for (let index = 0; index < masked.length; index += 1) {
+    const current = masked[index];
+    if (current === "(") parentheses += 1;
+    else if (current === ")") parentheses -= 1;
+    else if (current === "[") brackets += 1;
+    else if (current === "]") brackets -= 1;
+    else if (current === "{") braces += 1;
+    else if (current === "}") braces -= 1;
+    else if (current === "," && parentheses === 0 && brackets === 0 && braces === 0) {
+      result.push(argumentsSource.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+
+  result.push(argumentsSource.slice(start).trim());
+  return result;
+}
+
 function braceDepthAt(source, stopAt) {
   let depth = 0;
   let quote = null;
@@ -4011,24 +4054,29 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   }
   assert.ok(rolesPassport.includes("Run [#1289 / `49788208402`]"), "El pasaporte de roles debe conservar la evidencia runtime de revocación POS/turno.");
   assert.ok(ciSalesFixture.includes("in(rubrovaCITestOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar la asignación de roles en la fixture CI.");
-  assert.ok(localDemoRetailFixture.includes("in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar el propietario de la demo aislada.");
-  for (const marker of [
-    "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
-    "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
-    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
-  ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia de revocación POS/turno en el pasaporte: " + marker);
-});
+  assert.ok(localDemoRetailFixture.includes("in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar el propietario   const unclassifiedRoleMembershipWrites = [];
 
-test("los escritores directos de membresías UserRole quedan inventariados en CI", () => {
-  const scanRoots = [
-    "extensions/lsfusion",
-    "vendor/platform/server/src/main/lsfusion",
-    "vendor/mycompany/src/main/lsfusion",
-    "scripts/platform/fixtures",
-  ];
+  for (const file of lsfFiles) {
+    const source = read(file);
+    const userRoleVariables = findUserRoleVariables(source);
 
-  function collectLsfFiles(relativeDirectory) {
-    const absoluteDirectory = path.join(root, relativeDirectory);
+    for (const assignment of findLsfAssignedCalls(source, "in")) {
+      const [, roleArgument = ""] = splitLsfArguments(assignment.arguments);
+      const sid = roleArgument.match(/userRoleSID\s*\(\s*'([^']+)'\s*\)/)?.[1];
+      const roleVariable = roleArgument.match(/^([A-Za-z_][A-Za-z0-9_]*)$/)?.[1];
+
+      if (sid) {
+        membershipWrites.push({ file, line: assignment.line, sid });
+      } else if (roleVariable && userRoleVariables.has(roleVariable)) {
+        unclassifiedRoleMembershipWrites.push({ file, line: assignment.line, roleVariable });
+      }
+    }
+
+    for (const assignment of findLsfAssignedCalls(source, "mainRole")) {
+      mainRoleWrites.push({ file, line: assignment.line });
+    }
+  }
+tory = path.join(root, relativeDirectory);
     if (!existsSync(absoluteDirectory)) return [];
     return readdirSync(absoluteDirectory, { withFileTypes: true }).flatMap((entry) => {
       const relativePath = path.posix.join(relativeDirectory, entry.name);
@@ -4044,7 +4092,31 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
 
   for (const file of lsfFiles) {
     const source = read(file);
-    for (const assignment of findLsfAssignedCalls(source, "in")) {
+    for (const assignment 
+  const dynamicRoleScannerFixture = [
+    "UserRole assignedRole;",
+    "OBJECTS anotherRole = UserRole",
+    "in(demoUser(), assignedRole) <- TRUE;",
+    "in(demoUser(), anotherRole) <- TRUE;",
+  ].join("\n");
+  const dynamicRoleVariables = findUserRoleVariables(dynamicRoleScannerFixture);
+  assert.deepEqual(
+    [...dynamicRoleVariables].sort(),
+    ["anotherRole", "assignedRole"],
+    "El escáner debe reconocer variables declaradas de tipo UserRole.",
+  );
+  assert.deepEqual(
+    findLsfAssignedCalls(dynamicRoleScannerFixture, "in")
+      .map((assignment) => {
+        const [, roleArgument = ""] = splitLsfArguments(assignment.arguments);
+        const roleVariable = roleArgument.match(/^([A-Za-z_][A-Za-z0-9_]*)$/)?.[1];
+        return roleVariable && dynamicRoleVariables.has(roleVariable) ? roleVariable : null;
+      }),
+    ["assignedRole", "anotherRole"],
+    "El escáner debe detectar concesiones mediante variables UserRole, no sólo SIDs literales.",
+  );
+
+of findLsfAssignedCalls(source, "in")) {
       // The current inventory tracks explicit business/system roles by SID.
       // Variable-based role expressions require their own reviewed inventory.
       if (!/userRoleSID\s*\(/.test(assignment.arguments)) continue;
@@ -4093,6 +4165,11 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
     [...new Set(membershipWrites.map((write) => write.file))].sort(),
     expectedWriters.sort(),
     "Un nuevo archivo que conceda roles por SID requiere revisión de seguridad y actualización del inventario.",
+  );
+  assert.deepEqual(
+    unclassifiedRoleMembershipWrites,
+    [],
+    "Una concesión a UserRole mediante variable requiere revisión y clasificación explícita.",
   );
   assert.equal(
     membershipWrites.length,
