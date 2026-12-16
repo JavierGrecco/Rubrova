@@ -1856,9 +1856,15 @@ test("los scripts de despliegue configuran el módulo y conservan backups", () =
 test("las inspecciones Playwright transmiten marcadores en tiempo real al log de Actions", () => {
   assert.equal(
     nativeSmokeSource.split('"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
-    3,
-    "Las tres pasadas del smoke nativo deben ejecutar Python sin buffering."
+    2,
+    "Las dos pasadas directas restantes del smoke nativo deben ejecutar Python sin buffering."
   );
+  assert.match(
+    nativeSmokeSource,
+    /command = \[sys[.]argv\[1\], "-u", sys[.]argv\[2\], sys[.]argv\[3\]\]/,
+    "La primera pasada debe ejecutar Playwright sin buffering dentro del watchdog con límite de tiempo."
+  );
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS/);
   assert.equal(
     runtimeSmokeSource.split('"$RUBROVA_PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
     2,
@@ -3867,7 +3873,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "Preparación / cocina",
     "Auditor",
     "el rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
-    "mainRole(User) también puede satisfacer las comprobaciones",
+    "Por eso `mainRole(User)` también puede satisfacer las comprobaciones `has()`",
     "no se ha completado un inventario exhaustivo de todos los puntos de escritura de `mainRole`",
     "quien la inició nunca puede aprobar su propia solicitud",
     "El servidor verifica rol de negocio",
