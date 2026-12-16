@@ -1,3 +1,14 @@
+### 2026-12-16 — REP-222 — corregir la fixture de rechazo técnico y el inventario de membresías multiempresa
+
+- **Ejecución que originó la corrección:** workflow de plataforma #1344, HEAD `a224f85`. Falló en la prevalidación compartida y por eso no ejecutó compilación ni smoke; Windows pasó. No fue un fallo de runtime de la aplicación.
+- **Semántica NULL de lsFusion:** los valores BOOLEAN son `TRUE` o `NULL`; `NOT propiedad(...)` es la forma nativa de comprobar ausencia. No comparar una propiedad con `IS NULL`. Referencias: [operadores lógicos de lsFusion 6](https://docs.lsfusion.org/v6/Logical_operators_AND_OR_NOT_XOR/) y [operadores de comparación de lsFusion 6](https://docs.lsfusion.org/v6/Comparison_operators_%3D_etc/).
+- **Fixture financiera:** `technicalAdminCannotReadReport` vuelve a usar `NOT Retail.rubrovaCanReadCashExpenseReport(...)`. La cuenta técnica `admin`, sin perfil financiero ni empleado comercial, debe quedar denegada aunque el predicado resulte NULL.
+- **Prueba multiempresa:** el contador de la segunda empresa recibe también el rol nativo `rubrova_contador`. Así, el test verifica que el rechazo depende de la empresa principal y el alcance del egreso, no de que al usuario le falte el rol financiero.
+- **Inventario estático:** se detectan 15 escrituras directas por SID: 3 de la plataforma, 11 en la fixture CI y 1 en la demo aislada. La fixture CI incluye dos usuarios con rol contador para probar empresas distintas. La regresión espera ahora esas 15 escrituras y lista los dos SID `rubrova_contador`.
+- **Commits:** `1a904ef` corrige la expresión NULL de la fixture; `702a4d7` actualiza el inventario estático.
+- **Validación del HEAD `702a4d7`:** Windows del workflow #1345 pasó; la prevalidación compartida seguía en ejecución al registrar esta entrada. El mapa documental #743 terminó success. Compilación y smoke nativo no se consideran aprobados hasta ver su resultado para el HEAD correspondiente.
+- **Límite:** esta corrección sólo repara el oráculo de pruebas y hace explícito el caso de contador de otra empresa. No resuelve el gobierno de membresías en producción ni sustituye el aislamiento server-side de las listas financieras genéricas de MyCompany.
+
 ### 2026-12-16 — REP-221 — distinguir el informe filtrado de la lista genérica OutgoingPayment
 
 - **Fuente upstream:** `vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPayment.lsf`, namespace `Invoicing`, crea `outgoingPayments` dentro de `Invoicing → operations`. El formulario lista `OutgoingPayment` sin un `FILTERS` explícito por empresa o sesión.
