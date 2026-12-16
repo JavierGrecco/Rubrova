@@ -159,14 +159,29 @@ rubrovaCanAccessCompany(User u, MasterData.Company c) =
         )
     ELSE NULL;
 
+// UserRole remains global in the current MyCompany model. Until Rubrova
+// company-scoped role assignments are implemented, a global business role may
+// only authorize actions in the Employee's primary legal entity. An additional
+// company-access grant must never promote that user to owner/manager there.
+rubrovaEmployeePrimaryCompanyMatches(User u, MasterData.Company c) =
+    IF rubrovaEmployeeForUser(u) THEN
+        rubrovaEmployeeIsActive(rubrovaEmployeeForUser(u))
+        AND MasterData.legalEntity(rubrovaEmployeeForUser(u)) = c
+    ELSE NULL;
+
 rubrovaCanManageCompanyScope(User u, MasterData.Company c) =
-    rubrovaIsOwner(u) AND rubrovaCanAccessCompany(u, c);
+    rubrovaIsOwner(u)
+    AND rubrovaEmployeePrimaryCompanyMatches(u, c)
+    AND rubrovaCanAccessCompany(u, c);
 
 rubrovaCanAccessStore(User u, RubrovaRetailStore s) =
     IF rubrovaEmployeeForUser(u) THEN
         rubrovaCanAccessCompany(u, rubrovaStoreCompany(s))
         AND (
-            rubrovaIsOwner(u)
+            (
+                rubrovaIsOwner(u)
+                AND rubrovaEmployeePrimaryCompanyMatches(u, rubrovaStoreCompany(s))
+            )
             OR rubrovaEmployeeStoreAccess(rubrovaEmployeeForUser(u), s) = TRUE
         )
     ELSE NULL;
@@ -199,13 +214,19 @@ rubrovaCanAccessSession(User u, Session s) =
     opened(s) AND rubrovaCanReadSession(u, s);
 
 // Production callers must use scoped overloads, not role-only predicates.
+// A secondary-company access grant is not a company-specific role assignment.
+// Until the latter exists, role-gated cash-count operations fail closed outside
+// the Employee's primary legal entity for both requester and approver.
 rubrovaCanRequestCashCount(User u, Pos p) =
-    rubrovaCanRequestCashCount(u)
+    rubrovaEmployeePrimaryCompanyMatches(u, company(p))
+    AND rubrovaCanRequestCashCount(u)
     AND openedSession(p)
     AND rubrovaCanAccessSession(u, openedSession(p));
 
 rubrovaCanApproveCashCount(User approver, User operator, Session s) =
-    rubrovaCanApproveCashCount(approver, operator)
+    rubrovaEmployeePrimaryCompanyMatches(approver, company(pos(s)))
+    AND rubrovaEmployeePrimaryCompanyMatches(operator, company(pos(s)))
+    AND rubrovaCanApproveCashCount(approver, operator)
     AND rubrovaCanAccessSession(approver, s)
     AND rubrovaCanAccessSession(operator, s);
 
