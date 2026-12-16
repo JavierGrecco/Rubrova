@@ -4650,7 +4650,7 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
   assert.match(retailRolesSource, /userRoleSID\('rubrova_cajero'\)/);
   assert.doesNotMatch(
     retailRolesSource,
-    /\\bdataPermission(?:View|Change|EditObjects|GroupChange)?\\s*\\(/,
+    /dataPermission/,
     "Los roles no deben aparentar tener una matriz de permisos sembrada si aún no está configurada."
   );
   assert.doesNotMatch(
