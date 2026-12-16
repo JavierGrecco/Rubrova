@@ -3867,8 +3867,8 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "Preparación / cocina",
     "Auditor",
     "el rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
-    "mainRole(User) también alimenta has(User, UserRole) mediante overIn",
-    "no se ha completado un inventario exhaustivo de escrituras de mainRole",
+    "mainRole(User) también puede satisfacer las comprobaciones",
+    "no se ha completado un inventario exhaustivo de todos los puntos de escritura de `mainRole`",
     "quien la inició nunca puede aprobar su propia solicitud",
     "El servidor verifica rol de negocio",
   ]) {
