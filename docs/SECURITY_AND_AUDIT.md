@@ -571,24 +571,29 @@ Las constraints validan autoridad del propietario, estado activo/no archivado, c
 
 ### Evidencia runtime ya observada
 
-El workflow #1279 (`49685303647`, HEAD `337c5f4`) ejecutó el smoke nativo completo y produjo:
+El workflow #1279 (`49685303647`, HEAD `337c5f4`) estableció la primera matriz nativa de alcance:
 
 - `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true`: la matriz incluyó acceso de cajero a su empresa/sucursal/POS/turno asignados; denegación a una caja no asignada, otra empresa y otra sucursal; denegación al vendedor sin asignación de sucursal; acceso/aprobación del gerente dentro del turno; acceso heredado del propietario a la sucursal; y denegación del `admin` técnico al alcance comercial.
 - `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`: el propietario administró tres denominaciones de su empresa y la segunda empresa no recibió ninguna para la misma moneda.
-- `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`: la matriz de roles de solicitud/revisión y separación de funciones había pasado en esa misma ejecución.
+- `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`: pasó la matriz de solicitud/revisión y separación de funciones.
 
-**Resultado de persistencia:** la corrección del selector por nota estable y las expectativas de dos egresos (ARS 301 en total) quedó verificada tras reiniciar. El payload conservó `RCE/000001`, ARS 300, la nota `Gasto de prueba Rubrova CI - limpieza`, saldo de caja ARS 3.199, y el conteo `STALE` con `staleAuditEventCount=1`. El shell terminó con `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed`; luego inició la instancia de demostración separada y terminó con `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`.
+El workflow [#1311 del 16/12/2026](https://github.com/JavierGrecco/Rubrova/actions/runs/49829603196), sobre HEAD `2118cbb`, volvió a completar build, smoke nativo Linux x86_64 y demo local:
+
+- **Revocación POS/turno:** se probaron por separado. Tras reiniciar, el cajero conservó ambos modos restrictivos, no tuvo acceso a POS ni sesión ni pudo solicitar la sesión; el gerente tampoco pudo aprobar el turno revocado. Persistieron un evento de auditoría de revocación POS y otro de turno.
+- **Conteo STALE:** después de un egreso real de ARS 1, el snapshot de ARS 200 frente al saldo observado de ARS 199 hizo rechazar la confirmación y marcar el conteo `STALE`. Tras reiniciar persistieron `staleAt`, `staleBy`, el revisor `CI Manager` y un evento `CASH_COUNT_STALE`; el bloqueo del borrador quedó liberado.
+- **Aceptación del smoke:** `RUBROVA_NATIVE_POS_ACCEPTANCE=passed`, `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed`, `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`.
+
+Esto acepta esos escenarios concretos con las identidades y fixtures aisladas de CI. No demuestra revocación de empresa/sucursal, cambio explícito del modo, rollback de auditoría ni gobierno de membresías globales.
 
 ### Aceptación todavía pendiente
 
-- Probar revocación del último permiso de POS/turno y confirmar que el modo restrictivo no amplía acceso; probar también la ampliación explícita por el propietario.
-- Verificar en runtime los eventos de concesión, revocación y cambio de modo, incluidos su persistencia tras reiniciar y su atomicidad ante rechazo/rollback.
-- Probar empleado bloqueado/archivado, usuario sin `Employee`, revocación de empresa y casos de propietario con más de una empresa.
+- Probar revocación de empresa/sucursal, el cambio explícito de modo POS/turno por el propietario y la atomicidad/rollback de concesiones, revocaciones y eventos de auditoría.
+- Probar empleado bloqueado/archivado, usuario sin `Employee`, y casos de propietario con más de una empresa.
 - Gobernar las dos entradas de membresía que usa `has()`: `in(CustomUser, UserRole)` y `mainRole(User)` mediante `overIn`; cubrir `employee`, `customUser`, escrituras programáticas e interfaces API, proteger el último propietario y auditar cada cambio.
 - Definir permisos explícitos de mínimo privilegio para navegación, acciones, propiedades y datos; probar combinaciones de múltiples roles, acceso directo/API y `permit/forbid`.
 - Incorporar consumidores y pruebas server-side de los predicados de crédito/fiado, mayorista y consignación antes de habilitar esos circuitos.
 
-**Estado:** el modelo de alcance está implementado en fuente y sus escenarios positivos/negativos principales quedaron aceptados en el smoke nativo #1279. No es todavía RBAC comercial completo ni una certificación de seguridad. Siguen pendientes las pruebas específicas de revocación, auditoría/persistencia de concesiones y modos restrictivos, gobierno de membresías `UserRole`, matriz general de permisos y consumidores de los predicados de crédito/mayorista/consignación. El PR #23 permanece en borrador hasta cerrar esos gates.
+**Estado:** el alcance por empresa/sucursal/POS/turno, la solicitud/revisión de conteos, la revocación POS/turno, la denegación derivada y su persistencia se han probado en runtime en los escenarios identificados. No es todavía RBAC comercial completo ni una certificación de seguridad. Siguen pendientes el gobierno de membresías `UserRole`, mínimo privilegio general, revocación de empresa/sucursal, cambio de modo y rollback/auditoría transaccional, casos multiempresa y consumidores de los predicados de crédito/mayorista/consignación.
 
 ## Gobierno de las membresías comerciales nativas `UserRole` — gate de seguridad
 
