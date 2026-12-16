@@ -19,6 +19,8 @@ const retailRefundLimitsSource = read("extensions/lsfusion/RubrovaRetailRefundLi
 const retailCashExpensesSource = read("extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
 const retailCashReconciliationSource = read("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
 const retailRolesSource = read("extensions/lsfusion/RubrovaRetailRoles.lsf");
+const nativeSecuritySource = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
+const retailRolesPassportSource = read("docs/platform-audit/modules/RubrovaRetailRoles.md");
 const cashCountPassportSource = read("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
 const customerTicketSource = read("extensions/lsfusion/RubrovaCustomerTicket.lsf");
 const customerTicketJrxmlSource = read("extensions/lsfusion/Retail_printRubrovaCustomerTicket.jrxml");
@@ -4624,5 +4626,45 @@ test("la fixture comercial califica las propiedades de identidad desde MasterDat
     nativeSalesFixtureSource,
     /(^|[^.\w])(?:firstName|lastName|email)\s*\(/m,
     "La fixture no debe dejar setters de identidad sin calificar."
+  );
+});
+
+test("Rubrova reutiliza Security nativo y documenta la semántica real de permisos", () => {
+  assert.match(nativeSecuritySource, /^CLASS UserRole/m);
+  assert.match(nativeSecuritySource, /mainRole = DATA UserRole \(User\)/);
+  assert.match(nativeSecuritySource, /has '\{security[.]in\}' \(User user, UserRole role\) = in\(user, role\) OR overIn\(user, role\)/);
+
+  const navigatorPermissionStart = nativeSecuritySource.indexOf("permit (User u, NavigatorElement ne) =");
+  const navigatorPermissionEnd = nativeSecuritySource.indexOf(";", navigatorPermissionStart);
+  assert.ok(
+    navigatorPermissionStart >= 0 && navigatorPermissionEnd > navigatorPermissionStart,
+    "La política nativa de navegación debe seguir siendo localizable para auditar su precedencia."
+  );
+  const navigatorPermission = nativeSecuritySource.slice(navigatorPermissionStart, navigatorPermissionEnd);
+  assert.match(navigatorPermission, /Permission[.]permit/);
+  assert.match(navigatorPermission, /OR NOT/);
+  assert.match(navigatorPermission, /Permission[.]forbid/);
+  assert.match(navigatorPermission, /NOT disableRole\(ur\)/);
+
+  assert.match(retailRolesSource, /createSystemUserRoles\(\)/);
+  assert.match(retailRolesSource, /userRoleSID\('rubrova_cajero'\)/);
+  assert.doesNotMatch(
+    retailRolesSource,
+    /\\bdataPermission(?:View|Change|EditObjects|GroupChange)?\\s*\\(/,
+    "Los roles no deben aparentar tener una matriz de permisos sembrada si aún no está configurada."
+  );
+  assert.doesNotMatch(
+    retailRolesSource,
+    /rubrovaEmployeeCompanyRole/,
+    "No debe reaparecer una tabla propia de roles por empresa como arquitectura base."
+  );
+
+  assert.ok(retailRolesPassportSource.includes("Estado de la política nativa de Security"));
+  assert.ok(retailRolesPassportSource.includes("denegar siempre prevalece"));
+  assert.ok(retailRolesPassportSource.includes("alternativa histórica no adoptada"));
+  assert.ok(retailRolesPassportSource.includes("no carga una matriz de permisos"));
+  assert.doesNotMatch(
+    retailRolesPassportSource,
+    /mitigación temporal mientras se implementa la asignación contextual/
   );
 });
