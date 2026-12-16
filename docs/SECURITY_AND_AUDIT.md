@@ -6,6 +6,29 @@
 
 Proteger dinero, inventario, datos personales, información fiscal y continuidad. El sistema debe permitir saber qué ocurrió, quién intervino y qué autorización existió.
 
+## Decisión de arquitectura: reutilizar Security y Authentication de lsFusion 6.2
+
+**No construir un RBAC paralelo.** La identidad, las membresías y el motor de permisos ya existen en la plataforma y deben ser la base de Rubrova:
+
+- `Authentication` aporta `User`, `SystemUser`, `CustomUser`, autenticación, usuario actual y estado de bloqueo.
+- MyCompany define `Employee : Individual, CustomUser`. Su ficha nativa `employee` reutiliza `UserRole` y la propiedad `in(Employee, UserRole)`; no corresponde crear credenciales, usuarios ni una segunda pantalla de membresías.
+- `Security` aporta `UserRole`, rol principal `mainRole(User)`, membresías adicionales `in(CustomUser, UserRole)` y pertenencia efectiva `has(User, UserRole)`.
+- El formulario nativo `securityPolicy` administra permisos por rol sobre navegación, acciones, propiedades y grupos. Se deben reutilizar `dataPermission`, `dataPermissionView`, `dataPermissionChange`, `dataPermissionEditObjects`, `dataPermissionGroupChange`, `Permission.permit/forbid/default` y `disableRole`.
+- Los roles `rubrova_*` son registros `UserRole` del mismo catálogo nativo. `RubrovaRetailRoles` puede declarar los nombres y las reglas específicas de negocio, pero no debe duplicar el almacenamiento ni la administración de roles.
+
+La política puede configurarse desde `securityPolicy` o declararse en código sobre las mismas propiedades nativas. Si se inicializan permisos por código, lsFusion indica hacerlo en `onFinallyStarted()`, después de sincronizar la metadata de Reflection; hacerlo antes puede dejar referencias de navegación/propiedades sin resolver. Referencias: [Security](https://docs.lsfusion.org/System_Security/) y [Security policy](https://docs.lsfusion.org/Security_policy/).
+
+**Cuidado con los valores por defecto:** agregar un SID `rubrova_*` a un empleado no restringe automáticamente la aplicación a su función. La navegación combina los roles activos y una ausencia de prohibición explícita puede dejar el elemento permitido. Por eso se debe configurar la matriz de mínimo privilegio sobre los objetos nativos y probar combinaciones de roles; no alcanza con crear los roles ni ocultar botones.
+
+### Límite nativo que sí debe respetarse
+
+`UserRole`, `mainRole`, `in` y las políticas de `Security` están modelados globalmente por usuario/rol, no por empresa. En MyCompany, `Employee.legalEntity` es una empresa principal, mientras que departamento y puesto son atributos organizativos; no equivalen automáticamente a sucursal, caja o turno.
+
+Para el primer escenario de Rubrova Retail —una empresa con varias sucursales y cajas— se debe priorizar el rol nativo del empleado y la política nativa de Security, y añadir sólo las restricciones de alcance comercial que hagan falta para sucursal/POS/turno. Una regla de aprobación, separación de funciones, último propietario o auditoría puede proteger las propiedades/acciones nativas en servidor sin sustituir el modelo de identidad y roles.
+
+Una relación contextual `Employee + Company + UserRole` sólo se evaluará si el producto necesita que **la misma identidad** tenga roles diferentes simultáneamente en distintas empresas y las capacidades nativas verificadas no cubren ese caso. No es parte de la arquitectura base ni una tarea aprobada por defecto.
+
+
 ## Identidad individual
 
 - Cada persona opera con su propio usuario.
@@ -507,11 +530,11 @@ También se revisaron los módulos de importación de Employee e Individual del 
 
 **Alcance multiempresa de las membresías — mitigación temporal y decisión final pendiente:** `has(User, UserRole)` y los predicados base `rubrovaIsOwner(User)`, `rubrovaIsManager(User)`, etc. siguen siendo globales y no reciben una empresa. `rubrovaCanAccessCompany(User, Company)` admite la empresa legal primaria o una concesión adicional. Esa combinación podía proyectar un rol global de propietario sobre una empresa secundaria. En el commit `c9b17bc` se añadió `rubrovaEmployeePrimaryCompanyMatches(User, Company)`: requiere empleado activo y coincidencia exacta entre `Employee.legalEntity` y la empresa objetivo. La administración de alcances por propietario, la herencia automática de sucursales y los predicados server-side de solicitud/aprobación del conteo ahora exigen esa coincidencia para operador y aprobador. Por tanto, un acceso adicional a otra empresa no basta para ejercer esas funciones de propietario/gerente ni heredar todas sus sucursales.
 
-Esta es una **mitigación de cierre seguro**, no un RBAC multiempresa completo: los predicados base continúan siendo globales, y cualquier nuevo consumidor de `rubrovaIsOwner(User)`, `rubrovaIsManager(User)` u otro rol sin contexto podría reintroducir la propagación. Los predicados de fiado, mayorista y consignación aún no tienen consumidores. El modelo final sigue siendo una asignación `Employee + Company + UserRole` con predicados siempre contextualizados. No tratar `rubrovaEmployeeCompanyAccess` como una asignación de rol.
+Esta es una **mitigación de cierre seguro**, no un RBAC multiempresa completo: los predicados base continúan siendo globales, y cualquier nuevo consumidor de `rubrovaIsOwner(User)`, `rubrovaIsManager(User)` u otro rol sin contexto podría reintroducir la propagación. Los predicados de fiado, mayorista y consignación aún no tienen consumidores. La base sigue siendo el `UserRole` y el motor `Security` nativos; no se debe crear una asignación paralela por empresa mientras el producto no requiera roles distintos para la misma persona en empresas diferentes. No tratar `rubrovaEmployeeCompanyAccess` como una asignación de rol.
 
-## Propuesta técnica para roles comerciales multiempresa (no implementada)
+## Alternativa condicional para roles diferentes por empresa (no aprobada ni implementada)
 
-La recomendación final es conservar `UserRole` como catálogo global de definiciones y trasladar la **asignación comercial efectiva** a un vínculo contextual `Employee + Company + UserRole`, por ejemplo `rubrovaEmployeeCompanyRole(Employee, Company, UserRole)`. Los predicados de autorización deben recibir la empresa derivada del documento, POS, sucursal o turno. Esta propuesta no está implementada; la mitigación de empresa legal primaria descripta arriba es una protección provisional para los caminos ya conectados.
+Esta alternativa sólo se abrirá si un requisito real exige que la misma persona sea, por ejemplo, gerente en una empresa y cajera en otra al mismo tiempo. Antes se debe probar el modelo nativo con `Employee.legalEntity`, las membresías `UserRole`, las políticas de `Security` y los filtros de datos existentes. Si el caso no puede resolverse de forma segura con esas capacidades, se diseñará la extensión mínima que aporte contexto empresarial, conservando `UserRole` y `Security` como motor de permisos. No crear una tabla paralela de roles, usuarios o credenciales ni avanzar con `rubrovaEmployeeCompanyRole(Employee, Company, UserRole)` por anticipado.
 
 - **Acceso adicional no equivale a rol.** `rubrovaEmployeeCompanyAccess` permite entrar al ámbito, pero no concede gerente ni propietario en esa empresa.
 - Ser propietario de A no concede autoridad de administración sobre B.
@@ -532,7 +555,7 @@ La recomendación final es conservar `UserRole` como catálogo global de definic
 6. El bootstrap se consume una sola vez; repetirlo no crea ni reemplaza propietarios.
 7. Formulario, acción, API e importación aplican las mismas restricciones server-side y la auditoría sobrevive al reinicio.
 
-**Gate:** hasta implementar el vínculo contextual, bootstrap, migración y estas pruebas, no habilitar asignaciones comerciales reales ni anunciar RBAC multiempresa listo para producción.
+**Gate:** el caso multiempresa con roles diferentes no se habilita ni se declara listo hasta que exista un requisito, una decisión de arquitectura y pruebas específicas. Este gate no obliga a crear un RBAC paralelo ni debe retrasar la configuración y validación del RBAC nativo para el escenario de una empresa con varias sucursales.
 
 
 
