@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailRoles.lsf](../../../extensions/lsfusion/RubrovaRetailRoles.lsf)  
 **Dependencias directas:** `MyCompany`, `SystemEvents`, `RubrovaCustomerTicket`, `RubrovaAuditTrail`  
 **Composición:** `RubrovaCustom` lo requiere directamente; `RubrovaRetailCashReconciliation` también lo requiere y `RubrovaPOSLocalization` compone ese flujo para el POS.  
-**Estado:** catálogo de diez roles y alcance comercial por empresa/sucursal/POS/turno implementados en fuente. El smoke nativo #1279 validó la matriz del conteo, el aislamiento entre empresas, concurrencia del alta y transición `STALE`; el smoke #1289 añadió aceptación runtime de revocación separada de turno/POS, denegación de acciones derivadas y persistencia de las revocaciones con auditoría tras reinicio. No constituye RBAC general de mínimo privilegio: el gobierno de membresías `UserRole`, los permisos de navegación/acciones/datos y los consumidores de crédito/mayorista/consignación siguen pendientes.
+**Estado:** catálogo de diez roles y alcance comercial por empresa/sucursal/POS/turno implementados en fuente. El smoke nativo [#1311 del 16/12/2026](https://github.com/JavierGrecco/Rubrova/actions/runs/49829603196), sobre HEAD `2118cbbb`, volvió a aprobar el flujo POS, el arqueo y la persistencia offline. Confirmó revocación separada de POS/turno, denegación de acciones derivadas y, tras reinicio, el conteo `STALE` con un evento de auditoría persistido. Esto no constituye RBAC general de mínimo privilegio: el gobierno de membresías `UserRole`, los permisos de navegación/acciones/datos y los consumidores de crédito/mayorista/consignación siguen pendientes.
 
 ## Responsabilidad y límites
 
@@ -128,6 +128,14 @@ El catálogo `UserRole` debe conservarse como conjunto global de definiciones, p
 
 Esta es una **recomendación de diseño**, no una funcionalidad implementada ni una decisión ya aceptada en runtime. El módulo actual conserva predicados globales, de modo que no se debe habilitar RBAC multiempresa productivo hasta completar la migración y las pruebas.
 
+## Revalidación runtime — 16 de diciembre de 2026
+
+- **HEAD probado:** `2118cbbb32d75a3f6892c0736042a9332d932f36`.
+- **Ejecución:** [run #1311 — validación de plataforma](https://github.com/JavierGrecco/Rubrova/actions/runs/49829603196). Prevalidación, Windows, compilación/empaquetado, smoke nativo Linux x86_64 y validación documental #709 finalizaron en `success`. El smoke completo terminó con `RUBROVA_NATIVE_POS_ACCEPTANCE=passed`, `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`.
+- **Revocación POS/turno:** se revocaron ambos alcances por separado. Después del reinicio, el cajero no conservaba acceso a POS ni a turno; ambos modos continuaban restrictivos; el acceso a POS, sesión y solicitud de sesión seguía denegado; el gerente no podía aprobar el turno revocado. Los eventos de auditoría de revocación POS y turno permanecían presentes (un evento por cada alcance).
+- **Conteo desactualizado:** un egreso real de ARS 1 después del snapshot (ARS 200) dejó el saldo observado en ARS 199. Tras el reinicio, el segundo conteo conservó estado `STALE`, snapshot ARS 200, saldo observado ARS 199, revisor `CI Manager`, `staleAt` y `staleBy` presentes, y `staleAuditEventCount=1`. El bloqueo del borrador quedó liberado.
+- **Límite de lo demostrado:** es evidencia de los escenarios y las identidades aisladas de CI de esta ejecución. No autoriza afirmar que todas las rutas de membresía están gobernadas, que cada pantalla/acción tiene mínimo privilegio ni que los predicados de crédito, mayorista y consignación ya protegen sus operaciones reales.
+
 ## Cobertura y límites del inventario estático de membresías
 
 El guard de CI analiza recursivamente 868 archivos LSF de `extensions/lsfusion`, `vendor/platform/server/src/main/lsfusion`, `vendor/mycompany/src/main/lsfusion` y `scripts/platform/fixtures`. Detecta concesiones directas por `userRoleSID(...)`, variables declaradas en las formas revisadas como `UserRole`, y escrituras a `mainRole(...)` o `mainRole[User](...)`; ignora comentarios/cadenas y soporta llamadas multilínea. En ese alcance inventaría 14 concesiones explícitas por SID en tres archivos y no encuentra escrituras directas a `mainRole`.
@@ -143,4 +151,4 @@ Esto no equivale a analizar semánticamente todo LSF ni a bloquear escrituras. L
 5. **Empresa y bootstrap:** resolver y probar propietarios con más de una empresa y el alta inicial del primer propietario sin excepción permanente para `admin`.
 6. **Roles multiempresa:** `UserRole` y los predicados `rubrovaIsOwner(User)`, `rubrovaIsManager(User)`, etc. son globales, mientras `rubrovaEmployeeCompanyAccess` sólo amplía el alcance de empresa. Definir si una concesión a otra empresa debe llevar consigo todos los roles globales del usuario o si se requiere una asignación por `Employee + Company + UserRole`. La opción actual puede convertir una concesión de acceso de datos/operación en autoridad de gerente/propietario; no habilitar multiempresa productiva sin resolver este punto.
 
-**Decisión:** alcance comercial del conteo y revocación POS/turno aceptados en los escenarios explícitos de #1279 y #1289; no anunciar RBAC general ni seguridad lista para producción. Mantener PR #23 en borrador hasta cerrar estos gates.
+**Decisión:** el conteo, el estado `STALE`, la revocación POS/turno y su persistencia volvieron a aprobarse en #1311, además de la evidencia previa de #1279 y #1289. Esto no cierra el gobierno de membresías ni el RBAC general; no anunciar seguridad lista para producción. Mantener PR #23 en borrador hasta cerrar los gates enumerados.
