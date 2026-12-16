@@ -507,6 +507,33 @@ También se revisaron los módulos de importación de Employee e Individual del 
 
 **Alcance multiempresa de las membresías — decisión pendiente:** `has(User, UserRole)` y los predicados `rubrovaIsOwner(User)`, `rubrovaIsManager(User)`, etc. son globales al usuario; no reciben una empresa. En cambio, `rubrovaCanAccessCompany(User, Company)` permite la empresa legal primaria o una concesión adicional y `rubrovaCanManageCompanyScope(User, Company)` combina ese acceso con el rol global `rubrova_propietario`. Por lo tanto, un empleado con rol global de gerente/propietario y acceso explícito a una segunda empresa conserva esos predicados de rol también dentro de esa empresa. El modelo actual no representa «gerente en A y cajero en B». Antes de implementar el gobierno de membresías hay que decidir expresamente si el acceso adicional concede también los roles globales del usuario, o si se necesitan asignaciones `Employee + Company + UserRole` y predicados con contexto de empresa. No tratar el alcance de empresa como si ya fuera un rol por empresa.
 
+## Propuesta técnica para roles comerciales multiempresa (no implementada)
+
+La recomendación de diseño es conservar `UserRole` como catálogo global de definiciones y trasladar la **asignación comercial efectiva** a un vínculo contextual `Employee + Company + UserRole`, por ejemplo `rubrovaEmployeeCompanyRole(Employee, Company, UserRole)`. Esta propuesta no está implementada y no cambia todavía el comportamiento actual.
+
+Reglas que debe cumplir la implementación:
+
+1. **El rol siempre se evalúa con empresa.** Las operaciones derivan la empresa desde el documento, POS, sucursal o turno y llaman predicados con contexto, por ejemplo `rubrovaIsManager(User, Company)`. Un predicado sin empresa no puede autorizar una operación comercial.
+2. **Acceso adicional no equivale a rol.** `rubrovaEmployeeCompanyAccess(Employee, Company)` permite entrar al ámbito, pero no convierte al empleado en gerente/propietario allí. La autoridad de administrar personal y permisos debe comprobar el rol de propietario en esa misma empresa.
+3. **No duplicar identidades ni credenciales.** La relación se vincula con `MasterData.Employee` existente y reutiliza `UserRole` como catálogo; no se crea otro usuario ni se usan `Department` o `Location` como sustitutos de empresa.
+4. **Cerrar la vía global.** Los SID `rubrova_*` no deben concederse a personas mediante `in(CustomUser, UserRole)` ni `mainRole(User)`. El rol global técnico `admin` nunca concede autoridad comercial ni elude controles.
+5. **Proteger al último propietario.** La asignación, revocación y transferencia se valida en servidor y transacción. No se puede quitar o bloquear al último propietario activo de una empresa; la transferencia requiere un segundo propietario activo confirmado.
+6. **Bootstrap de instalación separado.** El primer propietario se crea mediante un flujo explícito de instalación, de un solo uso y con consumo persistido. No se admite una excepción permanente para `admin`, para `default` ni para el primer usuario autenticado.
+7. **Auditoría atómica.** Actor, empresa, empleado, rol, resultado y motivo se registran en `RubrovaAuditTrail` dentro de la misma transacción. Si falla la modificación o la auditoría, no se confirma parcialmente.
+8. **Migración sin elevación automática.** Las membresías globales antiguas no se copian a todas las empresas. Se genera un informe previo, se asigna cada rol a una empresa por decisión explícita del responsable y se conserva el registro de migración.
+
+### Escenarios de aceptación obligatorios
+
+- La misma persona es propietaria/gerente en A y cajera en B: puede aprobar en A y no puede aprobar en B.
+- Tener acceso adicional a B sin asignación de rol en B no concede privilegios de gerente ni propietario.
+- El propietario de A no puede administrar usuarios, sucursales o cajas de B por ser propietario sólo en A.
+- Un usuario técnico `admin` sin asignación comercial no puede conceder roles, administrar alcances ni aprobar operaciones de negocio.
+- La revocación del último propietario activo se rechaza; una transferencia válida deja dos propietarios activos durante el cambio y queda auditada.
+- El bootstrap inicial sólo se consume una vez; una segunda ejecución no crea ni reemplaza propietarios.
+- Las rutas por formulario, acción, API e importación producen el mismo resultado server-side y la auditoría sobrevive al reinicio.
+
+**Gate:** hasta que el modelo contextual, el bootstrap, la migración y estos escenarios estén implementados y aceptados, no habilitar roles Rubrova globales a operadores reales ni declarar RBAC multiempresa listo para producción.
+
 La extensión `RubrovaRetailRoles.lsf` crea los diez roles de negocio y predicados de consulta/autorización, pero no configura `dataPermission`, `dataPermissionView`, `dataPermissionChange`, `dataPermissionEditObjects`, permisos de navegación ni `disableRole` para esos perfiles. En `Security.lsf`, `permit(User, NavigatorElement)` devuelve acceso si algún rol activo concede el elemento **o si ningún rol activo lo prohíbe explícitamente**. En consecuencia, un rol nuevo sin prohibiciones no constituye por sí mismo una restricción de navegación por función. Esta observación se limita a la política de navegación verificada; las políticas de acciones, propiedades y datos deben auditarse por separado antes de concluir su comportamiento efectivo.
 
 `createSystemUserRoles()` crea los roles técnicos `admin`, `readonly`, `default` y `selfRegister`, pero no asigna un perfil de permisos comercial a los diez roles Rubrova. Tampoco se debe inferir que un usuario con membresía `rubrova_cajero` o `rubrova_encargado` queda automáticamente limitado a su pantalla operativa.
