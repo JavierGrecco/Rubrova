@@ -113,6 +113,21 @@ Marcadores exactos del smoke:
 
 Las fases Playwright finalizaron en 183 s (POS), 19 s (persistencia) y 16 s (demo local), dentro del watchdog compartido. Los endpoints que producen la revocación existen sólo en la fixture temporal de CI; no agregan APIs de administración a producción. Esta aceptación cubre estos escenarios concretos de POS/turno; no prueba rollback, revocación de empresa/sucursal, cambio explícito de modo ni el gobierno de membresías UserRole.
 
+## Propuesta de gobierno de roles por empresa — no implementada
+
+El catálogo `UserRole` debe conservarse como conjunto global de definiciones, pero las asignaciones de Rubrova deben ser contextuales a cada comercio. La propuesta es una relación `Employee + Company + UserRole` (nombre previsto: `rubrovaEmployeeCompanyRole`) y predicados de autorización que siempre reciben la empresa derivada del documento/POS/turno.
+
+**Separación obligatoria:**
+- `rubrovaEmployeeCompanyAccess` concede acceso al ámbito, no un rol de gerente o propietario.
+- Ser propietario de A no concede propiedad ni autoridad de administración sobre B.
+- Los SID comerciales `rubrova_*` no deben quedar asignados globalmente por `in(CustomUser, UserRole)` ni por `mainRole(User)`.
+- El `admin` técnico de plataforma no tiene un bypass comercial.
+- La protección del último propietario, el bootstrap inicial de un solo uso, la migración explícita de roles globales y la auditoría atómica deben resolverse antes de habilitar asignaciones reales.
+
+**Matriz mínima de aceptación:** una persona gerente en A y cajera en B aprueba sólo en A; un acceso adicional a B sin rol no eleva permisos; el último propietario no puede ser revocado; el bootstrap no se repite; formulario, acción, API e importación aplican las mismas restricciones y dejan auditoría persistente.
+
+Esta es una **recomendación de diseño**, no una funcionalidad implementada ni una decisión ya aceptada en runtime. El módulo actual conserva predicados globales, de modo que no se debe habilitar RBAC multiempresa productivo hasta completar la migración y las pruebas.
+
 ## Brechas y criterios pendientes
 
 1. **Gobierno de membresías:** `has(User, UserRole)` acepta tanto `in(CustomUser, UserRole)` como `mainRole(User)` a través de `overIn`. `Employee` y `customUser` exponen la propiedad `in`; la ruta `mainRole` también debe quedar gobernada. No se ha completado un inventario exhaustivo de sus puntos de escritura. Se necesita control server-side sobre ambas entradas, autoridad de propietario, denegación del `admin` técnico, protección del último propietario, bootstrap inicial de un solo uso y pruebas por ambas pantallas/API.
