@@ -900,9 +900,7 @@ rubrovaTestCashExpenseReportScopeApi () {
         cashierCannotReadReport = CASE WHEN NOT Retail.rubrovaCanReadCashExpenseReport(
             rubrovaCITestCashier(), rubrovaCITestCashExpense()
         ) THEN 1 ELSE 0,
-        technicalAdminCannotReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
-            rubrovaCITestTechnicalAdmin(), rubrovaCITestCashExpense()
-        ) IS NULL OR NOT Retail.rubrovaCanReadCashExpenseReport(
+        technicalAdminCannotReadReport = CASE WHEN NOT Retail.rubrovaCanReadCashExpenseReport(
             rubrovaCITestTechnicalAdmin(), rubrovaCITestCashExpense()
         ) THEN 1 ELSE 0;
 } @@api;
