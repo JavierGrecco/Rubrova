@@ -4715,7 +4715,7 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
   );
 
   assert.ok(retailRolesPassportSource.includes("Estado de la política nativa de Security"));
-  assert.ok(retailRolesPassportSource.includes("denegar siempre prevalece"));
+  assert.ok(retailRolesPassportSource.includes("concesión prevalente"));
   assert.ok(retailRolesPassportSource.includes("alternativa histórica no adoptada"));
   assert.ok(retailRolesPassportSource.includes("no carga una matriz de permisos"));
   assert.doesNotMatch(
