@@ -53,6 +53,14 @@ El barrido dirigido de 115 archivos LSF de identidad/seguridad/empleados/importa
 
 Los predicados de crédito/fiado, crédito mayorista y consignación están definidos, incluidas sus variantes con empresa, pero el barrido actual no identifica todavía acciones o constraints comerciales que los invoquen. Por eso aún no son controles efectivos de esos procesos. No deben presentarse como tales hasta que cada flujo los consuma server-side con solicitante, documento, alcance y auditoría.
 
+## Catálogo runtime de Security/Reflection
+
+La nueva sonda temporal de CI consulta directamente el módulo nativo Reflection que consume Security.securityPolicy. Exporta canonical names y enlaces padre/hijo de NavigatorElement, SIDs y jerarquía de PropertyGroup, y los ActionOrProperty que aparecen como PropertyDraw en los formularios prioritarios de usuarios, empleados, POS, caja, informes, compras, ventas, inventario y pagos.
+
+El test discrimina nombres locales repetidos —en particular Purchase.orders y Sales.orders— y verifica desde metadata real que Authentication.customUser y MasterData.employee presentan la misma propiedad in. Las etiquetas visibles se conservan como dato de presentación, nunca como clave de permiso.
+
+**Límite:** hasta que el smoke nativo lo apruebe, el extractor no se considera evidencia runtime. Incluso aprobado, sólo ofrece el mapa estructural necesario para diseñar la matriz; no concede permisos ni acredita mínimo privilegio.
+
 ## Estado de la política nativa de Security
 
 La extensión crea idempotentemente los diez SID comerciales como objetos `UserRole`, pero la fuente actual no carga una matriz de permisos de esos roles. En particular, no hay asignaciones de política en `RubrovaRetailRoles.lsf` para `dataPermission`, `dataPermissionView`, `dataPermissionChange`, `dataPermissionEditObjects`, `dataPermissionGroupChange` o `disableRole`. Esto describe el código versionado: no permite inferir si una instalación concreta tiene además configuración manual guardada desde el formulario nativo.

@@ -47,6 +47,18 @@ El policy `readonly` agregado por `showReadOnly` se combina con los roles activo
 
 Esta evidencia cubre filtros del formulario y de sus eventos. No demuestra por sí sola el control de todas las acciones directas, APIs, imports, jobs o procesos de negocio. Las operaciones críticas deben mantener constraints/predicados server-side, separación de funciones y auditoría transaccional. El informe de gastos de caja es ahora una excepción explícita y acotada: sus tres datasets exigen perfil financiero, empresa principal coincidente y sesión legible. La lista genérica `Invoicing.outgoingPayments` sigue siendo otra superficie independiente y no tiene un filtro de empresa explícito en su formulario estándar; no se debe conceder lectura amplia hasta configurar y probar la política nativa y su aislamiento.
 
+## Extracción runtime de canonical names y jerarquías — CI
+
+La fixture efímera RubrovaCISalesFixture ahora consulta Reflection, la fuente utilizada por Security.securityPolicy, y exporta tres conjuntos separados:
+
+- NavigatorElement: canonicalName, caption y parent real para reconstruir la jerarquía. El nombre no se deriva del texto visible.
+- PropertyGroup: SID, caption y SID del padre.
+- PropertyDraw de formularios prioritarios: canonical name del formulario, SID del draw, ActionOrProperty.canonicalName, caption y grupo padre.
+
+La inspección exige que Purchase.orders y Sales.orders permanezcan diferenciados, que existan las superficies prioritarias del POS/ERP y que la misma propiedad nativa in aparezca en Authentication.customUser y MasterData.employee. El resto de la matriz no se infiere desde esta muestra.
+
+**Estado:** implementación de extractor y aserciones añadidas a la fixture/UI de CI. La evidencia de runtime está pendiente de que el smoke nativo complete la ejecución y conserve sus logs. Aun después de aprobarlo, el resultado será un catálogo estructural: no será una matriz de permisos aplicada ni una prueba de denegación efectiva.
+
 ## Lo que este inventario demuestra y lo que no
 
 - Las declaraciones citadas prueban que los elementos existen en los fuentes indicados y muestran su namespace, carpeta y SID local.

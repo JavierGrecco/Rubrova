@@ -1,5 +1,5 @@
 MODULE RubrovaCISalesFixture;
-REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;
+REQUIRE MyCompany, Reflection, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;
 NAMESPACE Sales;
 
 // Declare the session selector before startup callbacks and API actions use it.
@@ -903,6 +903,76 @@ rubrovaTestMainRoleMembershipResolutionApi () {
         rubrovaManagerPredicate = CASE WHEN Retail.rubrovaIsManager(
             rubrovaCITestMainRoleOnly()
         ) THEN 1 ELSE 0;
+} @@api;
+
+// CI-only Reflection probe. Names and parent links come from the same
+// synchronized metadata consumed by Security.securityPolicy, not visible captions.
+rubrovaTestSecurityPolicyCatalogApi () {
+    EXPORT JSON FROM
+        navigatorElementCount = (GROUP SUM 1 IF NavigatorElement ne),
+        navigatorTree = GROUP CONCAT
+            canonicalName(ne) + '|' + caption(ne) + '|' +
+                (IF parent(ne) THEN canonicalName(parent(ne)) ELSE '')
+            IF NavigatorElement ne, '\n' ORDER canonicalName(ne),
+        propertyGroupCount = (GROUP SUM 1 IF PropertyGroup pg),
+        propertyGroupTree = GROUP CONCAT
+            SID(pg) + '|' + caption(pg) + '|' +
+                (IF parent(pg) THEN SID(parent(pg)) ELSE '')
+            IF PropertyGroup pg, '\n' ORDER SID(pg),
+        securityFormDrawCount = (GROUP SUM 1 IF PropertyDraw pd AND (
+            canonicalName(form(pd)) = 'Authentication.customUser' OR
+                canonicalName(form(pd)) = 'MasterData.employee' OR
+                canonicalName(form(pd)) = 'MasterData.employees' OR
+                canonicalName(form(pd)) = 'MasterData.companies' OR
+                canonicalName(form(pd)) = 'Retail.posDashboard' OR
+                canonicalName(form(pd)) = 'Retail.sessions' OR
+                canonicalName(form(pd)) = 'Purchase.orders' OR
+                canonicalName(form(pd)) = 'Sales.orders' OR
+                canonicalName(form(pd)) = 'Inventory.receipts' OR
+                canonicalName(form(pd)) = 'Invoicing.outgoingPayments' OR
+                canonicalName(form(pd)) = 'Retail.rubrovaRetailStores' OR
+                canonicalName(form(pd)) = 'Retail.rubrovaCashDenominations' OR
+                canonicalName(form(pd)) = 'Retail.rubrovaCashCounts' OR
+                canonicalName(form(pd)) = 'Retail.rubrovaRetailCashExpenseReport' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentProviderAccounts' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentTerminals' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentTerminalAssignments' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentIntents' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentAttempts' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentRefunds' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentProviderEvents' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentSettlements' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentSettlementLines'
+        )),
+        securityFormDrawMap = GROUP CONCAT
+            canonicalName(form(pd)) + '|' + sid(pd) + '|' +
+            canonicalName(actionOrProperty(pd)) + '|' + caption(pd) + '|' +
+            (IF parent(actionOrProperty(pd)) THEN SID(parent(actionOrProperty(pd))) ELSE '')
+            IF PropertyDraw pd AND (
+                canonicalName(form(pd)) = 'Authentication.customUser' OR
+                canonicalName(form(pd)) = 'MasterData.employee' OR
+                canonicalName(form(pd)) = 'MasterData.employees' OR
+                canonicalName(form(pd)) = 'MasterData.companies' OR
+                canonicalName(form(pd)) = 'Retail.posDashboard' OR
+                canonicalName(form(pd)) = 'Retail.sessions' OR
+                canonicalName(form(pd)) = 'Purchase.orders' OR
+                canonicalName(form(pd)) = 'Sales.orders' OR
+                canonicalName(form(pd)) = 'Inventory.receipts' OR
+                canonicalName(form(pd)) = 'Invoicing.outgoingPayments' OR
+                canonicalName(form(pd)) = 'Retail.rubrovaRetailStores' OR
+                canonicalName(form(pd)) = 'Retail.rubrovaCashDenominations' OR
+                canonicalName(form(pd)) = 'Retail.rubrovaCashCounts' OR
+                canonicalName(form(pd)) = 'Retail.rubrovaRetailCashExpenseReport' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentProviderAccounts' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentTerminals' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentTerminalAssignments' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentIntents' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentAttempts' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentRefunds' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentProviderEvents' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentSettlements' OR
+                canonicalName(form(pd)) = 'Rubrova.rubrovaPaymentSettlementLines'
+            ), '\n' ORDER canonicalName(form(pd)) + '|' + sid(pd);
 } @@api;
 
 rubrovaTestCashExpenseReportScopeApi () {

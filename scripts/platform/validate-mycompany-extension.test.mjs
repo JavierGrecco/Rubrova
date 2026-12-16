@@ -4030,6 +4030,7 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
 
 test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles de negocio", () => {
   const authentication = read("vendor/platform/server/src/main/lsfusion/system/Authentication.lsf");
+  const reflection = read("vendor/platform/server/src/main/lsfusion/system/Reflection.lsf");
   const security = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
   const employee = read("vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf");
   const design = read("docs/SECURITY_AND_AUDIT.md");
@@ -4040,7 +4041,15 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(authentication.includes("CLASS ABSTRACT User"));
   assert.ok(authentication.includes("CLASS CustomUser"));
   assert.ok(authentication.includes("currentUser = NATIVE User ();"));
+  assert.ok(reflection.includes("CLASS PropertyGroup"));
+  assert.ok(reflection.includes("CLASS NavigatorElement"));
+  assert.ok(reflection.includes("CLASS ABSTRACT ActionOrProperty"));
+  assert.ok(reflection.includes("TABLE formPropertyDraw (Form, PropertyDraw);"));
+  assert.ok(reflection.includes("canonicalName") && reflection.includes("(NavigatorElement);"));
+  assert.ok(reflection.includes("parent") && reflection.includes("= DATA NavigatorElement (NavigatorElement);"));
   assert.ok(security.includes("CLASS UserRole"));
+  assert.ok(security.includes("TREE navigatorElements te = NavigatorElement PARENT parent(te)"));
+  assert.ok(security.includes("TREE properties tprs = PropertyGroup PARENT parent(tprs), prs = ActionOrProperty"));
   assert.ok(security.includes("TABLE customUserRole (CustomUser, UserRole);"));
   assert.ok(security.includes("mainRole = DATA UserRole (User);"));
   assert.ok(security.includes("mainRole (CustomUser user) = mainRole[User](user) IF user IS CustomUser;"));
@@ -4060,10 +4069,21 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(employee.includes("OBJECTS ur = UserRole"));
   assert.ok(ciSalesFixture.includes("rubrovaCITestMainRoleOnly() = customUserLogin('rubrova-ci-main-role-only');"));
   assert.ok(ciSalesFixture.includes("mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');"));
+  assert.ok(ciSalesFixture.includes("MODULE RubrovaCISalesFixture;"));
+  assert.ok(ciSalesFixture.includes("REQUIRE MyCompany, Reflection,"));
   assert.ok(ciSalesFixture.includes("rubrovaTestMainRoleMembershipResolutionApi () {"));
   assert.ok(ciSalesFixture.includes("effectiveHasManagerRole = CASE WHEN has("));
+  assert.ok(ciSalesFixture.includes("rubrovaTestSecurityPolicyCatalogApi () {"));
+  assert.ok(ciSalesFixture.includes("navigatorTree = GROUP CONCAT"));
+  assert.ok(ciSalesFixture.includes("propertyGroupTree = GROUP CONCAT"));
+  assert.ok(ciSalesFixture.includes("securityFormDrawMap = GROUP CONCAT"));
+  assert.ok(ciSalesFixture.includes("Authentication.customUser"));
+  assert.ok(ciSalesFixture.includes("MasterData.employee"));
   assert.ok(uiSmokeSource.includes("def verify_main_role_membership_resolution(context: Any, url: str) -> None:"));
   assert.ok(uiSmokeSource.includes("UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_MEMBERSHIP_FORM_DRAWS="));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(User u, MasterData.Company c) ="));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, c)"));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, rubrovaStoreCompany(s))"));

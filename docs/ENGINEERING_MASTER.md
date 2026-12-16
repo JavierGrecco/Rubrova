@@ -1,3 +1,12 @@
+### 2026-12-16 — REP-225 — extraer la jerarquía de Security desde Reflection nativo
+
+- **Fuente confirmada:** vendor/platform/server/src/main/lsfusion/system/Reflection.lsf declara NavigatorElement, PropertyGroup, ActionOrProperty, PropertyDraw, sus relaciones parent, canonicalName, SID, y la relación formPropertyDraw(Form, PropertyDraw). Security.securityPolicy consume esas mismas clases mediante dos árboles: navegación y grupos/propiedades.
+- **Implementación:** la fixture efímera RubrovaCISalesFixture ahora requiere Reflection directamente y agrega rubrovaTestSecurityPolicyCatalogApi. La API exporta (a) canonical names/captions/padres de todos los elementos de navegación, (b) SIDs/captions/padres de grupos y (c) draws de 23 formularios prioritarios vinculados a su ActionOrProperty y grupo padre.
+- **Contrato del smoke:** la inspección UI valida que cantidades y filas coincidan, que los canonical names prioritarios existan, que Sales.orders y Purchase.orders no colisionen, y que Authentication.customUser y MasterData.employee presenten la misma propiedad in. El test estático ata el extractor a los tipos/relaciones reales de Reflection.
+- **Alcance:** el extractor no siembra ni modifica dataPermission, dataPermissionView, dataPermissionChange, dataPermissionEditObjects, dataPermissionGroupChange, disableRole ni UserRole. La matriz queda sin aplicar hasta revisar el catálogo y las precedencias de cada tipo de permiso. Los resultados del extractor no son evidencia hasta que el smoke nativo termine correctamente.
+- **Archivos:** fixture CI, inspección Playwright, regresión estática, inventario de superficies, pasaporte RubrovaRetailRoles, SECURITY_AND_AUDIT.md y este manual.
+- **Estado:** extractor y aserciones escritos; prevalidación, compilación y smoke nativo del nuevo HEAD pendientes.
+
 ### 2026-12-16 — REP-224 — discriminar la ruta nativa de mainRole en el smoke CI
 
 - **Cambio en fixture efímera:** `RubrovaCISalesFixture.lsf` crea `rubrova-ci-main-role-only`, un empleado activo de la empresa CI que no recibe `in(..., rubrova_gerente)`. En `onFinallyStarted()` se asigna el rol mediante `mainRole[User](...)` después de que existan usuario y SID.
