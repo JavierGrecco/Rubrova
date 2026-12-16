@@ -1,0 +1,52 @@
+# Inventario de superficies de seguridad Retail — MyCompany 6.2 + Rubrova
+
+> **Estado:** inventario dirigido de declaraciones `NAVIGATOR` observadas en fuentes del repositorio. No es una matriz aplicada ni una prueba de permisos efectivos. Los perfiles de la última columna son candidatos para evaluación funcional, no concesiones ya otorgadas.
+
+## Criterio de identificación
+
+Las entradas `NEW` son identificadores simples dentro del `NAMESPACE` actual. La pantalla nativa `securityPolicy` expone el `canonicalName` real de cada `NavigatorElement`; ese valor de runtime es la fuente de verdad para configurar permisos. No se deben construir canonical names concatenando texto a mano ni inferirlos desde el nombre visible.
+
+Las carpetas y elementos heredados pueden contener hijos de varios módulos. Una autorización sobre una carpeta se hereda a sus descendientes. Por ello, la asignación por carpeta sólo es segura cuando todos sus hijos comparten la misma sensibilidad y los mismos roles.
+
+## Superficies nativas observadas
+
+| Namespace y carpeta declarada | Elemento creado | Fuente MyCompany | Perfiles a evaluar, no asignados | Riesgo/validación requerida |
+|---|---|---|---|---|
+| `MasterData` → `masterData` | `employees` | `masterdata/partners/employees/Employee.lsf` | Propietario; administrador de negocio sólo con delegación explícita | Datos personales y cambios de membresía UserRole. No habilitar a cajero/vendedor. |
+| `MasterData` → `masterData` | `companies` | `masterdata/partners/Company.lsf` | Propietario; administrador de negocio con alcance acotado | Configuración de entidades legales. Debe probarse aislamiento de empresas. |
+| `Retail` → `settings` | `poss` | `retail/pos/Pos.lsf` | Propietario, gerente; administrador de negocio si se delega configuración | Configuración de cajas; no confundir con operar el POS. |
+| `Retail` → `operations` | `sessions` | `retail/sessions/Session.lsf` | Gerente, encargado y propietario | La lista global de turnos puede mostrar turnos fuera del alcance. Cajero debe operar su turno desde el POS y no heredar acceso a toda la lista. |
+| `Retail` → `operations` | `posDashboard` | `retail/pos/dashboard/PosDashboard.lsf` | Cajero, vendedor, encargado, gerente y propietario, sujetos al POS/turno asignados | La pantalla contiene ventas, cobros, devoluciones, caja y acciones auxiliares. Cada acción sensible necesita autorización server-side separada; conceder navegación no autoriza todas las operaciones. |
+| `Sales` → `operations` | `orders` | `sales/orders/SalesOrder.lsf` | Vendedor, gerente y propietario | El SID `orders` se repite en otro namespace; no tratar Sales y Purchase como el mismo permiso. Verificar filtros por empresa/sucursal. |
+| `Purchase` → `operations` | `orders` | `purchase/orders/PurchaseOrder.lsf` | Depósito/compras, gerente y propietario | El SID `orders` también existe en Sales. Verificar recepción, aprobación, costos y datos de proveedores. |
+| `Inventory` → `settings` | `locations` | `inventory/locations/Location.lsf` | Depósito, gerente y propietario | La ubicación logística no equivale a sucursal comercial; probar datos por empresa. |
+| `Inventory` → `operations` | `receipts` | `inventory/receipts/Receipt.lsf` | Depósito, gerente y propietario | La recepción ejecuta ledgers y costos; distinguir captura, confirmación y cambios posteriores. |
+| `Inventory` → `operations` | `shipments` | `inventory/shipments/Shipment.lsf` | Depósito, gerente y propietario | Las transferencias requieren aceptación y control de ubicación de origen/destino. |
+| `Inventory` → `operations` | `adjustments` | `inventory/adjustments/Adjustment.lsf` | Gerente y propietario para aprobar/aplicar; depósito para tareas de conteo que no cambien existencias | No conceder al contador de stock el permiso de aplicar el ajuste. Preservar Adjustment y sus ledgers nativos. |
+
+## Superficies propias de Rubrova observadas
+
+| Namespace y carpeta declarada | Elementos creados | Fuente Rubrova | Perfiles a evaluar, no asignados | Riesgo/validación requerida |
+|---|---|---|---|---|
+| `Retail` → `settings` | `rubrovaRetailStores` | `RubrovaCustomerTicket.lsf` | Propietario; administrador de negocio con autorización explícita | Sucursales y empresas. Las constraints actuales reservan la administración del alcance comercial al propietario. |
+| `Retail` → `retail` → carpeta `rubrovaCashControl` | `rubrovaCashDenominations`, `rubrovaCashCounts` | `RubrovaRetailCashReconciliation.lsf` | Conteos: cajero/vendedor/encargado/gerente/propietario según operación. Denominaciones: propietario autorizado | **No conceder la carpeta completa al cajero:** contiene mantenimiento de denominaciones y consulta/operación de conteos, con autoridades distintas. Dar permisos por hoja y conservar los predicados server-side. |
+| `Retail` → `retail` → carpeta `rubrovaRetailReports` | `rubrovaRetailCashExpenseReport` | `RubrovaRetailCashExpenses.lsf` | Gerente, contador, auditor y propietario | Informe financiero. Probar si los filtros ocultan importes y documentos fuera de empresa/sucursal/turno. |
+| `Rubrova` → carpeta `paymentConfiguration` | `rubrovaPaymentProviderAccounts`, `rubrovaPaymentTerminals`, `rubrovaPaymentTerminalAssignments` | `RubrovaPaymentTerminals.lsf` | Propietario y administrador de negocio con autorización explícita | Secretos, cuentas de proveedores y terminales. No mostrar credenciales sensibles por permisos de vista genéricos. |
+| `Rubrova` → carpeta `paymentOperations` | `rubrovaPaymentIntents`, `rubrovaPaymentAttempts`, `rubrovaPaymentRefunds`, `rubrovaPaymentProviderEvents`, `rubrovaPaymentSettlements`, `rubrovaPaymentSettlementLines` | `RubrovaPaymentTerminals.lsf` | Gerente, contador, auditor y propietario según lectura/operación; administración de negocio sólo en los casos definidos | No conceder la carpeta completa sin separar lectura, reintentos, reembolsos, eventos y liquidaciones. Los reembolsos siguen requiriendo autorización transaccional. |
+
+## Lo que este inventario demuestra y lo que no
+
+- Las declaraciones citadas prueban que los elementos existen en los fuentes indicados y muestran su namespace, carpeta y SID local.
+- La navegación es sólo una superficie del control. La política nativa mantiene permisos separados de navegación, `view`, `change`, `editObjects` y `groupChange` sobre `ActionOrProperty` y `PropertyGroup`.
+- Un permiso concedido a una carpeta puede heredarse a todos sus hijos; el caso `rubrovaCashControl` demuestra por qué un permiso amplio puede mezclar mantenimiento y operación.
+- El nombre visible traducido no es un identificador. La configuración debe recuperar el `canonicalName` real desde `securityPolicy` después de sincronizar Reflection.
+- Este inventario es dirigido, no exhaustivo: no enumera todas las declaraciones de navegación de los 868 archivos LSF ni todas las acciones/propiedades de cada formulario. No autoriza una siembra global de permisos.
+
+## Siguiente secuencia para construir la matriz efectiva
+
+1. Extraer desde `securityPolicy` los `canonicalName` reales y los padres/hijos de estas entradas; comprobar duplicados por namespace y nombres repetidos como `orders`.
+2. Inventariar los grupos `PropertyGroup` y los `ActionOrProperty` de cada formulario; definir por separado lectura, modificación, edición de objetos y cambio de grupos.
+3. Definir permisos para `default`, `admin`, `readonly` y `selfRegister` antes de cambiar el rol `default`, porque Security lo asigna automáticamente a usuarios nuevos.
+4. Probar usuarios con un rol y con varios roles. El motor combina permisos con precedencia de concesión; no usar `Forbid` como excepción que deba vencer a otra membresía.
+5. Verificar acciones directas/API e invariantes server-side. La matriz de navegación nunca reemplaza constraints ni predicados de negocio.
+6. Sólo después de esas pruebas cargar la política en las propiedades nativas y ejecutar smokes con usuarios de cada perfil y con los perfiles combinados.

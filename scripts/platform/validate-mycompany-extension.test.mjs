@@ -20,6 +20,11 @@ const retailCashExpensesSource = read("extensions/lsfusion/RubrovaRetailCashExpe
 const retailCashReconciliationSource = read("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
 const retailRolesSource = read("extensions/lsfusion/RubrovaRetailRoles.lsf");
 const nativeSecuritySource = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
+const nativeSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/SecurityPolicy.java");
+const nativeElementSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/ElementSecurityPolicy.java");
+const nativeRoleSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/RoleSecurityPolicy.java");
+const nativeSecurityManagerJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/controller/manager/SecurityManager.java");
+const retailSecuritySurfaceInventorySource = read("docs/platform-audit/RETAIL_SECURITY_SURFACE_INVENTORY.md");
 const retailRolesPassportSource = read("docs/platform-audit/modules/RubrovaRetailRoles.md");
 const cashCountPassportSource = read("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
 const customerTicketSource = read("extensions/lsfusion/RubrovaCustomerTicket.lsf");
@@ -4717,4 +4722,47 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
     retailRolesPassportSource,
     /mitigación temporal mientras se implementa la asignación contextual/
   );
+});
+
+test("Security nativo combina permisos de múltiples roles con concesión prevalente en todas las superficies", () => {
+  assert.match(nativeElementSecurityPolicyJavaSource, /return permission\.get\(obj\);/);
+  assert.match(nativeSecurityPolicyJavaSource, /boolean result = true;/);
+  assert.match(nativeSecurityPolicyJavaSource, /if\s*\(permission\)\s*return true;/);
+  assert.match(nativeSecurityPolicyJavaSource, /else\s*result = false;/);
+  assert.match(nativeSecurityPolicyJavaSource, /return result;/);
+
+  for (const check of [
+    "checkNavigatorPermission",
+    "checkPropertyViewPermission",
+    "checkPropertyChangePermission",
+    "checkPropertyEditObjectsPermission",
+    "checkPropertyGroupChangePermission",
+  ]) {
+    assert.ok(nativeSecurityPolicyJavaSource.includes(check), "SecurityPolicy debe combinar " + check);
+  }
+
+  assert.match(nativeSecurityManagerJavaSource, /hasUserRole/);
+  assert.match(nativeSecurityManagerJavaSource, /disableRole[\s\S]{0,180}not\(\)/);
+  assert.match(nativeSecuritySource, /in\(u, userRoleSID\('default'\)\) <- TRUE/);
+  assert.match(nativeSecuritySource, /dataPermissionChange\(ur, propertyGroup\('System_root'\)\) <- Permission\.forbid/);
+  assert.match(nativeSecuritySource, /dataPermission\(ur, navigatorElementCanonicalName\('System\.root'\)\) <- Permission\.forbid/);
+  assert.match(nativeRoleSecurityPolicyJavaSource, /ignoreReadOnlyPolicy/);
+  assert.match(nativeRoleSecurityPolicyJavaSource, /ignoreChangeSecurityPolicy/);
+
+  assert.ok(
+    retailSecuritySurfaceInventorySource.includes("RubrovaCashControl") ||
+      retailSecuritySurfaceInventorySource.includes("rubrovaCashControl"),
+    "El inventario debe mantener separadas las hojas sensibles de control de efectivo."
+  );
+  for (const marker of [
+    "MasterData",
+    "posDashboard",
+    "rubrovaCashDenominations",
+    "rubrovaCashCounts",
+    "paymentConfiguration",
+    "paymentOperations",
+    "No activar todavía un bloqueo global",
+  ]) {
+    assert.ok(retailSecuritySurfaceInventorySource.includes(marker), "Falta superficie de seguridad: " + marker);
+  }
 });

@@ -55,12 +55,11 @@ Los predicados de crédito/fiado, crédito mayorista y consignación están defi
 
 La extensión crea idempotentemente los diez SID comerciales como objetos `UserRole`, pero la fuente actual no carga una matriz de permisos de esos roles. En particular, no hay asignaciones de política en `RubrovaRetailRoles.lsf` para `dataPermission`, `dataPermissionView`, `dataPermissionChange`, `dataPermissionEditObjects`, `dataPermissionGroupChange` o `disableRole`. Esto describe el código versionado: no permite inferir si una instalación concreta tiene además configuración manual guardada desde el formulario nativo.
 
-**La navegación nativa no aplica una regla “denegar siempre prevalece”.** En `Security.lsf`, `permit(User, NavigatorElement)` evalúa: existe al menos un rol activo con `Permission.permit`, **o** no existe ningún rol activo con `Permission.forbid`. Por tanto:
-- un `Permit` explícito en cualquiera de los roles activos hace que el elemento de navegación quede permitido, aunque otro rol tenga `Forbid`;
-- si ningún rol activo declara `Forbid` para el elemento, también queda permitido;
-- `disableRole` excluye del cálculo al rol deshabilitado.
+**Precedencia multirol confirmada en Java 6.2:** `SecurityPolicy.checkPermission` combina navegación, lectura, cambio, edición de objetos y cambio de grupos con concesión prevalente: cualquier rol activo que permita la operación hace que el resultado sea permitido; un `Forbid` sólo produce denegación cuando ningún otro rol concede; y si todos dejan `Default`/sin regla, el resultado predeterminado es permitido. `disableRole` excluye un rol de la colección que evalúa el servidor. La navegación en LSF expresa la misma precedencia en `permit(User, NavigatorElement)`.
 
-Esta semántica vuelve peligrosa una matriz diseñada suponiendo que el rol más restrictivo siempre gana. Antes de asignar perfiles reales hay que probar combinaciones de roles (incluyendo rol principal y adicionales), permisos heredados, `Permit/Forbid/Default` y deshabilitación. La navegación tampoco reemplaza permisos de lectura/cambio/edición de objetos ni controles server-side de las acciones sensibles. El mapa por rol debe cubrir esas superficies nativas por separado y añadir pruebas negativas de acceso directo/API.
+El rol `default` se agrega automáticamente al usuario y todavía carece de una matriz explícita. `readonly`, `selfRegister` y `admin` traen reglas nativas propias. Para las acciones hay además excepciones de plataforma (`ignoreReadOnlyPolicy`, `ignoreChangeSecurityPolicy`) que deben auditarse. Por eso la política efectiva no puede diseñarse considerando sólo navegación ni asumiendo que la denegación de un rol anula a los demás.
+
+La matriz debe tratarse como unión de capacidades. La opción de usar `default` como base restrictiva exige primero reconstruir y probar el comportamiento de los cuatro roles técnicos, más cada combinación comercial; no se aplicará un bloqueo global con la evidencia actual. Consultar el [inventario de superficies y secuencia de configuración](../RETAIL_SECURITY_SURFACE_INVENTORY.md).
 
 ## Modelo de alcance comercial
 
