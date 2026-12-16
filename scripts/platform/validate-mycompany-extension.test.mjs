@@ -4047,7 +4047,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "`rubrovaEmployeeCompanyRole(Employee, Company, UserRole)`",
     "Acceso adicional no equivale a rol",
     "La asignación, revocación y transferencia se valida en servidor y transacción.",
-    "La protección del último propietario",
+    "Proteger al último propietario",
     "quien la inició nunca puede aprobar su propia solicitud",
     "El servidor verifica rol de negocio",
     "workflow #1289",
