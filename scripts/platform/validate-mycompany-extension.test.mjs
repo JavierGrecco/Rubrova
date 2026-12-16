@@ -529,6 +529,22 @@ test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS
   );
 });
 
+test("el paso de smoke offline nativo tiene límite total y heartbeat observable", () => {
+  const linuxJobLine = runtimeWorkflowSource.indexOf("  native-runtime-smoke:");
+  const nextJobLine = runtimeWorkflowSource.indexOf("\n  runtime-smoke:", linuxJobLine);
+  assert.ok(linuxJobLine >= 0 && nextJobLine > linuxJobLine);
+  const linuxJobSource = runtimeWorkflowSource.slice(linuxJobLine, nextJobLine);
+  const nativeStep = linuxJobSource
+    .split("- name: Ejecutar servidor local y comprobar interfaz sin salida a Internet")[1]
+    ?.split("\n      - name: Conservar evidencia del runtime nativo")[0] ?? "";
+  assert.ok(nativeStep.length > 0, "Debe existir el paso offline nativo.");
+  assert.match(nativeStep, /timeout-minutes: 20/);
+  assert.match(nativeStep, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS: "600"/);
+  assert.match(nativeStep, /RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS: "30"/);
+  assert.match(nativeStep, /run: bash scripts\/platform\/test-runtime-native-smoke[.]sh/);
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "600"/);
+});
+
 test("el smoke nativo instala PostgreSQL sin depender del feed Microsoft del runner", () => {
   const postgresInstallStep = runtimeWorkflowSource
     .split("- name: Instalar PostgreSQL 18 nativo en el runner")[1]
