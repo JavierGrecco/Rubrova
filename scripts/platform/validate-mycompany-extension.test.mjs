@@ -4061,7 +4061,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
 
   const multilineScannerFixture = [
     "/* in(ignored, userRoleSID('comment')) <- TRUE; */",
-    'const note = "mainRole(user) <- fake;";
+    'const note = "mainRole(user) <- fake;";',
     "in(",
     "  demoUser(),",
     "  userRoleSID('rubrova_gerente')",
@@ -4073,7 +4073,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   assert.deepEqual(
     findLsfAssignedCalls(multilineScannerFixture, "in").map((assignment) => ({
       line: assignment.line,
-      sid: assignment.arguments.match(/userRoleSID\\s*\\(\\s*'([^']+)'\\s*\\)/)?.[1] ?? "unknown",
+      sid: assignment.arguments.match(/userRoleSID\s*\(\s*'([^']+)'\s*\)/)?.[1] ?? "unknown",
     })),
     [{ line: 3, sid: "rubrova_gerente" }],
     "El inventario debe detectar asignaciones multilinea y omitir comentarios.",
