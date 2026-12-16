@@ -3889,6 +3889,37 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   }
 });
 
+test("la revocación de turno y caja se prueba por separado y persiste con auditoría", () => {
+  for (const api of [
+    "rubrovaTestRevokeCashCountSessionScopeApi () {",
+    "rubrovaTestRevokeCashCountPosScopeApi () {",
+    "rubrovaTestCashCountScopeRevocationStateApi () {",
+  ]) {
+    assert.ok(nativeSalesFixtureSource.includes(api), "Falta el endpoint de aceptación de revocación: " + api);
+  }
+  for (const marker of [
+    "EMPLOYEE_POS_SCOPE_CHANGED",
+    "EMPLOYEE_SESSION_SCOPE_CHANGED",
+    "Rubrova.outcome(e) = 'REVOKED'",
+    "Rubrova.sourceAction(e) = 'rubrovaEmployeePosAccess'",
+    "Rubrova.sourceAction(e) = 'rubrovaEmployeeSessionAccess'",
+    "cashierPosScopeRestricted",
+    "cashierSessionScopeRestricted",
+    "cashierCanAccessPos",
+    "cashierCanAccessSession",
+  ]) {
+    assert.ok(nativeSalesFixtureSource.includes(marker), "Falta cobertura de auditoría o denegación: " + marker);
+  }
+  assert.ok(retailRolesSource.includes("WHEN CHANGED(rubrovaEmployeePosAccess(MasterData.Employee e, Pos p)) DO"));
+  assert.ok(retailRolesSource.includes("WHEN CHANGED(rubrovaEmployeeSessionAccess(MasterData.Employee e, Session s)) DO"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true"));
+  assert.ok(nativeSmokeSource.includes('"UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true"'));
+  assert.ok(nativeSmokeSource.includes('"UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true"'));
+  assert.ok(nativeSmokeSource.includes('"UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true"'));
+});
+
 test("el arqueo de mercadería conserva Adjustment y sus ledgers nativos", () => {
   const adjustment = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/Adjustment.lsf");
   const adjustmentDone = read("vendor/mycompany/src/main/lsfusion/inventory/adjustments/AdjustmentDone.lsf");

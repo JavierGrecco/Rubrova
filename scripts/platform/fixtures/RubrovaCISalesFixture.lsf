@@ -257,6 +257,107 @@ rubrovaCITestGrantCashCountScopesApi () {
 } @@api;
 
 
+// CI-only negative acceptance: revoke the active shift first while the POS
+// grant remains, then revoke the POS. This proves each restriction independently.
+rubrovaTestRevokeCashCountSessionScopeApi () {
+    IF NOT Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN
+        MESSAGE 'Sólo el propietario autenticado de la empresa puede revocar alcances';
+    ELSE {
+        NEWSESSION {
+            Retail.rubrovaEmployeeSessionAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestSession()
+            ) <- NULL;
+            APPLY SERIALIZABLE;
+            IF canceled() THEN RETURN;
+        }
+    }
+
+    EXPORT JSON FROM
+        cashierHasPosScope = CASE WHEN Retail.rubrovaEmployeePosAccess(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierHasSessionScope = CASE WHEN Retail.rubrovaEmployeeSessionAccess(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
+        cashierPosScopeRestricted = CASE WHEN Retail.rubrovaEmployeePosScopeRestricted(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestStore()
+        ) THEN 1 ELSE 0,
+        cashierSessionScopeRestricted = CASE WHEN Retail.rubrovaEmployeeSessionScopeRestricted(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierCanAccessPos = CASE WHEN Retail.rubrovaCanAccessPos(
+            rubrovaCITestCashier(), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(
+            rubrovaCITestCashier(), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
+        sessionRevocationAuditCount = rubrovaCITestCashierSessionScopeRevocationAuditCount();
+} @@api;
+
+
+rubrovaTestRevokeCashCountPosScopeApi () {
+    IF NOT Retail.rubrovaCanManageCompanyScope(currentUser(), MasterData.defaultCompany()) THEN
+        MESSAGE 'Sólo el propietario autenticado de la empresa puede revocar alcances';
+    ELSE {
+        NEWSESSION {
+            Retail.rubrovaEmployeePosAccess(
+                rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+            ) <- NULL;
+            APPLY SERIALIZABLE;
+            IF canceled() THEN RETURN;
+        }
+    }
+
+    EXPORT JSON FROM
+        cashierHasPosScope = CASE WHEN Retail.rubrovaEmployeePosAccess(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierHasSessionScope = CASE WHEN Retail.rubrovaEmployeeSessionAccess(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
+        cashierPosScopeRestricted = CASE WHEN Retail.rubrovaEmployeePosScopeRestricted(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestStore()
+        ) THEN 1 ELSE 0,
+        cashierSessionScopeRestricted = CASE WHEN Retail.rubrovaEmployeeSessionScopeRestricted(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierCanAccessPos = CASE WHEN Retail.rubrovaCanAccessPos(
+            rubrovaCITestCashier(), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(
+            rubrovaCITestCashier(), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
+        posRevocationAuditCount = rubrovaCITestCashierPosScopeRevocationAuditCount(),
+        sessionRevocationAuditCount = rubrovaCITestCashierSessionScopeRevocationAuditCount();
+} @@api;
+
+
+// Read-only state used after a full server restart. The test fails closed if
+// either grant reappears, a restrictive mode is lost, or its audit event is gone.
+rubrovaTestCashCountScopeRevocationStateApi () {
+    EXPORT JSON FROM
+        cashierHasPosScope = CASE WHEN Retail.rubrovaEmployeePosAccess(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierHasSessionScope = CASE WHEN Retail.rubrovaEmployeeSessionAccess(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
+        cashierPosScopeRestricted = CASE WHEN Retail.rubrovaEmployeePosScopeRestricted(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), rubrovaCITestStore()
+        ) THEN 1 ELSE 0,
+        cashierSessionScopeRestricted = CASE WHEN Retail.rubrovaEmployeeSessionScopeRestricted(
+            rubrovaCITestEmployee(rubrovaCITestCashier()), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierCanAccessPos = CASE WHEN Retail.rubrovaCanAccessPos(
+            rubrovaCITestCashier(), Retail.pos('rubrova-ci')
+        ) THEN 1 ELSE 0,
+        cashierCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(
+            rubrovaCITestCashier(), rubrovaCITestSession()
+        ) THEN 1 ELSE 0,
+        posRevocationAuditCount = rubrovaCITestCashierPosScopeRevocationAuditCount(),
+        sessionRevocationAuditCount = rubrovaCITestCashierSessionScopeRevocationAuditCount();
+} @@api;
+
 rubrovaTestCashCountAuthorizationApi () {
     EXPORT JSON FROM
         cashierFound = CASE WHEN rubrovaCITestCashier() THEN 1 ELSE 0,
@@ -737,6 +838,20 @@ rubrovaCITestCashCountStaleAuditCount() = (OVERRIDE (GROUP SUM 1
     IF Rubrova.RubrovaAuditEvent e
        AND Rubrova.eventCode(e) = 'CASH_COUNT_STALE'
        AND Rubrova.subjectObject(e) = rubrovaCITestCashCount()), 0);
+
+rubrovaCITestCashierPosScopeRevocationAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'EMPLOYEE_POS_SCOPE_CHANGED'
+       AND Rubrova.outcome(e) = 'REVOKED'
+       AND Rubrova.sourceAction(e) = 'rubrovaEmployeePosAccess'
+       AND Rubrova.subjectObject(e) = rubrovaCITestEmployee(rubrovaCITestCashier())), 0);
+
+rubrovaCITestCashierSessionScopeRevocationAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'EMPLOYEE_SESSION_SCOPE_CHANGED'
+       AND Rubrova.outcome(e) = 'REVOKED'
+       AND Rubrova.sourceAction(e) = 'rubrovaEmployeeSessionAccess'
+       AND Rubrova.subjectObject(e) = rubrovaCITestEmployee(rubrovaCITestCashier())), 0);
 
 rubrovaSetCITestCashCountLinesApi () {
     rubrovaCICashCountLineSetupCompleted() <- NULL;

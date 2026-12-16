@@ -5128,6 +5128,75 @@ def verify_cash_count_stale_balance(
         if cashier_context is not None:
             cashier_context.close()
 
+    verify_cash_count_scope_revocation(parent_context, url)
+
+
+def verify_cash_count_scope_revocation(parent_context: Any, url: str) -> None:
+    """Revoke a cashier's shift and POS grants separately under the business owner."""
+    owner_context: Any | None = None
+    try:
+        owner_context, _ = open_cash_count_test_pos_context(
+            parent_context, url,
+            "rubrova-ci-owner", "RubrovaCIown26!",
+            "UI_CASH_COUNT_SCOPE_REVOCATION_OWNER",
+        )
+
+        session_state = fetch_sales_fixture_payload(
+            owner_context, url,
+            "rubrovaTestRevokeCashCountSessionScopeApi",
+            "cash_count_session_scope_revocation",
+        )
+        expected_session = {
+            "cashierHasPosScope": 1,
+            "cashierHasSessionScope": 0,
+            "cashierPosScopeRestricted": 1,
+            "cashierSessionScopeRestricted": 1,
+            "cashierCanAccessPos": 1,
+            "cashierCanAccessSession": 0,
+            "sessionRevocationAuditCount": 1,
+        }
+        for field, expected in expected_session.items():
+            actual = _cash_expense_number(
+                session_state, field, "cash count session-scope revocation"
+            )
+            if actual != expected:
+                raise RuntimeError(
+                    f"La revocación del turno no se aplicó de forma aislada en {field}: "
+                    f"esperado {expected}, recibido {actual}. "
+                    + json.dumps(session_state, ensure_ascii=False)
+                )
+        print("UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true")
+
+        pos_state = fetch_sales_fixture_payload(
+            owner_context, url,
+            "rubrovaTestRevokeCashCountPosScopeApi",
+            "cash_count_pos_scope_revocation",
+        )
+        expected_pos = {
+            "cashierHasPosScope": 0,
+            "cashierHasSessionScope": 0,
+            "cashierPosScopeRestricted": 1,
+            "cashierSessionScopeRestricted": 1,
+            "cashierCanAccessPos": 0,
+            "cashierCanAccessSession": 0,
+            "posRevocationAuditCount": 1,
+            "sessionRevocationAuditCount": 1,
+        }
+        for field, expected in expected_pos.items():
+            actual = _cash_expense_number(
+                pos_state, field, "cash count POS-scope revocation"
+            )
+            if actual != expected:
+                raise RuntimeError(
+                    f"La revocación de caja no se aplicó de forma restrictiva en {field}: "
+                    f"esperado {expected}, recibido {actual}. "
+                    + json.dumps(pos_state, ensure_ascii=False)
+                )
+        print("UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true")
+    finally:
+        if owner_context is not None:
+            owner_context.close()
+
 
 def verify_cash_count_persistence(context: Any, url: str) -> None:
     """Read the confirmed denomination count after the native runtime restart."""
@@ -5193,6 +5262,35 @@ def verify_cash_count_stale_persistence(context: Any, url: str) -> None:
             + json.dumps(state, ensure_ascii=False)
         )
     print("UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true")
+
+
+def verify_cash_count_scope_revocation_persistence(context: Any, url: str) -> None:
+    """Verify POS/shift denials, restrictive modes and revocation audit after restart."""
+    base = application_endpoint_url(url, "exec/Sales.")
+    state = fetch_restart_api_payload(
+        context,
+        base + "rubrovaTestCashCountScopeRevocationStateApi",
+        "cash_count_scope_revocation",
+    )
+    expected = {
+        "cashierHasPosScope": 0,
+        "cashierHasSessionScope": 0,
+        "cashierPosScopeRestricted": 1,
+        "cashierSessionScopeRestricted": 1,
+        "cashierCanAccessPos": 0,
+        "cashierCanAccessSession": 0,
+        "posRevocationAuditCount": 1,
+        "sessionRevocationAuditCount": 1,
+    }
+    for field, wanted in expected.items():
+        actual = _cash_expense_number(state, field, "cash scope revocation restart")
+        if abs(actual - wanted) > 0.001:
+            raise RuntimeError(
+                f"La revocación de caja/turno no sobrevivió al reinicio en {field}: "
+                f"esperado {wanted}, recibido {actual}. "
+                + json.dumps(state, ensure_ascii=False)
+            )
+    print("UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true")
 
 
 def verify_cash_transfer_workflow(
@@ -7481,6 +7579,7 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
     verify_stocktake_persistence(context, url)
     verify_cash_count_persistence(context, url)
     verify_cash_count_stale_persistence(context, url)
+    verify_cash_count_scope_revocation_persistence(context, url)
 
     incidents = fetch_restart_api_payload(
         context,
