@@ -213,7 +213,7 @@ function maskLsfCommentsAndStrings(source) {
 
 function findLsfAssignedCalls(source, propertyName) {
   const masked = maskLsfCommentsAndStrings(source);
-  const pattern = new RegExp("\\b" + propertyName + "\\\\s*\\\\(", "g");
+  const pattern = new RegExp("\\b" + propertyName + "\\s*\\(", "g");
   const assignments = [];
 
   let match;
@@ -240,13 +240,13 @@ function findLsfAssignedCalls(source, propertyName) {
     }
 
     let afterCall = closing + 1;
-    while (afterCall < masked.length && /\\s/.test(masked[afterCall])) {
+    while (afterCall < masked.length && /\s/.test(masked[afterCall])) {
       afterCall += 1;
     }
 
     if (masked.slice(afterCall, afterCall + 2) === "<-") {
       assignments.push({
-        line: source.slice(0, match.index).split(/\\r?\\n/).length,
+        line: source.slice(0, match.index).split(/\r?\n/).length,
         arguments: source.slice(opening + 1, closing),
       });
     }
@@ -4051,7 +4051,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
       membershipWrites.push({
         file,
         line: assignment.line,
-        sid: assignment.arguments.match(/userRoleSID\s*\(\s*'([^']+)'\s*\)/)?.[1] ?? "unknown",
+      sid: assignment.arguments.match(/userRoleSID\s*\(\s*'([^']+)'\s*\)/)?.[1] ?? "unknown",
       });
     }
     for (const assignment of findLsfAssignedCalls(source, "mainRole")) {
@@ -4061,7 +4061,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
 
   const multilineScannerFixture = [
     "/* in(ignored, userRoleSID('comment')) <- TRUE; */",
-    "const note = \\"mainRole(user) <- fake;\\";",
+    'const note = "mainRole(user) <- fake;";
     "in(",
     "  demoUser(),",
     "  userRoleSID('rubrova_gerente')",
@@ -4069,7 +4069,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
     "mainRole(",
     "  demoUser()",
     ") <- userRoleSID('rubrova_propietario');",
-  ].join("\\n");
+  ].join("\n");
   assert.deepEqual(
     findLsfAssignedCalls(multilineScannerFixture, "in").map((assignment) => ({
       line: assignment.line,
