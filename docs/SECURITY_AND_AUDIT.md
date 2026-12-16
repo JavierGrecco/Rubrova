@@ -469,7 +469,7 @@ La identidad de comprador, pagador y titular del instrumento son conceptos disti
 
 La aplicación concreta de normas fiscales y de privacidad debe revisarse con profesionales responsables antes de producción. Esta documentación no reemplaza asesoramiento legal o contable.
 
-## Estado comprobable de RubrovaRetailRoles — actualización 15 de diciembre de 2026
+## Estado comprobable de RubrovaRetailRoles — actualización 16 de diciembre de 2026
 
 La extensión `RubrovaRetailRoles.lsf` ya forma parte del `REQUIRE` de `RubrovaCustom`. Su fuente declara diez roles comerciales y los predicados centrales para identificar cajero, vendedor, encargado, gerente, administrador de negocio, propietario, depósito, cocina, contador y auditor. La creación inicial se hace de forma idempotente en `onStarted()` mediante `UserRole` y `userRoleSID`, sin crear una identidad ni credenciales paralelas.
 
@@ -482,7 +482,7 @@ La extensión `RubrovaRetailRoles.lsf` ya forma parte del `REQUIRE` de `RubrovaC
 - Las reglas generales de este documento para anulación de ventas, reintegros, cortesías y diferencias de stock siguen exigiendo gerente o superior, salvo delegación explícita y acotada, cuya vigencia y alcance todavía deben implementarse y probarse.
 - El rol técnico `admin` de lsFusion no forma parte de los predicados de aprobación de negocio y no debe otorgar facultades comerciales por sí solo.
 
-**Evidencia runtime parcial:** el smoke nativo #1277 (`49679746696`, HEAD `464180a`) emitió `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true` y `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`. La matriz comprobó permisos positivos y negativos para empresa, sucursal, caja y turno, la separación del `admin` técnico y el aislamiento de denominaciones entre dos empresas. El workflow completo falló después en la comprobación de gastos tras reinicio; esa falla no invalida los marcadores anteriores, pero tampoco permite declarar aceptado el smoke completo. La repetición corregida está en curso en el HEAD `ae012a3`; sólo se incorporará como evidencia una vez finalizada y revisados sus logs.
+**Evidencia runtime — workflow #1279:** la ejecución [#1279 / `49685303647`](https://github.com/JavierGrecco/Rubrova/actions/runs/49685303647), sobre HEAD `337c5f4`, terminó `success`. El smoke Linux nativo emitió `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`, `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true` y `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`. Además, verificó dos altas concurrentes desde sesiones de cajero con un único borrador, transición a `STALE` por movimiento concurrente, auditoría y persistencia del estado `STALE` después del reinicio. El gasto quedó reconciliado con dos egresos pagados por ARS 301 y el gasto original RCE/000001 de ARS 300 identificado por su descripción. El smoke también completó la aceptación de la instancia demo aislada y publicó `RUBROVA_NATIVE_SMOKE=passed`. Esto acepta los escenarios concretos ejecutados; no completa la gobernanza de membresías ni la matriz de permisos general.
 
 ## Riesgo de permisos predeterminados en roles comerciales — 9 de diciembre de 2026
 
@@ -505,7 +505,7 @@ En cambio, las búsquedas de referencias para `rubrovaCanRequestCredit`, `rubrov
 La existencia de consumidores para arqueo no completa el RBAC general. Antes de habilitar perfiles comerciales reales se requiere gobernar la membresía `UserRole` y definir/testear permisos explícitos para navegación, acciones, propiedades y datos.
 
 
-## Alcance implementado por empresa, sucursal, caja y turno — actualización 15 de diciembre de 2026
+## Alcance implementado por empresa, sucursal, caja y turno — actualización 16 de diciembre de 2026
 
 ### Modelo vigente en la fuente
 
@@ -521,13 +521,13 @@ Las constraints validan autoridad del propietario, estado activo/no archivado, c
 
 ### Evidencia runtime ya observada
 
-El workflow #1277 (`49679746696`, HEAD `464180a`) ejecutó el smoke nativo y produjo:
+El workflow #1279 (`49685303647`, HEAD `337c5f4`) ejecutó el smoke nativo completo y produjo:
 
 - `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true`: la matriz incluyó acceso de cajero a su empresa/sucursal/POS/turno asignados; denegación a una caja no asignada, otra empresa y otra sucursal; denegación al vendedor sin asignación de sucursal; acceso/aprobación del gerente dentro del turno; acceso heredado del propietario a la sucursal; y denegación del `admin` técnico al alcance comercial.
 - `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`: el propietario administró tres denominaciones de su empresa y la segunda empresa no recibió ninguna para la misma moneda.
 - `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`: la matriz de roles de solicitud/revisión y separación de funciones había pasado en esa misma ejecución.
 
-**Límite de esa evidencia:** el workflow #1277 terminó en failure por una aserción distinta, posterior al reinicio: el control esperaba un gasto y el turno conservaba dos egresos legítimos (ARS 300 del formulario + ARS 1 de la prueba STALE). Los marcadores anteriores prueban esos escenarios concretos, no el workflow completo. La corrección del selector/expectativa está en `ae012a3` y su nuevo smoke debe terminar antes de actualizar la aceptación de persistencia.
+**Resultado de persistencia:** la corrección del selector por nota estable y las expectativas de dos egresos (ARS 301 en total) quedó verificada tras reiniciar. El payload conservó `RCE/000001`, ARS 300, la nota `Gasto de prueba Rubrova CI - limpieza`, saldo de caja ARS 3.199, y el conteo `STALE` con `staleAuditEventCount=1`. El shell terminó con `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed`; luego inició la instancia de demostración separada y terminó con `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`.
 
 ### Aceptación todavía pendiente
 
@@ -538,7 +538,7 @@ El workflow #1277 (`49679746696`, HEAD `464180a`) ejecutó el smoke nativo y pro
 - Definir permisos explícitos de mínimo privilegio para navegación, acciones, propiedades y datos; probar combinaciones de múltiples roles, acceso directo/API y `permit/forbid`.
 - Incorporar consumidores y pruebas server-side de los predicados de crédito/fiado, mayorista y consignación antes de habilitar esos circuitos.
 
-**Estado:** el modelo de alcance está implementado en fuente y cuenta con una matriz runtime positiva/negativa para las dimensiones principales. No es todavía RBAC comercial completo ni una certificación de seguridad. La aceptación de revocaciones, auditoría/persistencia del alcance, membresías UserRole y matriz general de permisos sigue pendiente. El PR #23 permanece en borrador hasta cerrar los gates funcionales y de seguridad.
+**Estado:** el modelo de alcance está implementado en fuente y sus escenarios positivos/negativos principales quedaron aceptados en el smoke nativo #1279. No es todavía RBAC comercial completo ni una certificación de seguridad. Siguen pendientes las pruebas específicas de revocación, auditoría/persistencia de concesiones y modos restrictivos, gobierno de membresías `UserRole`, matriz general de permisos y consumidores de los predicados de crédito/mayorista/consignación. El PR #23 permanece en borrador hasta cerrar esos gates.
 
 ## Gobierno de las membresías comerciales nativas `UserRole` — gate de seguridad
 

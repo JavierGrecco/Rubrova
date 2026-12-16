@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado:** el conteo y el snapshot histórico por línea están incorporados; el aislamiento del catálogo por empresa se implementó en la rama activa, pero aún requiere build y smoke nativo. El flujo anterior aceptado por #1135 cubrió alta, revisión, bloqueo de cantidades, motivo, confirmación y persistencia tras reinicio en su versión de entonces. La ampliación actual no hereda automáticamente esa aceptación. Siguen pendientes la prueba de aislamiento entre empresas, la autorización comercial/RBAC general, la segregación de funciones, la carrera de conteos simultáneos y la revalidación ante movimientos concurrentes de caja.
+**Estado vigente — workflow #1279:** build, arranque y smoke nativo Linux completos y aprobados. El flujo verificó solicitud, revisión por un usuario distinto, confirmación sin efecto en el ledger, dos altas concurrentes desde sesiones autenticadas con un único borrador, transición a `STALE` tras un movimiento y persistencia del conteo/auditoría después de reiniciar servidor y PostgreSQL. También pasó el aislamiento del catálogo por empresa. Siguen pendientes el gobierno de las membresías `UserRole`, el RBAC general de mínimo privilegio, pruebas específicas de revocación y persistencia de cambios de alcance, y la validación runtime de los consumidores de crédito/mayorista/consignación.
 
 ## Alcance de esta iteración
 
@@ -18,10 +18,10 @@ Registra un conteo físico de control durante un turno POS abierto. No es aún e
 - Las cantidades son enteras y no negativas; el sistema calcula total y diferencia. La revisión se ejecuta con una acción nativa que registra en la cabecera el usuario autenticado y la hora; la columna Revisado queda como indicador de sólo lectura.
 - Una diferencia distinta de cero requiere motivo.
 - La confirmación vuelve a leer el saldo en una transacción nueva. Si cambió, conserva el intento como `STALE`; si coincide, confirma con usuario y hora mediante `APPLY SERIALIZABLE`.
-- La creación vuelve a consultar los borradores dentro de `NEWSESSION` y aplica `APPLY SERIALIZABLE` antes de guardar. El siguiente conteo se enlaza al anterior no anulado. La colisión real entre dos altas simultáneas sigue pendiente de prueba; no se confía en una constraint sobre el agregado para resolverla.
+- La creación vuelve a consultar los borradores dentro de `NEWSESSION` y aplica `APPLY SERIALIZABLE` antes de guardar. El siguiente conteo se enlaza al anterior no anulado. En #1279, dos sesiones autenticadas de cajero sobre el mismo POS/turno dispararon acciones casi simultáneas y el servidor dejó un único borrador con tres líneas. Este escenario de carrera está aceptado en el smoke; no equivale a una prueba de carga/estrés multi-instancia.
 - No crea `IncomingPayment`, `OutgoingPayment`, `Payment` ni ajustes contables.
 
-## Aislamiento del catálogo de denominaciones — cambio en curso, 12 de diciembre de 2026
+## Aislamiento del catálogo de denominaciones — implementado y validado en #1279, 16 de diciembre de 2026
 
 El catálogo se transformó de una lista global por moneda a una configuración propiedad de empresa:
 
@@ -33,7 +33,7 @@ El catálogo se transformó de una lista global por moneda a una configuración 
 
 **Migración:** los registros previos sin empresa quedan deliberadamente fuera del selector. No hay una migración automática que reparta un catálogo global a varios comercios. Antes de habilitar comercios existentes debe decidirse quién es su dueño y crear o migrar sus versiones explícitamente.
 
-**Estado de prueba:** las corridas #1235–#1239 fallaron en una aserción estática antigua que aún buscaba la firma global `(Currency cur)`; 69/70 pruebas de esa suite pasaron en esas revisiones. La aserción se actualizó para exigir la firma empresa+moneda, la protección, auditoría, fixtures de propietario y la verificación UI. La corrida [#1242](https://github.com/JavierGrecco/Rubrova/actions/runs/48930823751), SHA `95edf2843a385d2e9c86d4eff0dc0766a58dec4d`, aprobó Windows y prevalidación compartida; la compilación lsFusion/GWT/MyCompany está pendiente al registrar esta ficha. Todavía no se considera aceptada la nueva lógica en runtime.
+**Estado de prueba — aceptación de aislamiento:** las fallas #1235–#1247 son antecedentes históricos de aserciones estáticas y firma de auditoría. El workflow [#1279 / `49685303647`](https://github.com/JavierGrecco/Rubrova/actions/runs/49685303647), HEAD `337c5f4`, terminó en `success` con compilación y smoke nativo Linux. El log emitió `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`: el propietario vio tres denominaciones de la empresa principal y cero de la segunda empresa para la misma moneda. También se verificó el inicio de la aplicación y la persistencia del resto del flujo tras reinicio. La aceptación no cubre todavía una prueba específica de alta/edición/deshabilitación de denominaciones con lectura posterior del evento `CASH_DENOMINATION_CONFIG_CHANGED`.
 ## Incidencia al inicializar el evento de auditoría de denominaciones — 12 de diciembre de 2026
 
 La primera validación de runtime del catálogo aislado llegó a compilar y empaquetar el servidor, pero el smoke nativo #1240 (`48930748707`) falló al inicializar `RubrovaRetailCashReconciliation` en `RubrovaRetailCashReconciliation:170:6`. El parser informó que no encontraba una llamada compatible de `Rubrova.rubrovaAppendAuditEvent`: la composición del snapshot anterior/posterior mediante `CONCAT ' '` no resolvía el helper con su firma de 20 argumentos.
@@ -42,12 +42,14 @@ La primera validación de runtime del catálogo aislado llegó a compilar y empa
 
 **Corrección actual:** el detalle anterior/nuevo se guarda en `summary` (ISTRING[300]) con código, valor facial, versión y estado habilitado/deshabilitado. Los dos parámetros `TEXT` (`beforeSnapshot`, `afterSnapshot`) se pasan como `NULL`, y el resto de los argumentos conserva el orden de la firma completa de 20 parámetros. Es preferible un evento válido con descripción explícita a mantener una llamada incompatible que impide iniciar toda la instancia. La prueba estática exige el resumen con ambos estados y los dos `NULL` antes de empresa/alcance.
 
-**Evidencia posterior:** #1240 y #1245 compilaron/empaquetaron, pero el arranque nativo falló con la llamada de auditoría de 12 argumentos; #1246/#1247 fueron cancelados al publicarse SHA posteriores. La corrección actual y su regresión están en HEAD nuevo; la validación debe confirmar que MyCompany inicia y que `CASH_DENOMINATION_CONFIG_CHANGED` queda persistido. Hasta completar ese smoke, no se considera aceptada.
-## Estado de aceptación
+**Evidencia posterior:** #1240 y #1245 compilaron/empaquetaron, pero el arranque nativo falló con la firma de auditoría. La llamada se corrigió llevando el detalle anterior/nuevo a `summary` y dejando `beforeSnapshot`/`afterSnapshot` en `NULL`. El build y arranque que culminaron en #1279 confirman que la extensión carga. La persistencia específica del evento `CASH_DENOMINATION_CONFIG_CHANGED` para alta, actualización y deshabilitación aún debe probarse mediante un escenario dedicado; no inferirla sólo porque el módulo inició.
+## Estado de aceptación — workflow nativo #1279
 
-El workflow nativo #1135 aceptó compilación, arranque, interacción UI, alta del conteo, revisión, bloqueo de cambios server-side, captura y lectura independiente del motivo, confirmación sin efecto contable y persistencia tras reinicio en el escenario sintético descrito abajo. La aceptación es funcional para ese flujo y no se extiende a concurrencia ni autorización comercial.
+El workflow [#1279 / `49685303647`](https://github.com/JavierGrecco/Rubrova/actions/runs/49685303647), probado sobre `337c5f4`, terminó `success`. Aceptó compilación, arranque del servidor nativo, interacción UI, alta del conteo, revisión por un gerente distinto del operador, motivo de diferencia, confirmación sin efecto contable, carrera de dos altas autenticadas que dejó un solo borrador, movimiento concurrente que produjo `STALE`, auditoría del estado obsoleto y lectura consistente después de reiniciar servidor y PostgreSQL.
 
-El aislamiento efectivo frente a dos altas simultáneas y frente a cobros/movimientos de caja concurrentes aún debe probarse. La denegación server-side por rol, la segregación de funciones y la diferencia obligatoria entre operador y revisor también siguen pendientes. No integrar todavía con `beforeClose(Session)`: el cierre se ejecuta dentro de `NEWSESSION` y no es seguro abrir allí un conteo interactivo.
+La misma ejecución verificó la matriz de roles de conteo, el alcance positivo/negativo por empresa/sucursal/POS/turno y el catálogo de denominaciones aislado por empresa. El saldo contable permaneció sin efecto por confirmar el conteo; el movimiento real que cambió caja fue conciliado y dejó el saldo en ARS 199 antes de las operaciones posteriores del smoke. Después del ciclo completo de venta/devolución/transferencia, la lectura tras reinicio conservó saldo de caja/ledger ARS 3.199, dos gastos pagados por ARS 301 (RCE/000001 por ARS 300 y el movimiento STALE por ARS 1) y `staleAuditEventCount=1`.
+
+**No significa RBAC general listo:** siguen pendientes gobierno de membresías `UserRole`, matriz de mínimo privilegio para navegación/acciones/propiedades/datos, revocación del último alcance y auditoría/persistencia específica de los cambios de asignación. La auditoría de configuración de denominaciones `CASH_DENOMINATION_CONFIG_CHANGED` también requiere una prueba CRUD dedicada. No integrar aún con `beforeClose(Session)`: el cierre se ejecuta dentro de `NEWSESSION` y no es seguro abrir allí un conteo interactivo.
 
 ## Diseño de pruebas RCC
 
