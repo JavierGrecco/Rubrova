@@ -3849,6 +3849,8 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   const employee = read("vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf");
   const design = read("docs/SECURITY_AND_AUDIT.md");
   const rolesPassport = read("docs/platform-audit/modules/RubrovaRetailRoles.md");
+  const ciSalesFixture = read("scripts/platform/fixtures/RubrovaCISalesFixture.lsf");
+  const localDemoRetailFixture = read("scripts/platform/fixtures/RubrovaLocalDemoRetail.lsf");
 
   assert.ok(authentication.includes("CLASS ABSTRACT User"));
   assert.ok(authentication.includes("CLASS CustomUser"));
@@ -3884,6 +3886,10 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "el rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
     "Por eso `mainRole(User)` también puede satisfacer las comprobaciones `has()`",
     "no se ha completado un inventario exhaustivo de todos los puntos de escritura de `mainRole`",
+    "se inspeccionaron 115 archivos LSF",
+    "RubrovaCISalesFixture.lsf",
+    "RubrovaLocalDemoRetail.lsf",
+    "Alcance multiempresa de las membresías — decisión pendiente",
     "quien la inició nunca puede aprobar su propia solicitud",
     "El servidor verifica rol de negocio",
     "workflow #1289",
@@ -3894,6 +3900,8 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     assert.ok(design.includes(marker), "Falta una regla de seguridad Retail: " + marker);
   }
   assert.ok(rolesPassport.includes("Run [#1289 / `49788208402`]"), "El pasaporte de roles debe conservar la evidencia runtime de revocación POS/turno.");
+  assert.ok(ciSalesFixture.includes("in(rubrovaCITestOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar la asignación de roles en la fixture CI.");
+  assert.ok(localDemoRetailFixture.includes("in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar el propietario de la demo aislada.");
   for (const marker of [
     "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
     "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
