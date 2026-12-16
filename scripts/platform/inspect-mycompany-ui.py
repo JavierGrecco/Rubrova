@@ -3753,6 +3753,34 @@ def verify_cash_expense_report_scope(context: Any, url: str) -> None:
                 f"recibido {actual}. Respuesta: {json.dumps(payload, ensure_ascii=False)}"
             )
     print("UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true")
+    verify_main_role_membership_resolution(context, url)
+
+
+def verify_main_role_membership_resolution(context: Any, url: str) -> None:
+    """Prove that native mainRole alone participates in the effective has() relation."""
+    payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestMainRoleMembershipResolutionApi", "main_role_membership"
+    )
+    expected = {
+        "directMembershipAbsent": 1,
+        "mainRoleResolvesToManager": 1,
+        "effectiveHasManagerRole": 1,
+        "rubrovaManagerPredicate": 1,
+    }
+    print("UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_PAYLOAD=" + json.dumps(payload, ensure_ascii=False))
+    for field, expected_value in expected.items():
+        try:
+            actual = int(payload.get(field) or 0)
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                f"La sonda mainRole devolvió un valor inválido en {field}: {payload.get(field)!r}"
+            ) from error
+        if actual != expected_value:
+            raise RuntimeError(
+                f"La ruta mainRole no coincide en {field}: esperado {expected_value}, "
+                f"recibido {actual}. Respuesta: {json.dumps(payload, ensure_ascii=False)}"
+            )
+    print("UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true")
 
 
 def cash_count_grid_property_cell(

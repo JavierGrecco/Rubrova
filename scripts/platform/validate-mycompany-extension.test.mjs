@@ -4058,6 +4058,12 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(security.includes("TABLE userRoleActionOrProperty (UserRole, ActionOrProperty);"));
   assert.ok(employee.includes("CLASS Employee 'Employee' : Individual, CustomUser;"));
   assert.ok(employee.includes("OBJECTS ur = UserRole"));
+  assert.ok(ciSalesFixture.includes("rubrovaCITestMainRoleOnly() = customUserLogin('rubrova-ci-main-role-only');"));
+  assert.ok(ciSalesFixture.includes("mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');"));
+  assert.ok(ciSalesFixture.includes("rubrovaTestMainRoleMembershipResolutionApi () {"));
+  assert.ok(ciSalesFixture.includes("effectiveHasManagerRole = CASE WHEN has("));
+  assert.ok(uiSmokeSource.includes("def verify_main_role_membership_resolution(context: Any, url: str) -> None:"));
+  assert.ok(uiSmokeSource.includes("UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true"));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(User u, MasterData.Company c) ="));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, c)"));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, rubrovaStoreCompany(s))"));
@@ -4279,10 +4285,18 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
     "Cada concesión directa por SID debe quedar explícitamente identificada.",
   );
   assert.deepEqual(
-    mainRoleWrites,
-    [],
-    "Cualquier escritura directa a mainRole(User) abre una segunda ruta efectiva de has() y requiere revisión.",
+    [...new Set(mainRoleWrites.map((write) => write.file))].sort(),
+    ["scripts/platform/fixtures/RubrovaCISalesFixture.lsf"],
+    "La única escritura mainRole permitida es la sonda efímera de CI; producción no debe asignar mainRole sin revisión.",
   );
+  assert.equal(
+    mainRoleWrites.length,
+    1,
+    "La sonda CI debe ser la única escritura mainRole identificada por el guard.",
+  );
+  assert.ok(nativeSalesFixtureSource.includes(
+    "mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');"
+  ));
 });
 
 test("la revocación de turno y caja se prueba por separado y persiste con auditoría", () => {

@@ -1,3 +1,11 @@
+### 2026-12-16 — REP-224 — discriminar la ruta nativa de mainRole en el smoke CI
+
+- **Cambio en fixture efímera:** `RubrovaCISalesFixture.lsf` crea `rubrova-ci-main-role-only`, un empleado activo de la empresa CI que no recibe `in(..., rubrova_gerente)`. En `onFinallyStarted()` se asigna el rol mediante `mainRole[User](...)` después de que existan usuario y SID.
+- **Contrato de la sonda:** `rubrovaTestMainRoleMembershipResolutionApi` exporta cuatro resultados independientes: membresía directa ausente, `mainRole` resuelto a gerente, `has(User, UserRole)` efectivo y `rubrovaIsManager(User)` verdadero. El smoke exige los cuatro; una respuesta favorable sólo por la existencia de la cadena o del SID no alcanza.
+- **UI/CI:** `inspect-mycompany-ui.py` ejecuta la API con el contexto de prueba ya autenticado y exige `UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true`. La prueba estática permite exactamente un writer `mainRole`, sólo en `RubrovaCISalesFixture.lsf`; cualquier writer en módulos de producción o fixtures adicionales requiere revisión explícita.
+- **Seguridad:** esto demuestra la ruta de lectura `mainRole → overIn → has`, no una autorización para escribir roles. No agrega permisos a operadores reales, no introduce un bypass de `admin` y no cierra todavía el gobierno server-side de altas/revocaciones, bootstrap de un solo uso, último propietario ni auditoría transaccional.
+- **Estado de aceptación:** fixture, sonda API, aserciones UI y guard estático incorporados; compilación y smoke nativo del nuevo HEAD pendientes. PR #23 continúa draft.
+
 ### 2026-12-16 — REP-223 — fijar la superficie completa de membresías nativas antes de gobernarla
 
 - **Capacidad reutilizada:** no se agrega otro RBAC. `Employee : Individual, CustomUser`, `UserRole`, `in(CustomUser, UserRole)`, `mainRole(User)`, `overIn` y `has(User, UserRole)` pertenecen a MyCompany/lsFusion 6.2.
