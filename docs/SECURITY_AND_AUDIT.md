@@ -469,11 +469,11 @@ La identidad de comprador, pagador y titular del instrumento son conceptos disti
 
 La aplicación concreta de normas fiscales y de privacidad debe revisarse con profesionales responsables antes de producción. Esta documentación no reemplaza asesoramiento legal o contable.
 
-## Estado comprobable de RubrovaRetailRoles — 9 de diciembre de 2026
+## Estado comprobable de RubrovaRetailRoles — actualización 15 de diciembre de 2026
 
 La extensión `RubrovaRetailRoles.lsf` ya forma parte del `REQUIRE` de `RubrovaCustom`. Su fuente declara diez roles comerciales y los predicados centrales para identificar cajero, vendedor, encargado, gerente, administrador de negocio, propietario, depósito, cocina, contador y auditor. La creación inicial se hace de forma idempotente en `onStarted()` mediante `UserRole` y `userRoleSID`, sin crear una identidad ni credenciales paralelas.
 
-**Límite funcional actual: catálogo y predicados, no RBAC operativo completo.** La fuente de este módulo no contiene una pantalla/acción propia para asignar usuarios a esos roles, ni un modelo de alcance por empresa, sucursal, caja o ubicación, ni delegaciones con vigencia. MyCompany ya aporta `CustomUser`, `UserRole`, membresías y las pantallas base de administración; hay que seguir esas fuentes y validar su uso, no reemplazarlas. La existencia del rol en el catálogo no significa que se haya asignado a una persona, y la presencia del módulo en el log de arranque no prueba que las autorizaciones estén aplicándose.
+**Alcance implementado en la fuente:** además del catálogo de diez roles, el módulo ya contiene autorizaciones por empresa, sucursal, POS y turno abierto. Usa `Employee`/`CustomUser` nativo, exige empleado activo y empresa autorizada, permite al propietario acceder a las sucursales de su empresa y admite asignaciones específicas de sucursal, caja y turno. Las restricciones de caja/turno se mantienen en modo restrictivo después de activar asignaciones específicas, y los cambios de alcance generan eventos en `RubrovaAuditTrail`. La extensión del formulario nativo `employee` expone esos ámbitos. No existe una pantalla independiente de credenciales ni un control de asignación/revocación de las membresías `in(Employee, UserRole)`: eso sigue siendo una brecha distinta. Tampoco existe todavía una matriz completa de mínimo privilegio para navegación, acciones, propiedades y datos.
 
 **Diferencia entre autorización de fiado y otras operaciones sensibles:**
 
@@ -482,7 +482,7 @@ La extensión `RubrovaRetailRoles.lsf` ya forma parte del `REQUIRE` de `RubrovaC
 - Las reglas generales de este documento para anulación de ventas, reintegros, cortesías y diferencias de stock siguen exigiendo gerente o superior, salvo delegación explícita y acotada, cuya vigencia y alcance todavía deben implementarse y probarse.
 - El rol técnico `admin` de lsFusion no forma parte de los predicados de aprobación de negocio y no debe otorgar facultades comerciales por sí solo.
 
-**Pendiente de aceptación:** comprobar en runtime la creación idempotente, asignación y revocación de membresías, permisos negativos, diferencia entre rol técnico y comercial, autoaprobación, separación de funciones, usuarios con varios roles, usuarios deshabilitados y acceso cruzado entre empresas/sucursales/cajas/ubicaciones. También se debe probar que una aprobación no se puede reutilizar luego de cambiar el documento y que autorización, efecto nativo y auditoría quedan confirmados o revertidos juntos. Hasta entonces este módulo no se anuncia como control de acceso completo ni como garantía de prevención de pérdidas.
+**Evidencia runtime parcial:** el smoke nativo #1277 (`49679746696`, HEAD `464180a`) emitió `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true` y `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`. La matriz comprobó permisos positivos y negativos para empresa, sucursal, caja y turno, la separación del `admin` técnico y el aislamiento de denominaciones entre dos empresas. El workflow completo falló después en la comprobación de gastos tras reinicio; esa falla no invalida los marcadores anteriores, pero tampoco permite declarar aceptado el smoke completo. La repetición corregida está en curso en el HEAD `ae012a3`; sólo se incorporará como evidencia una vez finalizada y revisados sus logs.
 
 ## Riesgo de permisos predeterminados en roles comerciales — 9 de diciembre de 2026
 
@@ -498,66 +498,47 @@ La extensión `RubrovaRetailRoles.lsf` crea los diez roles de negocio y predicad
 
 ## Estado de consumo de predicados comerciales — 9 de diciembre de 2026
 
-Una búsqueda de referencias sobre `rubrovaCanRequestCredit`, `rubrovaCanApproveCredit`, `rubrovaCanManageCreditPolicy`, `rubrovaCanManageWholesalePolicy` y `rubrovaCanManageConsignment` encuentra las definiciones en `RubrovaRetailRoles.lsf`, pero no llamadores en acciones, restricciones o flujos comerciales. La única referencia adicional a `rubrovaCanApproveCredit` es la prueba de staging que confirma que el archivo existe.
+Los predicados de alcance y caja sí tienen consumidores: `RubrovaRetailCashReconciliation.lsf` invoca `rubrovaCanRequestCashCount(currentUser(), Pos)`, `rubrovaCanApproveCashCount(approver, operator, Session)`, `rubrovaCanReadSession` y `rubrovaCanAccessSession` en sus operaciones y filtros. Por eso la autorización del conteo no depende únicamente de ocultar botones.
 
-**Consecuencia:** estos predicados todavía no protegen una solicitud, aprobación, política de crédito, operación mayorista ni movimiento de consignación. No hay autorización efectiva hasta que cada acción de servidor consuma el predicado correcto, valide el solicitante/documento/ámbito, y registre el resultado en la misma transacción que el efecto comercial. La variante de dos argumentos para aprobación debe recibir el solicitante real; la variante de un argumento no demuestra separación de funciones.
+En cambio, las búsquedas de referencias para `rubrovaCanRequestCredit`, `rubrovaCanApproveCredit`, `rubrovaCanManageCreditPolicy`, `rubrovaCanManageWholesalePolicy` y `rubrovaCanManageConsignment` no encuentran todavía consumidores en acciones, restricciones o procesos comerciales. Esos predicados no protegen hoy solicitudes/aprobaciones de fiado, políticas mayoristas ni consignaciones. Para activarlos, cada flujo debe consumir el predicado adecuado, validar el solicitante, documento y alcance, y registrar autorización/efecto/auditoría en la misma transacción. La variante de dos argumentos de aprobación debe recibir al solicitante real.
 
-Este estado se suma a la brecha de permisos predeterminados documentada arriba: los roles no están completos como RBAC, y sus predicados no tienen consumidores. Antes de activar usuarios reales se requiere matriz de permisos, llamadores de servidor, denegaciones, pruebas positivas/negativas y auditoría transaccional.
-
-
-## Diseño verificado de alcance por empresa, sucursal, caja y turno — 11 de diciembre de 2026
-
-### Evidencia de las fuentes MyCompany 6.2 y Rubrova
-
-La lectura directa confirma qué dimensiones existen y cuáles no están modeladas como permisos de usuario:
-
-- `Employee` hereda de `CustomUser`. Su formulario nativo ya presenta `UserRole` y la membresía `in(Employee, UserRole)`; la asignación de roles debe seguir usando ese circuito.
-- `Individual.legalEntity(Employee)` identifica la empresa del empleado. `Individual.department(Employee)` es un departamento organizativo y MyCompany comprueba que pertenezca a la misma entidad legal. No equivale automáticamente a una sucursal comercial.
-- MyCompany `Pos` tiene una empresa y asignaciones a computadoras, pero no una asignación de permisos a empleados.
-- MyCompany `Session` conserva caja POS, apertura y cierre. No contiene por sí misma un empleado responsable ni una lista de usuarios autorizados.
-- Rubrova ya tiene `RubrovaRetailStore` como entidad de local/sucursal. `rubrovaStore(Pos)` vincula una caja con el local y una constraint exige que la empresa del local coincida con la empresa del POS. El local comercial se mantiene separado de `Inventory.Location`, que representa depósitos/ubicaciones de inventario.
-
-Fuentes revisadas:
-- `vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf`
-- `vendor/mycompany/src/main/lsfusion/masterdata/partners/individuals/Individual.lsf`
-- `vendor/platform/server/src/main/lsfusion/system/Security.lsf`
-- `vendor/mycompany/src/main/lsfusion/retail/pos/Pos.lsf`
-- `vendor/mycompany/src/main/lsfusion/retail/sessions/Session.lsf`
-- `extensions/lsfusion/RubrovaCustomerTicket.lsf`
-- `extensions/lsfusion/RubrovaRetailRoles.lsf`
-- `extensions/lsfusion/RubrovaRetailCashReconciliation.lsf`
-
-### Diseño de autorización, todavía no implementado
-
-Los roles y el alcance son dos verificaciones diferentes. `has(User, UserRole)` identifica el perfil de negocio; no concede acceso universal a cada empresa, sucursal, caja o turno.
-
-1. **Empresa:** exigir una identidad comercial `Employee/CustomUser` y validar su `legalEntity` contra `company(Pos)` y `rubrovaStoreCompany(rubrovaStore(Pos))`. Los usuarios sin empleado/empresa asociada deben denegarse por defecto. Queda por decidir y probar cómo un propietario que administra más de una empresa obtiene ese alcance sin duplicar credenciales.
-2. **Sucursal:** reutilizar `RubrovaRetailStore`; no crear otra tabla de sucursales ni reutilizar `Department` como sucursal por suposición. Se necesita una asignación explícita de empleados a uno o varios locales, con validación de pertenencia a la empresa.
-3. **Caja:** derivar el local y empresa desde el POS, y permitir una asignación más estrecha a POS concretos cuando el puesto requiera limitar a un cajero a determinadas cajas. Toda asignación directa a POS debe ser coherente con la empresa y local autorizados.
-4. **Turno:** derivar la caja con `pos(Session)` y evaluar empresa/local/POS a partir de ella. Como `Session` no registra un usuario asignado, no inventar una propiedad de operador upstream ni considerar que conocer el número de turno concede acceso. Si el negocio requiere delegar un turno exacto, crear una autorización temporal explícita, acotada a Session y con vigencia, actor y auditoría.
-
-Los predicados centrales deberán expresar las comprobaciones por separado, por ejemplo `rubrovaCanAccessCompany`, `rubrovaCanAccessStore`, `rubrovaCanAccessPos` y `rubrovaCanAccessSession`, y componerse con el rol requerido para cada acción. La decisión sobre una concesión de sucursal frente a una concesión de caja debe quedar inequívoca: una concesión de sucursal habilita las cajas de ese local; una concesión de caja no habilita las demás cajas del local.
-
-### Aceptación obligatoria antes de habilitar RBAC comercial
-
-- Acceso positivo al propio negocio/local/caja/turno autorizado.
-- Rechazo por servidor y API al cruzar empresa, local, caja o turno no asignado, aunque el usuario tenga el rol correcto.
-- Rechazo de usuario sin `Employee`, empleado bloqueado/archivado, asignación revocada y caja cuyo local no coincide con la empresa.
-- Pruebas con varios roles simultáneos y con el rol técnico `admin`; el rol de plataforma no debe saltar el alcance comercial.
-- Cambio de alcance y revocación auditados; una autorización ya emitida no se puede reutilizar si cambia el documento o su alcance.
-- Verificación de que las restricciones operan dentro de acciones/constraints de servidor. Los filtros de formularios sólo reducen exposición visual y no son el límite de seguridad.
-
-**Estado:** investigación de datos upstream completada; el diseño del alcance está documentado. La matriz actual del conteo sigue siendo global por rol y no satisface todavía estos controles. No declarar RBAC comercial completo ni integrar el PR #23 hasta implementar y ejecutar las pruebas de alcance, además de los gates de concurrencia y STALE ya pendientes.
+La existencia de consumidores para arqueo no completa el RBAC general. Antes de habilitar perfiles comerciales reales se requiere gobernar la membresía `UserRole` y definir/testear permisos explícitos para navegación, acciones, propiedades y datos.
 
 
+## Alcance implementado por empresa, sucursal, caja y turno — actualización 15 de diciembre de 2026
 
-## Endurecimiento del alcance ante revocaciones — 11 de diciembre de 2026
+### Modelo vigente en la fuente
 
-El acceso del propietario se deriva de su empresa autorizada y alcanza todas sus sucursales; no necesita agregarse como empleado explícito de cada local. Gerentes, cajeros y demás roles siguen requiriendo asignación explícita de sucursal.
+Los roles y el alcance son verificaciones distintas. `has(User, UserRole)` identifica el perfil; los predicados siguientes determinan dónde puede operar. El modelo usa las entidades nativas de MyCompany y la sucursal comercial propia de Rubrova, sin convertir `Department` ni `Inventory.Location` en sucursales.
 
-Las restricciones específicas de caja y turno se conservan mediante indicadores independientes de los permisos individuales. Una vez activada la modalidad «sólo cajas asignadas» o «sólo turnos asignados», revocar el último permiso no vuelve a abrir todas las cajas o turnos automáticamente. El propietario debe cambiar expresamente el modo de alcance; ese cambio también queda auditado.
+- **Empresa:** `rubrovaEmployeeForUser` vincula `User` con `MasterData.Employee`; `rubrovaCanAccessCompany` exige empleado activo y valida `Individual.legalEntity` o una concesión explícita `rubrovaEmployeeCompanyAccess`. Sólo el propietario con acceso efectivo puede administrar alcances de esa empresa.
+- **Sucursal:** `rubrovaEmployeeStoreAccess` asigna empleados a `RubrovaRetailStore`. El propietario alcanza las sucursales de su empresa; los demás perfiles requieren asignación. Una constraint impide conceder una sucursal de una empresa ajena al empleado.
+- **Caja/POS:** `rubrovaEmployeePosAccess` permite limitar a cajas concretas. La asignación de POS activa `rubrovaEmployeePosScopeRestricted`; revocar la última asignación no abre automáticamente todas las cajas. La ampliación o el cambio explícito del modo queda reservado al propietario autorizado.
+- **Turno:** `rubrovaEmployeeSessionAccess` permite delegar un turno abierto concreto, derivando empresa/sucursal/caja desde `Session.pos`. La asignación activa `rubrovaEmployeeSessionScopeRestricted`; las operaciones requieren turno abierto mediante `rubrovaCanAccessSession`, mientras la lectura histórica dentro del alcance usa `rubrovaCanReadSession`.
+- **Auditoría y formularios:** las concesiones/revocaciones de empresa, sucursal, caja y turno y los cambios de modo restrictivo generan eventos `RubrovaAuditTrail` en el mismo ciclo transaccional. El formulario nativo `employee` expone los alcances; no se crea una tabla paralela de usuarios.
 
-Esta corrección evita que una revocación aparentemente restrictiva termine ampliando el acceso. Su aceptación de runtime permanece pendiente.
+Las constraints validan autoridad del propietario, estado activo/no archivado, coherencia empresa-sucursal-POS y turno abierto. El `admin` técnico no obtiene una excepción comercial por su rol de plataforma.
+
+### Evidencia runtime ya observada
+
+El workflow #1277 (`49679746696`, HEAD `464180a`) ejecutó el smoke nativo y produjo:
+
+- `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true`: la matriz incluyó acceso de cajero a su empresa/sucursal/POS/turno asignados; denegación a una caja no asignada, otra empresa y otra sucursal; denegación al vendedor sin asignación de sucursal; acceso/aprobación del gerente dentro del turno; acceso heredado del propietario a la sucursal; y denegación del `admin` técnico al alcance comercial.
+- `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`: el propietario administró tres denominaciones de su empresa y la segunda empresa no recibió ninguna para la misma moneda.
+- `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`: la matriz de roles de solicitud/revisión y separación de funciones había pasado en esa misma ejecución.
+
+**Límite de esa evidencia:** el workflow #1277 terminó en failure por una aserción distinta, posterior al reinicio: el control esperaba un gasto y el turno conservaba dos egresos legítimos (ARS 300 del formulario + ARS 1 de la prueba STALE). Los marcadores anteriores prueban esos escenarios concretos, no el workflow completo. La corrección del selector/expectativa está en `ae012a3` y su nuevo smoke debe terminar antes de actualizar la aceptación de persistencia.
+
+### Aceptación todavía pendiente
+
+- Probar revocación del último permiso de POS/turno y confirmar que el modo restrictivo no amplía acceso; probar también la ampliación explícita por el propietario.
+- Verificar en runtime los eventos de concesión, revocación y cambio de modo, incluidos su persistencia tras reiniciar y su atomicidad ante rechazo/rollback.
+- Probar empleado bloqueado/archivado, usuario sin `Employee`, revocación de empresa y casos de propietario con más de una empresa.
+- Gobernar la propiedad compartida `in(CustomUser, UserRole)` desde `employee`, `customUser`, acciones e interfaces API; proteger el último propietario y auditar cada cambio.
+- Definir permisos explícitos de mínimo privilegio para navegación, acciones, propiedades y datos; probar combinaciones de múltiples roles, acceso directo/API y `permit/forbid`.
+- Incorporar consumidores y pruebas server-side de los predicados de crédito/fiado, mayorista y consignación antes de habilitar esos circuitos.
+
+**Estado:** el modelo de alcance está implementado en fuente y cuenta con una matriz runtime positiva/negativa para las dimensiones principales. No es todavía RBAC comercial completo ni una certificación de seguridad. La aceptación de revocaciones, auditoría/persistencia del alcance, membresías UserRole y matriz general de permisos sigue pendiente. El PR #23 permanece en borrador hasta cerrar los gates funcionales y de seguridad.
 
 ## Gobierno de las membresías comerciales nativas `UserRole` — gate de seguridad
 
