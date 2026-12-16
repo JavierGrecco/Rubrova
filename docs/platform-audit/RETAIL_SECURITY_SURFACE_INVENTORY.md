@@ -34,6 +34,18 @@ Las carpetas y elementos heredados pueden contener hijos de varios módulos. Una
 | `Rubrova` → carpeta `paymentConfiguration` | `rubrovaPaymentProviderAccounts`, `rubrovaPaymentTerminals`, `rubrovaPaymentTerminalAssignments` | `RubrovaPaymentTerminals.lsf` | Propietario y administrador de negocio con autorización explícita | Secretos, cuentas de proveedores y terminales. No mostrar credenciales sensibles por permisos de vista genéricos. |
 | `Rubrova` → carpeta `paymentOperations` | `rubrovaPaymentIntents`, `rubrovaPaymentAttempts`, `rubrovaPaymentRefunds`, `rubrovaPaymentProviderEvents`, `rubrovaPaymentSettlements`, `rubrovaPaymentSettlementLines` | `RubrovaPaymentTerminals.lsf` | Gerente, contador, auditor y propietario según lectura/operación; administración de negocio sólo en los casos definidos | No conceder la carpeta completa sin separar lectura, reintentos, reembolsos, eventos y liquidaciones. Los reembolsos siguen requiriendo autorización transaccional. |
 
+## Aplicación de política en formularios MyCompany/lsFusion
+
+La fuente Java `FormInstance` muestra dos puntos concretos de aplicación:
+
+- Al construir un formulario, conserva el `SecurityPolicy` de la sesión y agrega el policy nativo de `readonly` cuando `showReadOnly` está activo.
+- Los draws/propiedades sólo se agregan al formulario si `checkPropertyViewPermission(ActionOrProperty)` concede.
+- Los manejadores/eventos automáticos sólo se incorporan si `checkPropertyChangePermission(ActionOrProperty, Action)` concede.
+
+El policy `readonly` agregado por `showReadOnly` se combina con los roles activos dentro de la misma `SecurityPolicy`; no actúa como una capa de denegación que anule a los demás. Un `Permit` activo puede prevalecer. Antes de usar `showReadOnly` para información financiera, auditoría o datos sensibles se deben probar los roles acumulados.
+
+Esta evidencia cubre filtros del formulario y de sus eventos. No demuestra por sí sola el control de todas las acciones directas, APIs, imports, jobs o procesos de negocio. Las operaciones críticas deben mantener constraints/predicados server-side, separación de funciones y auditoría transaccional.
+
 ## Lo que este inventario demuestra y lo que no
 
 - Las declaraciones citadas prueban que los elementos existen en los fuentes indicados y muestran su namespace, carpeta y SID local.

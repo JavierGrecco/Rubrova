@@ -1,3 +1,11 @@
+### 2026-12-16 — REP-219 — trazar la aplicación de Security dentro de formularios
+
+- **Fuente Java revisada:** `FormInstance.java` conserva el `SecurityPolicy` de la sesión, agrega el policy nativo `readonly` cuando se abre con `showReadOnly`, agrega propiedades al formulario sólo si `checkPropertyViewPermission()` concede y filtra eventos automáticos con `checkPropertyChangePermission()`.
+- **Hallazgo de composición:** el policy `readonly` se agrega a la misma colección de políticas de usuario; no sustituye a los demás roles. Puesto que `SecurityPolicy.checkPermission` usa concesión prevalente, un `Permit` de otro rol puede imponerse a su `Forbid`. No declarar el modo `showReadOnly` como frontera de seguridad absoluta.
+- **Límite:** esta evidencia traza filtros de formulario/eventos; no certifica todos los puntos de entrada de acción directa, API, importación o jobs. Operaciones sensibles siguen necesitando constraints y predicados server-side.
+- **Regresión:** se fijan en CI las llamadas de `FormInstance` a `checkPropertyViewPermission`, `checkPropertyChangePermission` y la adición del policy `readonly`.
+- **Decisión:** no cargar todavía una denegación general en `default`; terminar primero el inventario de grupos/propiedades, la matriz técnica y los escenarios de roles combinados.
+  
 ### 2026-12-16 — REP-218 — auditar composición real de permisos nativos y superficies Retail
 
 - **Hallazgo Java 6.2 ampliado:** `SecurityPolicy.checkPermission` aplica concesión prevalente en las cinco verificaciones: navegación, lectura, cambio, edición de objetos y cambio de grupos. Si un rol activo permite, el resultado es permitido; los `Forbid` de otros roles no lo anulan. Si todos responden `Default`/sin entrada, el resultado inicial es permitido. `disableRole` excluye roles al construir el conjunto efectivo.

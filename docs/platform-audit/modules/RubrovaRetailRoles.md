@@ -61,6 +61,8 @@ El rol `default` se agrega automáticamente al usuario y todavía carece de una 
 
 La matriz debe tratarse como unión de capacidades. La opción de usar `default` como base restrictiva exige primero reconstruir y probar el comportamiento de los cuatro roles técnicos, más cada combinación comercial; no se aplicará un bloqueo global con la evidencia actual. Consultar el [inventario de superficies y secuencia de configuración](../RETAIL_SECURITY_SURFACE_INVENTORY.md).
 
+**Dónde se aplica dentro de formularios:** `FormInstance` agrega las propiedades visibles sólo cuando `checkPropertyViewPermission()` concede y filtra los eventos automáticos mediante `checkPropertyChangePermission()`. En modo `showReadOnly`, agrega el policy nativo `readonly` a la misma lista multirol. Como la composición es de concesión prevalente, otro rol activo que permita la modificación puede imponerse a esa denegación. Por tanto, la pantalla de sólo lectura se debe probar con roles individuales y combinados; no sustituye constraints server-side de operaciones sensibles ni prueba todos los canales API/acciones externas.
+
 ## Modelo de alcance comercial
 
 ### Identidad y empresa
