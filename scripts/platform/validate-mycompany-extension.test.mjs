@@ -4054,7 +4054,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "14 concesiones directas por SID en tres archivos",
     "RubrovaCISalesFixture.lsf",
     "RubrovaLocalDemoRetail.lsf",
-    "Alcance multiempresa de las membresías — decisión pendiente",
+    "Alcance multiempresa de las membresías — mitigación temporal y decisión final pendiente",
     "Propuesta técnica para roles comerciales multiempresa (no implementada)",
     "`rubrovaEmployeeCompanyRole(Employee, Company, UserRole)`",
     "Acceso adicional no equivale a rol",
