@@ -4761,7 +4761,7 @@ test("Security nativo combina permisos de múltiples roles con concesión preval
     "rubrovaCashCounts",
     "paymentConfiguration",
     "paymentOperations",
-    "No activar todavía un bloqueo global",
+    "no activar todavía un bloqueo global",
   ]) {
     assert.ok(retailSecuritySurfaceInventorySource.includes(marker), "Falta superficie de seguridad: " + marker);
   }
