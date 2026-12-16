@@ -26,6 +26,7 @@ const nativeElementSecurityPolicyJavaSource = read("vendor/platform/server/src/m
 const nativeRoleSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/RoleSecurityPolicy.java");
 const nativeSecurityManagerJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/controller/manager/SecurityManager.java");
 const retailSecuritySurfaceInventorySource = read("docs/platform-audit/RETAIL_SECURITY_SURFACE_INVENTORY.md");
+const securityAuditDocSource = read("docs/SECURITY_AND_AUDIT.md");
 const retailRolesPassportSource = read("docs/platform-audit/modules/RubrovaRetailRoles.md");
 const cashCountPassportSource = read("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
 const customerTicketSource = read("extensions/lsfusion/RubrovaCustomerTicket.lsf");
@@ -4846,6 +4847,6 @@ test("FormInstance aplica Security nativo al presentar propiedades y eventos y a
   assert.ok(nativeFormInstanceJavaSource.includes(
     "securityPolicy.checkPropertyChangePermission(autoAction.property, autoAction.property)"
   ));
-  assert.ok(security.includes("un `Permit` de otro rol puede imponerse al `Forbid` del policy `readonly`"), "La documentación debe advertir que showReadOnly no vence a todos los roles.");
+  assert.ok(securityAuditDocSource.includes("un `Permit` de otro rol puede imponerse al `Forbid` del policy `readonly`"), "La documentación debe advertir que showReadOnly no vence a todos los roles.");
   assert.ok(retailRolesPassportSource.includes("agrega el policy nativo `readonly` a la misma lista multirol"), "El pasaporte debe registrar la composición efectiva del modo showReadOnly.");
 });
