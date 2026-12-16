@@ -496,7 +496,11 @@ test("el CLI resuelve la extensión propia de gastos Retail antes de tocar su in
   assert.equal(route.moduleName, "RubrovaRetailCashExpenses");
   assert.equal(route.path, "extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
   assert.equal(route.namespace, "Retail");
-  assert.deepEqual(route.requires, ["MyCompany", "Numerator"]);
+  assert.deepEqual(route.requires, ["MyCompany", "Numerator", "RubrovaRetailRoles"]);
+  assert.ok(
+    route.requires.includes("RubrovaRetailRoles"),
+    "El informe financiero requiere los predicados nativos de empresa y sesión para filtrar sus resultados."
+  );
   assert.equal(route.guide.path, "docs/ARCHITECTURE.md");
   assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailCashExpenses.md");
   assert.equal(route.passport.title, "Ficha de integración — RubrovaRetailCashExpenses");
