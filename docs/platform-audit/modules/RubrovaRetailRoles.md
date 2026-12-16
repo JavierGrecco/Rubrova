@@ -155,6 +155,33 @@ Esta decisión mantiene el modelo simple para el primer producto y evita duplica
 - **Conteo desactualizado:** un egreso real de ARS 1 después del snapshot (ARS 200) dejó el saldo observado en ARS 199. Tras el reinicio, el segundo conteo conservó estado `STALE`, snapshot ARS 200, saldo observado ARS 199, revisor `CI Manager`, `staleAt` y `staleBy` presentes, y `staleAuditEventCount=1`. El bloqueo del borrador quedó liberado.
 - **Límite de lo demostrado:** es evidencia de los escenarios y las identidades aisladas de CI de esta ejecución. No autoriza afirmar que todas las rutas de membresía están gobernadas, que cada pantalla/acción tiene mínimo privilegio ni que los predicados de crédito, mayorista y consignación ya protegen sus operaciones reales.
 
+## Revalidación de caja y alcance — workflow #1326, 16 de diciembre de 2026
+
+La ejecución [#1326 / `49851486598`](https://github.com/JavierGrecco/Rubrova/actions/runs/49851486598), HEAD `9407528ee77c7f2cc9c2a64d5900ccee5d6441c4`, terminó `success`: prevalidación compartida, Windows, compilación/empaquetado y smoke Linux nativo aprobados. El diagnóstico Docker/Linux terminó success como prueba complementaria; macOS ARM64 quedó skipped.
+
+**Matriz de conteo aceptada en runtime:**
+- Solicitan: cajero, vendedor, encargado, gerente y propietario.
+- No solicitan: administrador de negocio, administrador técnico, depósito, cocina, contador y auditor.
+- Aprueban: gerente y propietario, únicamente sobre otra persona.
+- No aprueban: cajero, vendedor, encargado, administrador de negocio, depósito, cocina, contador, auditor y administrador técnico.
+- El solicitante no puede aprobar su propio conteo.
+
+El smoke emitió `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`. El alcance emitió `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true`: cajero con acceso asignado a empresa, sucursal, POS y turno; denegaciones cruzadas de empresa/sucursal/POS y al vendedor no asignado; gerente con aprobación del turno asignado; propietario con alcance heredado de sus sucursales; y denegación comercial al `admin` técnico. `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true` confirmó tres denominaciones para la empresa principal y cero para la segunda.
+
+**Revocación POS/turno:** la revocación del turno dejó al cajero con POS pero sin turno, solicitud ni capacidad del gerente para aprobar el turno revocado. La revocación posterior del POS denegó ambos ámbitos. Tras reiniciar, los dos modos restrictivos, las denegaciones y un evento por ámbito persistieron:
+- `UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true`
+- `UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true`
+- `UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true`
+
+**Conteo STALE:** el saldo cambió de ARS 200 a ARS 199 por un egreso real de ARS 1 después del snapshot. El conteo quedó `STALE`; tras reiniciar conservó snapshot 200, observado 199, revisor `CI Manager`, `staleAt`, `staleBy`, un evento de auditoría y ningún borrador pendiente. El ledger de caja quedó conciliado en ARS 3.199:
+- `UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true`
+- `UI_CASH_COUNT_STALE_AUDIT_RECORDED=true`
+- `UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true`
+
+También finalizaron POS/cierre de turno, devoluciones, gastos/movimientos de caja, informe histórico de inventario, backup/restore PostgreSQL y demo local aislada (`RUBROVA_NATIVE_POS_ACCEPTANCE=passed`, `RUBROVA_NATIVE_POSTGRES_BACKUP_RESTORE=passed`, `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed`, `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed`, `RUBROVA_NATIVE_SMOKE=passed`).
+
+**Alcance exacto:** #1326 valida los predicados propios usados por el conteo y el contexto empresa/sucursal/POS/turno. No configura el `securityPolicy` general de lsFusion ni prueba mínimo privilegio para todas las navegaciones, formularios, acciones, propiedades y datos. Tampoco gobierna las escrituras de membresía `in`/`mainRole`, no acepta revocación de empresa/sucursal ni rollback completo de auditoría, y no convierte en operativos los predicados de fiado/mayorista/consignación sin consumidores reales.
+
 ## Cobertura y límites del inventario estático de membresías
 
 El guard de CI analiza recursivamente 868 archivos LSF de `extensions/lsfusion`, `vendor/platform/server/src/main/lsfusion`, `vendor/mycompany/src/main/lsfusion` y `scripts/platform/fixtures`. Detecta concesiones directas por `userRoleSID(...)`, variables declaradas en las formas revisadas como `UserRole`, y escrituras a `mainRole(...)` o `mainRole[User](...)`; ignora comentarios/cadenas y soporta llamadas multilínea. En ese alcance inventaría 14 concesiones explícitas por SID en tres archivos y no encuentra escrituras directas a `mainRole`.
