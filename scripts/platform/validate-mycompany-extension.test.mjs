@@ -4766,3 +4766,70 @@ test("Security nativo combina permisos de múltiples roles con concesión preval
     assert.ok(retailSecuritySurfaceInventorySource.includes(marker), "Falta superficie de seguridad: " + marker);
   }
 });
+
+test("el inventario de navegación Retail coincide con las declaraciones LSF de MyCompany y Rubrova", () => {
+  const expected = [
+    ["vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf", "MasterData", "masterData", "employees"],
+    ["vendor/mycompany/src/main/lsfusion/masterdata/partners/Company.lsf", "MasterData", "masterData", "companies"],
+    ["vendor/mycompany/src/main/lsfusion/retail/pos/Pos.lsf", "Retail", "settings", "poss"],
+    ["vendor/mycompany/src/main/lsfusion/retail/sessions/Session.lsf", "Retail", "operations", "sessions"],
+    ["vendor/mycompany/src/main/lsfusion/sales/orders/SalesOrder.lsf", "Sales", "operations", "orders"],
+    ["vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrder.lsf", "Purchase", "operations", "orders"],
+    ["vendor/mycompany/src/main/lsfusion/inventory/locations/Location.lsf", "Inventory", "settings", "locations"],
+    ["vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf", "Inventory", "operations", "receipts"],
+    ["vendor/mycompany/src/main/lsfusion/inventory/shipments/Shipment.lsf", "Inventory", "operations", "shipments"],
+    ["vendor/mycompany/src/main/lsfusion/inventory/adjustments/Adjustment.lsf", "Inventory", "operations", "adjustments"],
+    ["vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/PosDashboard.lsf", "Retail", "operations", "posDashboard"],
+    ["extensions/lsfusion/RubrovaCustomerTicket.lsf", "Retail", "settings", "rubrovaRetailStores"],
+  ];
+
+  function readNavigatorBlock(relativePath) {
+    const source = read(relativePath);
+    const start = source.indexOf("NAVIGATOR {");
+    assert.ok(start >= 0, "No se encontró NAVIGATOR en " + relativePath);
+    let depth = 0;
+    for (let index = start; index < source.length; index += 1) {
+      if (source[index] === "{") depth += 1;
+      if (source[index] === "}") {
+        depth -= 1;
+        if (depth === 0) return source.slice(start, index + 1);
+      }
+    }
+    assert.fail("NAVIGATOR quedó sin cerrar en " + relativePath);
+  }
+
+  for (const [relativePath, namespace, parent, sid] of expected) {
+    const source = read(relativePath);
+    const nav = readNavigatorBlock(relativePath);
+    assert.ok(source.includes("NAMESPACE " + namespace + ";"), "Namespace inesperado en " + relativePath);
+    assert.match(nav, new RegExp("\\b" + parent + "\\s*\\{"), "Falta la carpeta " + parent + " en " + relativePath);
+    assert.match(nav, new RegExp("\\bNEW\\s+" + sid + "\\b"), "Falta la entrada " + sid + " en " + relativePath);
+  }
+
+  const cashControl = readNavigatorBlock("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
+  assert.match(cashControl, /NEW FOLDER rubrovaCashControl/);
+  assert.match(cashControl, /NEW rubrovaCashDenominations/);
+  assert.match(cashControl, /NEW rubrovaCashCounts/);
+
+  const cashExpenseReport = readNavigatorBlock("extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
+  assert.match(cashExpenseReport, /NEW FOLDER rubrovaRetailReports/);
+  assert.match(cashExpenseReport, /NEW rubrovaRetailCashExpenseReport/);
+
+  const paymentTerminal = readNavigatorBlock("extensions/lsfusion/RubrovaPaymentTerminals.lsf");
+  for (const item of [
+    "paymentConfiguration",
+    "rubrovaPaymentProviderAccounts",
+    "rubrovaPaymentTerminals",
+    "rubrovaPaymentTerminalAssignments",
+    "paymentOperations",
+    "rubrovaPaymentIntents",
+    "rubrovaPaymentAttempts",
+    "rubrovaPaymentRefunds",
+    "rubrovaPaymentProviderEvents",
+    "rubrovaPaymentSettlements",
+    "rubrovaPaymentSettlementLines",
+  ]) assert.ok(paymentTerminal.includes(item), "Falta la entrada de pagos " + item);
+
+  assert.ok(retailSecuritySurfaceInventorySource.includes("canonicalName"));
+  assert.ok(retailSecuritySurfaceInventorySource.includes("no es una matriz aplicada"));
+});
