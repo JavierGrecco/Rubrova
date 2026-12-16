@@ -501,6 +501,10 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn("draft_indexes = [", ui_script)
         self.assertIn("UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true", smoke)
         self.assertIn("UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true", smoke)
+        initial_markers = smoke.split("for marker in \\\n", 1)[1].split("; do", 1)[0]
+        restart_markers = smoke.split("RESTART_REQUIRED_MARKERS=(", 1)[1].split(")", 1)[0]
+        self.assertNotIn('"UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true"', initial_markers)
+        self.assertIn('"UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true"', restart_markers)
 
     def test_cash_transfer_smoke_accounts_for_stale_cash_movement(self) -> None:
         ui_script = (Path(__file__).with_name("inspect-mycompany-ui.py")).read_text(encoding="utf-8")
