@@ -50,3 +50,5 @@ Las carpetas y elementos heredados pueden contener hijos de varios módulos. Una
 4. Probar usuarios con un rol y con varios roles. El motor combina permisos con precedencia de concesión; no usar `Forbid` como excepción que deba vencer a otra membresía.
 5. Verificar acciones directas/API e invariantes server-side. La matriz de navegación nunca reemplaza constraints ni predicados de negocio.
 6. Sólo después de esas pruebas cargar la política en las propiedades nativas y ejecutar smokes con usuarios de cada perfil y con los perfiles combinados.
+
+**Estado actual: no activar todavía un bloqueo global** en `default` ni asignar `Forbid` general a `System.root`/`System_root`. Antes hay que identificar y autorizar expresamente las pantallas mínimas de `readonly` y `selfRegister`, los módulos upstream que requieren otros usuarios, y el contenido de cada `PropertyGroup`.
