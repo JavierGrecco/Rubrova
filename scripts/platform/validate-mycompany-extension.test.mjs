@@ -4648,6 +4648,37 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
 
   assert.match(retailRolesSource, /createSystemUserRoles\(\)/);
   assert.match(retailRolesSource, /userRoleSID\('rubrova_cajero'\)/);
+  for (const signature of [
+    "rubrovaCanRequestCredit(User u, MasterData.Company c) =",
+    "rubrovaCanApproveCredit(User approver, User requester, MasterData.Company c) =",
+    "rubrovaCanManageCreditPolicy(User u, MasterData.Company c) =",
+    "rubrovaCanManageWholesalePolicy(User u, MasterData.Company c) =",
+    "rubrovaCanManageConsignment(User u, MasterData.Company c) =",
+  ]) {
+    assert.ok(retailRolesSource.includes(signature), "Falta autorización comercial con empresa: " + signature);
+  }
+
+  // These predicates have no production consumer yet. Keep that gap explicit:
+  // the first consumer must be added with the Company-scoped signature.
+  for (const folder of ["extensions/lsfusion", "scripts/platform/fixtures"]) {
+    for (const filename of readdirSync(path.join(root, folder))) {
+      if (!filename.endsWith(".lsf")) continue;
+      if (folder === "extensions/lsfusion" && filename === "RubrovaRetailRoles.lsf") continue;
+      const source = readFileSync(path.join(root, folder, filename), "utf8");
+      for (const predicate of [
+        "rubrovaCanRequestCredit(",
+        "rubrovaCanApproveCredit(",
+        "rubrovaCanManageCreditPolicy(",
+        "rubrovaCanManageWholesalePolicy(",
+        "rubrovaCanManageConsignment(",
+      ]) {
+        assert.ok(
+          !source.includes(predicate),
+          "Todavía no debe existir un consumidor sin alcance probado: " + filename + " / " + predicate
+        );
+      }
+    }
+  }
   assert.doesNotMatch(
     retailRolesSource,
     /dataPermission/,
