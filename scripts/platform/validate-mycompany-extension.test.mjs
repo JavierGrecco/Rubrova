@@ -901,7 +901,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativePreviewSource, /RUBROVA_CI_SALES_FIXTURE/);
   assert.match(
     nativeSalesFixtureSource,
-    /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;$/m,
+    /^REQUIRE MyCompany, Reflection, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;$/m,
     "La fixture de ventas debe declarar la dependencia directa del módulo que aporta los tipos del ticket comercial."
   );
   assert.match(nativeSalesFixtureSource, /rubrovaTestSalesReconciliationApi/);

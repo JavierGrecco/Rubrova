@@ -5,7 +5,8 @@
 - **Contrato del smoke:** la inspección UI valida que cantidades y filas coincidan, que los canonical names prioritarios existan, que Sales.orders y Purchase.orders no colisionen, y que Authentication.customUser y MasterData.employee presenten la misma propiedad in. El test estático ata el extractor a los tipos/relaciones reales de Reflection.
 - **Alcance:** el extractor no siembra ni modifica dataPermission, dataPermissionView, dataPermissionChange, dataPermissionEditObjects, dataPermissionGroupChange, disableRole ni UserRole. La matriz queda sin aplicar hasta revisar el catálogo y las precedencias de cada tipo de permiso. Los resultados del extractor no son evidencia hasta que el smoke nativo termine correctamente.
 - **Archivos:** fixture CI, inspección Playwright, regresión estática, inventario de superficies, pasaporte RubrovaRetailRoles, SECURITY_AND_AUDIT.md y este manual.
-- **Estado:** extractor y aserciones escritos; prevalidación, compilación y smoke nativo del nuevo HEAD pendientes.
+- **Prevalidación inicial (#1352):** Windows pasó; el test estático falló porque una regresión previa fijaba por regex la lista REQUIRE exacta anterior y no contemplaba Reflection directo. Compilación y smokes quedaron omitidos. Se actualiza esa expectativa para conservar la dependencia directa requerida por el nuevo extractor.
+- **Estado:** extractor y aserciones escritos; prevalidación corregida, compilación y smoke nativo del nuevo HEAD pendientes.
 
 ### 2026-12-16 — REP-224 — discriminar la ruta nativa de mainRole en el smoke CI
 
