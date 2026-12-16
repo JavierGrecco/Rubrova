@@ -262,13 +262,18 @@ while return_code is None:
         except ProcessLookupError:
             pass
         try:
-            return_code = process.wait(timeout=15)
+            process.wait(timeout=15)
         except subprocess.TimeoutExpired:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            return_code = process.wait()
+            pass
+        # The Python supervisor may exit on SIGTERM while a Chromium descendant
+        # is still alive. Kill the whole isolated process group after the grace
+        # period, regardless of whether the direct child has already exited.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        if process.poll() is None:
+            process.wait()
         raise SystemExit(124)
 
     try:

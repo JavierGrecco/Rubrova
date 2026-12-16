@@ -402,6 +402,7 @@ test("el watchdog nativo usa límite y heartbeat configurables y finaliza todo e
   assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG_TIMEOUT=true/);
   assert.match(nativeSmokeSource, /os[.]killpg\(process[.]pid, signal[.]SIGTERM\)/);
   assert.match(nativeSmokeSource, /signal[.]SIGKILL/);
+  assert.ok(nativeSmokeSource.includes("os.killpg(process.pid, signal.SIGKILL)"));
   assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG=passed/);
 });
 
