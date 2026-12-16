@@ -123,6 +123,12 @@ Un gerente/propietario puede ejecutar directamente una operación para la que ti
 
 Las alertas deben combinar anulaciones, devoluciones, cortesías, descuentos, salidas gratuitas, gastos, faltantes, ajustes negativos, diferencias repetidas y rendimiento de producción. Normalizar por cantidad de tickets, horas trabajadas, función, sucursal y permisos; mostrar importe/costo y evolución, sin establecer rankings acusatorios ni presumir culpabilidad. Toda alerta se revisa y resuelve por una persona autorizada.
 
+## Lectura del informe de gastos de caja
+
+El informe propio `rubrovaRetailCashExpenseReport` no debe heredar la lectura global de `OutgoingPayment`. Sus tres datasets (evolución semanal, categorías y detalle) filtran ahora por `rubrovaCanReadCashExpenseReport`: perfil gerente/administrador de negocio/contador/auditor/propietario, empresa principal coincidente con `Employee.legalEntity` y `rubrovaCanReadSession` sobre el POS/turno asociado. Los documentos sin sesión quedan fuera de este informe.
+
+Este filtro protege los resultados del formulario; no reemplaza una política de lectura nativa `dataPermissionView` ni demuestra el control de cualquier consulta directa externa. La configuración general de `securityPolicy` y la auditoría de todos los canales siguen siendo gates antes de producción.
+
 ## Registro de auditoría
 
 Registrar:

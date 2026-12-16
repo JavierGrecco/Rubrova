@@ -4850,3 +4850,32 @@ test("FormInstance aplica Security nativo al presentar propiedades y eventos y a
   assert.ok(securityAuditDocSource.includes("un `Permit` de otro rol puede imponerse al `Forbid` del policy `readonly`"), "La documentación debe advertir que showReadOnly no vence a todos los roles.");
   assert.ok(retailRolesPassportSource.includes("agrega el policy nativo `readonly` a la misma lista multirol"), "El pasaporte debe registrar la composición efectiva del modo showReadOnly.");
 });
+
+test("el informe de gastos de caja limita cada dataset por rol, empresa principal y sesión legible", () => {
+  assert.ok(retailCashExpensesSource.includes("REQUIRE MyCompany, Numerator, RubrovaRetailRoles;"));
+  const helperStart = retailCashExpensesSource.indexOf("rubrovaCanReadCashExpenseReport(User u, Invoicing.OutgoingPayment op) =");
+  const helperEnd = retailCashExpensesSource.indexOf("rubrovaNewCashExpense", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Falta el predicado de autorización del informe de caja.");
+  const helper = retailCashExpensesSource.slice(helperStart, helperEnd);
+  for (const role of [
+    "rubrovaIsManager(u)",
+    "rubrovaIsBusinessAdministrator(u)",
+    "rubrovaIsAccountant(u)",
+    "rubrovaIsAuditor(u)",
+    "rubrovaIsOwner(u)",
+  ]) assert.ok(helper.includes(role), "Falta el perfil financiero autorizado: " + role);
+  assert.ok(helper.includes("rubrovaEmployeePrimaryCompanyMatches(u, Invoicing.company(op))"));
+  assert.ok(helper.includes("rubrovaCanReadSession(u, session(op))"));
+
+  const reportStart = retailCashExpensesSource.indexOf("FORM rubrovaRetailCashExpenseReport");
+  const reportEnd = retailCashExpensesSource.indexOf("\n;", reportStart);
+  assert.ok(reportStart >= 0 && reportEnd > reportStart, "No se pudo aislar el formulario del informe.");
+  const report = retailCashExpensesSource.slice(reportStart, reportEnd);
+  for (const objectName of ["ew", "ec", "e"]) {
+    assert.ok(
+      report.includes("rubrovaCanReadCashExpenseReport(currentUser(), " + objectName + ")"),
+      "El dataset " + objectName + " no usa el filtro server-side del informe."
+    );
+  }
+  assert.equal((report.match(/rubrovaCanReadCashExpenseReport\(currentUser\(\),/g) || []).length, 3);
+});

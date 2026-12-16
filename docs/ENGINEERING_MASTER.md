@@ -1,3 +1,11 @@
+### 2026-12-16 — REP-220 — cerrar el alcance del informe de gastos de caja
+
+- **Problema observado:** `rubrovaRetailCashExpenseReport` consultaba `OutgoingPayment` por tipo pagado/no cancelado y fecha, sin filtrar empresa o sesión. El objeto nativo tiene `company(OutgoingPayment)`; el formulario estándar no añade un filtro automático por empresa al navegarlo.
+- **Corrección propia:** `RubrovaRetailCashExpenses` requiere explícitamente `RubrovaRetailRoles` y define `rubrovaCanReadCashExpenseReport`. Exige perfil financiero (gerente, administrador de negocio, contador, auditor o propietario), coincidencia con `Employee.legalEntity` y `rubrovaCanReadSession` sobre el POS/turno asociado.
+- **Cobertura:** el predicado se aplica a evolución semanal, categorías y detalle. La lectura histórica admite turno cerrado porque usa `rubrovaCanReadSession`, no `rubrovaCanAccessSession`. Registros sin turno quedan excluidos.
+- **Regresión:** se fija la dependencia directa y las tres aplicaciones del filtro; evita que un pivot o el detalle quede sin alcance.
+- **Límite:** el filtro limita el formulario, no sustituye `dataPermissionView` general ni prueba todos los accesos directos a `OutgoingPayment`. Esos controles siguen bajo el gate global de Security/RBAC.
+  
 ### 2026-12-16 — REP-219 — trazar la aplicación de Security dentro de formularios
 
 - **Fuente Java revisada:** `FormInstance.java` conserva el `SecurityPolicy` de la sesión, agrega el policy nativo `readonly` cuando se abre con `showReadOnly`, agrega propiedades al formulario sólo si `checkPropertyViewPermission()` concede y filtra eventos automáticos con `checkPropertyChangePermission()`.

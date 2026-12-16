@@ -86,6 +86,12 @@ Las `CONSTRAINT CHANGED` exigen propietario autorizado para administrar las asig
 
 Los triggers `WHEN CHANGED` registran cambios de acceso de empresa, sucursal, POS y sesión y de los modos restrictivos mediante `RubrovaAuditTrail`. Entre los eventos declarados están `EMPLOYEE_COMPANY_SCOPE_CHANGED`, `EMPLOYEE_STORE_SCOPE_CHANGED`, `EMPLOYEE_POS_SCOPE_CHANGED`, `EMPLOYEE_SESSION_SCOPE_CHANGED`, `EMPLOYEE_POS_SCOPE_MODE_CHANGED` y `EMPLOYEE_SESSION_SCOPE_MODE_CHANGED`. El smoke #1289 aceptó la revocación de POS/turno y persistencia de ambos eventos tras reinicio; la cobertura de empresa/sucursal, cambio de modo y rollback de todos los eventos sigue pendiente.
 
+### Informe de gastos de caja: lectura por empresa y sesión
+
+`RubrovaRetailCashExpenses.lsf` requiere ahora directamente `RubrovaRetailRoles`. El informe de egresos pagados filtra sus tres datasets por un predicado de lectura que exige perfil financiero (gerente, administrador de negocio, contador, auditor o propietario), empresa principal del empleado coincidente con `Invoicing.company` y sesión POS legible con `rubrovaCanReadSession`. La sesión puede estar cerrada: se autoriza lectura histórica, no escritura. Los documentos sin sesión se excluyen deliberadamente.
+
+La pantalla sólo ofrece lectura; este filtro limita sus resultados, pero no constituye una política nativa `dataPermissionView` global ni una barrera para interfaces externas que consulten `OutgoingPayment` por otros medios.
+
 ## Integración y consumidores
 
 `RubrovaRetailCashReconciliation.lsf` requiere directamente este módulo. Sus acciones de alta, revisión, documentación de diferencia y confirmación consumen los predicados de solicitud/aprobación y las variantes con alcance de POS/turno. Los filtros históricos separan `rubrovaCanReadSession` de la operación sobre un turno abierto con `rubrovaCanAccessSession`.
