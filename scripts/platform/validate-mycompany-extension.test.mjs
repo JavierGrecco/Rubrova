@@ -3933,20 +3933,20 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   const mainRoleWrites = [];
 
   for (const file of lsfFiles) {
-    const lines = read(file).split(/\\r?\\n/);
+    const lines = read(file).split(/\r?\n/);
     lines.forEach((line, index) => {
       if (
         line.includes("<-") &&
         line.includes("userRoleSID(") &&
-        /(^|[\\s;{])in\\s*\\(/.test(line)
+        /(^|[\s;{])in\s*\(/.test(line)
       ) {
         membershipWrites.push({
           file,
           line: index + 1,
-          sid: line.match(/userRoleSID\\('([^']+)'\\)/)?.[1] ?? "unknown",
+          sid: line.match(/userRoleSID\('([^']+)'\)/)?.[1] ?? "unknown",
         });
       }
-      if (line.includes("<-") && /\\bmainRole\\s*\\(/.test(line)) {
+      if (line.includes("<-") && /\bmainRole\s*\(/.test(line)) {
         mainRoleWrites.push({ file, line: index + 1 });
       }
     });
