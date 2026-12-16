@@ -322,7 +322,10 @@ jobs:
           python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/inspect-mycompany-ui.py
           python3 scripts/platform/test_native_runtime_url.py
       - name: Ejecutar servidor local y comprobar interfaz sin salida a Internet
+        timeout-minutes: 20
         env:
+          RUBROVA_NATIVE_UI_TIMEOUT_SECONDS: "600"
+          RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS: "30"
           RUBROVA_BUILD_ARTIFACTS_DIR: ${{ runner.temp }}/rubrova-runtime-artifacts
           RUBROVA_POSTGRES_BIN: /usr/lib/postgresql/18/bin
           RUBROVA_PLAYWRIGHT_PYTHON: ${{ runner.temp }}/rubrova-native-playwright/bin/python
