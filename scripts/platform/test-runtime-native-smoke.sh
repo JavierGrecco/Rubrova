@@ -225,7 +225,7 @@ import sys
 import time
 
 try:
-    timeout_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "900"))
+    timeout_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "600"))
     heartbeat_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS", "30"))
 except ValueError as error:
     raise SystemExit(f"Configuración inválida del watchdog Playwright: {error}")
