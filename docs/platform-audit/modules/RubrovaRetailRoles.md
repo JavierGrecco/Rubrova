@@ -128,6 +128,12 @@ El catálogo `UserRole` debe conservarse como conjunto global de definiciones, p
 
 Esta es una **recomendación de diseño**, no una funcionalidad implementada ni una decisión ya aceptada en runtime. El módulo actual conserva predicados globales, de modo que no se debe habilitar RBAC multiempresa productivo hasta completar la migración y las pruebas.
 
+## Cobertura y límites del inventario estático de membresías
+
+El guard de CI analiza recursivamente 868 archivos LSF de `extensions/lsfusion`, `vendor/platform/server/src/main/lsfusion`, `vendor/mycompany/src/main/lsfusion` y `scripts/platform/fixtures`. Detecta concesiones directas por `userRoleSID(...)`, variables declaradas en las formas revisadas como `UserRole`, y escrituras a `mainRole(...)` o `mainRole[User](...)`; ignora comentarios/cadenas y soporta llamadas multilínea. En ese alcance inventaría 14 concesiones explícitas por SID en tres archivos y no encuentra escrituras directas a `mainRole`.
+
+Esto no equivale a analizar semánticamente todo LSF ni a bloquear escrituras. Las expresiones de rol dinámicas que no coincidan con las formas de declaración reconocidas, SQL/Java externo, cambios manuales de PostgreSQL e integraciones fuera del repositorio quedan fuera. La autorización de membresías requiere igualmente restricciones server-side y pruebas negativas en cada canal.
+
 ## Brechas y criterios pendientes
 
 1. **Gobierno de membresías:** `has(User, UserRole)` acepta tanto `in(CustomUser, UserRole)` como `mainRole(User)` a través de `overIn`. `Employee` y `customUser` exponen la propiedad `in`; la ruta `mainRole` también debe quedar gobernada. No se ha completado un inventario exhaustivo de sus puntos de escritura. Se necesita control server-side sobre ambas entradas, autoridad de propietario, denegación del `admin` técnico, protección del último propietario, bootstrap inicial de un solo uso y pruebas por ambas pantallas/API.
