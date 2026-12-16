@@ -262,9 +262,9 @@ function findUserRoleVariables(source) {
   const masked = maskLsfCommentsAndStrings(source);
   const variables = new Set();
   const patterns = [
-    /\bUserRole\s+([A-Za-z_][A-Za-z0-9_]*)/g,
-    /\bOBJECTS\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*UserRole\b/g,
-    /\bNEW\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*UserRole\b/g,
+    /\bUserRole[ \t]+([A-Za-z_][A-Za-z0-9_]*)/g,
+    /\bOBJECTS[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*UserRole\b/g,
+    /\bNEW[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*UserRole\b/g,
   ];
 
   for (const pattern of patterns) {
