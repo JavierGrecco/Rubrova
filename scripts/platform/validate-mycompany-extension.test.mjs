@@ -4880,3 +4880,21 @@ test("el informe de gastos de caja limita cada dataset por rol, empresa principa
   }
   assert.equal((report.match(/rubrovaCanReadCashExpenseReport\(currentUser\(\),/g) || []).length, 3);
 });
+
+test("el inventario identifica la lista nativa de egresos como superficie financiera global pendiente", () => {
+  const nativeOutgoingSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPayment.lsf");
+  assert.ok(nativeOutgoingSource.includes("NAMESPACE Invoicing;"));
+  const listStart = nativeOutgoingSource.indexOf("FORM outgoingPayments");
+  const listEnd = nativeOutgoingSource.indexOf(";", listStart);
+  assert.ok(listStart >= 0 && listEnd > listStart, "No se encontró la lista nativa outgoingPayments.");
+  const nativeListForm = nativeOutgoingSource.slice(listStart, listEnd);
+  assert.match(nativeListForm, /OBJECTS p = OutgoingPayment/);
+  assert.match(nativeListForm, /LIST OutgoingPayment OBJECT p/);
+  assert.doesNotMatch(nativeListForm, /FILTERS/);
+  const navigatorStart = nativeOutgoingSource.indexOf("NAVIGATOR {");
+  assert.ok(navigatorStart >= 0);
+  const navigatorBlock = nativeOutgoingSource.slice(navigatorStart);
+  assert.match(navigatorBlock, /NEW outgoingPayments/);
+  assert.ok(retailSecuritySurfaceInventorySource.includes("La lista genérica `Invoicing.outgoingPayments`"));
+  assert.ok(securityAuditDocSource.includes("OutgoingPayment.lsf"));
+});

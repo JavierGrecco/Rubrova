@@ -1,4 +1,11 @@
-### 2026-12-16 — REP-220 — cerrar el alcance del informe de gastos de caja
+### 2026-12-16 — REP-221 — distinguir el informe filtrado de la lista genérica OutgoingPayment
+
+- **Fuente upstream:** `vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPayment.lsf`, namespace `Invoicing`, crea `outgoingPayments` dentro de `Invoicing → operations`. El formulario lista `OutgoingPayment` sin un `FILTERS` explícito por empresa o sesión.
+- **Riesgo:** esta lista genérica es independiente del informe `rubrovaRetailCashExpenseReport`; no hereda el predicado nuevo del informe. No concederla a cajeros, vendedores u otros perfiles operativos ni tratarla como aislada por empresa sin una política de lectura y scope verificada.
+- **Corrección parcial aceptada en fuente:** los tres datasets del informe Rubrova (evolución, categorías y detalle) ahora requieren perfil financiero, coincidencia de `Employee.legalEntity`, empresa del gasto igual a la empresa del POS de la sesión y `rubrovaCanReadSession`. Los egresos sin sesión quedan excluidos deliberadamente; la lectura histórica de sesión cerrada sigue permitida.
+- **CI:** se agrega una regresión que comprueba el formulario genérico de MyCompany y conserva el riesgo como gate explícito; no modifica vendor.
+- **Pendiente:** configurar Security nativo y probar la lectura de `OutgoingPayment` en los formularios estándar y accesos directos/API. La mejora del informe no se debe extender como afirmación a todas las listas nativas de pagos.
+  ### 2026-12-16 — REP-220 — cerrar el alcance del informe de gastos de caja
 
 - **Problema observado:** `rubrovaRetailCashExpenseReport` consultaba `OutgoingPayment` por tipo pagado/no cancelado y fecha, sin filtrar empresa o sesión. El objeto nativo tiene `company(OutgoingPayment)`; el formulario estándar no añade un filtro automático por empresa al navegarlo.
 - **Corrección propia:** `RubrovaRetailCashExpenses` requiere explícitamente `RubrovaRetailRoles` y define `rubrovaCanReadCashExpenseReport`. Exige perfil financiero (gerente, administrador de negocio, contador, auditor o propietario), coincidencia con `Employee.legalEntity` y `rubrovaCanReadSession` sobre el POS/turno asociado.

@@ -127,7 +127,7 @@ Las alertas deben combinar anulaciones, devoluciones, cortesías, descuentos, sa
 
 El informe propio `rubrovaRetailCashExpenseReport` no debe heredar la lectura global de `OutgoingPayment`. Sus tres datasets (evolución semanal, categorías y detalle) filtran ahora por `rubrovaCanReadCashExpenseReport`: perfil gerente/administrador de negocio/contador/auditor/propietario, empresa principal coincidente con `Employee.legalEntity` y `rubrovaCanReadSession` sobre el POS/turno asociado. Los documentos sin sesión quedan fuera de este informe.
 
-Este filtro protege los resultados del formulario; no reemplaza una política de lectura nativa `dataPermissionView` ni demuestra el control de cualquier consulta directa externa. La configuración general de `securityPolicy` y la auditoría de todos los canales siguen siendo gates antes de producción.
+Este filtro protege los resultados del formulario; no reemplaza una política de lectura nativa `dataPermissionView` ni demuestra el control de cualquier consulta directa externa. La configuración general de `securityPolicy` y la auditoría de todos los canales siguen siendo gates antes de producción. La lista upstream `Invoicing.outgoingPayments` permanece separada: `OutgoingPayment.lsf` la declara en `Invoicing → operations` sin un filtro explícito por empresa/sesión dentro del formulario. No conceder ese navegador a roles operativos ni considerarlo aislado hasta definir su política de lectura y alcance.
 
 ## Registro de auditoría
 
