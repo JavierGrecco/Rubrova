@@ -1246,7 +1246,7 @@ test("la vista previa macOS prepara Chromium y conserva una base sintética para
 
 test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre protegido", () => {
   assert.match(retailCashExpensesSource, /^MODULE RubrovaRetailCashExpenses;/m);
-  assert.match(retailCashExpensesSource, /^REQUIRE MyCompany, Numerator;$/m);
+  assert.match(retailCashExpensesSource, /^REQUIRE MyCompany, Numerator, RubrovaRetailRoles;$/m);
   assert.ok(retailCashExpensesSource.includes("NEW expenseNumerator = Numerator {"));
   assert.doesNotMatch(retailCashExpensesSource, /Invoicing[.]Numerator/);
   assert.equal((retailCashExpensesSource.match(/^NAMESPACE /gm) || []).length, 1);
@@ -4865,6 +4865,7 @@ test("el informe de gastos de caja limita cada dataset por rol, empresa principa
     "rubrovaIsOwner(u)",
   ]) assert.ok(helper.includes(role), "Falta el perfil financiero autorizado: " + role);
   assert.ok(helper.includes("rubrovaEmployeePrimaryCompanyMatches(u, Invoicing.company(op))"));
+  assert.ok(helper.includes("Invoicing.company(op) = company(pos(session(op)))"));
   assert.ok(helper.includes("rubrovaCanReadSession(u, session(op))"));
 
   const reportStart = retailCashExpensesSource.indexOf("FORM rubrovaRetailCashExpenseReport");

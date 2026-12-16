@@ -21,6 +21,7 @@ rubrovaRetailExpenseOther() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing
 // A company access grant alone does not create manager/accountant authority.
 rubrovaCanReadCashExpenseReport(User u, Invoicing.OutgoingPayment op) =
     session(op)
+    AND Invoicing.company(op) = company(pos(session(op)))
     AND (
         rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u) OR
         rubrovaIsAccountant(u) OR rubrovaIsAuditor(u) OR rubrovaIsOwner(u)
