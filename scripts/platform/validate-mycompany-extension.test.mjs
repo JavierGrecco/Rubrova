@@ -4026,6 +4026,13 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(security.includes("TABLE userRoleActionOrProperty (UserRole, ActionOrProperty);"));
   assert.ok(employee.includes("CLASS Employee 'Employee' : Individual, CustomUser;"));
   assert.ok(employee.includes("OBJECTS ur = UserRole"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(User u, MasterData.Company c) ="));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, c)"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, rubrovaStoreCompany(s))"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, company(p))"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(approver, company(pos(s)))"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(operator, company(pos(s)))"));
+
 
   for (const marker of [
     "Matriz inicial de roles de Rubrova Retail",
