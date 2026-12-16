@@ -37,6 +37,8 @@ El módulo reutiliza `Employee`/`CustomUser`, `UserRole`, `Session`, `Pos`, `Mas
 ## Predicados y reglas de autorización
 
 - `rubrovaIsCashier`, `rubrovaIsSeller`, `rubrovaIsSupervisor`, `rubrovaIsManager`, `rubrovaIsBusinessAdministrator`, `rubrovaIsOwner`, `rubrovaIsWarehouse`, `rubrovaIsKitchen`, `rubrovaIsAccountant` y `rubrovaIsAuditor` consultan la membresía `has(User, userRoleSID(...))`.
+
+La función nativa `has(User, UserRole)` puede resultar verdadera por la asignación directa `in(CustomUser, UserRole)` o por `mainRole(User)`, que se incorpora mediante `overIn`. El gobierno pendiente debe cubrir ambas rutas. La definición y su proyección sobre `CustomUser` están confirmadas en fuente; el inventario completo de puntos de escritura de `mainRole` en todos los módulos y APIs sigue pendiente.
 - `rubrovaCanRequestCredit` incluye cajero, vendedor, encargado, gerente, administrador de negocio y propietario. `rubrovaCanApproveCredit` incluye encargado, gerente, administrador de negocio y propietario. La variante de dos argumentos exige que aprobador y solicitante sean personas distintas.
 - `rubrovaCanRequestCashCount` incluye cajero, vendedor, encargado, gerente y propietario. `rubrovaCanApproveCashCount` se limita a gerente y propietario. Sus variantes con operador/turno añaden separación de funciones y alcance de sesión.
 - `rubrovaCanManageCreditPolicy` y `rubrovaCanManageWholesalePolicy` incluyen gerente, administrador de negocio y propietario. `rubrovaCanManageConsignment` incluye encargado, gerente, administrador de negocio y propietario.
@@ -92,7 +94,7 @@ El job Docker/Linux terminó `success`, pero su paso de reporte funcional quedó
 
 ## Brechas y criterios pendientes
 
-1. **Gobierno de membresías:** `Employee` y `customUser` exponen la misma propiedad nativa `in(CustomUser, UserRole)`. Este módulo no intercepta ni audita su concesión/revocación. Se necesita control server-side sobre la propiedad compartida, autoridad de propietario, denegación del `admin` técnico, protección del último propietario, bootstrap inicial de un solo uso y pruebas por ambas pantallas/API.
+1. **Gobierno de membresías:** `has(User, UserRole)` acepta tanto `in(CustomUser, UserRole)` como `mainRole(User)` a través de `overIn`. `Employee` y `customUser` exponen la propiedad `in`; la ruta `mainRole` también debe quedar gobernada. No se ha completado un inventario exhaustivo de sus puntos de escritura. Se necesita control server-side sobre ambas entradas, autoridad de propietario, denegación del `admin` técnico, protección del último propietario, bootstrap inicial de un solo uso y pruebas por ambas pantallas/API.
 2. **Mínimo privilegio general:** la fuente no define `dataPermission`, permisos de navegación/acciones/propiedades ni `disableRole` para cada perfil comercial. Probar combinaciones multirol, `permit/forbid`, acceso directo/API y permisos de datos antes de asignar perfiles a operadores reales.
 3. **Revocación del alcance:** probar revocación del último acceso POS/turno, cambio explícito de modo, eventos de auditoría y persistencia de concesiones/revocaciones tras reiniciar, incluido rollback de la transacción.
 4. **Procesos no conectados:** integrar y probar los predicados de crédito/fiado, mayorista y consignación en cada acción de servidor; hoy las definiciones no demuestran autorización efectiva de esos procesos.

@@ -393,6 +393,17 @@ test("el smoke nativo instala PostgreSQL sin depender del feed Microsoft del run
   assert.match(postgresInstallStep, /postgresql-18 postgresql-client-18 iproute2/);
 });
 
+test("el smoke nativo limita la inspección UI y detiene Chromium si vence el plazo", () => {
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS/);
+  assert.match(nativeSmokeSource, /start_new_session=True/);
+  assert.match(nativeSmokeSource, /process[.]wait\(timeout=min\(30[.]0, remaining\)\)/);
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG_RUNNING=/);
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG_TIMEOUT=true/);
+  assert.match(nativeSmokeSource, /os[.]killpg\(process[.]pid, signal[.]SIGTERM\)/);
+  assert.match(nativeSmokeSource, /signal[.]SIGKILL/);
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG=passed/);
+});
+
 test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con opt-in", () => {
   assert.match(runtimeSmokeSource, /uname -s/);
   assert.match(runtimeSmokeSource, /uname -m/);
@@ -3829,7 +3840,10 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(authentication.includes("currentUser = NATIVE User ();"));
   assert.ok(security.includes("CLASS UserRole"));
   assert.ok(security.includes("TABLE customUserRole (CustomUser, UserRole);"));
-  assert.ok(security.includes("has '{security.in}' (User user, UserRole role)"));
+  assert.ok(security.includes("mainRole = DATA UserRole (User);"));
+  assert.ok(security.includes("mainRole (CustomUser user) = mainRole[User](user) IF user IS CustomUser;"));
+  assert.ok(security.includes("overIn(User user, UserRole role) += mainRole(user) == role;"));
+  assert.ok(security.includes("has '{security.in}' (User user, UserRole role) = in(user, role) OR overIn(user, role) MATERIALIZED;"));
   assert.ok(security.includes("in '{security.in}' = DATA BOOLEAN (CustomUser, UserRole);"));
   const customUserMembershipForm = security.slice(
     security.indexOf("EXTEND FORM customUser"),
@@ -3853,6 +3867,8 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "Preparación / cocina",
     "Auditor",
     "el rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
+    "mainRole(User) también alimenta has(User, UserRole) mediante overIn",
+    "no se ha completado un inventario exhaustivo de escrituras de mainRole",
     "quien la inició nunca puede aprobar su propia solicitud",
     "El servidor verifica rol de negocio",
   ]) {

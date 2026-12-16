@@ -396,7 +396,67 @@ RUBROVA_UI_TEST_USERNAME=admin \
 RUBROVA_UI_STOP_AFTER_LOGIN=false \
 RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true \
 RUBROVA_UI_VERIFY_FIFO_COST=true \
-"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$UI_LOG_FILE"
+python3 -u - "$PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" <<'PY' | tee "$UI_LOG_FILE"
+import os
+import signal
+import subprocess
+import sys
+import time
+
+timeout_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "900"))
+if timeout_seconds <= 0:
+    raise SystemExit("RUBROVA_NATIVE_UI_TIMEOUT_SECONDS debe ser mayor que cero.")
+
+command = [sys.argv[1], "-u", sys.argv[2], sys.argv[3]]
+process = subprocess.Popen(command, start_new_session=True)
+started_at = time.monotonic()
+deadline = started_at + timeout_seconds
+return_code = None
+
+while return_code is None:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        elapsed = int(time.monotonic() - started_at)
+        print(
+            f"RUBROVA_NATIVE_UI_WATCHDOG_TIMEOUT=true elapsed_seconds={elapsed} "
+            f"limit_seconds={timeout_seconds}",
+            flush=True,
+        )
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            return_code = process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            return_code = process.wait()
+        raise SystemExit(124)
+
+    try:
+        return_code = process.wait(timeout=min(30.0, remaining))
+    except subprocess.TimeoutExpired:
+        elapsed = int(time.monotonic() - started_at)
+        print(
+            f"RUBROVA_NATIVE_UI_WATCHDOG_RUNNING=elapsed:{elapsed}s/"
+            f"limit:{timeout_seconds}s",
+            flush=True,
+        )
+
+elapsed = int(time.monotonic() - started_at)
+if return_code != 0:
+    print(
+        f"RUBROVA_NATIVE_UI_WATCHDOG=failed elapsed_seconds={elapsed} "
+        f"exit_code={return_code}",
+        flush=True,
+    )
+    raise SystemExit(return_code)
+
+print(f"RUBROVA_NATIVE_UI_WATCHDOG=passed elapsed_seconds={elapsed}", flush=True)
+PY
 for marker in \
   "UI_LOGIN_STATUS=authenticated:admin" \
   "UI_POS_SCREEN_AVAILABLE=true" \
