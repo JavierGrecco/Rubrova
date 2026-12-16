@@ -516,7 +516,7 @@ test("el CLI resuelve el historial y auditoría propios de Rubrova", () => {
   assert.equal(route.path, "extensions/lsfusion/RubrovaAuditTrail.lsf");
   assert.equal(route.namespace, "Rubrova");
   assert.deepEqual(route.requires, ["MyCompany"]);
-  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailRoles.md");
+  assert.equal(route.passport.path, "docs/SECURITY_AND_AUDIT.md");
   assert.equal(route.passport.title, "Ficha integrada — historial y auditoría Rubrova");
 });
 
@@ -724,7 +724,7 @@ test("el CLI resuelve RubrovaRetailRoles y conserva su dependencia de arranque",
   assert.equal(route.path, "extensions/lsfusion/RubrovaRetailRoles.lsf");
   assert.equal(route.namespace, "Retail");
   assert.deepEqual(route.requires, ["MyCompany", "SystemEvents", "RubrovaCustomerTicket", "RubrovaAuditTrail"]);
-  assert.equal(route.passport.path, "docs/SECURITY_AND_AUDIT.md");
+  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailRoles.md");
 });
 
 test("el preflight ejecuta la ruta exacta de roles comerciales Rubrova", () => {
