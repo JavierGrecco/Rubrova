@@ -4837,9 +4837,15 @@ test("el inventario de navegación Retail coincide con las declaraciones LSF de 
 
 test("FormInstance aplica Security nativo al presentar propiedades y eventos y agrega readonly como policy", () => {
   assert.match(nativeFormInstanceJavaSource, /public final SecurityPolicy securityPolicy/);
-  assert.match(nativeFormInstanceJavaSource, /securityPolicy\\s*=\\s*securityPolicy\\.add\\(logicsInstance\\.getSecurityManager\\(\\)\\.getReadOnlySecurityPolicy\\(session\\)\\)/);
-  assert.match(nativeFormInstanceJavaSource, /if\\s*\\(securityPolicy\\.checkPropertyViewPermission\\(propertyDrawEntity\\.getSecurityProperty\\(\\)\\)\\)/);
-  assert.match(nativeFormInstanceJavaSource, /securityPolicy\\.checkPropertyChangePermission\\(autoAction\\.property, autoAction\\.property\\)/);
+  assert.ok(nativeFormInstanceJavaSource.includes(
+    "securityPolicy = securityPolicy.add(logicsInstance.getSecurityManager().getReadOnlySecurityPolicy(session));"
+  ));
+  assert.ok(nativeFormInstanceJavaSource.includes(
+    "if (securityPolicy.checkPropertyViewPermission(propertyDrawEntity.getSecurityProperty()))"
+  ));
+  assert.ok(nativeFormInstanceJavaSource.includes(
+    "securityPolicy.checkPropertyChangePermission(autoAction.property, autoAction.property)"
+  ));
   assert.ok(security.includes("un `Permit` de otro rol puede imponerse al `Forbid` del policy `readonly`"), "La documentación debe advertir que showReadOnly no vence a todos los roles.");
   assert.ok(retailRolesPassportSource.includes("agrega el policy nativo `readonly` a la misma lista multirol"), "El pasaporte debe registrar la composición efectiva del modo showReadOnly.");
 });
