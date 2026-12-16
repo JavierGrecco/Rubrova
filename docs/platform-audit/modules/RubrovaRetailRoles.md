@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailRoles.lsf](../../../extensions/lsfusion/RubrovaRetailRoles.lsf)  
 **Dependencias directas:** `MyCompany`, `SystemEvents`, `RubrovaCustomerTicket`, `RubrovaAuditTrail`  
 **Composición:** `RubrovaCustom` lo requiere directamente; `RubrovaRetailCashReconciliation` también lo requiere y `RubrovaPOSLocalization` compone ese flujo para el POS.  
-**Estado:** catálogo de diez roles y alcance comercial por empresa/sucursal/POS/turno implementados en fuente. El smoke nativo #1279 validó la matriz de autorización usada por el conteo, las denegaciones de alcance, el aislamiento entre empresas, concurrencia del alta y transición `STALE` con persistencia. No constituye RBAC general de mínimo privilegio: el gobierno de membresías `UserRole`, los permisos de navegación/acciones/datos y los consumidores de crédito/mayorista/consignación siguen pendientes.
+**Estado:** catálogo de diez roles y alcance comercial por empresa/sucursal/POS/turno implementados en fuente. El smoke nativo #1279 validó la matriz del conteo, el aislamiento entre empresas, concurrencia del alta y transición `STALE`; el smoke #1289 añadió aceptación runtime de revocación separada de turno/POS, denegación de acciones derivadas y persistencia de las revocaciones con auditoría tras reinicio. No constituye RBAC general de mínimo privilegio: el gobierno de membresías `UserRole`, los permisos de navegación/acciones/datos y los consumidores de crédito/mayorista/consignación siguen pendientes.
 
 ## Responsabilidad y límites
 
@@ -66,7 +66,7 @@ Las `CONSTRAINT CHANGED` exigen propietario autorizado para administrar las asig
 
 `EXTEND FORM employee` reutiliza el formulario nativo para mostrar concesiones de empresa, sucursal, POS y sesión. No existe una pantalla Rubrova independiente de credenciales o administración de membresías.
 
-Los triggers `WHEN CHANGED` registran cambios de acceso de empresa, sucursal, POS y sesión y de los modos restrictivos mediante `RubrovaAuditTrail`. Entre los eventos declarados están `EMPLOYEE_COMPANY_SCOPE_CHANGED`, `EMPLOYEE_STORE_SCOPE_CHANGED`, `EMPLOYEE_POS_SCOPE_CHANGED`, `EMPLOYEE_SESSION_SCOPE_CHANGED`, `EMPLOYEE_POS_SCOPE_MODE_CHANGED` y `EMPLOYEE_SESSION_SCOPE_MODE_CHANGED`. La existencia de estos triggers en fuente no sustituye una prueba específica de revocación, persistencia y rollback de cada evento.
+Los triggers `WHEN CHANGED` registran cambios de acceso de empresa, sucursal, POS y sesión y de los modos restrictivos mediante `RubrovaAuditTrail`. Entre los eventos declarados están `EMPLOYEE_COMPANY_SCOPE_CHANGED`, `EMPLOYEE_STORE_SCOPE_CHANGED`, `EMPLOYEE_POS_SCOPE_CHANGED`, `EMPLOYEE_SESSION_SCOPE_CHANGED`, `EMPLOYEE_POS_SCOPE_MODE_CHANGED` y `EMPLOYEE_SESSION_SCOPE_MODE_CHANGED`. El smoke #1289 aceptó la revocación de POS/turno y persistencia de ambos eventos tras reinicio; la cobertura de empresa/sucursal, cambio de modo y rollback de todos los eventos sigue pendiente.
 
 ## Integración y consumidores
 
@@ -92,12 +92,33 @@ El payload tras reiniciar conservó dos egresos pagados por ARS 301 (gasto de AR
 
 El job Docker/Linux terminó `success`, pero su paso de reporte funcional quedó `skipped`; por ello no se cuenta como una aceptación POS equivalente al smoke nativo.
 
+## Revocación separada de alcance POS/turno — workflow #1289
+
+Run [#1289 / `49788208402`](https://github.com/JavierGrecco/Rubrova/actions/runs/49788208402), HEAD `8155648d191c40f5de8f4503ee901ced1d31606b`, terminó `success`. La prevalidación compartida, validación Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2, diagnóstico Docker/Linux y smoke nativo Linux x86_64 finalizaron correctamente. La matriz macOS ARM64 quedó `skipped`.
+
+La fixture efímera de CI ejercitó dos revocaciones independientes sobre el mismo cajero:
+
+- **Revocación del turno:** el payload confirmó `cashierHasPosScope=1`, `cashierHasSessionScope=0`, POS accesible y turno denegado; el cajero no pudo solicitar el conteo y el gerente no pudo aprobarlo. Se registró un evento de revocación de turno.
+- **Revocación del POS:** el payload confirmó `cashierHasPosScope=0`, `cashierHasSessionScope=0`, ambos accesos denegados y ambos modos restrictivos activos. El operador no pudo solicitar el conteo y el gerente no pudo aprobar el conteo de ese operador. Se registró un evento por cada ámbito.
+- **Persistencia tras reinicio:** se observaron los dos ámbitos revocados, ambos modos restrictivos activos, acceso POS/turno denegado, solicitud y aprobación denegadas, y contadores de auditoría en `1` para POS y `1` para turno.
+
+Marcadores exactos del smoke:
+
+- `UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true`
+- `UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true`
+- `UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true`
+- `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed`
+- `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed`
+- `RUBROVA_NATIVE_SMOKE=passed`
+
+Las fases Playwright finalizaron en 183 s (POS), 19 s (persistencia) y 16 s (demo local), dentro del watchdog compartido. Los endpoints que producen la revocación existen sólo en la fixture temporal de CI; no agregan APIs de administración a producción. Esta aceptación cubre estos escenarios concretos de POS/turno; no prueba rollback, revocación de empresa/sucursal, cambio explícito de modo ni el gobierno de membresías UserRole.
+
 ## Brechas y criterios pendientes
 
 1. **Gobierno de membresías:** `has(User, UserRole)` acepta tanto `in(CustomUser, UserRole)` como `mainRole(User)` a través de `overIn`. `Employee` y `customUser` exponen la propiedad `in`; la ruta `mainRole` también debe quedar gobernada. No se ha completado un inventario exhaustivo de sus puntos de escritura. Se necesita control server-side sobre ambas entradas, autoridad de propietario, denegación del `admin` técnico, protección del último propietario, bootstrap inicial de un solo uso y pruebas por ambas pantallas/API.
 2. **Mínimo privilegio general:** la fuente no define `dataPermission`, permisos de navegación/acciones/propiedades ni `disableRole` para cada perfil comercial. Probar combinaciones multirol, `permit/forbid`, acceso directo/API y permisos de datos antes de asignar perfiles a operadores reales.
-3. **Revocación del alcance:** probar revocación del último acceso POS/turno, cambio explícito de modo, eventos de auditoría y persistencia de concesiones/revocaciones tras reiniciar, incluido rollback de la transacción.
+3. **Revocación del alcance:** la revocación separada de turno y POS, las denegaciones derivadas y la persistencia de ambos eventos de auditoría tras reinicio quedaron aceptadas en #1289. Siguen pendientes la revocación de empresa/sucursal, el cambio explícito de modo, las pruebas de rollback y escenarios adicionales de concesiones/revocaciones.
 4. **Procesos no conectados:** integrar y probar los predicados de crédito/fiado, mayorista y consignación en cada acción de servidor; hoy las definiciones no demuestran autorización efectiva de esos procesos.
 5. **Empresa y bootstrap:** resolver y probar propietarios con más de una empresa y el alta inicial del primer propietario sin excepción permanente para `admin`.
 
-**Decisión:** alcance comercial para el conteo aceptado en los escenarios explícitos de #1279; no anunciar RBAC general ni seguridad lista para producción. Mantener PR #23 en borrador hasta cerrar estos gates.
+**Decisión:** alcance comercial del conteo y revocación POS/turno aceptados en los escenarios explícitos de #1279 y #1289; no anunciar RBAC general ni seguridad lista para producción. Mantener PR #23 en borrador hasta cerrar estos gates.

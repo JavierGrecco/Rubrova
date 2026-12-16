@@ -3848,6 +3848,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   const security = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
   const employee = read("vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf");
   const design = read("docs/SECURITY_AND_AUDIT.md");
+  const rolesPassport = read("docs/platform-audit/modules/RubrovaRetailRoles.md");
 
   assert.ok(authentication.includes("CLASS ABSTRACT User"));
   assert.ok(authentication.includes("CLASS CustomUser"));
@@ -3885,9 +3886,19 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "no se ha completado un inventario exhaustivo de todos los puntos de escritura de `mainRole`",
     "quien la inició nunca puede aprobar su propia solicitud",
     "El servidor verifica rol de negocio",
+    "workflow #1289",
+    "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
   ]) {
     assert.ok(design.includes(marker), "Falta una regla de seguridad Retail: " + marker);
   }
+  assert.ok(rolesPassport.includes("Run [#1289 / `49788208402`]"), "El pasaporte de roles debe conservar la evidencia runtime de revocación POS/turno.");
+  for (const marker of [
+    "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+  ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia de revocación POS/turno en el pasaporte: " + marker);
 });
 
 test("la revocación de turno y caja se prueba por separado y persiste con auditoría", () => {
