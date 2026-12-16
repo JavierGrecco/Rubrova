@@ -4083,7 +4083,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "un total de **868 archivos LSF**",
     "`mainRole[User](...)`",
     "no un parser completo de LSF ni una barrera server-side",
-    "14 concesiones directas por SID en tres archivos",
+    "15 concesiones directas por SID en tres archivos",
     "RubrovaCISalesFixture.lsf",
     "RubrovaLocalDemoRetail.lsf",
     "Alcance de roles y empresas — decisión vigente para el primer escenario",
