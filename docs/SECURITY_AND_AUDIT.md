@@ -20,6 +20,8 @@ La política puede configurarse desde `securityPolicy` o declararse en código s
 
 **Cuidado con los valores por defecto:** agregar un SID `rubrova_*` a un empleado no restringe automáticamente la aplicación a su función. La navegación combina los roles activos y una ausencia de prohibición explícita puede dejar el elemento permitido. Por eso se debe configurar la matriz de mínimo privilegio sobre los objetos nativos y probar combinaciones de roles; no alcanza con crear los roles ni ocultar botones.
 
+**Precedencia multirol confirmada en la fuente 6.2:** para navegación, `permit(User, NavigatorElement)` equivale a «existe un rol activo con `Permission.permit` o no existe ningún rol activo con `Permission.forbid`». En consecuencia, un `Permit` de cualquier rol activo puede imponerse a un `Forbid` de otro; no es una política de denegación prevalente. La matriz debe diseñarse y probarse con esa semántica real, incluyendo rol principal, roles adicionales y `disableRole`, antes de combinar perfiles en usuarios reales.
+
 ### Límite nativo que sí debe respetarse
 
 `UserRole`, `mainRole`, `in` y las políticas de `Security` están modelados globalmente por usuario/rol, no por empresa. En MyCompany, `Employee.legalEntity` es una empresa principal, mientras que departamento y puesto son atributos organizativos; no equivalen automáticamente a sucursal, caja o turno.
