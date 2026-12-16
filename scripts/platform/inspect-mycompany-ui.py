@@ -3721,6 +3721,40 @@ def verify_cash_expense_workflow(
 
 
 
+def verify_cash_expense_report_scope(context: Any, url: str) -> None:
+    """Verify the paid expense report predicate against same- and other-company identities."""
+    payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestCashExpenseReportScopeApi", "report_scope"
+    )
+    expected = {
+        "expenseFound": 1,
+        "expenseCompanyMatchesSession": 1,
+        "ownerCanReadReport": 1,
+        "managerCanReadReport": 1,
+        "accountantCanReadReport": 1,
+        "auditorCanReadReport": 1,
+        "ownerOtherCompanyCannotReadReport": 1,
+        "otherAccountantPrimaryCompanyMismatch": 1,
+        "cashierCannotReadReport": 1,
+        "technicalAdminCannotReadReport": 1,
+    }
+    print("UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_PAYLOAD=" + json.dumps(payload, ensure_ascii=False))
+    for field, expected_value in expected.items():
+        try:
+            actual = int(payload.get(field) or 0)
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                f"El control de alcance del informe devolvió un valor inválido en {field}: "
+                f"{payload.get(field)!r}"
+            ) from error
+        if actual != expected_value:
+            raise RuntimeError(
+                f"El permiso del informe no coincide en {field}: esperado {expected_value}, "
+                f"recibido {actual}. Respuesta: {json.dumps(payload, ensure_ascii=False)}"
+            )
+    print("UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true")
+
+
 def cash_count_grid_property_cell(
     page: Any, property_name: str, marker: str
 ) -> tuple[Any, Any | None]:
@@ -9660,6 +9694,7 @@ def inspect_page(url: str) -> int:
                     screenshot_path,
                     admin_context=admin_context,
                 )
+                verify_cash_expense_report_scope(context, url)
                 verify_cash_transfer_workflow(context, url, page, screenshot_path)
 
                 sale_screenshot = screenshot_path.with_name(

@@ -40,6 +40,7 @@ rubrovaCITestWarehouse() = customUserLogin('rubrova-ci-warehouse');
 rubrovaCITestKitchen() = customUserLogin('rubrova-ci-kitchen');
 rubrovaCITestAccountant() = customUserLogin('rubrova-ci-accountant');
 rubrovaCITestAuditor() = customUserLogin('rubrova-ci-auditor');
+rubrovaCITestOtherAccountant() = customUserLogin('rubrova-ci-other-accountant');
 rubrovaCITestTechnicalAdmin() = GROUP MAX User u IF login(u) = 'admin';
 rubrovaCITestEmployee(User u) = GROUP MAX MasterData.Employee e IF e = u;
 rubrovaCITestStore() = Retail.rubrovaDefaultRetailStore(MasterData.defaultCompany());
@@ -160,6 +161,16 @@ loadDefaultData () + {
             MasterData.email(auditorCI) <- 'rubrova-ci-auditor@invalid.local';
         }
 
+    IF NOT rubrovaCITestOtherAccountant() THEN
+        NEW otherAccountantCI = MasterData.Employee {
+            MasterData.legalEntity(otherAccountantCI) <- rubrovaCITestOtherCompany();
+            login(otherAccountantCI) <- 'rubrova-ci-other-accountant';
+            setSHA256Password(otherAccountantCI, 'RubrovaCIotheracc26!');
+            MasterData.firstName(otherAccountantCI) <- 'CI';
+            MasterData.lastName(otherAccountantCI) <- 'Other Company Accountant';
+            MasterData.email(otherAccountantCI) <- 'rubrova-ci-other-accountant@invalid.local';
+        }
+
 }
 
 // RubrovaRetailRoles crea UserRole en onStarted(); MyCompany también termina
@@ -177,6 +188,7 @@ onFinallyStarted() + {
     in(rubrovaCITestKitchen(), userRoleSID('rubrova_cocina')) <- TRUE;
     in(rubrovaCITestAccountant(), userRoleSID('rubrova_contador')) <- TRUE;
     in(rubrovaCITestAuditor(), userRoleSID('rubrova_auditor')) <- TRUE;
+    in(rubrovaCITestOtherAccountant(), userRoleSID('rubrova_contador')) <- TRUE;
 }
  
 // Owner-only scope bootstrap for disposable CI. It exercises the same audited
@@ -249,6 +261,12 @@ rubrovaCITestGrantCashCountScopesApi () {
             Retail.rubrovaEmployeeStoreAccess(
                 rubrovaCITestEmployee(rubrovaCITestCashManager()), rubrovaCITestStore()
             ) <- TRUE;
+            Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestAccountant()), rubrovaCITestStore()
+            ) <- TRUE;
+            Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestAuditor()), rubrovaCITestStore()
+            ) <- TRUE;
             APPLY SERIALIZABLE;
         }
     }
@@ -265,6 +283,8 @@ rubrovaCITestGrantCashCountScopesApi () {
         cashierCannotAccessOtherStore = CASE WHEN NOT Retail.rubrovaCanAccessStore(rubrovaCITestCashier(), rubrovaCITestOtherStore()) THEN 1 ELSE 0,
         sellerCannotAccessStore = CASE WHEN NOT Retail.rubrovaCanAccessStore(rubrovaCITestSeller(), rubrovaCITestStore()) THEN 1 ELSE 0,
         managerCanAccessSession = CASE WHEN Retail.rubrovaCanAccessSession(rubrovaCITestCashManager(), rubrovaCITestSession()) THEN 1 ELSE 0,
+        accountantCanAccessStore = CASE WHEN Retail.rubrovaCanAccessStore(rubrovaCITestAccountant(), rubrovaCITestStore()) THEN 1 ELSE 0,
+        auditorCanAccessStore = CASE WHEN Retail.rubrovaCanAccessStore(rubrovaCITestAuditor(), rubrovaCITestStore()) THEN 1 ELSE 0,
         managerCanApproveScopedSession = CASE WHEN Retail.rubrovaCanApproveCashCount(rubrovaCITestCashManager(), rubrovaCITestCashier(), rubrovaCITestSession()) THEN 1 ELSE 0,
         ownerCanManageCompany = CASE WHEN Retail.rubrovaCanManageCompanyScope(rubrovaCITestOwner(), MasterData.defaultCompany()) THEN 1 ELSE 0,
         ownerCanAccessStoreWithoutAssignment = CASE WHEN Retail.rubrovaCanAccessStore(rubrovaCITestOwner(), rubrovaCITestStore()) THEN 1 ELSE 0,
@@ -850,6 +870,39 @@ rubrovaTestCashExpenseStateApi () {
         expenseCashAccountMatches = Invoicing.companyAccount(rubrovaCITestCashExpense())
             = Retail.account(Retail.pos('rubrova-ci'), Retail.cashPaymentMethod()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
+} @@api;
+
+rubrovaTestCashExpenseReportScopeApi () {
+    EXPORT JSON FROM
+        expenseFound = CASE WHEN rubrovaCITestCashExpense() THEN 1 ELSE 0,
+        expenseCompanyMatchesSession = CASE
+            WHEN Invoicing.company(rubrovaCITestCashExpense())
+                = Retail.company(Retail.pos(Retail.session(rubrovaCITestCashExpense())))
+            THEN 1 ELSE 0,
+        ownerCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestOwner(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0,
+        managerCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestCashManager(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0,
+        accountantCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestAccountant(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0,
+        auditorCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestAuditor(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0,
+        ownerOtherCompanyCannotReadReport = CASE WHEN NOT Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestOtherAccountant(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0,
+        otherAccountantPrimaryCompanyMismatch = CASE WHEN NOT Retail.rubrovaEmployeePrimaryCompanyMatches(
+            rubrovaCITestOtherAccountant(), Invoicing.company(rubrovaCITestCashExpense())
+        ) THEN 1 ELSE 0,
+        cashierCannotReadReport = CASE WHEN NOT Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestCashier(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0,
+        technicalAdminCannotReadReport = CASE WHEN NOT Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestTechnicalAdmin(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0;
 } @@api;
 
 // Acceptance fixture for RubrovaRetailCashReconciliation. These records and APIs
