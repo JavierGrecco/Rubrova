@@ -148,6 +148,116 @@ const spanishWebMessagesVendor = read("vendor/platform/web-client/src/main/resou
 const serverMessagesClass = read("vendor/platform/web-client/src/main/java/lsfusion/base/ServerMessages.java");
 
 
+function maskLsfCommentsAndStrings(source) {
+  const masked = source.split("");
+  let quote = null;
+  let lineComment = false;
+  let blockComment = false;
+
+  for (let index = 0; index < source.length; index += 1) {
+    const current = source[index];
+    const next = source[index + 1];
+
+    if (lineComment) {
+      if (current === "\n") lineComment = false;
+      else if (current !== "\r") masked[index] = " ";
+      continue;
+    }
+
+    if (blockComment) {
+      if (current === "*" && next === "/") {
+        masked[index] = " ";
+        masked[index + 1] = " ";
+        index += 1;
+        blockComment = false;
+      } else if (current !== "\n" && current !== "\r") {
+        masked[index] = " ";
+      }
+      continue;
+    }
+
+    if (quote) {
+      if (current === "\\") {
+        masked[index] = " ";
+        if (index + 1 < source.length) {
+          if (source[index + 1] !== "\n" && source[index + 1] !== "\r") {
+            masked[index + 1] = " ";
+          }
+          index += 1;
+        }
+      } else {
+        if (current === quote) quote = null;
+        if (current !== "\n" && current !== "\r") masked[index] = " ";
+      }
+      continue;
+    }
+
+    if (current === "/" && next === "/") {
+      masked[index] = " ";
+      masked[index + 1] = " ";
+      index += 1;
+      lineComment = true;
+    } else if (current === "/" && next === "*") {
+      masked[index] = " ";
+      masked[index + 1] = " ";
+      index += 1;
+      blockComment = true;
+    } else if (current === "'" || current === '"') {
+      quote = current;
+      masked[index] = " ";
+    }
+  }
+
+  return masked.join("");
+}
+
+function findLsfAssignedCalls(source, propertyName) {
+  const masked = maskLsfCommentsAndStrings(source);
+  const pattern = new RegExp("\\b" + propertyName + "\\\\s*\\\\(", "g");
+  const assignments = [];
+
+  let match;
+  while ((match = pattern.exec(masked)) !== null) {
+    const opening = masked.indexOf("(", match.index);
+    if (opening < 0) continue;
+
+    let depth = 0;
+    let closing = -1;
+    for (let index = opening; index < masked.length; index += 1) {
+      if (masked[index] === "(") depth += 1;
+      else if (masked[index] === ")") {
+        depth -= 1;
+        if (depth === 0) {
+          closing = index;
+          break;
+        }
+      }
+    }
+
+    if (closing < 0) {
+      pattern.lastIndex = opening + 1;
+      continue;
+    }
+
+    let afterCall = closing + 1;
+    while (afterCall < masked.length && /\\s/.test(masked[afterCall])) {
+      afterCall += 1;
+    }
+
+    if (masked.slice(afterCall, afterCall + 2) === "<-") {
+      assignments.push({
+        line: source.slice(0, match.index).split(/\\r?\\n/).length,
+        arguments: source.slice(opening + 1, closing),
+      });
+    }
+
+    // Skip nested calls: only the outer property call can own this assignment.
+    pattern.lastIndex = closing + 1;
+  }
+
+  return assignments;
+}
+
 function braceDepthAt(source, stopAt) {
   let depth = 0;
   let quote = null;
@@ -3933,24 +4043,46 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   const mainRoleWrites = [];
 
   for (const file of lsfFiles) {
-    const lines = read(file).split(/\r?\n/);
-    lines.forEach((line, index) => {
-      if (
-        line.includes("<-") &&
-        line.includes("userRoleSID(") &&
-        /(^|[\s;{])in\s*\(/.test(line)
-      ) {
-        membershipWrites.push({
-          file,
-          line: index + 1,
-          sid: line.match(/userRoleSID\('([^']+)'\)/)?.[1] ?? "unknown",
-        });
-      }
-      if (line.includes("<-") && /\bmainRole\s*\(/.test(line)) {
-        mainRoleWrites.push({ file, line: index + 1 });
-      }
-    });
+    const source = read(file);
+    for (const assignment of findLsfAssignedCalls(source, "in")) {
+      // The current inventory tracks explicit business/system roles by SID.
+      // Variable-based role expressions require their own reviewed inventory.
+      if (!/userRoleSID\s*\(/.test(assignment.arguments)) continue;
+      membershipWrites.push({
+        file,
+        line: assignment.line,
+        sid: assignment.arguments.match(/userRoleSID\s*\(\s*'([^']+)'\s*\)/)?.[1] ?? "unknown",
+      });
+    }
+    for (const assignment of findLsfAssignedCalls(source, "mainRole")) {
+      mainRoleWrites.push({ file, line: assignment.line });
+    }
   }
+
+  const multilineScannerFixture = [
+    "/* in(ignored, userRoleSID('comment')) <- TRUE; */",
+    "const note = \\"mainRole(user) <- fake;\\";",
+    "in(",
+    "  demoUser(),",
+    "  userRoleSID('rubrova_gerente')",
+    ") <- TRUE;",
+    "mainRole(",
+    "  demoUser()",
+    ") <- userRoleSID('rubrova_propietario');",
+  ].join("\\n");
+  assert.deepEqual(
+    findLsfAssignedCalls(multilineScannerFixture, "in").map((assignment) => ({
+      line: assignment.line,
+      sid: assignment.arguments.match(/userRoleSID\\s*\\(\\s*'([^']+)'\\s*\\)/)?.[1] ?? "unknown",
+    })),
+    [{ line: 3, sid: "rubrova_gerente" }],
+    "El inventario debe detectar asignaciones multilinea y omitir comentarios.",
+  );
+  assert.deepEqual(
+    findLsfAssignedCalls(multilineScannerFixture, "mainRole").map((assignment) => assignment.line),
+    [7],
+    "El inventario debe detectar escrituras multilinea de mainRole y omitir cadenas.",
+  );
 
   const expectedWriters = [
     "scripts/platform/fixtures/RubrovaCISalesFixture.lsf",
