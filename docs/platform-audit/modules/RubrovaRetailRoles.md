@@ -15,6 +15,10 @@
 
 El módulo reutiliza `Employee`/`CustomUser`, `UserRole`, `Session`, `Pos`, `MasterData.Company` y `RubrovaRetailStore`. No crea una identidad ni una tabla paralela de usuarios. Tampoco configura por sí solo una matriz completa de permisos de navegación, acciones, propiedades o datos; la existencia de un SID de rol no restringe automáticamente la aplicación al mínimo privilegio.
 
+**Decisión de reutilización:** la membresía de empleado se administra en el formulario nativo `employee` de MyCompany y la política de acceso se configura en `securityPolicy` de lsFusion. Los perfiles `rubrova_*` son objetos `UserRole` nativos. El próximo trabajo es configurar y probar `dataPermission`, `dataPermissionView`, `dataPermissionChange`, `dataPermissionEditObjects`, `dataPermissionGroupChange` y `disableRole` en el motor existente, no crear otra tabla ni otro formulario de roles. Cualquier protección de altas/revocaciones debe actuar sobre las propiedades nativas `in(CustomUser, UserRole)` y `mainRole(User)`.
+
+**Límite importante:** `UserRole` y las políticas de `Security` son globales por usuario/rol; `Employee.legalEntity` representa una empresa principal. La asignación contextual distinta por empresa sólo se evaluará si el producto requiere realmente roles diferentes para la misma persona en varias empresas y el modelo nativo no alcanza. No es parte de la implementación base.
+
 ## Catálogo de roles
 
 `onStarted()` invoca `createSystemUserRoles()` y crea idempotentemente los diez `UserRole` de Rubrova por `userRoleSID`. La inicialización no reasigna ni reescribe membresías existentes.
