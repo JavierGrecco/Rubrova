@@ -3909,6 +3909,91 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia de revocación POS/turno en el pasaporte: " + marker);
 });
 
+test("los escritores directos de membresías UserRole quedan inventariados en CI", () => {
+  const scanRoots = [
+    "extensions/lsfusion",
+    "vendor/platform/server/src/main/lsfusion",
+    "vendor/mycompany/src/main/lsfusion",
+    "scripts/platform/fixtures",
+  ];
+
+  function collectLsfFiles(relativeDirectory) {
+    const absoluteDirectory = path.join(root, relativeDirectory);
+    if (!existsSync(absoluteDirectory)) return [];
+    return readdirSync(absoluteDirectory, { withFileTypes: true }).flatMap((entry) => {
+      const relativePath = path.posix.join(relativeDirectory, entry.name);
+      const absolutePath = path.join(root, ...relativePath.split("/"));
+      if (entry.isDirectory()) return collectLsfFiles(relativePath);
+      return entry.isFile() && entry.name.endsWith(".lsf") ? [relativePath] : [];
+    });
+  }
+
+  const lsfFiles = scanRoots.flatMap(collectLsfFiles).sort();
+  const membershipWrites = [];
+  const mainRoleWrites = [];
+
+  for (const file of lsfFiles) {
+    const lines = read(file).split(/\\r?\\n/);
+    lines.forEach((line, index) => {
+      if (
+        line.includes("<-") &&
+        line.includes("userRoleSID(") &&
+        /(^|[\\s;{])in\\s*\\(/.test(line)
+      ) {
+        membershipWrites.push({
+          file,
+          line: index + 1,
+          sid: line.match(/userRoleSID\\('([^']+)'\\)/)?.[1] ?? "unknown",
+        });
+      }
+      if (line.includes("<-") && /\\bmainRole\\s*\\(/.test(line)) {
+        mainRoleWrites.push({ file, line: index + 1 });
+      }
+    });
+  }
+
+  const expectedWriters = [
+    "scripts/platform/fixtures/RubrovaCISalesFixture.lsf",
+    "scripts/platform/fixtures/RubrovaLocalDemoRetail.lsf",
+    "vendor/platform/server/src/main/lsfusion/system/Security.lsf",
+  ];
+  assert.deepEqual(
+    [...new Set(membershipWrites.map((write) => write.file))].sort(),
+    expectedWriters.sort(),
+    "Un nuevo archivo que conceda roles por SID requiere revisión de seguridad y actualización del inventario.",
+  );
+  assert.equal(
+    membershipWrites.length,
+    14,
+    "Los únicos writes por SID esperados son el bootstrap técnico (3), CI (10) y demo aislada (1).",
+  );
+  assert.deepEqual(
+    membershipWrites.map((write) => write.sid).sort(),
+    [
+      "admin",
+      "default",
+      "selfRegister",
+      "rubrova_administrador",
+      "rubrova_auditor",
+      "rubrova_cajero",
+      "rubrova_cocina",
+      "rubrova_contador",
+      "rubrova_deposito",
+      "rubrova_encargado",
+      "rubrova_gerente",
+      "rubrova_propietario",
+      "rubrova_vendedor",
+      "rubrova_propietario",
+    ].sort(),
+    "Cada concesión directa por SID debe quedar explícitamente identificada.",
+  );
+  assert.deepEqual(
+    mainRoleWrites,
+    [],
+    "Cualquier escritura directa a mainRole(User) abre una segunda ruta efectiva de has() y requiere revisión.",
+  );
+});
+
 test("la revocación de turno y caja se prueba por separado y persiste con auditoría", () => {
   for (const api of [
     "rubrovaTestRevokeCashCountSessionScopeApi () {",
