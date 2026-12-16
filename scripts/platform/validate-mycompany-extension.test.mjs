@@ -4136,6 +4136,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   const dynamicRoleScannerFixture = [
     "UserRole assignedRole;",
     "OBJECTS anotherRole = UserRole",
+    "UserRole",
     "in(demoUser(), assignedRole) <- TRUE;",
     "in(demoUser(), anotherRole) <- TRUE;",
   ].join("\n");
