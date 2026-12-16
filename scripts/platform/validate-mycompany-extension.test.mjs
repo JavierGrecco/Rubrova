@@ -4073,7 +4073,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "RubrovaCISalesFixture.lsf",
     "RubrovaLocalDemoRetail.lsf",
     "Alcance de roles y empresas — decisión vigente para el primer escenario",
-    "la decisión para el alcance inicial es **no crear una relación paralela",
+    "La decisión para el alcance inicial es **no crear una relación paralela",
     "Los predicados de un argumento",
     "Decisión de arquitectura: reutilizar Security y Authentication de lsFusion 6.2",
     "No construir un RBAC paralelo.",
