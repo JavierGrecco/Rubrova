@@ -393,10 +393,11 @@ test("el smoke nativo instala PostgreSQL sin depender del feed Microsoft del run
   assert.match(postgresInstallStep, /postgresql-18 postgresql-client-18 iproute2/);
 });
 
-test("el smoke nativo limita la inspección UI y detiene Chromium si vence el plazo", () => {
+test("el watchdog nativo usa límite y heartbeat configurables y finaliza todo el grupo Chromium", () => {
   assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS/);
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS/);
   assert.match(nativeSmokeSource, /start_new_session=True/);
-  assert.match(nativeSmokeSource, /process[.]wait\(timeout=min\(30[.]0, remaining\)\)/);
+  assert.match(nativeSmokeSource, /process[.]wait\(timeout=min\(float\(heartbeat_seconds\), remaining\)\)/);
   assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG_RUNNING=/);
   assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG_TIMEOUT=true/);
   assert.match(nativeSmokeSource, /os[.]killpg\(process[.]pid, signal[.]SIGTERM\)/);
@@ -1853,18 +1854,25 @@ test("los scripts de despliegue configuran el módulo y conservan backups", () =
   assert.match(powershell, /lsFusion 6 Server/);
 });
 
-test("las inspecciones Playwright transmiten marcadores en tiempo real al log de Actions", () => {
+test("las inspecciones Playwright nativas usan un watchdog compartido en POS, reinicio y demo", () => {
   assert.equal(
-    nativeSmokeSource.split('"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
-    2,
-    "Las dos pasadas directas restantes del smoke nativo deben ejecutar Python sin buffering."
+    nativeSmokeSource.split('run_playwright_with_watchdog "$').length - 1,
+    3,
+    "Las tres pasadas Playwright del smoke nativo deben usar el watchdog común."
   );
-  assert.match(
-    nativeSmokeSource,
-    /command = \[sys[.]argv\[1\], "-u", sys[.]argv\[2\], sys[.]argv\[3\]\]/,
-    "La primera pasada debe ejecutar Playwright sin buffering dentro del watchdog con límite de tiempo."
+  assert.equal(
+    nativeSmokeSource.split("run_playwright_with_watchdog() {").length - 1,
+    1,
+    "El watchdog debe tener una única implementación compartida."
   );
-  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS/);
+  assert.ok(
+    nativeSmokeSource.includes('command = [sys.argv[1], "-u", *sys.argv[2:]]'),
+    "El wrapper debe invocar el script Playwright sin buffering y transmitir todos sus argumentos."
+  );
+  for (const phase of ["POS_ACCEPTANCE", "RESTART_PERSISTENCE", "LOCAL_DEMO"]) {
+    assert.ok(nativeSmokeSource.includes("RUBROVA_NATIVE_UI_PHASE=" + phase), `Falta identificar la fase protegida por watchdog: ${phase}`);
+  }
+  assert.equal(
   assert.equal(
     runtimeSmokeSource.split('"$RUBROVA_PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
     2,

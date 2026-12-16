@@ -209,6 +209,94 @@ assert_native_ports_released() {
   echo "RUBROVA_NATIVE_PORTS_RELEASED=true"
 }
 
+run_playwright_with_watchdog() {
+  local log_file="$1"
+  shift
+  if [[ -z "$log_file" || "$#" -lt 2 ]]; then
+    echo "Uso interno: run_playwright_with_watchdog LOG_FILE SCRIPT URL [ARGUMENTOS...]" >&2
+    return 2
+  fi
+
+  python3 -u - "$PLAYWRIGHT_PYTHON" "$@" <<'PY' 2>&1 | tee "$log_file"
+import os
+import signal
+import subprocess
+import sys
+import time
+
+try:
+    timeout_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "900"))
+    heartbeat_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS", "30"))
+except ValueError as error:
+    raise SystemExit(f"Configuración inválida del watchdog Playwright: {error}")
+if timeout_seconds <= 0 or heartbeat_seconds <= 0:
+    raise SystemExit("Los límites de tiempo del watchdog Playwright deben ser mayores que cero.")
+
+phase = os.environ.get("RUBROVA_NATIVE_UI_PHASE", "unspecified")
+command = [sys.argv[1], "-u", *sys.argv[2:]]
+process = subprocess.Popen(command, start_new_session=True)
+started_at = time.monotonic()
+deadline = started_at + timeout_seconds
+print(
+    f"RUBROVA_NATIVE_UI_WATCHDOG=started phase={phase} "
+    f"limit_seconds={timeout_seconds} heartbeat_seconds={heartbeat_seconds}",
+    flush=True,
+)
+
+return_code = None
+while return_code is None:
+    return_code = process.poll()
+    if return_code is not None:
+        break
+
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        elapsed = int(time.monotonic() - started_at)
+        print(
+            f"RUBROVA_NATIVE_UI_WATCHDOG_TIMEOUT=true phase={phase} "
+            f"elapsed_seconds={elapsed} limit_seconds={timeout_seconds}",
+            flush=True,
+        )
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            return_code = process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            return_code = process.wait()
+        raise SystemExit(124)
+
+    try:
+        return_code = process.wait(timeout=min(float(heartbeat_seconds), remaining))
+    except subprocess.TimeoutExpired:
+        elapsed = int(time.monotonic() - started_at)
+        print(
+            f"RUBROVA_NATIVE_UI_WATCHDOG_RUNNING=phase:{phase} "
+            f"elapsed:{elapsed}s/limit:{timeout_seconds}s",
+            flush=True,
+        )
+
+elapsed = int(time.monotonic() - started_at)
+if return_code != 0:
+    print(
+        f"RUBROVA_NATIVE_UI_WATCHDOG=failed phase={phase} "
+        f"elapsed_seconds={elapsed} exit_code={return_code}",
+        flush=True,
+    )
+    raise SystemExit(return_code)
+
+print(
+    f"RUBROVA_NATIVE_UI_WATCHDOG=passed phase={phase} elapsed_seconds={elapsed}",
+    flush=True,
+)
+PY
+}
+
 cleanup() {
   local exit_code=$?
   trap - EXIT
@@ -390,73 +478,14 @@ fi
 }
 UI_LOG_FILE="$WORK_DIR/ui-smoke.log"
 echo "RUBROVA_NATIVE_PHASE=POS_ACCEPTANCE_START"
+RUBROVA_NATIVE_UI_PHASE=POS_ACCEPTANCE \
 RUBROVA_UI_SCREENSHOT="$SCREENSHOT" \
 RUBROVA_UI_TEST_LOGIN=true \
 RUBROVA_UI_TEST_USERNAME=admin \
 RUBROVA_UI_STOP_AFTER_LOGIN=false \
 RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true \
 RUBROVA_UI_VERIFY_FIFO_COST=true \
-python3 -u - "$PLAYWRIGHT_PYTHON" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" <<'PY' | tee "$UI_LOG_FILE"
-import os
-import signal
-import subprocess
-import sys
-import time
-
-timeout_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "900"))
-if timeout_seconds <= 0:
-    raise SystemExit("RUBROVA_NATIVE_UI_TIMEOUT_SECONDS debe ser mayor que cero.")
-
-command = [sys.argv[1], "-u", sys.argv[2], sys.argv[3]]
-process = subprocess.Popen(command, start_new_session=True)
-started_at = time.monotonic()
-deadline = started_at + timeout_seconds
-return_code = None
-
-while return_code is None:
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        elapsed = int(time.monotonic() - started_at)
-        print(
-            f"RUBROVA_NATIVE_UI_WATCHDOG_TIMEOUT=true elapsed_seconds={elapsed} "
-            f"limit_seconds={timeout_seconds}",
-            flush=True,
-        )
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        try:
-            return_code = process.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            return_code = process.wait()
-        raise SystemExit(124)
-
-    try:
-        return_code = process.wait(timeout=min(30.0, remaining))
-    except subprocess.TimeoutExpired:
-        elapsed = int(time.monotonic() - started_at)
-        print(
-            f"RUBROVA_NATIVE_UI_WATCHDOG_RUNNING=elapsed:{elapsed}s/"
-            f"limit:{timeout_seconds}s",
-            flush=True,
-        )
-
-elapsed = int(time.monotonic() - started_at)
-if return_code != 0:
-    print(
-        f"RUBROVA_NATIVE_UI_WATCHDOG=failed elapsed_seconds={elapsed} "
-        f"exit_code={return_code}",
-        flush=True,
-    )
-    raise SystemExit(return_code)
-
-print(f"RUBROVA_NATIVE_UI_WATCHDOG=passed elapsed_seconds={elapsed}", flush=True)
-PY
+run_playwright_with_watchdog "$UI_LOG_FILE" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL"
 for marker in \
   "UI_LOGIN_STATUS=authenticated:admin" \
   "UI_POS_SCREEN_AVAILABLE=true" \
@@ -630,7 +659,14 @@ grep -Fq "Servidor Rubrova y PostgreSQL están listos." "$RESTART_LOG_FILE" || {
   exit 1
 }
 
-RUBROVA_UI_SCREENSHOT="$SCREENSHOT" RUBROVA_UI_TEST_LOGIN=true RUBROVA_UI_TEST_USERNAME=admin RUBROVA_UI_STOP_AFTER_LOGIN=false RUBROVA_UI_VERIFY_PERSISTED_ONLY=true RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true "$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$RESTART_UI_LOG_FILE"
+RUBROVA_NATIVE_UI_PHASE=RESTART_PERSISTENCE \
+RUBROVA_UI_SCREENSHOT="$SCREENSHOT" \
+RUBROVA_UI_TEST_LOGIN=true \
+RUBROVA_UI_TEST_USERNAME=admin \
+RUBROVA_UI_STOP_AFTER_LOGIN=false \
+RUBROVA_UI_VERIFY_PERSISTED_ONLY=true \
+RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true \
+run_playwright_with_watchdog "$RESTART_UI_LOG_FILE" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL"
 RESTART_REQUIRED_MARKERS=(
   "UI_SALES_LEDGER_COST_SOURCE_DIAGNOSTIC_CAPTURED=true"
   "UI_SALES_LEDGER_RETURN_COST_DIAGNOSTIC_CAPTURED=true"
@@ -725,6 +761,7 @@ DEMO_OWNER_PASSWORD="$(cat "$DEMO_OWNER_PASSWORD_FILE")"
   exit 1
 }
 
+RUBROVA_NATIVE_UI_PHASE=LOCAL_DEMO \
 RUBROVA_UI_SCREENSHOT="$DEMO_SCREENSHOT_BASE" \
 RUBROVA_UI_TEST_LOGIN=true \
 RUBROVA_UI_TEST_USERNAME=admin \
@@ -733,7 +770,7 @@ RUBROVA_UI_DEMO_OWNER_PASSWORD="$DEMO_OWNER_PASSWORD" \
 RUBROVA_UI_STOP_AFTER_LOGIN=false \
 RUBROVA_UI_DEMO_MODE=true \
 RUBROVA_UI_POS_REGISTER_NAME="Caja de demostración Rubrova" \
-"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$DEMO_WEB_URL" 2>&1 | tee "$DEMO_UI_LOG_FILE"
+run_playwright_with_watchdog "$DEMO_UI_LOG_FILE" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$DEMO_WEB_URL"
 for marker in "UI_LOCAL_DEMO_SESSION_OPEN=true" "UI_LOCAL_DEMO_PRODUCT_FOUND=true"; do
   grep -Fq "$marker" "$DEMO_UI_LOG_FILE" || {
     echo "La aceptación de demostración no confirmó el resultado esperado: $marker" >&2
