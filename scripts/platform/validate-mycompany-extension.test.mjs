@@ -213,7 +213,7 @@ function maskLsfCommentsAndStrings(source) {
 
 function findLsfAssignedCalls(source, propertyName) {
   const masked = maskLsfCommentsAndStrings(source);
-  const pattern = new RegExp("\\b" + propertyName + "\\s*\\(", "g");
+  const pattern = new RegExp("\\b" + propertyName + "(?:\\s*\\[[^\\]\\r\\n]+\\])?\\s*\\(", "g");
   const assignments = [];
 
   let match;
@@ -4118,6 +4118,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
     "mainRole(",
     "  demoUser()",
     ") <- userRoleSID('rubrova_propietario');",
+    "mainRole[User](demoUser()) <- userRoleSID('rubrova_gerente');",
   ].join("\n");
   assert.deepEqual(
     findLsfAssignedCalls(multilineScannerFixture, "in").map((assignment) => ({
@@ -4129,8 +4130,8 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   );
   assert.deepEqual(
     findLsfAssignedCalls(multilineScannerFixture, "mainRole").map((assignment) => assignment.line),
-    [7],
-    "El inventario debe detectar escrituras multilinea de mainRole y omitir cadenas.",
+    [7, 10],
+    "El inventario debe detectar escrituras multilinea y tipadas de mainRole, y omitir cadenas.",
   );
 
   const dynamicRoleScannerFixture = [
