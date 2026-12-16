@@ -4089,11 +4089,28 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
     "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
     "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+    "Revalidación integral de caja y alcance — workflow #1326",
+    "UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true",
+    "UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true",
+    "No ampliar esta evidencia específica a “RBAC general aceptado”",
+    "RUBROVA_NATIVE_POSTGRES_BACKUP_RESTORE=passed",
   ]) {
     assert.ok(design.includes(marker), "Falta una regla de seguridad Retail: " + marker);
   }
   assert.ok(rolesPassport.includes("Run [#1289 / `49788208402`]"), "El pasaporte de roles debe conservar la evidencia runtime de revocación POS/turno.");
   assert.ok(rolesPassport.includes("run #1311 — validación de plataforma"), "El pasaporte de roles debe conservar la revalidación runtime del 16/12/2026.");
+  assert.ok(rolesPassport.includes("La ejecución [#1326 / `49851486598`]"), "El pasaporte de roles debe registrar la ejecución nativa #1326.");
+  for (const marker of [
+    "UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true",
+    "UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+    "UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true",
+    "RUBROVA_NATIVE_POSTGRES_BACKUP_RESTORE=passed",
+  ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia #1326 en el pasaporte: " + marker);
   for (const marker of [
     "UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true",
     "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
