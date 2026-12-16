@@ -51,7 +51,7 @@ Los predicados de crédito/fiado, crédito mayorista y consignación están defi
 
 `rubrovaEmployeeForUser(User)` resuelve el `MasterData.Employee` asociado al usuario. `rubrovaEmployeeIsActive(Employee)` deniega empleados bloqueados o archivados. `rubrovaCanAccessCompany(User, Company)` requiere ese empleado activo y valida su `legalEntity` o una concesión adicional `rubrovaEmployeeCompanyAccess`. Un usuario sin `Employee` no obtiene acceso comercial implícito.
 
-El propietario puede administrar el alcance sólo si `rubrovaCanManageCompanyScope(User, Company)` confirma simultáneamente el rol `rubrova_propietario` y el acceso efectivo a esa empresa. El `admin` técnico de lsFusion no constituye una excepción.
+El propietario puede administrar el alcance sólo si `rubrovaCanManageCompanyScope(User, Company)` confirma el rol `rubrova_propietario`, el acceso efectivo y la coincidencia de `Employee.legalEntity` con la empresa objetivo. Desde `c9b17bc`, los roles globales sólo autorizan gestión y operaciones sensibles del conteo en esa empresa primaria; un acceso adicional no hereda el rol. El `admin` técnico de lsFusion no constituye una excepción. Esta es una mitigación temporal mientras se implementa la asignación contextual `Employee + Company + UserRole`.
 
 ### Sucursal, caja y turno
 
