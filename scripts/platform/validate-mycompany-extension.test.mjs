@@ -4086,6 +4086,13 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     assert.ok(design.includes(marker), "Falta una regla de seguridad Retail: " + marker);
   }
   assert.ok(rolesPassport.includes("Run [#1289 / `49788208402`]"), "El pasaporte de roles debe conservar la evidencia runtime de revocación POS/turno.");
+  assert.ok(rolesPassport.includes("run #1311 — validación de plataforma"), "El pasaporte de roles debe conservar la revalidación runtime del 16/12/2026.");
+  for (const marker of [
+    "UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+    "RUBROVA_NATIVE_RESTART_PERSISTENCE=passed",
+    "RUBROVA_NATIVE_SMOKE=passed",
+  ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia del smoke #1311 en el pasaporte: " + marker);
   assert.ok(ciSalesFixture.includes("in(rubrovaCITestOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar la asignación de roles en la fixture CI.");
   assert.ok(localDemoRetailFixture.includes("in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar el propietario de la demo aislada.");
   for (const marker of [
