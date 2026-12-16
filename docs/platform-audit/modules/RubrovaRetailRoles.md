@@ -47,7 +47,9 @@ La función nativa `has(User, UserRole)` puede resultar verdadera por la asignac
 - `rubrovaCanRequestCashCount` incluye cajero, vendedor, encargado, gerente y propietario. `rubrovaCanApproveCashCount` se limita a gerente y propietario. Sus variantes con operador/turno añaden separación de funciones y alcance de sesión.
 - `rubrovaCanManageCreditPolicy` y `rubrovaCanManageWholesalePolicy` incluyen gerente, administrador de negocio y propietario. `rubrovaCanManageConsignment` incluye encargado, gerente, administrador de negocio y propietario.
 
-Los predicados de crédito/fiado, crédito mayorista y consignación están definidos, pero la búsqueda de consumidores no identifica todavía acciones o constraints comerciales que los invoquen. No deben presentarse como controles efectivos hasta que cada flujo los consuma server-side con solicitante, documento, alcance y auditoría.
+**Límite de uso:** las variantes de un argumento son clasificadores de rol, no autorización suficiente para una operación comercial. El módulo ahora expone variantes con `MasterData.Company` para solicitar/aprobar crédito y administrar políticas de crédito, mayorista y consignación. La aprobación de crédito exige que aprobador y solicitante sean identidades distintas y que ambos tengan empleado activo en la empresa principal indicada. El consumidor debe pasar la empresa derivada del documento/operación, nunca una empresa libre elegida por el cliente.
+
+Los predicados de crédito/fiado, crédito mayorista y consignación están definidos, incluidas sus variantes con empresa, pero el barrido actual no identifica todavía acciones o constraints comerciales que los invoquen. Por eso aún no son controles efectivos de esos procesos. No deben presentarse como tales hasta que cada flujo los consuma server-side con solicitante, documento, alcance y auditoría.
 
 ## Estado de la política nativa de Security
 
