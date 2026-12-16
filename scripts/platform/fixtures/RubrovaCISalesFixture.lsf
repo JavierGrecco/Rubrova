@@ -41,6 +41,7 @@ rubrovaCITestKitchen() = customUserLogin('rubrova-ci-kitchen');
 rubrovaCITestAccountant() = customUserLogin('rubrova-ci-accountant');
 rubrovaCITestAuditor() = customUserLogin('rubrova-ci-auditor');
 rubrovaCITestOtherAccountant() = customUserLogin('rubrova-ci-other-accountant');
+rubrovaCITestMainRoleOnly() = customUserLogin('rubrova-ci-main-role-only');
 rubrovaCITestTechnicalAdmin() = GROUP MAX User u IF login(u) = 'admin';
 rubrovaCITestEmployee(User u) = GROUP MAX MasterData.Employee e IF e = u;
 rubrovaCITestStore() = Retail.rubrovaDefaultRetailStore(MasterData.defaultCompany());
@@ -171,6 +172,18 @@ loadDefaultData () + {
             MasterData.email(otherAccountantCI) <- 'rubrova-ci-other-accountant@invalid.local';
         }
 
+    // This identity deliberately receives no direct in(UserRole) membership.
+    // Its manager role is assigned through native mainRole(User) below.
+    IF NOT rubrovaCITestMainRoleOnly() THEN
+        NEW mainRoleOnlyCI = MasterData.Employee {
+            MasterData.legalEntity(mainRoleOnlyCI) <- MasterData.defaultCompany();
+            login(mainRoleOnlyCI) <- 'rubrova-ci-main-role-only';
+            setSHA256Password(mainRoleOnlyCI, 'RubrovaCImainrole26!');
+            MasterData.firstName(mainRoleOnlyCI) <- 'CI';
+            MasterData.lastName(mainRoleOnlyCI) <- 'Main Role Only';
+            MasterData.email(mainRoleOnlyCI) <- 'rubrova-ci-main-role-only@invalid.local';
+        }
+
 }
 
 // RubrovaRetailRoles crea UserRole en onStarted(); MyCompany también termina
@@ -189,6 +202,10 @@ onFinallyStarted() + {
     in(rubrovaCITestAccountant(), userRoleSID('rubrova_contador')) <- TRUE;
     in(rubrovaCITestAuditor(), userRoleSID('rubrova_auditor')) <- TRUE;
     in(rubrovaCITestOtherAccountant(), userRoleSID('rubrova_contador')) <- TRUE;
+
+    // Discriminate the second native path to has(): no direct in() grant exists
+    // for this identity; the manager role comes only from Security.mainRole.
+    mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');
 }
  
 // Owner-only scope bootstrap for disposable CI. It exercises the same audited
@@ -870,6 +887,22 @@ rubrovaTestCashExpenseStateApi () {
         expenseCashAccountMatches = Invoicing.companyAccount(rubrovaCITestCashExpense())
             = Retail.account(Retail.pos('rubrova-ci'), Retail.cashPaymentMethod()),
         cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
+} @@api;
+
+rubrovaTestMainRoleMembershipResolutionApi () {
+    EXPORT JSON FROM
+        directMembershipAbsent = CASE WHEN NOT in(
+            rubrovaCITestMainRoleOnly(), userRoleSID('rubrova_gerente')
+        ) THEN 1 ELSE 0,
+        mainRoleResolvesToManager = CASE WHEN mainRole(
+            rubrovaCITestMainRoleOnly()
+        ) = userRoleSID('rubrova_gerente') THEN 1 ELSE 0,
+        effectiveHasManagerRole = CASE WHEN has(
+            rubrovaCITestMainRoleOnly(), userRoleSID('rubrova_gerente')
+        ) THEN 1 ELSE 0,
+        rubrovaManagerPredicate = CASE WHEN Retail.rubrovaIsManager(
+            rubrovaCITestMainRoleOnly()
+        ) THEN 1 ELSE 0;
 } @@api;
 
 rubrovaTestCashExpenseReportScopeApi () {
