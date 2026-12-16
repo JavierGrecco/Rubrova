@@ -4254,8 +4254,8 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   );
   assert.equal(
     membershipWrites.length,
-    14,
-    "Los únicos writes por SID esperados son el bootstrap técnico (3), CI (10) y demo aislada (1).",
+    15,
+    "Los únicos writes por SID esperados son el bootstrap técnico (3), CI (11) y demo aislada (1).",
   );
   assert.deepEqual(
     membershipWrites.map((write) => write.sid).sort(),
@@ -4267,6 +4267,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
       "rubrova_auditor",
       "rubrova_cajero",
       "rubrova_cocina",
+      "rubrova_contador",
       "rubrova_contador",
       "rubrova_deposito",
       "rubrova_encargado",
