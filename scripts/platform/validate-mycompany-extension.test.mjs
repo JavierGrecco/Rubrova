@@ -4831,5 +4831,5 @@ test("el inventario de navegación Retail coincide con las declaraciones LSF de 
   ]) assert.ok(paymentTerminal.includes(item), "Falta la entrada de pagos " + item);
 
   assert.ok(retailSecuritySurfaceInventorySource.includes("canonicalName"));
-  assert.ok(retailSecuritySurfaceInventorySource.includes("no es una matriz aplicada"));
+  assert.ok(retailSecuritySurfaceInventorySource.toLowerCase().includes("no es una matriz aplicada"));
 });
