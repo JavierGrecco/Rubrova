@@ -1,3 +1,13 @@
+### 2026-12-16 — REP-226 — fijar la precedencia efectiva de Security 6.2 antes de diseñar el RBAC
+
+- **Fuentes nativas inspeccionadas:** `SecurityPolicy.java`, `RoleSecurityPolicy.java`, `ElementSecurityPolicy.java` y `Security.lsf` en el vendor 6.2 fijado.
+- **Semántica multirol del servidor:** `SecurityPolicy.checkPermission` inicia con `true`; cada `forbid` explícito deja el acumulado en falso, pero cualquier `permit` de otro rol retorna verdadero inmediatamente. Si ningún rol tiene regla, el resultado queda permitido. `disableRole` excluye roles deshabilitados. La fórmula LSF de navegación coincide con ese comportamiento.
+- **Herencia dentro de un rol:** `PropertyGroup` y `NavigatorElement` resuelven permiso directo con precedencia sobre el permiso del ancestro más cercano. Para `ActionOrProperty`, la herencia parte del `PropertyGroup` padre. Esto no modifica la unión multirol del servidor.
+- **Acciones:** `RoleSecurityPolicy` puede ocultar una acción al prohibir su cambio, según la configuración; `ignoreReadOnlyPolicy` e `ignoreChangeSecurityPolicy` pueden dejar el control de cambio sin regla (`null`). Deben inventariarse antes de confiar en los permisos visuales.
+- **Regresión:** la prueba estática compara estos contratos Java y LSF contra el vendor fijado; documenta expresamente que `forbid` no es un veto frente a otro rol con `permit`.
+- **Decisión:** no asignar ni sembrar todavía la matriz comercial. Primero extraer el catálogo runtime (REP-225), definir combinaciones permitidas de membresías, tratar `default` técnico y verificar permisos efectivos por identidad; mantener las constraints server-side para aprobaciones y operaciones de dinero/stock.
+- **Estado:** semántica fuente verificada y protegida por regresión; matriz de mínimo privilegio y aceptación runtime todavía pendientes.
+
 ### 2026-12-16 — REP-225 — extraer la jerarquía de Security desde Reflection nativo
 
 - **Fuente confirmada:** vendor/platform/server/src/main/lsfusion/system/Reflection.lsf declara NavigatorElement, PropertyGroup, ActionOrProperty, PropertyDraw, sus relaciones parent, canonicalName, SID, y la relación formPropertyDraw(Form, PropertyDraw). Security.securityPolicy consume esas mismas clases mediante dos árboles: navegación y grupos/propiedades.

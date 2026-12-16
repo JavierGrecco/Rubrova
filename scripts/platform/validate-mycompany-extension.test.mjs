@@ -4034,6 +4034,9 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   const authentication = read("vendor/platform/server/src/main/lsfusion/system/Authentication.lsf");
   const reflection = read("vendor/platform/server/src/main/lsfusion/system/Reflection.lsf");
   const security = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
+  const securityPolicyJava = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/SecurityPolicy.java");
+  const roleSecurityPolicyJava = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/RoleSecurityPolicy.java");
+  const elementSecurityPolicyJava = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/ElementSecurityPolicy.java");
   const employee = read("vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf");
   const design = read("docs/SECURITY_AND_AUDIT.md");
   const rolesPassport = read("docs/platform-audit/modules/RubrovaRetailRoles.md");
@@ -4066,6 +4069,17 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(employee.includes("PROPERTIES(e,ur) in"));
   assert.ok(security.includes("permit '{security.permit}'"));
   assert.ok(security.includes("forbid '{security.forbid}'"));
+  assert.ok(security.includes("permission###type (UserRole ur, PropertyGroup g) = OVERRIDE dataPermission###type(ur, g), nearestParentPermission###type(ur, g);"));
+  assert.ok(security.includes("permission###type (UserRole ur, ActionOrProperty p) = OVERRIDE dataPermission###type(ur, p), nearestParentPermission###type(ur, parent(p));"));
+  assert.ok(security.includes("permission (UserRole ur, NavigatorElement e) = OVERRIDE dataPermission(ur, e), nearestParentPermission(ur, e);"));
+  assert.ok(security.includes("(GROUP MAX has(u, UserRole ur) AND permission(ur, ne) == Permission.permit AND NOT disableRole(ur)) OR NOT"));
+  assert.ok(securityPolicyJava.includes("boolean result = true;"));
+  assert.ok(securityPolicyJava.includes("if(permission)\n                    return true;\n                else\n                    result = false;"));
+  assert.ok(securityPolicyJava.includes("return result;"));
+  assert.ok(roleSecurityPolicyJava.includes("if(changePermission != null && !changePermission)"));
+  assert.ok(roleSecurityPolicyJava.includes("changeAction.ignoreChangeSecurityPolicy"));
+  assert.ok(roleSecurityPolicyJava.includes("return null;"));
+  assert.ok(elementSecurityPolicyJava.includes("return permission.get(obj);"));
   assert.ok(security.includes("TABLE userRoleActionOrProperty (UserRole, ActionOrProperty);"));
   assert.ok(employee.includes("CLASS Employee 'Employee' : Individual, CustomUser;"));
   assert.ok(employee.includes("OBJECTS ur = UserRole"));
