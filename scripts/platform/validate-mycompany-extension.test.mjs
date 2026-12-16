@@ -4054,7 +4054,38 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   }
   assert.ok(rolesPassport.includes("Run [#1289 / `49788208402`]"), "El pasaporte de roles debe conservar la evidencia runtime de revocación POS/turno.");
   assert.ok(ciSalesFixture.includes("in(rubrovaCITestOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar la asignación de roles en la fixture CI.");
-  assert.ok(localDemoRetailFixture.includes("in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar el propietario   const unclassifiedRoleMembershipWrites = [];
+  assert.ok(localDemoRetailFixture.includes("in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar el propietario de la demo aislada.");
+  for (const marker of [
+    "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+  ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia de revocación POS/turno en el pasaporte: " + marker);
+});
+
+test("los escritores directos de membresías UserRole quedan inventariados en CI", () => {
+  const scanRoots = [
+    "extensions/lsfusion",
+    "vendor/platform/server/src/main/lsfusion",
+    "vendor/mycompany/src/main/lsfusion",
+    "scripts/platform/fixtures",
+  ];
+
+  function collectLsfFiles(relativeDirectory) {
+    const absoluteDirectory = path.join(root, relativeDirectory);
+    if (!existsSync(absoluteDirectory)) return [];
+    return readdirSync(absoluteDirectory, { withFileTypes: true }).flatMap((entry) => {
+      const relativePath = path.posix.join(relativeDirectory, entry.name);
+      const absolutePath = path.join(root, ...relativePath.split("/"));
+      if (entry.isDirectory()) return collectLsfFiles(relativePath);
+      return entry.isFile() && entry.name.endsWith(".lsf") ? [relativePath] : [];
+    });
+  }
+
+  const lsfFiles = scanRoots.flatMap(collectLsfFiles).sort();
+  const membershipWrites = [];
+  const mainRoleWrites = [];
+
+  const unclassifiedRoleMembershipWrites = [];
 
   for (const file of lsfFiles) {
     const source = read(file);
@@ -4072,60 +4103,6 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
       }
     }
 
-    for (const assignment of findLsfAssignedCalls(source, "mainRole")) {
-      mainRoleWrites.push({ file, line: assignment.line });
-    }
-  }
-tory = path.join(root, relativeDirectory);
-    if (!existsSync(absoluteDirectory)) return [];
-    return readdirSync(absoluteDirectory, { withFileTypes: true }).flatMap((entry) => {
-      const relativePath = path.posix.join(relativeDirectory, entry.name);
-      const absolutePath = path.join(root, ...relativePath.split("/"));
-      if (entry.isDirectory()) return collectLsfFiles(relativePath);
-      return entry.isFile() && entry.name.endsWith(".lsf") ? [relativePath] : [];
-    });
-  }
-
-  const lsfFiles = scanRoots.flatMap(collectLsfFiles).sort();
-  const membershipWrites = [];
-  const mainRoleWrites = [];
-
-  for (const file of lsfFiles) {
-    const source = read(file);
-    for (const assignment 
-  const dynamicRoleScannerFixture = [
-    "UserRole assignedRole;",
-    "OBJECTS anotherRole = UserRole",
-    "in(demoUser(), assignedRole) <- TRUE;",
-    "in(demoUser(), anotherRole) <- TRUE;",
-  ].join("\n");
-  const dynamicRoleVariables = findUserRoleVariables(dynamicRoleScannerFixture);
-  assert.deepEqual(
-    [...dynamicRoleVariables].sort(),
-    ["anotherRole", "assignedRole"],
-    "El escáner debe reconocer variables declaradas de tipo UserRole.",
-  );
-  assert.deepEqual(
-    findLsfAssignedCalls(dynamicRoleScannerFixture, "in")
-      .map((assignment) => {
-        const [, roleArgument = ""] = splitLsfArguments(assignment.arguments);
-        const roleVariable = roleArgument.match(/^([A-Za-z_][A-Za-z0-9_]*)$/)?.[1];
-        return roleVariable && dynamicRoleVariables.has(roleVariable) ? roleVariable : null;
-      }),
-    ["assignedRole", "anotherRole"],
-    "El escáner debe detectar concesiones mediante variables UserRole, no sólo SIDs literales.",
-  );
-
-of findLsfAssignedCalls(source, "in")) {
-      // The current inventory tracks explicit business/system roles by SID.
-      // Variable-based role expressions require their own reviewed inventory.
-      if (!/userRoleSID\s*\(/.test(assignment.arguments)) continue;
-      membershipWrites.push({
-        file,
-        line: assignment.line,
-      sid: assignment.arguments.match(/userRoleSID\s*\(\s*'([^']+)'\s*\)/)?.[1] ?? "unknown",
-      });
-    }
     for (const assignment of findLsfAssignedCalls(source, "mainRole")) {
       mainRoleWrites.push({ file, line: assignment.line });
     }
@@ -4155,6 +4132,30 @@ of findLsfAssignedCalls(source, "in")) {
     [7],
     "El inventario debe detectar escrituras multilinea de mainRole y omitir cadenas.",
   );
+
+  const dynamicRoleScannerFixture = [
+    "UserRole assignedRole;",
+    "OBJECTS anotherRole = UserRole",
+    "in(demoUser(), assignedRole) <- TRUE;",
+    "in(demoUser(), anotherRole) <- TRUE;",
+  ].join("\n");
+  const dynamicRoleVariables = findUserRoleVariables(dynamicRoleScannerFixture);
+  assert.deepEqual(
+    [...dynamicRoleVariables].sort(),
+    ["anotherRole", "assignedRole"],
+    "El escáner debe reconocer variables declaradas de tipo UserRole.",
+  );
+  assert.deepEqual(
+    findLsfAssignedCalls(dynamicRoleScannerFixture, "in")
+      .map((assignment) => {
+        const [, roleArgument = ""] = splitLsfArguments(assignment.arguments);
+        const roleVariable = roleArgument.match(/^([A-Za-z_][A-Za-z0-9_]*)$/)?.[1];
+        return roleVariable && dynamicRoleVariables.has(roleVariable) ? roleVariable : null;
+      }),
+    ["assignedRole", "anotherRole"],
+    "El escáner debe detectar concesiones mediante variables UserRole, no sólo SIDs literales.",
+  );
+
 
   const expectedWriters = [
     "scripts/platform/fixtures/RubrovaCISalesFixture.lsf",
