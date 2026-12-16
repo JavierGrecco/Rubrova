@@ -386,6 +386,9 @@ EXTEND FORM employee
     FILTERS rubrovaCanManageCompanyScope(currentUser(), company(pos(sessionScope)))
 ;
 
+// One-argument predicates below classify the business role only.
+// Server-side consumers must use the Company-scoped overloads and pass the
+// company derived from the document or operation being authorized.
 rubrovaCanManageCreditPolicy(User u) =
     rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
 
@@ -395,3 +398,26 @@ rubrovaCanManageWholesalePolicy(User u) =
 rubrovaCanManageConsignment(User u) =
     rubrovaIsSupervisor(u) OR rubrovaIsManager(u) OR
     rubrovaIsBusinessAdministrator(u) OR rubrovaIsOwner(u);
+
+// Role + company scope: secondary-company access alone never promotes a user
+// to a business role in that company.
+rubrovaCanRequestCredit(User u, MasterData.Company c) =
+    rubrovaEmployeePrimaryCompanyMatches(u, c)
+    AND rubrovaCanRequestCredit(u);
+
+rubrovaCanApproveCredit(User approver, User requester, MasterData.Company c) =
+    rubrovaEmployeePrimaryCompanyMatches(approver, c)
+    AND rubrovaEmployeePrimaryCompanyMatches(requester, c)
+    AND rubrovaCanApproveCredit(approver, requester);
+
+rubrovaCanManageCreditPolicy(User u, MasterData.Company c) =
+    rubrovaEmployeePrimaryCompanyMatches(u, c)
+    AND rubrovaCanManageCreditPolicy(u);
+
+rubrovaCanManageWholesalePolicy(User u, MasterData.Company c) =
+    rubrovaEmployeePrimaryCompanyMatches(u, c)
+    AND rubrovaCanManageWholesalePolicy(u);
+
+rubrovaCanManageConsignment(User u, MasterData.Company c) =
+    rubrovaEmployeePrimaryCompanyMatches(u, c)
+    AND rubrovaCanManageConsignment(u);
