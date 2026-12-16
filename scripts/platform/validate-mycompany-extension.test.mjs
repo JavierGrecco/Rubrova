@@ -4043,7 +4043,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "Cobertura del guard estático en CI — HEAD",
     "un total de **868 archivos LSF**",
     "`mainRole[User](...)`",
-    "no es un parser completo de LSF ni una barrera server-side",
+    "no un parser completo de LSF ni una barrera server-side",
     "14 concesiones directas por SID en tres archivos",
     "RubrovaCISalesFixture.lsf",
     "RubrovaLocalDemoRetail.lsf",
