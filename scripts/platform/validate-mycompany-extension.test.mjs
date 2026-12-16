@@ -1314,7 +1314,7 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestOtherAccountant()"));
   assert.ok(nativeSalesFixtureSource.includes("ownerOtherCompanyCannotReadReport"));
   assert.ok(nativeSalesFixtureSource.includes("otherAccountantPrimaryCompanyMismatch"));
-  assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaEmployeeStoreAccess(rubrovaCITestEmployee(rubrovaCITestAccountant()), rubrovaCITestStore())"));
+  assert.match(nativeSalesFixtureSource, /rubrovaEmployeeStoreAccess\(\s*rubrovaCITestEmployee\(rubrovaCITestAccountant\(\)\),\s*rubrovaCITestStore\(\)\s*\)\s*<-\s*TRUE/);
   assert.ok(uiSmokeSource.includes("def verify_cash_expense_report_scope(context: Any, url: str) -> None:"));
   assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true"));
   assert.ok(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(op)"));
