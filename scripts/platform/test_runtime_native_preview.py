@@ -522,6 +522,35 @@ class NativePreviewTests(unittest.TestCase):
         self.assertNotIn('"combinedBalance": 100200', transfer_flow)
 
 
+    def test_restart_cash_expense_persistence_includes_stale_movement(self) -> None:
+        fixture = Path(__file__).with_name("fixtures") / "RubrovaCISalesFixture.lsf"
+        sales_fixture = fixture.read_text(encoding="utf-8")
+        ui_script = Path(__file__).with_name("inspect-mycompany-ui.py").read_text(encoding="utf-8")
+
+        # The restart API must keep targeting the original ARS 300 UI expense,
+        # not the newer ARS 1 outgoing payment that intentionally makes the
+        # second cash count STALE.
+        self.assertIn(
+            "AND Invoicing.note(op) = 'Gasto de prueba Rubrova CI - limpieza';",
+            sales_fixture,
+        )
+        restart_check = ui_script.split(
+            'cash_expense = fetch_restart_api_payload(', 1
+        )[1].split('if cash_expense.get("sessionStatus")', 1)[0]
+        for expected in (
+            '"expenseCount": 2',
+            '"paidCount": 2',
+            '"paidAmount": 301',
+            '"cashBalance": 3199',
+            '"expenseAmount": 300',
+        ):
+            self.assertIn(expected, restart_check)
+        self.assertIn(
+            'if cash_expense.get("expenseNote") != "Gasto de prueba Rubrova CI - limpieza":',
+            ui_script,
+        )
+
+
     def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             data_dir = Path(temporary) / "postgres-data"

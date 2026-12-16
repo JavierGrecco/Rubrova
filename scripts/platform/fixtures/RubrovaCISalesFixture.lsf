@@ -629,9 +629,11 @@ rubrovaTestSessionCloseApi () {
 // reconciliation for the real UI-created Rubrova cash expense document.
 // These APIs live only in the temporary CI fixture, never in production modules.
 rubrovaCITestCashOpeningPayment = DATA Invoicing.IncomingPayment ();
+// Keep the UI-created ARS 300 expense distinct from the later ARS 1 STALE movement.
 rubrovaCITestCashExpense() = GROUP MAX Invoicing.OutgoingPayment op
     IF Retail.session(op) = rubrovaCITestSession()
-        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType();
+        AND Invoicing.type(op) = Retail.rubrovaRetailCashExpenseType()
+        AND Invoicing.note(op) = 'Gasto de prueba Rubrova CI - limpieza';
 
 rubrovaCICashExpenseCount() = OVERRIDE (GROUP SUM 1
     IF Invoicing.OutgoingPayment op

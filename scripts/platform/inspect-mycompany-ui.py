@@ -7367,12 +7367,14 @@ def verify_restarted_persistence(context: Any, url: str) -> None:
         base + "Sales.rubrovaTestCashExpenseStateApi",
         "cash expense",
     )
+    # The closed shift retains both paid expenses: the ARS 300 UI expense
+    # and the ARS 1 movement used to make the second cash count STALE.
     for field, expected in {
-        "expenseCount": 1,
+        "expenseCount": 2,
         "draftCount": 0,
         "readyCount": 0,
-        "paidCount": 1,
-        "paidAmount": 300,
+        "paidCount": 2,
+        "paidAmount": 301,
         "incomingMirrorCount": 0,
         "openingCashAmount": 500,
         "cashBalance": 3199,
