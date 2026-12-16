@@ -49,13 +49,24 @@ La función nativa `has(User, UserRole)` puede resultar verdadera por la asignac
 
 Los predicados de crédito/fiado, crédito mayorista y consignación están definidos, pero la búsqueda de consumidores no identifica todavía acciones o constraints comerciales que los invoquen. No deben presentarse como controles efectivos hasta que cada flujo los consuma server-side con solicitante, documento, alcance y auditoría.
 
+## Estado de la política nativa de Security
+
+La extensión crea idempotentemente los diez SID comerciales como objetos `UserRole`, pero la fuente actual no carga una matriz de permisos de esos roles. En particular, no hay asignaciones de política en `RubrovaRetailRoles.lsf` para `dataPermission`, `dataPermissionView`, `dataPermissionChange`, `dataPermissionEditObjects`, `dataPermissionGroupChange` o `disableRole`. Esto describe el código versionado: no permite inferir si una instalación concreta tiene además configuración manual guardada desde el formulario nativo.
+
+**La navegación nativa no aplica una regla “denegar siempre prevalece”.** En `Security.lsf`, `permit(User, NavigatorElement)` evalúa: existe al menos un rol activo con `Permission.permit`, **o** no existe ningún rol activo con `Permission.forbid`. Por tanto:
+- un `Permit` explícito en cualquiera de los roles activos hace que el elemento de navegación quede permitido, aunque otro rol tenga `Forbid`;
+- si ningún rol activo declara `Forbid` para el elemento, también queda permitido;
+- `disableRole` excluye del cálculo al rol deshabilitado.
+
+Esta semántica vuelve peligrosa una matriz diseñada suponiendo que el rol más restrictivo siempre gana. Antes de asignar perfiles reales hay que probar combinaciones de roles (incluyendo rol principal y adicionales), permisos heredados, `Permit/Forbid/Default` y deshabilitación. La navegación tampoco reemplaza permisos de lectura/cambio/edición de objetos ni controles server-side de las acciones sensibles. El mapa por rol debe cubrir esas superficies nativas por separado y añadir pruebas negativas de acceso directo/API.
+
 ## Modelo de alcance comercial
 
 ### Identidad y empresa
 
 `rubrovaEmployeeForUser(User)` resuelve el `MasterData.Employee` asociado al usuario. `rubrovaEmployeeIsActive(Employee)` deniega empleados bloqueados o archivados. `rubrovaCanAccessCompany(User, Company)` requiere ese empleado activo y valida su `legalEntity` o una concesión adicional `rubrovaEmployeeCompanyAccess`. Un usuario sin `Employee` no obtiene acceso comercial implícito.
 
-El propietario puede administrar el alcance sólo si `rubrovaCanManageCompanyScope(User, Company)` confirma el rol `rubrova_propietario`, el acceso efectivo y la coincidencia de `Employee.legalEntity` con la empresa objetivo. Desde `c9b17bc`, los roles globales sólo autorizan gestión y operaciones sensibles del conteo en esa empresa primaria; un acceso adicional no hereda el rol. El `admin` técnico de lsFusion no constituye una excepción. Esta es una mitigación temporal mientras se implementa la asignación contextual `Employee + Company + UserRole`.
+El propietario puede administrar el alcance sólo si `rubrovaCanManageCompanyScope(User, Company)` confirma el rol `rubrova_propietario`, el acceso efectivo y la coincidencia de `Employee.legalEntity` con la empresa objetivo. Desde `c9b17bc`, los roles globales sólo autorizan gestión y operaciones sensibles del conteo en esa empresa primaria; un acceso adicional no hereda el rol. El `admin` técnico de lsFusion no constituye una excepción. Esta es la regla adoptada para el alcance actual: una concesión de acceso a otra empresa no traslada autoridad de propietario, gerente ni administrador. No hay una asignación contextual de roles por empresa implementada ni aprobada.
 
 ### Sucursal, caja y turno
 
@@ -117,20 +128,22 @@ Marcadores exactos del smoke:
 
 Las fases Playwright finalizaron en 183 s (POS), 19 s (persistencia) y 16 s (demo local), dentro del watchdog compartido. Los endpoints que producen la revocación existen sólo en la fixture temporal de CI; no agregan APIs de administración a producción. Esta aceptación cubre estos escenarios concretos de POS/turno; no prueba rollback, revocación de empresa/sucursal, cambio explícito de modo ni el gobierno de membresías UserRole.
 
-## Propuesta de gobierno de roles por empresa — no implementada
+## Decisión multiempresa — alternativa histórica no adoptada
 
-El catálogo `UserRole` debe conservarse como conjunto global de definiciones, pero las asignaciones de Rubrova deben ser contextuales a cada comercio. La propuesta es una relación `Employee + Company + UserRole` (nombre previsto: `rubrovaEmployeeCompanyRole`) y predicados de autorización que siempre reciben la empresa derivada del documento/POS/turno.
+Una versión anterior de este pasaporte proponía una relación `Employee + Company + UserRole` (nombre tentativo `rubrovaEmployeeCompanyRole`). Esa propuesta queda **relegada y no forma parte de la arquitectura aprobada**. No se implementará como continuación automática de este módulo.
 
-**Separación obligatoria:**
-- `rubrovaEmployeeCompanyAccess` concede acceso al ámbito, no un rol de gerente o propietario.
-- Ser propietario de A no concede propiedad ni autoridad de administración sobre B.
-- Los SID comerciales `rubrova_*` no deben quedar asignados globalmente por `in(CustomUser, UserRole)` ni por `mainRole(User)`.
-- El `admin` técnico de plataforma no tiene un bypass comercial.
-- La protección del último propietario, el bootstrap inicial de un solo uso, la migración explícita de roles globales y la auditoría atómica deben resolverse antes de habilitar asignaciones reales.
+El alcance inicial del producto es un comercio con varias sucursales y cajas. Para ese escenario se reutiliza el catálogo global `UserRole` de lsFusion y se combina con el alcance comercial de `Employee`, sucursal, POS y turno. La autorización por empresa principal se valida con `Employee.legalEntity`; una concesión `rubrovaEmployeeCompanyAccess` sólo concede acceso al ámbito y **no crea ni hereda** un rol comercial en esa empresa.
 
-**Matriz mínima de aceptación:** una persona gerente en A y cajera en B aprueba sólo en A; un acceso adicional a B sin rol no eleva permisos; el último propietario no puede ser revocado; el bootstrap no se repite; formulario, acción, API e importación aplican las mismas restricciones y dejan auditoría persistente.
+**Reglas vigentes:**
+- Los diez perfiles `rubrova_*` permanecen como `UserRole` nativos.
+- La membresía efectiva sigue siendo la nativa `in(CustomUser, UserRole)` y/o `mainRole(User)`; no se replica en otra tabla.
+- Ser propietario de una empresa no concede autoridad de propietario sobre otra.
+- El `admin` técnico de plataforma no recibe un bypass comercial.
+- Las operaciones que ya exigen empresa primaria deben seguir cerrando el paso fuera de ella; no se debe ampliar ese alcance sólo porque exista una concesión de acceso.
 
-Esta es una **recomendación de diseño**, no una funcionalidad implementada ni una decisión ya aceptada en runtime. El módulo actual conserva predicados globales, de modo que no se debe habilitar RBAC multiempresa productivo hasta completar la migración y las pruebas.
+**Cuándo reabrir el análisis:** únicamente si un requisito comercial validado exige que la misma identidad sea, por ejemplo, gerente en una empresa y cajera en otra al mismo tiempo. En ese caso, primero se debe comprobar el límite exacto del modelo nativo y evaluar la extensión mínima necesaria; no se debe partir directamente de una tabla nueva. La aceptación deberá cubrir asignación, revocación, último propietario, bootstrap, separación de funciones, auditoría atómica y las mismas denegaciones desde formulario, acción e integración.
+
+Esta decisión mantiene el modelo simple para el primer producto y evita duplicar una capacidad ya existente antes de demostrar que falta.
 
 ## Revalidación runtime — 16 de diciembre de 2026
 
@@ -149,10 +162,10 @@ Esto no equivale a analizar semánticamente todo LSF ni a bloquear escrituras. L
 ## Brechas y criterios pendientes
 
 1. **Gobierno de membresías:** `has(User, UserRole)` acepta tanto `in(CustomUser, UserRole)` como `mainRole(User)` a través de `overIn`. `Employee` y `customUser` exponen la propiedad `in`; la ruta `mainRole` también debe quedar gobernada. No se ha completado un inventario exhaustivo de sus puntos de escritura. Se necesita control server-side sobre ambas entradas, autoridad de propietario, denegación del `admin` técnico, protección del último propietario, bootstrap inicial de un solo uso y pruebas por ambas pantallas/API.
-2. **Mínimo privilegio general:** la fuente no define `dataPermission`, permisos de navegación/acciones/propiedades ni `disableRole` para cada perfil comercial. Probar combinaciones multirol, `permit/forbid`, acceso directo/API y permisos de datos antes de asignar perfiles a operadores reales.
+2. **Mínimo privilegio general:** los diez `UserRole` están declarados, pero `RubrovaRetailRoles.lsf` todavía no siembra una matriz de `dataPermission`, permisos de navegación/acciones/propiedades ni `disableRole`. La política debe configurarse en el `securityPolicy` nativo y verificarse con combinaciones multirol, herencia `Default`, ejecución directa de acciones/formularios y permisos de datos antes de asignar perfiles a operadores reales.
 3. **Revocación del alcance:** la revocación separada de turno y POS, las denegaciones derivadas y la persistencia de ambos eventos de auditoría tras reinicio quedaron aceptadas en #1289. Siguen pendientes la revocación de empresa/sucursal, el cambio explícito de modo, las pruebas de rollback y escenarios adicionales de concesiones/revocaciones.
 4. **Procesos no conectados:** integrar y probar los predicados de crédito/fiado, mayorista y consignación en cada acción de servidor; hoy las definiciones no demuestran autorización efectiva de esos procesos.
 5. **Empresa y bootstrap:** resolver y probar propietarios con más de una empresa y el alta inicial del primer propietario sin excepción permanente para `admin`.
-6. **Roles multiempresa:** `UserRole` y los predicados `rubrovaIsOwner(User)`, `rubrovaIsManager(User)`, etc. son globales, mientras `rubrovaEmployeeCompanyAccess` sólo amplía el alcance de empresa. Definir si una concesión a otra empresa debe llevar consigo todos los roles globales del usuario o si se requiere una asignación por `Employee + Company + UserRole`. La opción actual puede convertir una concesión de acceso de datos/operación en autoridad de gerente/propietario; no habilitar multiempresa productiva sin resolver este punto.
+6. **Roles multiempresa:** la arquitectura base es deliberadamente global para el primer comercio: `UserRole` identifica qué puede hacer la persona y las restricciones `Employee`/sucursal/POS/turno delimitan dónde. `rubrovaEmployeeCompanyAccess` no otorga un rol adicional. Los predicados que requieran autoridad del propietario se mantienen ligados a `Employee.legalEntity`; si aparece el requisito de roles diferentes simultáneos por empresa, se reabre el análisis como alternativa condicional, no como implementación pendiente.
 
 **Decisión:** el conteo, el estado `STALE`, la revocación POS/turno y su persistencia volvieron a aprobarse en #1311, además de la evidencia previa de #1279 y #1289. Esto no cierra el gobierno de membresías ni el RBAC general; no anunciar seguridad lista para producción. Mantener PR #23 en borrador hasta cerrar los gates enumerados.
