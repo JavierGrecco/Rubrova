@@ -1,3 +1,10 @@
+### 2026-12-17 — REP-228 — acotar las sondas del informe de gastos que excedían el timeout
+
+- **Evidencia revisada:** artefacto `rubrova-native-runtime-smoke` del run #1351. La UI abrió y recorrió Evolución/Categorías/Detalle del informe, volvió al POS y aprobó los escenarios de matriz de conteo. El fallo ocurrió únicamente al consultar `Sales.rubrovaTestCashExpenseReportScopeApi`: `APIRequestContext.get` agotó 30 segundos. Las sondas `mainRole` y Reflection todavía no se habían ejecutado.
+- **Causa en el harness:** la API única exportaba diez valores y repetía la evaluación del predicado `rubrovaCanReadCashExpenseReport` para propietario, gerente, contador, auditor, contador de otra empresa, cajero y admin técnico dentro de un mismo plan SQL.
+- **Cambio:** separar la prueba en tres endpoints temporales: perfiles financieros autorizados; aislamiento de empresa principal; denegación a cajero/admin técnico. La UI los consulta secuencialmente, une los resultados y mantiene los diez campos/expectativas originales. No se debilitan las aserciones ni la autorización de producción.
+- **Diagnóstico futuro:** `fetch_sales_fixture_payload` registra API, tiempo y HTTP status. Los tres grupos reciben 60 s; el catálogo Reflection recibe 90 s porque recorre toda la metadata sincronizada. El timeout continúa acotado y se informa con el nombre exacto de API.
+- **Estado:** cambio de fixture/harness y regresión estática añadidos; validación y smoke nativo del nuevo HEAD pendientes.
 ### 2026-12-16 — REP-226 — fijar la precedencia efectiva de Security 6.2 antes de diseñar el RBAC
 
 - **Fuentes nativas inspeccionadas:** `SecurityPolicy.java`, `RoleSecurityPolicy.java`, `ElementSecurityPolicy.java` y `Security.lsf` en el vendor 6.2 fijado.

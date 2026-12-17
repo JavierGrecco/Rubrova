@@ -975,7 +975,7 @@ rubrovaTestSecurityPolicyCatalogApi () {
             ), '\n' ORDER canonicalName(form(pd)) + '|' + sid(pd);
 } @@api;
 
-rubrovaTestCashExpenseReportScopeApi () {
+rubrovaTestCashExpenseReportAllowedRolesApi () {
     EXPORT JSON FROM
         expenseFound = CASE WHEN rubrovaCITestCashExpense() THEN 1 ELSE 0,
         expenseCompanyMatchesSession = CASE
@@ -993,13 +993,21 @@ rubrovaTestCashExpenseReportScopeApi () {
         ) THEN 1 ELSE 0,
         auditorCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
             rubrovaCITestAuditor(), rubrovaCITestCashExpense()
-        ) THEN 1 ELSE 0,
+        ) THEN 1 ELSE 0;
+} @@api;
+
+rubrovaTestCashExpenseReportCompanyIsolationApi () {
+    EXPORT JSON FROM
         ownerOtherCompanyCannotReadReport = CASE WHEN NOT Retail.rubrovaCanReadCashExpenseReport(
             rubrovaCITestOtherAccountant(), rubrovaCITestCashExpense()
         ) THEN 1 ELSE 0,
         otherAccountantPrimaryCompanyMismatch = CASE WHEN NOT Retail.rubrovaEmployeePrimaryCompanyMatches(
             rubrovaCITestOtherAccountant(), Invoicing.company(rubrovaCITestCashExpense())
-        ) THEN 1 ELSE 0,
+        ) THEN 1 ELSE 0;
+} @@api;
+
+rubrovaTestCashExpenseReportDeniedRolesApi () {
+    EXPORT JSON FROM
         cashierCannotReadReport = CASE WHEN NOT Retail.rubrovaCanReadCashExpenseReport(
             rubrovaCITestCashier(), rubrovaCITestCashExpense()
         ) THEN 1 ELSE 0,

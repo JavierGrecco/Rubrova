@@ -1093,10 +1093,31 @@ def click_lsfusion_property_action(
 
 
 def fetch_sales_fixture_payload(
-    context: Any, url: str, api_name: str, label: str, *, log_payload: bool = True
+    context: Any,
+    url: str,
+    api_name: str,
+    label: str,
+    *,
+    log_payload: bool = True,
+    timeout_ms: int = 30_000,
 ) -> dict[str, Any]:
     endpoint = application_endpoint_url(url, "exec/Sales.") + api_name
-    response = context.request.get(endpoint, timeout=30_000)
+    started_at = time.monotonic()
+    print(f"UI_SALES_FIXTURE_API_START={api_name}; timeout_ms={timeout_ms}", flush=True)
+    try:
+        response = context.request.get(endpoint, timeout=timeout_ms)
+    except PlaywrightTimeoutError as error:
+        elapsed_ms = round((time.monotonic() - started_at) * 1000)
+        print(f"UI_SALES_FIXTURE_API_TIMEOUT={api_name}; elapsed_ms={elapsed_ms}", flush=True)
+        raise RuntimeError(
+            f"La API de fixture {api_name} superó el límite de {timeout_ms} ms "
+            f"({elapsed_ms} ms transcurridos)."
+        ) from error
+    print(
+        f"UI_SALES_FIXTURE_API_COMPLETED={api_name}; status={response.status}; "
+        f"elapsed_ms={round((time.monotonic() - started_at) * 1000)}",
+        flush=True,
+    )
     if response.status != 200:
         raise RuntimeError(
             f"La fixture de gastos ({label}) respondió HTTP {response.status}: "
@@ -3722,10 +3743,25 @@ def verify_cash_expense_workflow(
 
 
 def verify_cash_expense_report_scope(context: Any, url: str) -> None:
-    """Verify the paid expense report predicate against same- and other-company identities."""
-    payload = fetch_sales_fixture_payload(
-        context, url, "rubrovaTestCashExpenseReportScopeApi", "report_scope"
+    """Verify paid-expense access in smaller actor groups to bound native query complexity."""
+    payload: dict[str, Any] = {}
+    api_groups = (
+        ("rubrovaTestCashExpenseReportAllowedRolesApi", "report_allowed_roles"),
+        ("rubrovaTestCashExpenseReportCompanyIsolationApi", "report_company_isolation"),
+        ("rubrovaTestCashExpenseReportDeniedRolesApi", "report_denied_roles"),
     )
+    for api_name, label in api_groups:
+        group_payload = fetch_sales_fixture_payload(
+            context, url, api_name, label, timeout_ms=60_000
+        )
+        overlap = set(payload).intersection(group_payload)
+        if overlap:
+            raise RuntimeError(
+                f"La fixture de alcance del informe repitió campos entre grupos {label}: "
+                + ", ".join(sorted(overlap))
+            )
+        payload.update(group_payload)
+
     expected = {
         "expenseFound": 1,
         "expenseCompanyMatchesSession": 1,
@@ -3787,7 +3823,11 @@ def verify_main_role_membership_resolution(context: Any, url: str) -> None:
 def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     """Read canonical Reflection metadata used by Security.securityPolicy in the ephemeral CI runtime."""
     payload = fetch_sales_fixture_payload(
-        context, url, "rubrovaTestSecurityPolicyCatalogApi", "security_policy_catalog"
+        context,
+        url,
+        "rubrovaTestSecurityPolicyCatalogApi",
+        "security_policy_catalog",
+        timeout_ms=90_000,
     )
 
     def numeric(field: str) -> int:

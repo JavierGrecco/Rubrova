@@ -4089,6 +4089,9 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("REQUIRE MyCompany, Reflection,"));
   assert.ok(ciSalesFixture.includes("rubrovaTestMainRoleMembershipResolutionApi () {"));
   assert.ok(ciSalesFixture.includes("effectiveHasManagerRole = CASE WHEN has("));
+  assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportAllowedRolesApi () {"));
+  assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportCompanyIsolationApi () {"));
+  assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportDeniedRolesApi () {"));
   assert.ok(ciSalesFixture.includes("rubrovaTestSecurityPolicyCatalogApi () {"));
   assert.ok(ciSalesFixture.includes("navigatorTree = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("propertyGroupTree = GROUP CONCAT"));
@@ -4102,6 +4105,10 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_MEMBERSHIP_FORM_DRAWS="));
   assert.ok(uiSmokeSource.includes("security-policy-runtime-catalog.json"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT="));
+  assert.ok(uiSmokeSource.includes("UI_SALES_FIXTURE_API_START="));
+  assert.ok(uiSmokeSource.includes("UI_SALES_FIXTURE_API_TIMEOUT="));
+  assert.ok(uiSmokeSource.includes("timeout_ms=60_000"));
+  assert.ok(uiSmokeSource.includes("timeout_ms=90_000"));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(User u, MasterData.Company c) ="));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, c)"));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, rubrovaStoreCompany(s))"));
