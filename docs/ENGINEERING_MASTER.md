@@ -1,3 +1,12 @@
+### 2026-12-17 — REP-242 — corregir orden determinista y exigir integridad de catálogo Reflection
+
+- **Causa confirmada en workflow #1375 / run `49966961984`:** el servidor nativo se detenía durante la inicialización de `RubrovaCISalesFixture`. El parser informaba `mismatched input ';' expecting 'ORDER'` en las dos APIs que exportan filas de `Reflection.Property` y `Reflection.Action` (líneas 944 y 951 del HEAD anterior). La API `GROUP CONCAT` exige la cláusula `ORDER`; la sintaxis ya se utiliza en otros módulos del repositorio.
+- **Corrección LSF:** ambas exportaciones ordenan por su `Reflection.canonicalName[...]` tipado. Se mantiene una sola agregación por endpoint y se evita volver a combinar `Property`/ `Action` o agregar `caption` en el mismo `GROUP`.
+- **Regresión estática:** se invirtieron las aserciones defectuosas que prohibían `ORDER`. Ahora exigen el orden tipado y una sola expresión `GROUP CONCAT` por endpoint.
+- **Inspector:** se quitaron métricas duplicadas (`propertyRows`/`actionRows`) y ahora se compara la cantidad exportada de canonical names con el número de entidades Reflection. Una discrepancia bloquea el smoke como catálogo incompleto, en lugar de aceptar dos contadores positivos pero incompatibles.
+- **Validación:** este cambio debe pasar prevalidación, compilación lsFusion/MyCompany y smoke nativo en el nuevo HEAD. El fallo #1375 no se considera aceptado; el smoke Docker tampoco sustituye la prueba nativa. RBAC general continúa fuera de aceptación.
+- **Integridad de repositorio:** modificar sólo la rama de trabajo; `main` permanece intacta y PR #23 continúa en borrador.
+
 ### 2026-12-17 — REP-231 — especializar overloads Reflection por clase en el catálogo runtime
 
 - **Causa exacta:** el parser #1358/#1360 mostró que `Reflection.canonicalName` tiene cinco signatures disponibles dentro del mismo módulo. El namespace por sí solo no permite inferir una única sobrecarga.

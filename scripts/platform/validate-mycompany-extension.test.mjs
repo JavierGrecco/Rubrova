@@ -4130,14 +4130,18 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   const propertyRowsApi = ciSalesFixture.slice(propertyRowsApiStart, propertyRowsApiEnd);
   assert.ok(propertyRowsApi.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'"));
   assert.ok(propertyRowsApi.includes("IF propRow, '\\n'"));
-  assert.equal(propertyRowsApi.includes("ORDER "), false);
+  assert.ok(propertyRowsApi.includes("ORDER Reflection.canonicalName[Reflection.Property](propRow)"));
+  assert.equal((propertyRowsApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.equal(propertyRowsApi.includes("Reflection.caption["), false);
 
   const actionRowsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityActionRowsApi () {");
   const actionRowsApiEnd = ciSalesFixture.indexOf("} @@api;", actionRowsApiStart);
   const actionRowsApi = ciSalesFixture.slice(actionRowsApiStart, actionRowsApiEnd);
   assert.ok(actionRowsApi.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'"));
   assert.ok(actionRowsApi.includes("IF actRow, '\\n'"));
-  assert.equal(actionRowsApi.includes("ORDER "), false);
+  assert.ok(actionRowsApi.includes("ORDER Reflection.canonicalName[Reflection.Action](actRow)"));
+  assert.equal((actionRowsApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.equal(actionRowsApi.includes("Reflection.caption["), false);
 
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf)"));
@@ -4152,6 +4156,8 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyRowsApi"));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionRowsApi"));
   assert.ok(uiSmokeSource.includes("classAggregationsIsolated"));
+  assert.ok(uiSmokeSource.includes("canonical_count != entity_count"));
+  assert.ok(uiSmokeSource.includes("el catálogo está incompleto"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true"));
   assert.ok(uiSmokeSource.includes("security-policy-runtime-catalog.json"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT="));

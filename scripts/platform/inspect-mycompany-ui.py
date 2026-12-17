@@ -3866,8 +3866,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "actionEntities": numeric(action_count_payload, "nativeActionEntityCount"),
         "propertyCanonicalNames": len(property_rows),
         "actionCanonicalNames": len(action_rows),
-        "propertyRows": len(property_rows),
-        "actionRows": len(action_rows),
     }
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_COUNTS=" + json.dumps(counts, ensure_ascii=False))
 
@@ -3886,6 +3884,16 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             "Reflection sincronizó entidades pero no canonicalName en las clases Property/Action: "
             + json.dumps(counts, ensure_ascii=False)
         )
+
+    for entity_kind in ("property", "action"):
+        entity_count = counts[f"{entity_kind}Entities"]
+        canonical_count = counts[f"{entity_kind}CanonicalNames"]
+        if canonical_count != entity_count:
+            raise RuntimeError(
+                f"Reflection exportó {canonical_count} canonicalName para {entity_count} "
+                f"entidades {entity_kind.title()}; el catálogo está incompleto: "
+                + json.dumps(counts, ensure_ascii=False)
+            )
 
     def parse_named_rows(source_rows: list[str], label: str) -> dict[str, dict[str, str]]:
         parsed: dict[str, dict[str, str]] = {}

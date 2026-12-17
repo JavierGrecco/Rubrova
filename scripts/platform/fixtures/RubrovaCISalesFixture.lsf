@@ -941,14 +941,16 @@ rubrovaTestSecurityPropertyRowsApi () {
     EXPORT JSON FROM
         nativeSecurityPropertyRows = GROUP CONCAT
             Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'
-            IF propRow, '\n';
+            IF propRow, '\n'
+            ORDER Reflection.canonicalName[Reflection.Property](propRow);
 } @@api;
 
 rubrovaTestSecurityActionRowsApi () {
     EXPORT JSON FROM
         nativeSecurityActionRows = GROUP CONCAT
             Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'
-            IF actRow, '\n';
+            IF actRow, '\n'
+            ORDER Reflection.canonicalName[Reflection.Action](actRow);
 } @@api;
 
 rubrovaTestCashExpenseReportAllowedRolesApi () {
