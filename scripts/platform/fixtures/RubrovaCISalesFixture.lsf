@@ -908,6 +908,7 @@ rubrovaTestMainRoleMembershipResolutionApi () {
 // CI-only native Security catalog.
 // Security.securityPolicy consumes NavigatorElement, ActionOrProperty and PropertyGroup.
 // Enumerate concrete Action and Property classes separately to avoid the abstract MULTI overload.
+// Counts distinguish empty subtype tables from missing canonicalName values.
 rubrovaTestSecurityPolicyCatalogApi () {
     EXPORT JSON FROM
         navigatorTree =
@@ -922,12 +923,27 @@ rubrovaTestSecurityPolicyCatalogApi () {
             Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '||'
             IF pg AND Reflection.SID[Reflection.PropertyGroup](pg), '\n'
             ORDER Reflection.SID[Reflection.PropertyGroup](pg),
-        propertyTree = GROUP CONCAT
-            Reflection.canonicalName[Reflection.Property](Reflection.Property p) + '||'
-            IF p, '\n' ORDER Reflection.canonicalName[Reflection.Property](p),
-        actionTree = GROUP CONCAT
-            Reflection.canonicalName[Reflection.Action](Reflection.Action a) + '||'
-            IF a, '\n' ORDER Reflection.canonicalName[Reflection.Action](a);
+        nativeActionOrPropertyCount = OVERRIDE (GROUP SUM 1 IF Reflection.ActionOrProperty aop), 0,
+        nativePropertyEntityCount = OVERRIDE (GROUP SUM 1 IF Reflection.Property p), 0,
+        nativeActionEntityCount = OVERRIDE (GROUP SUM 1 IF Reflection.Action a), 0,
+        nativePropertyCanonicalNameCount = OVERRIDE (GROUP SUM 1
+            IF Reflection.Property p AND Reflection.canonicalName[Reflection.Property](p)), 0,
+        nativeActionCanonicalNameCount = OVERRIDE (GROUP SUM 1
+            IF Reflection.Action a AND Reflection.canonicalName[Reflection.Action](a)), 0,
+        nativePropertyCaptionCount = OVERRIDE (GROUP SUM 1
+            IF Reflection.Property p AND Reflection.caption[Reflection.ActionOrProperty](p)), 0,
+        nativeActionCaptionCount = OVERRIDE (GROUP SUM 1
+            IF Reflection.Action a AND Reflection.caption[Reflection.ActionOrProperty](a)), 0,
+        nativeSecurityPropertyRows = GROUP CONCAT
+            Reflection.canonicalName[Reflection.Property](Reflection.Property p) + '|' +
+                Reflection.caption[Reflection.ActionOrProperty](p) + '||'
+            IF p AND Reflection.canonicalName[Reflection.Property](p), '\n'
+            ORDER Reflection.canonicalName[Reflection.Property](p),
+        nativeSecurityActionRows = GROUP CONCAT
+            Reflection.canonicalName[Reflection.Action](Reflection.Action a) + '|' +
+                Reflection.caption[Reflection.ActionOrProperty](a) + '||'
+            IF a AND Reflection.canonicalName[Reflection.Action](a), '\n'
+            ORDER Reflection.canonicalName[Reflection.Action](a);
 } @@api;
 
 rubrovaTestCashExpenseReportAllowedRolesApi () {

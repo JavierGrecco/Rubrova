@@ -3821,7 +3821,7 @@ def verify_main_role_membership_resolution(context: Any, url: str) -> None:
 
 
 def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
-    """Read native Security entities from Reflection, not presentation-only PropertyDraw rows."""
+    """Verify native Security metadata and distinguish absent rows from absent names."""
     payload = fetch_sales_fixture_payload(
         context,
         url,
@@ -3830,18 +3830,34 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         timeout_ms=90_000,
     )
 
+    def numeric(field: str) -> int:
+        try:
+            return int(payload.get(field) or 0)
+        except (TypeError, ValueError) as error:
+            raise RuntimeError(
+                f"El catálogo nativo de Security devolvió un contador inválido en {field}: "
+                f"{payload.get(field)!r}"
+            ) from error
+
     def rows(field: str) -> list[str]:
         return [line for line in str(payload.get(field) or "").splitlines() if line.strip()]
 
     navigator_rows = rows("navigatorTree")
     property_group_rows = rows("propertyGroupTree")
-    property_rows = rows("propertyTree")
-    action_rows = rows("actionTree")
+    property_rows = rows("nativeSecurityPropertyRows")
+    action_rows = rows("nativeSecurityActionRows")
     counts = {
         "navigatorElements": len(navigator_rows),
         "propertyGroups": len(property_group_rows),
-        "properties": len(property_rows),
-        "actions": len(action_rows),
+        "actionOrProperties": numeric("nativeActionOrPropertyCount"),
+        "propertyEntities": numeric("nativePropertyEntityCount"),
+        "actionEntities": numeric("nativeActionEntityCount"),
+        "propertyCanonicalNames": numeric("nativePropertyCanonicalNameCount"),
+        "actionCanonicalNames": numeric("nativeActionCanonicalNameCount"),
+        "propertyCaptions": numeric("nativePropertyCaptionCount"),
+        "actionCaptions": numeric("nativeActionCaptionCount"),
+        "propertyRows": len(property_rows),
+        "actionRows": len(action_rows),
     }
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_COUNTS=" + json.dumps(counts, ensure_ascii=False))
 
@@ -3850,9 +3866,29 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             "Reflection devolvió un catálogo de navegación incompleto para Security.securityPolicy: "
             + json.dumps(counts, ensure_ascii=False)
         )
-    if not property_rows or not action_rows:
+    if counts["actionOrProperties"] <= 0:
         raise RuntimeError(
-            "Reflection no exportó las clases nativas Property y Action de Security: "
+            "Reflection no sincronizó ActionOrProperty para Security: "
+            + json.dumps(counts, ensure_ascii=False)
+        )
+    if counts["propertyEntities"] <= 0 or counts["actionEntities"] <= 0:
+        raise RuntimeError(
+            "Reflection no sincronizó las clases concretas Property/Action: "
+            + json.dumps(counts, ensure_ascii=False)
+        )
+    if counts["propertyCanonicalNames"] <= 0 or counts["actionCanonicalNames"] <= 0:
+        raise RuntimeError(
+            "Reflection sincronizó entidades pero no canonicalName en las clases Property/Action: "
+            + json.dumps(counts, ensure_ascii=False)
+        )
+    if counts["propertyRows"] != counts["propertyCanonicalNames"]:
+        raise RuntimeError(
+            "El listado de canonicalName de Property no coincide con la cantidad de nombres nativos: "
+            + json.dumps(counts, ensure_ascii=False)
+        )
+    if counts["actionRows"] != counts["actionCanonicalNames"]:
+        raise RuntimeError(
+            "El listado de canonicalName de Action no coincide con la cantidad de nombres nativos: "
             + json.dumps(counts, ensure_ascii=False)
         )
 
@@ -3899,8 +3935,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             + ", ".join(sorted(order_namespaces))
         )
 
-    # Security.lsf declares two native membership entry points:
-    # in(CustomUser, UserRole) and mainRole(User).
     required_membership_properties = {"Security.in", "Security.mainRole"}
     missing_membership_properties = sorted(required_membership_properties - set(properties))
     if missing_membership_properties:
@@ -3931,7 +3965,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
         "navigatorElements": [

@@ -1258,3 +1258,13 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Alcance:** fixture CI, inspector, pruebas estructurales y documentación. No se cambian permisos productivos, ventas, devoluciones, cajas, inventario ni ledgers. No se relaja la aceptación POS.
 - **Estado:** corrección estructural pendiente de prevalidación, compilación y smoke nativo. PR #23 permanece en borrador; main permanece intacta.
 
+
+
+### 2026-12-17 — REP-236 — discriminar tablas Reflection.Property/Action y claves canónicas
+
+- **Ejecución:** plataforma #1368, run 49955896286, HEAD cd0cee098d12497341e07fc72d9b91739f678107. Validación documental #766, Windows, prevalidación, compilación/empaquetado lsFusion 6.2/GWT/MyCompany 6.2: **success**. El servidor nativo inició y completó las pruebas de venta, devolución, gasto y arqueo antes de detener el recorrido por el catálogo.
+- **Fallo:** el payload de la API contenía 430 filas de NavigatorElement y 14 SID de PropertyGroup, pero no contenía las claves de exportación de Property/Action; el verificador reportó ambos listados vacíos. No es un fallo demostrado de POS.
+- **Hipótesis a separar:** no está probado si las clases concretas están sin instancias, si los registros no tienen canonicalName o si los nombres de salida chocaban con otro identificador. No dar por hecho cuál de esos motivos aplica.
+- **Corrección diagnóstica:** REP-236 agrega conteos separados de ActionOrProperty, Property, Action, canonical names y captions; cambia los nombres de salida por identificadores exclusivos (nativeSecurityPropertyRows / nativeSecurityActionRows); y conserva las comprobaciones de navegación y Security.in/Security.mainRole. El inspector informará explícitamente qué capa falta.
+- **Alcance:** fixture de CI, inspector, regresiones estructurales y documentación. Sin cambios en la lógica de ventas, caja, devoluciones, inventario o permisos productivos.
+- **Estado:** diagnóstico pendiente de prevalidación, compilación y nuevo smoke nativo. PR #23 sigue en borrador; main intacta.

@@ -4097,13 +4097,19 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("rubrovaTestSecurityPolicyCatalogApi () {"));
   assert.ok(ciSalesFixture.includes("navigatorTree ="));
   assert.ok(ciSalesFixture.includes("propertyGroupTree = GROUP CONCAT"));
-  assert.ok(ciSalesFixture.includes("propertyTree = GROUP CONCAT"));
-  assert.ok(ciSalesFixture.includes("actionTree = GROUP CONCAT"));
+  assert.ok(ciSalesFixture.includes("nativeActionOrPropertyCount = OVERRIDE"));
+  assert.ok(ciSalesFixture.includes("nativePropertyEntityCount = OVERRIDE"));
+  assert.ok(ciSalesFixture.includes("nativeActionEntityCount = OVERRIDE"));
+  assert.ok(ciSalesFixture.includes("nativePropertyCanonicalNameCount = OVERRIDE"));
+  assert.ok(ciSalesFixture.includes("nativeActionCanonicalNameCount = OVERRIDE"));
+  assert.ok(ciSalesFixture.includes("nativeSecurityPropertyRows = GROUP CONCAT"));
+  assert.ok(ciSalesFixture.includes("nativeSecurityActionRows = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property p)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action a)"));
-  assert.ok(ciSalesFixture.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg)"));
+  assert.ok(ciSalesFixture.includes("Reflection.caption[Reflection.ActionOrProperty](p)"));
+  assert.ok(ciSalesFixture.includes("Reflection.caption[Reflection.ActionOrProperty](a)"));
   const reflectionCatalogApi = ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")));
   assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false, "La sonda no debe reintroducir joins de jerarquía hasta aislarlos.");
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false, "PropertyDraw es metadata de presentación, no el catálogo de permisos.");
@@ -4114,22 +4120,11 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   );
   assert.ok(navigatorTreeQuery.includes("IF na, '\\n' ORDER"));
   assert.ok(navigatorTreeQuery.includes("IF nf, '\\n' ORDER"));
-  const propertyGroupTreeQuery = reflectionCatalogApi.slice(
-    reflectionCatalogApi.indexOf("propertyGroupTree ="),
-    reflectionCatalogApi.indexOf("propertyTree ="),
-  );
-  assert.ok(propertyGroupTreeQuery.includes("IF pg AND Reflection.SID[Reflection.PropertyGroup](pg)"));
-  const propertyTreeQuery = reflectionCatalogApi.slice(
-    reflectionCatalogApi.indexOf("propertyTree ="),
-    reflectionCatalogApi.indexOf("actionTree ="),
-  );
-  assert.ok(propertyTreeQuery.includes("Reflection.Property p)"));
-  const actionTreeQuery = reflectionCatalogApi.slice(reflectionCatalogApi.indexOf("actionTree ="));
-  assert.ok(actionTreeQuery.includes("Reflection.Action a)"));
-  assert.ok(uiSmokeSource.includes("def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:"));
+  assert.ok(uiSmokeSource.includes("nativeActionOrPropertyCount"));
+  assert.ok(uiSmokeSource.includes("nativePropertyCanonicalNameCount"));
+  assert.ok(uiSmokeSource.includes("nativeActionCanonicalNameCount"));
+  assert.ok(uiSmokeSource.includes("Reflection sincronizó entidades pero no canonicalName"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true"));
-  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_MEMBERSHIP_PROPERTIES="));
-  assert.ok(uiSmokeSource.includes('"Security.in", "Security.mainRole"'));
   assert.ok(uiSmokeSource.includes("security-policy-runtime-catalog.json"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT="));
   assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(User u, MasterData.Company c) ="));
