@@ -1294,3 +1294,13 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Motivo:** al agregar REP-238, tres aserciones sobre las filas Property/Action quedaron antes de la declaración local `reflectionCatalogApi`, lo que produciría una referencia antes de inicializar en Node.js.
 - **Corrección:** mover esas aserciones inmediatamente después de construir el fragmento de la API; no cambia la lógica de LSF ni el contrato JSON.
 - **Estado:** el siguiente run debe confirmar la prevalidación y luego el smoke nativo del catálogo REP-238.
+
+
+### 2026-12-17 — REP-240 — aislar agregaciones Reflection por endpoint
+
+- **Ejecución:** plataforma #1373, run \`49965157928\`, HEAD \`4a87279321ffd16b735236460f67e057040f6032\`. Windows, prevalidación compartida, documentación, compilación/empaquetado y publicación de artefactos: **success**. PostgreSQL 18, Tomcat preflight y validación de sintaxis nativa: **success**. El servidor falló al inicializar la API de Security/Reflection con \`RubrovaCISalesFixture:940:70 multiple aggregate properties are forbidden with GroupingType\`.
+- **Diagnóstico:** REP-238 eliminó caption heredado, pero el mismo \`EXPORT JSON FROM\` todavía declaraba varias agregaciones sobre las clases concretas Property/Action (conteos y listas). lsFusion 6.2 rechaza esa combinación dentro del mismo GroupingType; no es un error de compilación ni de POS.
+- **Corrección REP-240:** la API base conserva sólo NavigatorElement y PropertyGroup. Se separan en cuatro APIs efímeras: conteo de Property, conteo de Action, filas canonicalName de Property y filas canonicalName de Action. Cada API contiene una única agregación por clase y las filas usan \`IF propRow/actRow\` sin ordenar ni volver a evaluar canonicalName en el filtro.
+- **Inspector:** consulta los cinco endpoints, valida las entidades y nombres por separado, conserva el contrato \`canonicalName||\` y genera schemaVersion 4 con marca \`classAggregationsIsolated\`.
+- **Alcance:** fixture de CI, inspector, test estructural y documentación. No se modifica la lógica comercial ni los permisos productivos.
+- **Estado:** pendiente de prevalidación, build y smoke nativo. No aceptar el catálogo ni RBAC general hasta obtener sus filas reales en runtime.

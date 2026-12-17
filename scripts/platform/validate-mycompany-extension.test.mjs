@@ -4094,22 +4094,38 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportAllowedRolesApi () {"));
   assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportCompanyIsolationApi () {"));
   assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportDeniedRolesApi () {"));
-  assert.ok(ciSalesFixture.includes("rubrovaTestSecurityPolicyCatalogApi () {"));
-  assert.ok(ciSalesFixture.includes("navigatorTree ="));
-  assert.ok(ciSalesFixture.includes("propertyGroupTree = GROUP CONCAT"));
-  assert.ok(ciSalesFixture.includes("nativeActionOrPropertyCount = GROUP SUM 1"));
-  assert.ok(ciSalesFixture.includes("nativePropertyEntityCount = GROUP SUM 1"));
-  assert.ok(ciSalesFixture.includes("nativeActionEntityCount = GROUP SUM 1"));
-  assert.ok(ciSalesFixture.includes("nativePropertyCanonicalNameCount = GROUP SUM 1"));
-  assert.ok(ciSalesFixture.includes("nativeActionCanonicalNameCount = GROUP SUM 1"));
-  assert.ok(ciSalesFixture.includes("nativeSecurityPropertyRows = GROUP CONCAT"));
-  assert.ok(ciSalesFixture.includes("nativeSecurityActionRows = GROUP CONCAT"));
-  assert.ok(ciSalesFixture.includes("Reflection.Property propEntityCount"));
-  assert.ok(ciSalesFixture.includes("Reflection.Property propNameCount"));
-  assert.ok(ciSalesFixture.includes("Reflection.Property propRow"));
-  assert.ok(ciSalesFixture.includes("Reflection.Action actEntityCount"));
-  assert.ok(ciSalesFixture.includes("Reflection.Action actNameCount"));
-  assert.ok(ciSalesFixture.includes("Reflection.Action actRow"));
+  for (const apiName of [
+    "rubrovaTestSecurityPolicyCatalogApi () {",
+    "rubrovaTestSecurityPropertyCountApi () {",
+    "rubrovaTestSecurityActionCountApi () {",
+    "rubrovaTestSecurityPropertyRowsApi () {",
+    "rubrovaTestSecurityActionRowsApi () {",
+  ]) assert.ok(ciSalesFixture.includes(apiName), apiName);
+  const reflectionCatalogApi = ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")));
+  assert.ok(reflectionCatalogApi.includes("navigatorTree ="));
+  assert.ok(reflectionCatalogApi.includes("propertyGroupTree = GROUP CONCAT"));
+  assert.equal(reflectionCatalogApi.includes("nativePropertyEntityCount"), false);
+  assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
+  const propertyCountApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityPropertyCountApi () {");
+  const propertyCountApiEnd = ciSalesFixture.indexOf("} @@api;", propertyCountApiStart);
+  const propertyCountApi = ciSalesFixture.slice(propertyCountApiStart, propertyCountApiEnd);
+  assert.ok(propertyCountApi.includes("nativePropertyEntityCount = GROUP SUM 1 IF Reflection.Property propCount"));
+  const actionCountApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityActionCountApi () {");
+  const actionCountApiEnd = ciSalesFixture.indexOf("} @@api;", actionCountApiStart);
+  const actionCountApi = ciSalesFixture.slice(actionCountApiStart, actionCountApiEnd);
+  assert.ok(actionCountApi.includes("nativeActionEntityCount = GROUP SUM 1 IF Reflection.Action actCount"));
+  const propertyRowsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityPropertyRowsApi () {");
+  const propertyRowsApiEnd = ciSalesFixture.indexOf("} @@api;", propertyRowsApiStart);
+  const propertyRowsApi = ciSalesFixture.slice(propertyRowsApiStart, propertyRowsApiEnd);
+  assert.ok(propertyRowsApi.includes("nativeSecurityPropertyRows = GROUP CONCAT"));
+  assert.ok(propertyRowsApi.includes("IF propRow, '\\n'"));
+  const actionRowsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityActionRowsApi () {");
+  const actionRowsApiEnd = ciSalesFixture.indexOf("} @@api;", actionRowsApiStart);
+  const actionRowsApi = ciSalesFixture.slice(actionRowsApiStart, actionRowsApiEnd);
+  assert.ok(actionRowsApi.includes("nativeSecurityActionRows = GROUP CONCAT"));
+  assert.ok(actionRowsApi.includes("IF actRow, '\\n'"));
+  assert.equal(propertyRowsApi.includes("ORDER "), false, "No agregar otra lectura de canonicalName en ORDER.");
+  assert.equal(actionRowsApi.includes("ORDER "), false, "No agregar otra lectura de canonicalName en ORDER.");
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propNameCount)"));
@@ -4127,10 +4143,11 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   );
   assert.ok(navigatorTreeQuery.includes("IF na, '\\n' ORDER"));
   assert.ok(navigatorTreeQuery.includes("IF nf, '\\n' ORDER"));
-  assert.ok(uiSmokeSource.includes("nativeActionOrPropertyCount"));
-  assert.ok(uiSmokeSource.includes("nativePropertyCanonicalNameCount"));
-  assert.ok(uiSmokeSource.includes("nativeActionCanonicalNameCount"));
-  assert.ok(uiSmokeSource.includes("Reflection sincronizó entidades pero no canonicalName"));
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyCountApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionCountApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyRowsApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionRowsApi"));
+  assert.ok(uiSmokeSource.includes("classAggregationsIsolated"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true"));
   assert.ok(uiSmokeSource.includes("security-policy-runtime-catalog.json"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT="));

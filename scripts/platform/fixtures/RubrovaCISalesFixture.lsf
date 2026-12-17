@@ -922,22 +922,33 @@ rubrovaTestSecurityPolicyCatalogApi () {
         propertyGroupTree = GROUP CONCAT
             Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '||'
             IF pg AND Reflection.SID[Reflection.PropertyGroup](pg), '\n'
-            ORDER Reflection.SID[Reflection.PropertyGroup](pg),
-        nativeActionOrPropertyCount = GROUP SUM 1 IF Reflection.ActionOrProperty aopCount,
-        nativePropertyEntityCount = GROUP SUM 1 IF Reflection.Property propEntityCount,
-        nativeActionEntityCount = GROUP SUM 1 IF Reflection.Action actEntityCount,
-        nativePropertyCanonicalNameCount = GROUP SUM 1
-            IF Reflection.canonicalName[Reflection.Property](Reflection.Property propNameCount),
-        nativeActionCanonicalNameCount = GROUP SUM 1
-            IF Reflection.canonicalName[Reflection.Action](Reflection.Action actNameCount),
+            ORDER Reflection.SID[Reflection.PropertyGroup](pg);
+} @@api;
+
+// Keep each Action/Property aggregation in its own API. lsFusion 6.2 rejects
+// multiple aggregate properties for the same grouped subclass in one EXPORT.
+rubrovaTestSecurityPropertyCountApi () {
+    EXPORT JSON FROM
+        nativePropertyEntityCount = GROUP SUM 1 IF Reflection.Property propCount;
+} @@api;
+
+rubrovaTestSecurityActionCountApi () {
+    EXPORT JSON FROM
+        nativeActionEntityCount = GROUP SUM 1 IF Reflection.Action actCount;
+} @@api;
+
+rubrovaTestSecurityPropertyRowsApi () {
+    EXPORT JSON FROM
         nativeSecurityPropertyRows = GROUP CONCAT
             Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'
-            IF Reflection.canonicalName[Reflection.Property](propRow), '\n'
-            ORDER Reflection.canonicalName[Reflection.Property](propRow),
+            IF propRow, '\n';
+} @@api;
+
+rubrovaTestSecurityActionRowsApi () {
+    EXPORT JSON FROM
         nativeSecurityActionRows = GROUP CONCAT
             Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'
-            IF Reflection.canonicalName[Reflection.Action](actRow), '\n'
-            ORDER Reflection.canonicalName[Reflection.Action](actRow);
+            IF actRow, '\n';
 } @@api;
 
 rubrovaTestCashExpenseReportAllowedRolesApi () {

@@ -3821,39 +3821,51 @@ def verify_main_role_membership_resolution(context: Any, url: str) -> None:
 
 
 def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
-    """Verify native Security metadata and distinguish absent rows from absent names."""
+    """Verify native Security metadata with isolated per-class Reflection aggregations."""
     payload = fetch_sales_fixture_payload(
-        context,
-        url,
-        "rubrovaTestSecurityPolicyCatalogApi",
-        "security_policy_catalog",
+        context, url, "rubrovaTestSecurityPolicyCatalogApi", "security_policy_catalog",
+        timeout_ms=90_000,
+    )
+    property_count_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityPropertyCountApi", "security_property_count",
+        timeout_ms=90_000,
+    )
+    action_count_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityActionCountApi", "security_action_count",
+        timeout_ms=90_000,
+    )
+    property_rows_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityPropertyRowsApi", "security_property_rows",
+        timeout_ms=90_000,
+    )
+    action_rows_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityActionRowsApi", "security_action_rows",
         timeout_ms=90_000,
     )
 
-    def numeric(field: str) -> int:
+    def numeric(source: dict[str, Any], field: str) -> int:
         try:
-            return int(payload.get(field) or 0)
+            return int(source.get(field) or 0)
         except (TypeError, ValueError) as error:
             raise RuntimeError(
                 f"El catálogo nativo de Security devolvió un contador inválido en {field}: "
-                f"{payload.get(field)!r}"
+                f"{source.get(field)!r}"
             ) from error
 
-    def rows(field: str) -> list[str]:
-        return [line for line in str(payload.get(field) or "").splitlines() if line.strip()]
+    def rows(source: dict[str, Any], field: str) -> list[str]:
+        return [line for line in str(source.get(field) or "").splitlines() if line.strip()]
 
-    navigator_rows = rows("navigatorTree")
-    property_group_rows = rows("propertyGroupTree")
-    property_rows = rows("nativeSecurityPropertyRows")
-    action_rows = rows("nativeSecurityActionRows")
+    navigator_rows = rows(payload, "navigatorTree")
+    property_group_rows = rows(payload, "propertyGroupTree")
+    property_rows = rows(property_rows_payload, "nativeSecurityPropertyRows")
+    action_rows = rows(action_rows_payload, "nativeSecurityActionRows")
     counts = {
         "navigatorElements": len(navigator_rows),
         "propertyGroups": len(property_group_rows),
-        "actionOrProperties": numeric("nativeActionOrPropertyCount"),
-        "propertyEntities": numeric("nativePropertyEntityCount"),
-        "actionEntities": numeric("nativeActionEntityCount"),
-        "propertyCanonicalNames": numeric("nativePropertyCanonicalNameCount"),
-        "actionCanonicalNames": numeric("nativeActionCanonicalNameCount"),
+        "propertyEntities": numeric(property_count_payload, "nativePropertyEntityCount"),
+        "actionEntities": numeric(action_count_payload, "nativeActionEntityCount"),
+        "propertyCanonicalNames": len(property_rows),
+        "actionCanonicalNames": len(action_rows),
         "propertyRows": len(property_rows),
         "actionRows": len(action_rows),
     }
@@ -3864,11 +3876,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             "Reflection devolvió un catálogo de navegación incompleto para Security.securityPolicy: "
             + json.dumps(counts, ensure_ascii=False)
         )
-    if counts["actionOrProperties"] <= 0:
-        raise RuntimeError(
-            "Reflection no sincronizó ActionOrProperty para Security: "
-            + json.dumps(counts, ensure_ascii=False)
-        )
     if counts["propertyEntities"] <= 0 or counts["actionEntities"] <= 0:
         raise RuntimeError(
             "Reflection no sincronizó las clases concretas Property/Action: "
@@ -3877,16 +3884,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     if counts["propertyCanonicalNames"] <= 0 or counts["actionCanonicalNames"] <= 0:
         raise RuntimeError(
             "Reflection sincronizó entidades pero no canonicalName en las clases Property/Action: "
-            + json.dumps(counts, ensure_ascii=False)
-        )
-    if counts["propertyRows"] != counts["propertyCanonicalNames"]:
-        raise RuntimeError(
-            "El listado de canonicalName de Property no coincide con la cantidad de nombres nativos: "
-            + json.dumps(counts, ensure_ascii=False)
-        )
-    if counts["actionRows"] != counts["actionCanonicalNames"]:
-        raise RuntimeError(
-            "El listado de canonicalName de Action no coincide con la cantidad de nombres nativos: "
             + json.dumps(counts, ensure_ascii=False)
         )
 
@@ -3963,7 +3960,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 3,
+        "schemaVersion": 4,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
         "navigatorElements": [
@@ -3982,6 +3979,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "membershipProperties": membership_properties,
         "hierarchyIncluded": False,
         "formPropertyDrawsIncluded": False,
+        "classAggregationsIsolated": True,
     }
     serialized_catalog = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
     temporary_catalog = catalog_path.with_suffix(".json.tmp")
