@@ -133,7 +133,7 @@ Este filtro protege los resultados del formulario; no reemplaza una política de
 
 **Contrato de lectura candidato, no implementado:** gerente, administrador de negocio, contador, auditor o propietario sólo pueden leer pagos de la empresa principal de su empleado (`Employee.legalEntity`). Una concesión de acceso adicional a otra empresa no equivale a recibir allí un rol financiero; el `admin` técnico sin empleado comercial no obtiene lectura de negocio por defecto. El flujo debe permitir pagos sin sesión cuando la empresa principal coincide, y denegar empresa secundaria, cajeros/vendedores sin rol financiero y administración técnica.
 
-La aceptación pendiente cubre listado, apertura de documento y acciones/API directas; un `FILTERS` visual por sí solo no sustituye `dataPermissionView`, validación de servidor ni auditoría. No extender todavía un filtro global al formulario upstream ni concederlo a perfiles operativos: primero cerrar canonical names/grupos en Reflection y probar todos los casos positivos y negativos.
+La aceptación pendiente cubre listado, apertura de documento y acciones/API directas; un `FILTERS` visual por sí solo no sustituye `dataPermissionView`, validación de servidor ni auditoría. No extender todavía un filtro global al formulario upstream ni concederlo a perfiles operativos: primero cerrar canonical names/grupos en Reflection y probar todos los casos positivos y negativos. El catálogo debe resolver también los overloads de Reflection mediante selectores de clase; `Reflection.` sin especialización no basta.
 
 ## Registro de auditoría
 

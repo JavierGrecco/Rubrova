@@ -67,11 +67,11 @@ La fixture efímera RubrovaCISalesFixture ahora consulta Reflection, la fuente u
 - PropertyGroup: SID, caption y SID del padre.
 - PropertyDraw de formularios prioritarios: canonical name del formulario, SID del draw, ActionOrProperty.canonicalName, caption y grupo padre.
 
-La inspección exige que Purchase.orders y Sales.orders permanezcan diferenciados, que existan las superficies prioritarias del POS/ERP y que la misma propiedad nativa in aparezca en Authentication.customUser y MasterData.employee. El resto de la matriz no se infiere desde esta muestra.
+La inspección exige que Purchase.orders y Sales.orders permanezcan diferenciados, que existan las superficies prioritarias del POS/ERP y que la misma propiedad nativa in aparezca en Authentication.customUser y MasterData.employee. El resto de la matriz no se infiere desde esta muestra. La API debe especializar overloads con selectores de clase (`canonicalName[NavigatorElement]`, `canonicalName[Form]`, `canonicalName[ActionOrProperty]`, `caption[PropertyDraw]`, etc.); calificar sólo el namespace `Reflection.` no elimina la ambigüedad.
 
 **Artefacto de CI:** al superar todas las aserciones, el smoke guarda `security-policy-runtime-catalog.json` y lo publica explícitamente en el artefacto Linux y, cuando se ejecuta, macOS ARM64. Incluye sólo metadata Reflection; no contiene usuarios, contraseñas ni secretos.
 
-**Estado:** implementación de extractor y aserciones añadidas a la fixture/UI de CI. La evidencia de runtime está pendiente de que el smoke nativo complete la ejecución y conserve sus logs. Aun después de aprobarlo, el resultado será un catálogo estructural: no será una matriz de permisos aplicada ni una prueba de denegación efectiva.
+**Estado:** implementación de extractor y aserciones añadidas a la fixture/UI de CI. La evidencia de runtime está pendiente de que el smoke nativo resuelva las sobrecargas tipadas y complete la ejecución. Los intentos #1358/#1360 confirmaron que calificar sólo el namespace `Reflection.` no basta. Aun después de aprobarlo, el resultado será un catálogo estructural: no será una matriz de permisos aplicada ni una prueba de denegación efectiva.
 
 ## Lo que este inventario demuestra y lo que no
 

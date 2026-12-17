@@ -1,3 +1,12 @@
+### 2026-12-17 — REP-231 — especializar overloads Reflection por clase en el catálogo runtime
+
+- **Causa exacta:** el parser #1358/#1360 mostró que `Reflection.canonicalName` tiene cinco signatures disponibles dentro del mismo módulo. El namespace por sí solo no permite inferir una única sobrecarga.
+- **Cambio LSF:** el catálogo usa selectores de tipo explícitos en propiedades compartidas: `canonicalName[NavigatorElement]`, `caption[NavigatorElement]`, `parent[NavigatorElement]`, `SID[PropertyGroup]`, `form[PropertyDraw]`, `canonicalName[Form]`, `sid[PropertyDraw]`, `actionOrProperty[PropertyDraw]`, `canonicalName[ActionOrProperty]`, `parent[ActionOrProperty]` y `caption[PropertyDraw]`.
+- **Regresión:** el test estático exige firmas tipadas y rechaza cualquier llamada Reflection sin selector dentro de `rubrovaTestSecurityPolicyCatalogApi`.
+- **REP-230:** se fortalece el guard del listado upstream para proteger `company NONULL`, `defaultCompany()`, coherencia entre empresa/cuenta, propagación al ledger y separación entre pagos genéricos sin POS e informe RCE con sesión. No se modifica upstream ni se aplica todavía un filtro.
+- **Estado:** corrección tipada y regresión preparadas; prevalidación y smoke runtime del nuevo HEAD pendientes.
+
+
 ### 2026-12-17 — REP-230 — especificar el aislamiento del listado genérico de pagos
 
 - **Fuente upstream:** `OutgoingPayment.lsf` almacena `company(OutgoingPayment)` como propiedad obligatoria, inicializa con `defaultCompany()` y comprueba coherencia con el titular de `companyAccount`. `OutgoingPaymentLedger` copia ambos campos.
@@ -7,13 +16,12 @@
 - **Pruebas de aceptación:** positivos por rol financiero en empresa propia; negativos en otra empresa, incluso con acceso adicional; negativos para caja/ventas/encargado sin rol financiero y admin técnico; lectura de pagos sin sesión sólo dentro de empresa propia; apertura y acciones directas/API también denegadas fuera del alcance.
 - **Decisión:** no aplicar un `FILTERS` global aún. Primero revisar el catálogo runtime Reflection y decidir la política de `securityPolicy`; cualquier filtro de formulario será complementario, no sustituto de autorización server-side. No modificar el vendor.
 
-### 2026-12-17 — REP-229 — calificar las referencias Reflection en el catálogo de Security
+### 2026-12-17 — REP-229 — identificar la ambigüedad de overloads en Reflection
 
-- **Evidencia:** smoke nativo #1355 levantó PostgreSQL/Chromium, pero lsFusion se detuvo al iniciar la fixture con `ambiguous name 'canonicalName'`: el nombre existe en Reflection para NavigatorElement/Form/Property/Action y también en módulos de dominio como MasterData, Inventory e Invoicing.
-- **Causa:** la nueva API de catálogo usaba nombres no cualificados después de añadir `REQUIRE Reflection`; la compilación Java/GWT no valida la resolución de nombres de la lógica LSF cargada en runtime.
-- **Cambio:** toda la sonda usa el namespace explícito `Reflection.canonicalName`, `Reflection.caption`, `Reflection.parent`, `Reflection.SID`, `Reflection.form`, `Reflection.sid`, `Reflection.actionOrProperty` y tipos `Reflection.NavigatorElement/PropertyGroup/PropertyDraw`.
-- **Regresión:** la suite estática exige esa calificación en los accesos que antes eran ambiguos.
-- **Estado:** corrección LSF y regresión añadidas; prevalidación, compilación, arranque y exportación del catálogo en el nuevo HEAD pendientes.
+- **Evidencia:** los smokes #1355, #1358 y #1360 terminaron durante el arranque de la fixture. La primera versión reportó `canonicalName` ambiguo entre módulos; REP-229 agregó `Reflection.`, pero el parser siguió encontrando cinco overloads dentro del propio módulo: `NavigatorElement`, `Form`, `Property`, `Action` y `TableColumn`.
+- **Conclusión:** calificar el namespace no identifica la firma cuando el mismo módulo declara varias propiedades con el mismo nombre. Java/GWT compila el motor, pero no valida la resolución de cada llamada LSF.
+- **Estado histórico:** la versión `Reflection.canonicalName(...)` no quedó aceptada; falló en #1358/#1360 antes de iniciar la UI.
+- **Corrección siguiente:** REP-231 especializa cada firma con la sintaxis nativa `Reflection.canonicalName[Reflection.NavigatorElement](ne)` y equivalentes para `Form`, `PropertyGroup`, `PropertyDraw` y `ActionOrProperty`. La regresión exige esos selectores y prohíbe llamadas Reflection sobrecargadas sin selector dentro de la API.
 
 ### 2026-12-17 — REP-228 — acotar las sondas del informe de gastos que excedían el timeout
 
