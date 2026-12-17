@@ -1,3 +1,11 @@
+### 2026-12-17 — REP-229 — calificar las referencias Reflection en el catálogo de Security
+
+- **Evidencia:** smoke nativo #1355 levantó PostgreSQL/Chromium, pero lsFusion se detuvo al iniciar la fixture con `ambiguous name 'canonicalName'`: el nombre existe en Reflection para NavigatorElement/Form/Property/Action y también en módulos de dominio como MasterData, Inventory e Invoicing.
+- **Causa:** la nueva API de catálogo usaba nombres no cualificados después de añadir `REQUIRE Reflection`; la compilación Java/GWT no valida la resolución de nombres de la lógica LSF cargada en runtime.
+- **Cambio:** toda la sonda usa el namespace explícito `Reflection.canonicalName`, `Reflection.caption`, `Reflection.parent`, `Reflection.SID`, `Reflection.form`, `Reflection.sid`, `Reflection.actionOrProperty` y tipos `Reflection.NavigatorElement/PropertyGroup/PropertyDraw`.
+- **Regresión:** la suite estática exige esa calificación en los accesos que antes eran ambiguos.
+- **Estado:** corrección LSF y regresión añadidas; prevalidación, compilación, arranque y exportación del catálogo en el nuevo HEAD pendientes.
+
 ### 2026-12-17 — REP-228 — acotar las sondas del informe de gastos que excedían el timeout
 
 - **Evidencia revisada:** artefacto `rubrova-native-runtime-smoke` del run #1351. La UI abrió y recorrió Evolución/Categorías/Detalle del informe, volvió al POS y aprobó los escenarios de matriz de conteo. El fallo ocurrió únicamente al consultar `Sales.rubrovaTestCashExpenseReportScopeApi`: `APIRequestContext.get` agotó 30 segundos. Las sondas `mainRole` y Reflection todavía no se habían ejecutado.

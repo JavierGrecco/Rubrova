@@ -4098,6 +4098,12 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("navigatorTree = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("propertyGroupTree = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("securityFormDrawMap = GROUP CONCAT"));
+  assert.ok(ciSalesFixture.includes("Reflection.canonicalName(ne)"));
+  assert.ok(ciSalesFixture.includes("Reflection.parent(ne)"));
+  assert.ok(ciSalesFixture.includes("Reflection.caption(ne)"));
+  assert.ok(ciSalesFixture.includes("Reflection.actionOrProperty(pd)"));
+  assert.ok(ciSalesFixture.includes("IF Reflection.NavigatorElement ne"));
+  assert.ok(ciSalesFixture.includes("IF Reflection.PropertyDraw pd"));
   assert.ok(ciSalesFixture.includes("Authentication.customUser"));
   assert.ok(ciSalesFixture.includes("MasterData.employee"));
   assert.ok(uiSmokeSource.includes("def verify_main_role_membership_resolution(context: Any, url: str) -> None:"));
