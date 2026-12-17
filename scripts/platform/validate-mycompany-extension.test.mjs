@@ -4110,14 +4110,14 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("Reflection.Action actEntityCount"));
   assert.ok(ciSalesFixture.includes("Reflection.Action actNameCount"));
   assert.ok(ciSalesFixture.includes("Reflection.Action actRow"));
-  assert.equal(reflectionCatalogApi.includes("Reflection.caption[Reflection.ActionOrProperty]"), false, "Evitar el join heredado de caption en GROUP CONCAT.");
-  assert.ok(reflectionCatalogApi.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'"));
-  assert.ok(reflectionCatalogApi.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propNameCount)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actNameCount)"));
   const reflectionCatalogApi = ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")));
+  assert.equal(reflectionCatalogApi.includes("Reflection.caption[Reflection.ActionOrProperty]"), false, "Evitar el join heredado de caption en GROUP CONCAT.");
+  assert.ok(reflectionCatalogApi.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'"));
+  assert.ok(reflectionCatalogApi.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'"));
   assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false, "La sonda no debe reintroducir joins de jerarquía hasta aislarlos.");
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false, "PropertyDraw es metadata de presentación, no el catálogo de permisos.");
   assert.equal(reflectionCatalogApi.includes("canonicalNameActionOrProperty"), false, "Evitar el MULTI abstracto: usar las clases concretas.");

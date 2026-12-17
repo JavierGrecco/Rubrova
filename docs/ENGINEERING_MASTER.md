@@ -1287,3 +1287,10 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Regresión:** el test estructural exige los campos `canonicalName` concretos, los separadores vacíos y prohíbe volver a combinar `Reflection.caption[Reflection.ActionOrProperty]` en esta sonda.
 - **Alcance:** fixture temporal CI, test estructural y documentación. No se cambian los permisos productivos ni los flujos de ventas, caja, devoluciones o inventario.
 - **Estado:** pendiente de prevalidación, build y nuevo smoke nativo. No se acepta el catálogo ni RBAC general hasta que el servidor inicie y el inventario Reflection se verifique en runtime.
+
+
+### 2026-12-17 — REP-239 — ordenar las aserciones del contrato Reflection
+
+- **Motivo:** al agregar REP-238, tres aserciones sobre las filas Property/Action quedaron antes de la declaración local `reflectionCatalogApi`, lo que produciría una referencia antes de inicializar en Node.js.
+- **Corrección:** mover esas aserciones inmediatamente después de construir el fragmento de la API; no cambia la lógica de LSF ni el contrato JSON.
+- **Estado:** el siguiente run debe confirmar la prevalidación y luego el smoke nativo del catálogo REP-238.
