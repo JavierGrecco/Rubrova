@@ -1304,3 +1304,11 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Inspector:** consulta los cinco endpoints, valida las entidades y nombres por separado, conserva el contrato \`canonicalName||\` y genera schemaVersion 4 con marca \`classAggregationsIsolated\`.
 - **Alcance:** fixture de CI, inspector, test estructural y documentación. No se modifica la lógica comercial ni los permisos productivos.
 - **Estado:** pendiente de prevalidación, build y smoke nativo. No aceptar el catálogo ni RBAC general hasta obtener sus filas reales en runtime.
+
+
+### 2026-12-17 — REP-241 — consolidar las regresiones de APIs Reflection aisladas
+
+- **Ejecución:** plataforma #1374, run 49966649203, HEAD fa3c0745e72578142bf120ac3bee7768197cac91. Windows **success**; la prevalidación se detuvo antes de ejecutar las pruebas por un `SyntaxError: Identifier 'reflectionCatalogApi' has already been declared` en el test estructural, después de la extracción REP-240.
+- **Corrección:** consolidar en un único bloque las aserciones sobre API base, conteos Property/Action y filas canonicalName por endpoint. Se elimina la declaración repetida y se quitan comprobaciones heredadas que todavía apuntaban al catálogo monolítico.
+- **Alcance:** test estático y registro de ingeniería; no cambia LSF, el inspector ni reglas productivas.
+- **Estado:** pendiente de nueva prevalidación. El smoke #1373 no alcanzó las APIs separadas de REP-240; no hay aceptación runtime.

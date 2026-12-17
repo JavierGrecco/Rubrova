@@ -4101,42 +4101,46 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "rubrovaTestSecurityPropertyRowsApi () {",
     "rubrovaTestSecurityActionRowsApi () {",
   ]) assert.ok(ciSalesFixture.includes(apiName), apiName);
-  const reflectionCatalogApi = ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")));
+
+  const reflectionCatalogApi = ciSalesFixture.slice(
+    ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"),
+    ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")),
+  );
   assert.ok(reflectionCatalogApi.includes("navigatorTree ="));
   assert.ok(reflectionCatalogApi.includes("propertyGroupTree = GROUP CONCAT"));
   assert.equal(reflectionCatalogApi.includes("nativePropertyEntityCount"), false);
   assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
+  assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false);
+  assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false);
+  assert.equal(reflectionCatalogApi.includes("canonicalNameActionOrProperty"), false);
+  assert.equal(reflectionCatalogApi.includes("Reflection.caption[Reflection.ActionOrProperty]"), false);
+
   const propertyCountApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityPropertyCountApi () {");
   const propertyCountApiEnd = ciSalesFixture.indexOf("} @@api;", propertyCountApiStart);
   const propertyCountApi = ciSalesFixture.slice(propertyCountApiStart, propertyCountApiEnd);
   assert.ok(propertyCountApi.includes("nativePropertyEntityCount = GROUP SUM 1 IF Reflection.Property propCount"));
+
   const actionCountApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityActionCountApi () {");
   const actionCountApiEnd = ciSalesFixture.indexOf("} @@api;", actionCountApiStart);
   const actionCountApi = ciSalesFixture.slice(actionCountApiStart, actionCountApiEnd);
   assert.ok(actionCountApi.includes("nativeActionEntityCount = GROUP SUM 1 IF Reflection.Action actCount"));
+
   const propertyRowsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityPropertyRowsApi () {");
   const propertyRowsApiEnd = ciSalesFixture.indexOf("} @@api;", propertyRowsApiStart);
   const propertyRowsApi = ciSalesFixture.slice(propertyRowsApiStart, propertyRowsApiEnd);
-  assert.ok(propertyRowsApi.includes("nativeSecurityPropertyRows = GROUP CONCAT"));
+  assert.ok(propertyRowsApi.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'"));
   assert.ok(propertyRowsApi.includes("IF propRow, '\\n'"));
+  assert.equal(propertyRowsApi.includes("ORDER "), false);
+
   const actionRowsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityActionRowsApi () {");
   const actionRowsApiEnd = ciSalesFixture.indexOf("} @@api;", actionRowsApiStart);
   const actionRowsApi = ciSalesFixture.slice(actionRowsApiStart, actionRowsApiEnd);
-  assert.ok(actionRowsApi.includes("nativeSecurityActionRows = GROUP CONCAT"));
+  assert.ok(actionRowsApi.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'"));
   assert.ok(actionRowsApi.includes("IF actRow, '\\n'"));
-  assert.equal(propertyRowsApi.includes("ORDER "), false, "No agregar otra lectura de canonicalName en ORDER.");
-  assert.equal(actionRowsApi.includes("ORDER "), false, "No agregar otra lectura de canonicalName en ORDER.");
+  assert.equal(actionRowsApi.includes("ORDER "), false);
+
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf)"));
-  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propNameCount)"));
-  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actNameCount)"));
-  const reflectionCatalogApi = ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")));
-  assert.equal(reflectionCatalogApi.includes("Reflection.caption[Reflection.ActionOrProperty]"), false, "Evitar el join heredado de caption en GROUP CONCAT.");
-  assert.ok(reflectionCatalogApi.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'"));
-  assert.ok(reflectionCatalogApi.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'"));
-  assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false, "La sonda no debe reintroducir joins de jerarquía hasta aislarlos.");
-  assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false, "PropertyDraw es metadata de presentación, no el catálogo de permisos.");
-  assert.equal(reflectionCatalogApi.includes("canonicalNameActionOrProperty"), false, "Evitar el MULTI abstracto: usar las clases concretas.");
   const navigatorTreeQuery = reflectionCatalogApi.slice(
     reflectionCatalogApi.indexOf("navigatorTree ="),
     reflectionCatalogApi.indexOf("propertyGroupTree ="),
