@@ -1213,3 +1213,13 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Alcance:** tooling, fixture LSF de demostración, smoke y pruebas automatizadas. No cambia el contrato del POS, los ledgers ni el RBAC productivo.
 - **Aceptación pendiente:** repetir el workflow nativo completo sobre este commit y comprobar login demo, apertura del turno y búsqueda del producto. La corrida #1214 conserva valor como evidencia de arqueo y persistencia, pero sigue siendo failure global hasta que la etapa demo cierre correctamente.
 - **Ajuste del validador:** las corridas #1215/#1216 se detuvieron en prevalidación porque un test estructural todavía exigía el literal `UI_POS_SESSION_OPERATOR=rubrova-ci-owner` y un comentario del flujo anterior. Se cambió a comprobar las dos ramas de identidad (CI/demo), la ausencia de API CI en la ruta demo y se conservó el comentario contractual. No se llegó a ejecutar build ni runtime en esas dos corridas.
+
+
+### 2026-12-17 — REP-232 — tipar los alias Reflection en el primer uso de GROUP CONCAT
+
+- **Ejecución analizada:** plataforma #1361, run `49941695550`, HEAD `6b134980900073f426b7eebe5b1232370c98f91c`. Windows, prevalidación compartida y compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2 terminaron correctamente. El smoke nativo Linux falló al iniciar la instancia de lógica, antes de ejecutar las pruebas UI.
+- **Error exacto:** `RubrovaCISalesFixture:916:46 class of parameter 'ne' should be defined at first usage`. Los overloads de Reflection ya estaban seleccionados, pero el alias `ne` aparecía en la expresión del `GROUP CONCAT` antes de que el filtro posterior `IF Reflection.NavigatorElement ne` declarase su clase. El mismo patrón podía afectar a `pg` y `pd` en sus agregados.
+- **Corrección:** tipar cada alias en su primer argumento (`Reflection.NavigatorElement ne`, `Reflection.PropertyGroup pg`, `Reflection.PropertyDraw pd`) manteniendo selectores de clase en las funciones Reflection. No se cambia la lógica de seguridad ni se suprimen las filas del catálogo.
+- **Regresión:** el test estático exige que los tres agregados introduzcan el tipo en su primera llamada. El inventario de seguridad documenta la diferencia entre resolver overloads y tipar alias locales.
+- **Docker:** el job diagnóstico terminó `success` por la política no bloqueante, pero su reporte explícito dice que el smoke funcional falló; el contenedor de servidor no quedó escuchando. No cuenta como aceptación.
+- **Estado:** corrección preparada en la rama de trabajo; prevalidación, compilación y smoke de un nuevo HEAD todavía pendientes. PR #23 permanece draft y `main` intacta.

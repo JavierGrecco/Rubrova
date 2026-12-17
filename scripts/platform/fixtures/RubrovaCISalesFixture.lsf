@@ -911,12 +911,12 @@ rubrovaTestSecurityPolicyCatalogApi () {
     EXPORT JSON FROM
         navigatorElementCount = (GROUP SUM 1 IF Reflection.NavigatorElement ne),
         navigatorTree = GROUP CONCAT
-            Reflection.canonicalName[Reflection.NavigatorElement](ne) + '|' + Reflection.caption[Reflection.NavigatorElement](ne) + '|' +
+            Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne) + '|' + Reflection.caption[Reflection.NavigatorElement](ne) + '|' +
                 (IF Reflection.parent[Reflection.NavigatorElement](ne) THEN Reflection.canonicalName[Reflection.NavigatorElement](Reflection.parent[Reflection.NavigatorElement](ne)) ELSE '')
             IF Reflection.NavigatorElement ne, '\n' ORDER Reflection.canonicalName[Reflection.NavigatorElement](ne),
         propertyGroupCount = (GROUP SUM 1 IF Reflection.PropertyGroup pg),
         propertyGroupTree = GROUP CONCAT
-            Reflection.SID[Reflection.PropertyGroup](pg) + '|' + Reflection.caption[Reflection.PropertyGroup](pg) + '|' +
+            Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '|' + Reflection.caption[Reflection.PropertyGroup](pg) + '|' +
                 (IF Reflection.parent[Reflection.PropertyGroup](pg) THEN Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.PropertyGroup](pg)) ELSE '')
             IF Reflection.PropertyGroup pg, '\n' ORDER Reflection.SID[Reflection.PropertyGroup](pg),
         securityFormDrawCount = (GROUP SUM 1 IF Reflection.PropertyDraw pd AND (
@@ -945,7 +945,7 @@ rubrovaTestSecurityPolicyCatalogApi () {
                 Reflection.canonicalName[Reflection.Form](Reflection.form[Reflection.PropertyDraw](pd)) = 'Rubrova.rubrovaPaymentSettlementLines'
         )),
         securityFormDrawMap = GROUP CONCAT
-            Reflection.canonicalName[Reflection.Form](Reflection.form[Reflection.PropertyDraw](pd)) + '|' + Reflection.sid[Reflection.PropertyDraw](pd) + '|' +
+            Reflection.canonicalName[Reflection.Form](Reflection.form[Reflection.PropertyDraw](Reflection.PropertyDraw pd)) + '|' + Reflection.sid[Reflection.PropertyDraw](pd) + '|' +
             Reflection.canonicalName[Reflection.ActionOrProperty](Reflection.actionOrProperty[Reflection.PropertyDraw](pd)) + '|' + Reflection.caption[Reflection.PropertyDraw](pd) + '|' +
             (IF Reflection.parent[Reflection.ActionOrProperty](Reflection.actionOrProperty[Reflection.PropertyDraw](pd)) THEN Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.ActionOrProperty](Reflection.actionOrProperty[Reflection.PropertyDraw](pd))) ELSE '')
             IF Reflection.PropertyDraw pd AND (

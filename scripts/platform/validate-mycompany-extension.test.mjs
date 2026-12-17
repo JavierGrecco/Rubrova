@@ -4098,12 +4098,12 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("navigatorTree = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("propertyGroupTree = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("securityFormDrawMap = GROUP CONCAT"));
-  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](ne)"));
+  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne)"), "El alias de navegación debe tiparse en su primer uso dentro de GROUP CONCAT.");
   assert.ok(ciSalesFixture.includes("Reflection.parent[Reflection.NavigatorElement](ne)"));
   assert.ok(ciSalesFixture.includes("Reflection.caption[Reflection.NavigatorElement](ne)"));
-  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Form](Reflection.form[Reflection.PropertyDraw](pd))"));
+  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Form](Reflection.form[Reflection.PropertyDraw](Reflection.PropertyDraw pd))"), "El alias PropertyDraw debe tiparse en su primer uso dentro de GROUP CONCAT.");
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.ActionOrProperty](Reflection.actionOrProperty[Reflection.PropertyDraw](pd))"));
-  assert.ok(ciSalesFixture.includes("Reflection.SID[Reflection.PropertyGroup](pg)"));
+  assert.ok(ciSalesFixture.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg)"), "El alias de PropertyGroup debe tiparse en su primer uso dentro de GROUP CONCAT.");
   assert.ok(ciSalesFixture.includes("Reflection.caption[Reflection.PropertyDraw](pd)"));
   assert.ok(ciSalesFixture.includes("IF Reflection.NavigatorElement ne"));
   assert.ok(ciSalesFixture.includes("IF Reflection.PropertyDraw pd"));
