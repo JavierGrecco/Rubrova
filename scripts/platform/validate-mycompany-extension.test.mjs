@@ -4098,48 +4098,48 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("navigatorTree = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("propertyGroupTree = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("securityFormDrawMap = GROUP CONCAT"));
-  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne)"), "El alias de navegación debe tiparse en su primer uso dentro de GROUP CONCAT.");
-  assert.ok(ciSalesFixture.includes("Reflection.parent[Reflection.NavigatorElement](ne)"));
-  assert.ok(ciSalesFixture.includes("Reflection.caption[Reflection.NavigatorElement](ne)"));
+  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na)"));
+  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf)"));
+  assert.doesNotMatch(ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"))), /Reflection\\.parent\\s*\\[/);
+  assert.ok(ciSalesFixture.includes("Reflection.caption[Reflection.NavigatorElement](na)"));
+  assert.ok(ciSalesFixture.includes("Reflection.caption[Reflection.NavigatorElement](nf)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Form](Reflection.form[Reflection.PropertyDraw](Reflection.PropertyDraw pd))"), "El alias PropertyDraw debe tiparse en su primer uso dentro de GROUP CONCAT.");
-  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.ActionOrProperty](Reflection.actionOrProperty[Reflection.PropertyDraw](pd))"));
+  assert.ok(ciSalesFixture.includes("Reflection.canonicalNameActionOrProperty(pd)"), "Debe reutilizar el helper nativo de Reflection para PropertyDraw.");
   assert.ok(ciSalesFixture.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg)"), "El alias de PropertyGroup debe tiparse en su primer uso dentro de GROUP CONCAT.");
   assert.ok(ciSalesFixture.includes("Reflection.caption[Reflection.PropertyDraw](pd)"));
-  assert.ok(ciSalesFixture.includes("IF Reflection.NavigatorElement ne"));
+  assert.ok(ciSalesFixture.includes("IF Reflection.NavigatorAction na"));
+  assert.ok(ciSalesFixture.includes("IF Reflection.NavigatorFolder nf"));
   assert.ok(ciSalesFixture.includes("IF Reflection.PropertyDraw pd"));
   const reflectionCatalogApi = ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")));
   const navigatorTreeQuery = reflectionCatalogApi.slice(
     reflectionCatalogApi.indexOf("navigatorTree = GROUP CONCAT"),
     reflectionCatalogApi.indexOf("propertyGroupCount ="),
   );
-  assert.ok(navigatorTreeQuery.includes("Reflection.NavigatorElement ne)"));
-  assert.ok(navigatorTreeQuery.includes("IF ne, '\\n' ORDER"));
-  assert.doesNotMatch(
-    navigatorTreeQuery,
-    /IF\s+Reflection\.NavigatorElement\s+ne/,
-    "El filtro de navigatorTree no debe redeclarar el tipo del alias.",
-  );
+  assert.ok(navigatorTreeQuery.includes("Reflection.NavigatorAction na)"));
+  assert.ok(navigatorTreeQuery.includes("Reflection.NavigatorFolder nf)"));
+  assert.ok(navigatorTreeQuery.includes("IF na, '\\n' ORDER"));
+  assert.ok(navigatorTreeQuery.includes("IF nf, '\\n' ORDER"));
+  assert.doesNotMatch(navigatorTreeQuery, /Reflection\.parent\s*\[/, "La sonda diagnóstica evita temporalmente joins parent.");
   const propertyGroupTreeQuery = reflectionCatalogApi.slice(
     reflectionCatalogApi.indexOf("propertyGroupTree = GROUP CONCAT"),
     reflectionCatalogApi.indexOf("securityFormDrawCount ="),
   );
   assert.ok(propertyGroupTreeQuery.includes("Reflection.PropertyGroup pg)"));
   assert.ok(propertyGroupTreeQuery.includes("IF pg, '\\n' ORDER"));
-  assert.doesNotMatch(
-    propertyGroupTreeQuery,
-    /IF\s+Reflection\.PropertyGroup\s+pg/,
-    "El filtro de propertyGroupTree no debe redeclarar el tipo del alias.",
-  );
+  assert.doesNotMatch(propertyGroupTreeQuery, /Reflection\.parent\s*\[/, "La sonda diagnóstica omite temporalmente parent.");
   const securityFormDrawMapQuery = reflectionCatalogApi.slice(
     reflectionCatalogApi.indexOf("securityFormDrawMap = GROUP CONCAT"),
   );
   assert.ok(securityFormDrawMapQuery.includes("Reflection.PropertyDraw pd)"));
+  assert.ok(securityFormDrawMapQuery.includes("Reflection.canonicalNameActionOrProperty(pd)"));
   assert.ok(securityFormDrawMapQuery.includes("IF pd AND ("));
   assert.doesNotMatch(
     securityFormDrawMapQuery,
     /IF\s+Reflection\.PropertyDraw\s+pd\s+AND/,
     "El filtro de securityFormDrawMap no debe redeclarar el tipo del alias.",
   );
+  assert.doesNotMatch(securityFormDrawMapQuery, /Reflection\.parent\s*\[/);
+  assert.doesNotMatch(securityFormDrawMapQuery, /canonicalName\[Reflection\.ActionOrProperty\]/);
   assert.doesNotMatch(reflectionCatalogApi, /Reflection\.(?:canonicalName|caption|parent|SID|form|sid|actionOrProperty)\s*\(/);
   assert.ok(ciSalesFixture.includes("Authentication.customUser"));
   assert.ok(ciSalesFixture.includes("MasterData.employee"));

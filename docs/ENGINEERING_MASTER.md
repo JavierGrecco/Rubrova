@@ -1235,3 +1235,15 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Diagnóstico Docker/Linux:** el job #1362 figura `success` sólo por `continue-on-error`; su reporte explícito marca el smoke funcional como fallido. El servidor no quedó escuchando en `127.0.0.1:8080`; no es una aceptación alternativa.
 - **Alcance:** se modifican únicamente la fixture efímera de CI, su regresión estática, el inventario de superficies y este registro. No se toca `main`, el cierre de módulos productivos ni las fuentes upstream fijadas.
 - **Estado:** corrección preparada en la rama de trabajo. La aceptación sigue pendiente de un nuevo build y smoke nativo completo; PR #23 permanece draft.
+
+
+### 2026-12-17 — REP-234 — aislar ClassCastException durante la inicialización del catálogo Reflection
+
+- **Ejecución:** plataforma #1364, run \`49948206818\`, HEAD \`f131ab6ea431e8c147cbd1365baf6400d2b97a22\`. Windows, prevalidación compartida, validación documental #762 y compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2: **success**. El smoke nativo Linux falla durante el arranque inicial; no llega a la UI.
+- **Error exacto:** \`java.lang.ClassCastException: MeanClassWheres cannot be cast to ClassExprWhere\`, durante \`InitStoredTask\`; la traza pasa por \`AggregateProperty.calculateQueryExpr\`, \`JoinProperty.calculateExpr\` y \`Table$Join$Expr$NotNull.calculateClassWhere\`. Se cargaron los 729 módulos antes del cierre.
+- **Límite del diagnóstico:** la traza identifica un join de propiedad dentro de un agregado, pero no señala el nombre LSF del agregado. No atribuir todavía la causa a una única expresión ni modificar el motor upstream.
+- **Hipótesis a discriminar:** la sonda introdujo GROUP CONCAT que atraviesa clases Reflection con herencia/múltiples implementaciones (\`NavigatorElement\`, \`ActionOrProperty\`) y relaciones \`parent\`. La combinación con la inferencia de clase de un join nullable puede producir el cast observado. Esto es hipótesis, no causa raíz confirmada.
+- **Diagnóstico REP-234:** enumerar \`NavigatorAction\` y \`NavigatorFolder\` en agregados separados; sustituir el acceso dinámico directo a \`canonicalName[ActionOrProperty]\` por el helper nativo \`canonicalNameActionOrProperty(PropertyDraw)\`; dejar vacíos temporalmente los campos parent de navegación/grupos/draws. Se mantienen cantidades, canonical names, captions, formularios y SID para determinar si el catálogo puede arrancar sin esos joins.
+- **Regresión:** el validador exige las clases concretas y el helper nativo, y prohíbe reintroducir los joins \`Reflection.parent\` y el \`MULTI\` \`canonicalName[ActionOrProperty]\` dentro de esta sonda diagnóstica.
+- **Límites:** el catálogo resultante será deliberadamente incompleto y no puede usarse para configurar \`securityPolicy\`; la jerarquía padre/hijo sigue pendiente. No se modifican el vendor, los permisos productivos, documentos comerciales ni ledgers.
+- **Estado:** corrección diagnóstica preparada en la única rama de trabajo; nuevo smoke nativo pendiente. PR #23 permanece draft y \`main\` intacta.
