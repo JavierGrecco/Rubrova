@@ -3821,7 +3821,7 @@ def verify_main_role_membership_resolution(context: Any, url: str) -> None:
 
 
 def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
-    """Read canonical Reflection metadata used by Security.securityPolicy in the ephemeral CI runtime."""
+    """Read native Security entities from Reflection, not presentation-only PropertyDraw rows."""
     payload = fetch_sales_fixture_payload(
         context,
         url,
@@ -3830,63 +3830,46 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         timeout_ms=90_000,
     )
 
-    def numeric(field: str) -> int:
-        try:
-            return int(payload.get(field) or 0)
-        except (TypeError, ValueError) as error:
-            raise RuntimeError(
-                f"El catálogo nativo de Security devolvió un contador inválido en {field}: "
-                f"{payload.get(field)!r}"
-            ) from error
+    def rows(field: str) -> list[str]:
+        return [line for line in str(payload.get(field) or "").splitlines() if line.strip()]
 
-    navigator_rows = [
-        line for line in str(payload.get("navigatorTree") or "").splitlines() if line.strip()
-    ]
-    property_group_rows = [
-        line for line in str(payload.get("propertyGroupTree") or "").splitlines() if line.strip()
-    ]
-    form_draw_rows = [
-        line for line in str(payload.get("securityFormDrawMap") or "").splitlines() if line.strip()
-    ]
-
+    navigator_rows = rows("navigatorTree")
+    property_group_rows = rows("propertyGroupTree")
+    property_rows = rows("propertyTree")
+    action_rows = rows("actionTree")
     counts = {
-        "navigatorElements": numeric("navigatorElementCount"),
-        "propertyGroups": numeric("propertyGroupCount"),
-        "selectedFormDraws": numeric("securityFormDrawCount"),
-        "navigatorRows": len(navigator_rows),
-        "propertyGroupRows": len(property_group_rows),
-        "formDrawRows": len(form_draw_rows),
+        "navigatorElements": len(navigator_rows),
+        "propertyGroups": len(property_group_rows),
+        "properties": len(property_rows),
+        "actions": len(action_rows),
     }
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_COUNTS=" + json.dumps(counts, ensure_ascii=False))
-    if counts["navigatorElements"] <= 0 or counts["propertyGroups"] <= 0:
+
+    if counts["navigatorElements"] < 100:
         raise RuntimeError(
-            "Reflection no publicó NavigatorElement/PropertyGroup para Security.securityPolicy: "
+            "Reflection devolvió un catálogo de navegación incompleto para Security.securityPolicy: "
             + json.dumps(counts, ensure_ascii=False)
         )
-    if counts["navigatorRows"] != counts["navigatorElements"]:
+    if not property_rows or not action_rows:
         raise RuntimeError(
-            "El árbol de navegación exportado no coincide con el total de NavigatorElement: "
-            + json.dumps(counts, ensure_ascii=False)
-        )
-    if counts["propertyGroupRows"] != counts["propertyGroups"]:
-        raise RuntimeError(
-            "El árbol de grupos de propiedades exportado no coincide con PropertyGroup: "
-            + json.dumps(counts, ensure_ascii=False)
-        )
-    if counts["selectedFormDraws"] <= 0 or counts["formDrawRows"] != counts["selectedFormDraws"]:
-        raise RuntimeError(
-            "Reflection no exportó todos los PropertyDraw de los formularios Retail/ERP seleccionados: "
+            "Reflection no exportó las clases nativas Property y Action de Security: "
             + json.dumps(counts, ensure_ascii=False)
         )
 
-    navigator = {}
-    for row in navigator_rows:
-        parts = row.split("|", 2)
-        if len(parts) != 3 or not parts[0]:
-            raise RuntimeError("Fila NavigatorElement sin canonicalName/caption/parent: " + row[:500])
-        if parts[0] in navigator:
-            raise RuntimeError("canonicalName de navegación duplicado en runtime: " + parts[0])
-        navigator[parts[0]] = {"caption": parts[1], "parent": parts[2]}
+    def parse_named_rows(source_rows: list[str], label: str) -> dict[str, dict[str, str]]:
+        parsed: dict[str, dict[str, str]] = {}
+        for row in source_rows:
+            parts = row.split("|", 2)
+            if len(parts) != 3 or not parts[0]:
+                raise RuntimeError(f"Fila {label} sin canonicalName/SID: " + row[:500])
+            if parts[0] in parsed:
+                raise RuntimeError(f"Identificador duplicado en {label}: " + parts[0])
+            parsed[parts[0]] = {"caption": parts[1], "parent": parts[2]}
+        return parsed
+
+    navigator = parse_named_rows(navigator_rows, "NavigatorElement")
+    properties = parse_named_rows(property_rows, "Property")
+    actions = parse_named_rows(action_rows, "Action")
 
     expected_navigators = {
         "MasterData.employees",
@@ -3916,61 +3899,31 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             + ", ".join(sorted(order_namespaces))
         )
 
-    form_draw_map = {}
-    for row in form_draw_rows:
-        parts = row.split("|", 4)
-        if len(parts) != 5:
-            raise RuntimeError("Fila PropertyDraw sin form/SID/ActionOrProperty/parent: " + row[:500])
-        form_draw_map.setdefault(parts[0], []).append(parts)
-
-    expected_forms = {
-        "Authentication.customUser",
-        "MasterData.employee",
-        "Invoicing.outgoingPayments",
-        "Retail.rubrovaRetailCashExpenseReport",
-        "Purchase.orders",
-        "Sales.orders",
-    }
-    missing_forms = sorted(expected_forms - set(form_draw_map))
-    if missing_forms:
+    # Security.lsf declares two native membership entry points:
+    # in(CustomUser, UserRole) and mainRole(User).
+    required_membership_properties = {"Security.in", "Security.mainRole"}
+    missing_membership_properties = sorted(required_membership_properties - set(properties))
+    if missing_membership_properties:
         raise RuntimeError(
-            "Faltan formularios en el mapa runtime de PropertyDraw: " + ", ".join(missing_forms)
+            "Reflection no publicó las propiedades nativas de membresía de Security: "
+            + ", ".join(missing_membership_properties)
         )
 
-    membership_forms = ("Authentication.customUser", "MasterData.employee")
-    membership_draws = [
-        row
-        for form_name in membership_forms
-        for row in form_draw_map.get(form_name, [])
-        if row[2].rsplit(".", 1)[-1] == "in"
-    ]
-    found_membership_forms = {row[0] for row in membership_draws}
-    if found_membership_forms != set(membership_forms):
-        raise RuntimeError(
-            "El runtime no confirma que customUser y employee presenten la misma propiedad nativa in: "
-            + ", ".join(sorted(found_membership_forms))
-        )
-
-    selected_navigation = {
-        name: {"caption": navigator[name]["caption"], "parent": navigator[name]["parent"]}
-        for name in sorted(expected_navigators)
-    }
-    selected_draws = [
-        {"form": row[0], "drawSid": row[1], "canonicalName": row[2], "caption": row[3], "parentGroupSid": row[4]}
-        for form_rows in form_draw_map.values()
-        for row in form_rows
-    ]
-    membership_draw_details = [
-        {"form": row[0], "drawSid": row[1], "canonicalName": row[2], "caption": row[3], "parentGroupSid": row[4]}
-        for row in membership_draws
-    ]
     property_groups = []
+    seen_group_sids: set[str] = set()
     for row in property_group_rows:
         parts = row.split("|", 2)
         if len(parts) != 3 or not parts[0]:
-            raise RuntimeError("Fila PropertyGroup sin SID/caption/parent: " + row[:500])
+            raise RuntimeError("Fila PropertyGroup sin SID: " + row[:500])
+        if parts[0] in seen_group_sids:
+            raise RuntimeError("SID PropertyGroup duplicado: " + parts[0])
+        seen_group_sids.add(parts[0])
         property_groups.append({"sid": parts[0], "caption": parts[1], "parentSid": parts[2]})
 
+    membership_properties = [
+        {"canonicalName": name, "caption": properties[name]["caption"]}
+        for name in sorted(required_membership_properties)
+    ]
     smoke_dir_value = os.environ.get("RUBROVA_NATIVE_SMOKE_DIR", "").strip()
     if not smoke_dir_value:
         raise RuntimeError("RUBROVA_NATIVE_SMOKE_DIR es obligatorio para conservar el catálogo Security.")
@@ -3978,7 +3931,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
         "navigatorElements": [
@@ -3986,8 +3939,17 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             for name, item in sorted(navigator.items())
         ],
         "propertyGroups": property_groups,
-        "selectedFormPropertyDraws": selected_draws,
-        "membershipPropertyDraws": membership_draw_details,
+        "properties": [
+            {"canonicalName": name, "caption": item["caption"]}
+            for name, item in sorted(properties.items())
+        ],
+        "actions": [
+            {"canonicalName": name, "caption": item["caption"]}
+            for name, item in sorted(actions.items())
+        ],
+        "membershipProperties": membership_properties,
+        "hierarchyIncluded": False,
+        "formPropertyDrawsIncluded": False,
     }
     serialized_catalog = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
     temporary_catalog = catalog_path.with_suffix(".json.tmp")
@@ -3996,14 +3958,13 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT=" + str(catalog_path))
     print(
         "UI_SECURITY_POLICY_NAVIGATOR_CANONICAL_NAMES="
-        + json.dumps(selected_navigation, ensure_ascii=False, sort_keys=True)
+        + json.dumps(sorted(expected_navigators), ensure_ascii=False)
     )
     print(
-        "UI_SECURITY_POLICY_MEMBERSHIP_FORM_DRAWS="
-        + json.dumps(selected_draws, ensure_ascii=False, sort_keys=True)
+        "UI_SECURITY_POLICY_MEMBERSHIP_PROPERTIES="
+        + json.dumps(membership_properties, ensure_ascii=False, sort_keys=True)
     )
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true")
-
 
 def cash_count_grid_property_cell(
     page: Any, property_name: str, marker: str

@@ -55,13 +55,13 @@ Los predicados de crédito/fiado, crédito mayorista y consignación están defi
 
 ## Catálogo runtime de Security/Reflection
 
-La nueva sonda temporal de CI consulta directamente el módulo nativo Reflection que consume Security.securityPolicy. Exporta canonical names y enlaces padre/hijo de NavigatorElement, SIDs y jerarquía de PropertyGroup, y los ActionOrProperty que aparecen como PropertyDraw en los formularios prioritarios de usuarios, empleados, POS, caja, informes, compras, ventas, inventario y pagos.
+La sonda temporal de CI inspecciona las entidades que el motor nativo utiliza para resolver **Security.securityPolicy**: **NavigatorElement**, **ActionOrProperty** y **PropertyGroup**. Para evitar la propiedad abstracta **canonicalName[ActionOrProperty]** (definida como MULTI entre Action y Property), la fixture enumera por separado las clases concretas **Reflection.Action** y **Reflection.Property**, y las dos subclases concretas del navegador.
 
-El test discrimina nombres locales repetidos —en particular Purchase.orders y Sales.orders— y verifica desde metadata real que Authentication.customUser y MasterData.employee presentan la misma propiedad in. Las etiquetas visibles se conservan como dato de presentación, nunca como clave de permiso.
+El catálogo se obtiene de Reflection sincronizado en runtime: canonical names de navegación, propiedades y acciones; y grupos de propiedades que tienen SID. El test exige los elementos de navegación prioritarios y las dos entradas de membresía **Security.in** y **Security.mainRole**. La jerarquía padre/hijo se deja fuera deliberadamente hasta contar con una consulta nativa que no reintroduzca el error de inferencia de joins. Los permisos directos por entidad siguen siendo configurables mediante la pantalla nativa **securityPolicy**; la sonda no crea una política paralela.
 
-El catálogo estructural se conserva como `security-policy-runtime-catalog.json` y se adjunta como artefacto independiente del smoke después de validarse.
+**PropertyDraw no es la fuente del catálogo de permisos.** Es metadata de presentación asociada a un formulario y una propiedad/acción. El sincronizador upstream sólo materializa esos draws para formularios que requieren sincronización; por eso no se exige que todos los formularios relevantes aparezcan en una exportación de PropertyDraw para considerar disponible el catálogo de entidades de Security. La coincidencia de **in(CustomUser, UserRole)** en **Authentication.customUser** y **MasterData.employee** continúa documentada como reutilización de la misma propiedad nativa, no como una segunda fuente de permisos.
 
-**Límite:** hasta que el smoke nativo lo apruebe, el extractor no se considera evidencia runtime. Incluso aprobado, sólo ofrece el mapa estructural necesario para diseñar la matriz; no concede permisos ni acredita mínimo privilegio.
+**Límite:** el catálogo es evidencia de metadata Reflection cargada en una instancia efímera de CI. No asigna reglas Permit/Forbid, no prueba precedencia multirol, mínimo privilegio, ni gobierna escrituras sobre in/mainRole. Los campos de jerarquía permanecen incompletos. El PR no debe presentarse como RBAC general aceptado hasta completar las pruebas server-side y de permisos efectivos.
 
 ## Estado de la política nativa de Security
 
