@@ -923,23 +923,23 @@ rubrovaTestSecurityPolicyCatalogApi () {
             Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '||'
             IF pg AND Reflection.SID[Reflection.PropertyGroup](pg), '\n'
             ORDER Reflection.SID[Reflection.PropertyGroup](pg),
-        nativeActionOrPropertyCount = GROUP SUM 1 IF Reflection.ActionOrProperty aop,
-        nativePropertyEntityCount = GROUP SUM 1 IF Reflection.Property p,
-        nativeActionEntityCount = GROUP SUM 1 IF Reflection.Action a,
+        nativeActionOrPropertyCount = GROUP SUM 1 IF Reflection.ActionOrProperty aopCount,
+        nativePropertyEntityCount = GROUP SUM 1 IF Reflection.Property propEntityCount,
+        nativeActionEntityCount = GROUP SUM 1 IF Reflection.Action actEntityCount,
         nativePropertyCanonicalNameCount = GROUP SUM 1
-            IF Reflection.canonicalName[Reflection.Property](Reflection.Property p),
+            IF Reflection.canonicalName[Reflection.Property](Reflection.Property propNameCount),
         nativeActionCanonicalNameCount = GROUP SUM 1
-            IF Reflection.canonicalName[Reflection.Action](Reflection.Action a),
+            IF Reflection.canonicalName[Reflection.Action](Reflection.Action actNameCount),
         nativeSecurityPropertyRows = GROUP CONCAT
-            Reflection.canonicalName[Reflection.Property](Reflection.Property p) + '|' +
-                Reflection.caption[Reflection.ActionOrProperty](p) + '||'
-            IF Reflection.canonicalName[Reflection.Property](p), '\n'
-            ORDER Reflection.canonicalName[Reflection.Property](p),
+            Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '|' +
+                Reflection.caption[Reflection.ActionOrProperty](propRow) + '||'
+            IF Reflection.canonicalName[Reflection.Property](propRow), '\n'
+            ORDER Reflection.canonicalName[Reflection.Property](propRow),
         nativeSecurityActionRows = GROUP CONCAT
-            Reflection.canonicalName[Reflection.Action](Reflection.Action a) + '|' +
-                Reflection.caption[Reflection.ActionOrProperty](a) + '||'
-            IF Reflection.canonicalName[Reflection.Action](a), '\n'
-            ORDER Reflection.canonicalName[Reflection.Action](a);
+            Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '|' +
+                Reflection.caption[Reflection.ActionOrProperty](actRow) + '||'
+            IF Reflection.canonicalName[Reflection.Action](actRow), '\n'
+            ORDER Reflection.canonicalName[Reflection.Action](actRow);
 } @@api;
 
 rubrovaTestCashExpenseReportAllowedRolesApi () {

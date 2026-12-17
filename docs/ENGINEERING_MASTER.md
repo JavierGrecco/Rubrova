@@ -1268,3 +1268,12 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Corrección diagnóstica:** REP-236 agrega conteos separados de ActionOrProperty, Property, Action, canonical names y captions; cambia los nombres de salida por identificadores exclusivos (nativeSecurityPropertyRows / nativeSecurityActionRows); y conserva las comprobaciones de navegación y Security.in/Security.mainRole. El inspector informará explícitamente qué capa falta.
 - **Alcance:** fixture de CI, inspector, regresiones estructurales y documentación. Sin cambios en la lógica de ventas, caja, devoluciones, inventario o permisos productivos.
 - **Estado:** diagnóstico pendiente de prevalidación, compilación y nuevo smoke nativo. PR #23 sigue en borrador; main intacta.
+
+
+### 2026-12-17 — REP-237 — hacer únicos los aliases de cada agregado Reflection
+
+- **Ejecución:** plataforma #1370, run \`49961710636\`, HEAD \`142080cae68eb1df2a6bf446759257c3a019b519\`. Windows, prevalidación compartida, validación documental y compilación/empaquetado lsFusion 6.2/GWT/MyCompany 6.2: **success**. El runtime nativo volvió a detenerse durante la inicialización, antes de la UI.
+- **Error exacto:** \`RubrovaCISalesFixture:930:83 class of parameter 'p' was already defined as 'Reflection.Property'\`. La iteración anterior retiró los \`OVERRIDE\` incompatibles, pero reutilizó \`p\` y \`a\` en varias expresiones de agregación del mismo \`EXPORT\`; lsFusion conserva la inferencia de clase del parámetro y rechaza la redeclaración.
+- **Corrección REP-237:** usar aliases distintos por expresión (\`propEntityCount\`, \`propNameCount\`, \`propRow\`; y sus equivalentes \`actEntityCount\`, \`actNameCount\`, \`actRow\`), sin cambiar las clases consultadas ni el contenido funcional exportado. Se agregan regresiones estructurales para cada alias.
+- **Alcance:** fixture temporal de CI, test estructural y dossier de diagnóstico. Sin cambios en módulos productivos ni en reglas/permisos de POS, ventas, caja, devoluciones o stock.
+- **Estado:** pendiente de prevalidación, build y smoke nativo. La sonda no está aceptada hasta que el runtime inicie y el catálogo devuelva sus filas; PR #23 continúa draft y \`main\` permanece intacta.

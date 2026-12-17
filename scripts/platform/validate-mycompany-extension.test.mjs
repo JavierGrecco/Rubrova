@@ -4104,10 +4104,16 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("nativeActionCanonicalNameCount = GROUP SUM 1"));
   assert.ok(ciSalesFixture.includes("nativeSecurityPropertyRows = GROUP CONCAT"));
   assert.ok(ciSalesFixture.includes("nativeSecurityActionRows = GROUP CONCAT"));
+  assert.ok(ciSalesFixture.includes("Reflection.Property propEntityCount"));
+  assert.ok(ciSalesFixture.includes("Reflection.Property propNameCount"));
+  assert.ok(ciSalesFixture.includes("Reflection.Property propRow"));
+  assert.ok(ciSalesFixture.includes("Reflection.Action actEntityCount"));
+  assert.ok(ciSalesFixture.includes("Reflection.Action actNameCount"));
+  assert.ok(ciSalesFixture.includes("Reflection.Action actRow"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf)"));
-  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property p)"));
-  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action a)"));
+  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propNameCount)"));
+  assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actNameCount)"));
   const reflectionCatalogApi = ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")));
   assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false, "La sonda no debe reintroducir joins de jerarquía hasta aislarlos.");
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false, "PropertyDraw es metadata de presentación, no el catálogo de permisos.");
