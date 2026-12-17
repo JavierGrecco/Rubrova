@@ -47,6 +47,18 @@ El policy `readonly` agregado por `showReadOnly` se combina con los roles activo
 
 Esta evidencia cubre filtros del formulario y de sus eventos. No demuestra por sí sola el control de todas las acciones directas, APIs, imports, jobs o procesos de negocio. Las operaciones críticas deben mantener constraints/predicados server-side, separación de funciones y auditoría transaccional. El informe de gastos de caja es ahora una excepción explícita y acotada: sus tres datasets exigen perfil financiero, empresa principal coincidente y sesión legible. La lista genérica `Invoicing.outgoingPayments` sigue siendo otra superficie independiente y no tiene un filtro de empresa explícito en su formulario estándar; no se debe conceder lectura amplia hasta configurar y probar la política nativa y su aislamiento.
 
+### Hallazgo de fuente upstream: `Invoicing.outgoingPayments`
+
+- `MODULE OutgoingPayment`, namespace `Invoicing`, declara `company(OutgoingPayment)` como `DATA Company ... NONULL`, asigna `defaultCompany()` al crear un documento y valida que el titular de `companyAccount` coincida con `company`. `OutgoingPaymentLedger` copia también `company` y `companyAccount` al ledger.
+- `FORM outgoingPayments` muestra número, fecha, socio, tipo, importe, cuenta del socio, empresa, cuenta de empresa, nota y referencia. La declaración estándar no incluye `FILTERS` ni condición de empresa. `OutgoingPaymentFilter` añade fecha/tipo/socio y `OutgoingPaymentDone` añade estado; ninguna de esas extensiones introduce aislamiento de empresa.
+- El documento puede no tener `Retail.session(OutgoingPayment)`: la lista genérica incluye pagos a proveedores y movimientos bancarios que no nacen de un turno POS. Por tanto, no se debe reutilizar `rubrovaCanReadCashExpenseReport`, que exige sesión legible, como autorización global del listado.
+
+**Contrato de lectura candidato (no implementado):** consulta de pagos de la empresa principal del empleado, con uno de los perfiles financieros ya usados por el informe (gerente, administrador de negocio, contador, auditor o propietario). El predicado debe validar `rubrovaEmployeePrimaryCompanyMatches(User, Company)`; una concesión `rubrovaEmployeeCompanyAccess` a una empresa secundaria no equivale a recibir un rol financiero allí. El `admin` técnico sin empleado comercial tampoco debe obtener acceso implícito.
+
+**Aceptación antes de conceder el formulario:** (1) los cinco perfiles financieros leen documentos de su empresa principal; (2) no leen pagos de otra empresa; (3) un contador de A con acceso adicional a B sigue sin leer pagos de B; (4) cajero, vendedor, encargado sin rol financiero y `admin` técnico quedan denegados; (5) se pueden consultar pagos sin sesión POS sólo en la empresa autorizada; (6) se prueba tanto el listado como la apertura del documento y cualquier acción/API directa. El filtro visual del formulario no sustituye restricciones server-side ni `securityPolicy` sobre acciones/propiedades.
+
+**Decisión vigente:** no extender todavía un `FILTERS` global sobre `OutgoingPayment`; primero extraer canonical names/grupos/draws reales del runtime Reflection, decidir la política de visibilidad de la superficie genérica y probar las denegaciones. No tocar el vendor upstream.
+
 ## Extracción runtime de canonical names y jerarquías — CI
 
 La fixture efímera RubrovaCISalesFixture ahora consulta Reflection, la fuente utilizada por Security.securityPolicy, y exporta tres conjuntos separados:

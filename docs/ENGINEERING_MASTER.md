@@ -1,3 +1,12 @@
+### 2026-12-17 — REP-230 — especificar el aislamiento del listado genérico de pagos
+
+- **Fuente upstream:** `OutgoingPayment.lsf` almacena `company(OutgoingPayment)` como propiedad obligatoria, inicializa con `defaultCompany()` y comprueba coherencia con el titular de `companyAccount`. `OutgoingPaymentLedger` copia ambos campos.
+- **Brecha de lectura:** `FORM outgoingPayments` expone socio, tipo, importe, empresa, cuentas, nota y referencia, pero no declara filtro por empresa. `OutgoingPaymentFilter` agrega fecha/tipo/socio y `OutgoingPaymentDone` agrega estado; ninguno resuelve ámbito por empresa.
+- **Distinción de negocio:** a diferencia del informe de gastos de caja, un pago genérico puede no tener sesión POS (por ejemplo, pago a proveedor o transferencia bancaria). No reutilizar el predicado `rubrovaCanReadCashExpenseReport`, que exige turno/sesión.
+- **Contrato candidato (no implementado):** lectura sólo para gerente, administrador de negocio, contador, auditor o propietario de la empresa principal del empleado. Una concesión de acceso adicional a empresa secundaria no se convierte en rol financiero en esa empresa; el usuario técnico `admin` no recibe acceso de negocio implícito.
+- **Pruebas de aceptación:** positivos por rol financiero en empresa propia; negativos en otra empresa, incluso con acceso adicional; negativos para caja/ventas/encargado sin rol financiero y admin técnico; lectura de pagos sin sesión sólo dentro de empresa propia; apertura y acciones directas/API también denegadas fuera del alcance.
+- **Decisión:** no aplicar un `FILTERS` global aún. Primero revisar el catálogo runtime Reflection y decidir la política de `securityPolicy`; cualquier filtro de formulario será complementario, no sustituto de autorización server-side. No modificar el vendor.
+
 ### 2026-12-17 — REP-229 — calificar las referencias Reflection en el catálogo de Security
 
 - **Evidencia:** smoke nativo #1355 levantó PostgreSQL/Chromium, pero lsFusion se detuvo al iniciar la fixture con `ambiguous name 'canonicalName'`: el nombre existe en Reflection para NavigatorElement/Form/Property/Action y también en módulos de dominio como MasterData, Inventory e Invoicing.
