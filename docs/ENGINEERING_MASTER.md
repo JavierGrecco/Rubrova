@@ -1277,3 +1277,13 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Corrección REP-237:** usar aliases distintos por expresión (\`propEntityCount\`, \`propNameCount\`, \`propRow\`; y sus equivalentes \`actEntityCount\`, \`actNameCount\`, \`actRow\`), sin cambiar las clases consultadas ni el contenido funcional exportado. Se agregan regresiones estructurales para cada alias.
 - **Alcance:** fixture temporal de CI, test estructural y dossier de diagnóstico. Sin cambios en módulos productivos ni en reglas/permisos de POS, ventas, caja, devoluciones o stock.
 - **Estado:** pendiente de prevalidación, build y smoke nativo. La sonda no está aceptada hasta que el runtime inicie y el catálogo devuelva sus filas; PR #23 continúa draft y \`main\` permanece intacta.
+
+
+### 2026-12-17 — REP-238 — evitar joins heredados en la concatenación del catálogo Reflection
+
+- **Ejecución:** plataforma #1371, run 49963611609, HEAD f8e2f510a4e2a60050ed76f192c4ba84b714a14f. Windows, prevalidación, documentación, compilación, empaquetado y publicación de artefactos: **success**. PostgreSQL 18, Tomcat preflight y sintaxis del runtime nativo: **success**. El servidor no completó su inicialización.
+- **Error exacto:** `RubrovaCISalesFixture:942:70 multiple aggregate properties are forbidden with GroupingType`. Tras corregir los aliases de REP-237, el fallo quedó limitado a las consultas `GROUP CONCAT` de Property/Action que combinaban el `canonicalName` de la clase concreta con `caption[ActionOrProperty]` heredado de la clase base.
+- **Corrección REP-238:** exportar sólo el `canonicalName` nativo de cada subclase y dos separadores vacíos para conservar el contrato de filas del inspector. Se omite `caption` deliberadamente: no participa en la identidad de permisos y su lectura heredada introduce la combinación de propiedades agregadas que lsFusion rechaza. Los nombres de clase y los aliases únicos se mantienen.
+- **Regresión:** el test estructural exige los campos `canonicalName` concretos, los separadores vacíos y prohíbe volver a combinar `Reflection.caption[Reflection.ActionOrProperty]` en esta sonda.
+- **Alcance:** fixture temporal CI, test estructural y documentación. No se cambian los permisos productivos ni los flujos de ventas, caja, devoluciones o inventario.
+- **Estado:** pendiente de prevalidación, build y nuevo smoke nativo. No se acepta el catálogo ni RBAC general hasta que el servidor inicie y el inventario Reflection se verifique en runtime.

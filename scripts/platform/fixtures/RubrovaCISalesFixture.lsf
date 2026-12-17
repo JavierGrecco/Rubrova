@@ -931,13 +931,11 @@ rubrovaTestSecurityPolicyCatalogApi () {
         nativeActionCanonicalNameCount = GROUP SUM 1
             IF Reflection.canonicalName[Reflection.Action](Reflection.Action actNameCount),
         nativeSecurityPropertyRows = GROUP CONCAT
-            Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '|' +
-                Reflection.caption[Reflection.ActionOrProperty](propRow) + '||'
+            Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'
             IF Reflection.canonicalName[Reflection.Property](propRow), '\n'
             ORDER Reflection.canonicalName[Reflection.Property](propRow),
         nativeSecurityActionRows = GROUP CONCAT
-            Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '|' +
-                Reflection.caption[Reflection.ActionOrProperty](actRow) + '||'
+            Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'
             IF Reflection.canonicalName[Reflection.Action](actRow), '\n'
             ORDER Reflection.canonicalName[Reflection.Action](actRow);
 } @@api;

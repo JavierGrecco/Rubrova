@@ -4110,6 +4110,9 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("Reflection.Action actEntityCount"));
   assert.ok(ciSalesFixture.includes("Reflection.Action actNameCount"));
   assert.ok(ciSalesFixture.includes("Reflection.Action actRow"));
+  assert.equal(reflectionCatalogApi.includes("Reflection.caption[Reflection.ActionOrProperty]"), false, "Evitar el join heredado de caption en GROUP CONCAT.");
+  assert.ok(reflectionCatalogApi.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'"));
+  assert.ok(reflectionCatalogApi.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf)"));
   assert.ok(ciSalesFixture.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propNameCount)"));
