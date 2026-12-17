@@ -1,3 +1,12 @@
+### 2026-12-17 — REP-243 — derivar los conteos Reflection de filas canonicalName verificadas
+
+- **Evidencia runtime — plataforma #1376 / run `49970237442`, HEAD `35bfa620`:** prevalidación, Windows y compilación lsFusion/GWT/MyCompany **success**. El servidor nativo arrancó correctamente, completó `onStarted`, sincronizó acciones/propiedades y abrió la interfaz. La sonda exportó 430 elementos de navegación, 14 grupos de propiedades, 8.533 filas Property y 29.890 filas Action.
+- **Causa del fallo siguiente:** los endpoints añadidos como contadores independientes `GROUP SUM 1 IF Reflection.Property` y `GROUP SUM 1 IF Reflection.Action` serializaron `1` en este contexto, no el total de entidades. La comparación contra las filas de nombres descubrió la discrepancia; no era una carencia de Reflection ni un error del servidor.
+- **Corrección:** eliminar esos dos endpoints de conteo y sus llamadas. Los recuentos ahora salen de las filas exportadas por las APIs concretas, tras validar que cada línea tenga canonicalName/SID y que no haya identificadores duplicados. El JSON del catálogo sube a schemaVersion 5 y declara explícitamente esta semántica.
+- **Regresión:** el test estructural prohíbe volver a introducir las APIs de conteo escalar y exige que el inspector derive las cifras de filas canonicalName.
+- **Estado:** pendiente de repetir prevalidación, compilación y smoke nativo. #1376 no obtuvo `UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true`; el catálogo no se considera aceptado todavía. El smoke Docker de #1376 falló antes del arranque porque GitHub reinició la descarga del Compose oficial; no sustituye ni explica el resultado nativo.
+- **Alcance:** sólo fixture CI, inspector, test y documentación; no cambia permisos productivos ni lógica POS/caja.
+
 ### 2026-12-17 — REP-242 — corregir orden determinista y exigir integridad de catálogo Reflection
 
 - **Causa confirmada en workflow #1375 / run `49966961984`:** el servidor nativo se detenía durante la inicialización de `RubrovaCISalesFixture`. El parser informaba `mismatched input ';' expecting 'ORDER'` en las dos APIs que exportan filas de `Reflection.Property` y `Reflection.Action` (líneas 944 y 951 del HEAD anterior). La API `GROUP CONCAT` exige la cláusula `ORDER`; la sintaxis ya se utiliza en otros módulos del repositorio.

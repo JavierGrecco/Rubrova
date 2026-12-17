@@ -925,18 +925,10 @@ rubrovaTestSecurityPolicyCatalogApi () {
             ORDER Reflection.SID[Reflection.PropertyGroup](pg);
 } @@api;
 
-// Keep each Action/Property aggregation in its own API. lsFusion 6.2 rejects
-// multiple aggregate properties for the same grouped subclass in one EXPORT.
-rubrovaTestSecurityPropertyCountApi () {
-    EXPORT JSON FROM
-        nativePropertyEntityCount = GROUP SUM 1 IF Reflection.Property propCount;
-} @@api;
-
-rubrovaTestSecurityActionCountApi () {
-    EXPORT JSON FROM
-        nativeActionEntityCount = GROUP SUM 1 IF Reflection.Action actCount;
-} @@api;
-
+// Each concrete-class row API exports one canonicalName per synchronized entity.
+// The inspector counts these rows after uniqueness validation. A standalone
+// GROUP SUM 1 over a bare Reflection class predicate serialized only the value
+// 1 in this API context, so it is not used as an independent entity counter.
 rubrovaTestSecurityPropertyRowsApi () {
     EXPORT JSON FROM
         nativeSecurityPropertyRows = GROUP CONCAT

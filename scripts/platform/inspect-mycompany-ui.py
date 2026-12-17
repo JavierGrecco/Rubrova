@@ -3826,14 +3826,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         context, url, "rubrovaTestSecurityPolicyCatalogApi", "security_policy_catalog",
         timeout_ms=90_000,
     )
-    property_count_payload = fetch_sales_fixture_payload(
-        context, url, "rubrovaTestSecurityPropertyCountApi", "security_property_count",
-        timeout_ms=90_000,
-    )
-    action_count_payload = fetch_sales_fixture_payload(
-        context, url, "rubrovaTestSecurityActionCountApi", "security_action_count",
-        timeout_ms=90_000,
-    )
     property_rows_payload = fetch_sales_fixture_payload(
         context, url, "rubrovaTestSecurityPropertyRowsApi", "security_property_rows",
         timeout_ms=90_000,
@@ -3842,15 +3834,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         context, url, "rubrovaTestSecurityActionRowsApi", "security_action_rows",
         timeout_ms=90_000,
     )
-
-    def numeric(source: dict[str, Any], field: str) -> int:
-        try:
-            return int(source.get(field) or 0)
-        except (TypeError, ValueError) as error:
-            raise RuntimeError(
-                f"El catálogo nativo de Security devolvió un contador inválido en {field}: "
-                f"{source.get(field)!r}"
-            ) from error
 
     def rows(source: dict[str, Any], field: str) -> list[str]:
         return [line for line in str(source.get(field) or "").splitlines() if line.strip()]
@@ -3862,10 +3845,8 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     counts = {
         "navigatorElements": len(navigator_rows),
         "propertyGroups": len(property_group_rows),
-        "propertyEntities": numeric(property_count_payload, "nativePropertyEntityCount"),
-        "actionEntities": numeric(action_count_payload, "nativeActionEntityCount"),
-        "propertyCanonicalNames": len(property_rows),
-        "actionCanonicalNames": len(action_rows),
+        "propertiesWithCanonicalName": len(property_rows),
+        "actionsWithCanonicalName": len(action_rows),
     }
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_COUNTS=" + json.dumps(counts, ensure_ascii=False))
 
@@ -3874,26 +3855,11 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             "Reflection devolvió un catálogo de navegación incompleto para Security.securityPolicy: "
             + json.dumps(counts, ensure_ascii=False)
         )
-    if counts["propertyEntities"] <= 0 or counts["actionEntities"] <= 0:
+    if counts["propertiesWithCanonicalName"] <= 0 or counts["actionsWithCanonicalName"] <= 0:
         raise RuntimeError(
-            "Reflection no sincronizó las clases concretas Property/Action: "
+            "Reflection no exportó filas canonicalName para las clases concretas Property/Action: "
             + json.dumps(counts, ensure_ascii=False)
         )
-    if counts["propertyCanonicalNames"] <= 0 or counts["actionCanonicalNames"] <= 0:
-        raise RuntimeError(
-            "Reflection sincronizó entidades pero no canonicalName en las clases Property/Action: "
-            + json.dumps(counts, ensure_ascii=False)
-        )
-
-    for entity_kind in ("property", "action"):
-        entity_count = counts[f"{entity_kind}Entities"]
-        canonical_count = counts[f"{entity_kind}CanonicalNames"]
-        if canonical_count != entity_count:
-            raise RuntimeError(
-                f"Reflection exportó {canonical_count} canonicalName para {entity_count} "
-                f"entidades {entity_kind.title()}; el catálogo está incompleto: "
-                + json.dumps(counts, ensure_ascii=False)
-            )
 
     def parse_named_rows(source_rows: list[str], label: str) -> dict[str, dict[str, str]]:
         parsed: dict[str, dict[str, str]] = {}
@@ -3968,9 +3934,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 4,
+        "schemaVersion": 5,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
+        "countSemantics": "unique Reflection canonicalName rows exported per concrete class; duplicate or unnamed rows are rejected",
         "navigatorElements": [
             {"canonicalName": name, "caption": item["caption"], "parentCanonicalName": item["parent"]}
             for name, item in sorted(navigator.items())
