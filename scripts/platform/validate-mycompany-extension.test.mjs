@@ -4108,6 +4108,38 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("IF Reflection.NavigatorElement ne"));
   assert.ok(ciSalesFixture.includes("IF Reflection.PropertyDraw pd"));
   const reflectionCatalogApi = ciSalesFixture.slice(ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"), ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")));
+  const navigatorTreeQuery = reflectionCatalogApi.slice(
+    reflectionCatalogApi.indexOf("navigatorTree = GROUP CONCAT"),
+    reflectionCatalogApi.indexOf("propertyGroupCount ="),
+  );
+  assert.ok(navigatorTreeQuery.includes("Reflection.NavigatorElement ne)"));
+  assert.ok(navigatorTreeQuery.includes("IF ne, '\\n' ORDER"));
+  assert.doesNotMatch(
+    navigatorTreeQuery,
+    /IF\s+Reflection\.NavigatorElement\s+ne/,
+    "El filtro de navigatorTree no debe redeclarar el tipo del alias.",
+  );
+  const propertyGroupTreeQuery = reflectionCatalogApi.slice(
+    reflectionCatalogApi.indexOf("propertyGroupTree = GROUP CONCAT"),
+    reflectionCatalogApi.indexOf("securityFormDrawCount ="),
+  );
+  assert.ok(propertyGroupTreeQuery.includes("Reflection.PropertyGroup pg)"));
+  assert.ok(propertyGroupTreeQuery.includes("IF pg, '\\n' ORDER"));
+  assert.doesNotMatch(
+    propertyGroupTreeQuery,
+    /IF\s+Reflection\.PropertyGroup\s+pg/,
+    "El filtro de propertyGroupTree no debe redeclarar el tipo del alias.",
+  );
+  const securityFormDrawMapQuery = reflectionCatalogApi.slice(
+    reflectionCatalogApi.indexOf("securityFormDrawMap = GROUP CONCAT"),
+  );
+  assert.ok(securityFormDrawMapQuery.includes("Reflection.PropertyDraw pd)"));
+  assert.ok(securityFormDrawMapQuery.includes("IF pd AND ("));
+  assert.doesNotMatch(
+    securityFormDrawMapQuery,
+    /IF\s+Reflection\.PropertyDraw\s+pd\s+AND/,
+    "El filtro de securityFormDrawMap no debe redeclarar el tipo del alias.",
+  );
   assert.doesNotMatch(reflectionCatalogApi, /Reflection\.(?:canonicalName|caption|parent|SID|form|sid|actionOrProperty)\s*\(/);
   assert.ok(ciSalesFixture.includes("Authentication.customUser"));
   assert.ok(ciSalesFixture.includes("MasterData.employee"));

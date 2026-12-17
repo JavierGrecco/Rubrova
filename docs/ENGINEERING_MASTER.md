@@ -1223,3 +1223,15 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Regresión:** el test estático exige que los tres agregados introduzcan el tipo en su primera llamada. El inventario de seguridad documenta la diferencia entre resolver overloads y tipar alias locales.
 - **Docker:** el job diagnóstico terminó `success` por la política no bloqueante, pero su reporte explícito dice que el smoke funcional falló; el contenedor de servidor no quedó escuchando. No cuenta como aceptación.
 - **Estado:** corrección preparada en la rama de trabajo; prevalidación, compilación y smoke de un nuevo HEAD todavía pendientes. PR #23 permanece draft y `main` intacta.
+
+
+### 2026-12-17 — REP-233 — evitar la redeclaración de alias Reflection en GROUP CONCAT
+
+- **Ejecución analizada:** plataforma #1362, run \`49944525039\`, HEAD \`ef3411534638616941e20b7b0d1ca59e3414314c\`. Windows, prevalidación compartida y compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2 terminaron correctamente. El smoke nativo Linux falló al iniciar la instancia de lógica, antes de ejecutar las pruebas UI.
+- **Error exacto:** \`RubrovaCISalesFixture:916:46 class of parameter 'ne' was already defined as 'Reflection.NavigatorElement'\`.
+- **Causa:** REP-232 tipó el alias dentro de la primera expresión de cada \`GROUP CONCAT\`, pero mantuvo la declaración \`Reflection.NavigatorElement ne\` (y sus equivalentes \`pg\`/\`pd\`) también en el filtro posterior \`IF\`. lsFusion interpreta esa repetición como una segunda declaración del mismo parámetro.
+- **Corrección:** conservar los tipos explícitos en la primera expresión y hacer que los filtros posteriores reutilicen el alias ya declarado: \`IF ne\`, \`IF pg\` e \`IF pd\`. Los agregados de conteo separados mantienen sus propias declaraciones tipadas. No se elimina metadata ni se modifica la política de seguridad.
+- **Regresión:** el test estructural comprueba la declaración tipada de cada alias en su primera expresión y exige que el filtro correspondiente no vuelva a declarar su clase.
+- **Diagnóstico Docker/Linux:** el job #1362 figura \`success\` sólo por \`continue-on-error\`; su reporte explícito marca el smoke funcional como fallido. El servidor no quedó escuchando en \`127.0.0.1:8080\`; no es una aceptación alternativa.
+- **Alcance:** se modifican únicamente la fixture efímera de CI, su regresión estática, el inventario de superficies y este registro. No se toca \`main\`, el cierre de módulos productivos ni las fuentes upstream fijadas.
+- **Estado:** corrección preparada en la rama de trabajo. La aceptación sigue pendiente de un nuevo build y smoke nativo completo; PR #23 permanece draft.
