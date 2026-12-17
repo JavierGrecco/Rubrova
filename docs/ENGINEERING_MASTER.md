@@ -1,3 +1,12 @@
+### 2026-12-17 — REP-244 — enumerar NavigatorElement una sola vez en el catálogo runtime
+
+- **Evidencia runtime — plataforma #1377 / run `49973482380`, HEAD `8a3cf5c`:** prevalidación, Windows y compilación **success**. El servidor nativo arrancó, sincronizó Reflection y abrió POS. El inspector recibió 430 filas de navegación, pero eran 215 canonicalName repetidos exactamente dos veces (por ejemplo, `Authentication.account`). La API había concatenado dos agregaciones: una para `Reflection.NavigatorAction` y otra para `Reflection.NavigatorFolder`.
+- **Causa en upstream:** `Reflection.lsf` define `NavigatorAction` y `NavigatorFolder` como subclases de una única clase/tabla `NavigatorElement`. `ReflectionManager.synchronizeNavigatorElements()` sincroniza ambas clases concretas hacia esa misma tabla base en pasadas separadas. Para el catálogo el origen correcto es la clase base una sola vez; no concatenar las dos lecturas.
+- **Corrección:** `rubrovaTestSecurityPolicyCatalogApi` exporta ahora un único `GROUP CONCAT` sobre `Reflection.NavigatorElement`, ordenado por canonicalName. Se conserva el rechazo de duplicados en el inspector como barrera; no se eliminan filas duplicadas de forma silenciosa.
+- **Regresión:** el test exige exactamente un GROUP CONCAT del tipo base y prohíbe los recorridos duplicados por subclase.
+- **Estado:** pendiente de nueva prevalidación, build y smoke nativo. #1377 no alcanzó `UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true`; se detuvo por duplicación de NavigatorElement antes de validar el resto del catálogo.
+- **Alcance:** fixture de CI, regresión y documentación. Sin cambios al vendor ni a los permisos productivos.
+
 ### 2026-12-17 — REP-243 — derivar los conteos Reflection de filas canonicalName verificadas
 
 - **Evidencia runtime — plataforma #1376 / run `49970237442`, HEAD `35bfa620`:** prevalidación, Windows y compilación lsFusion/GWT/MyCompany **success**. El servidor nativo arrancó correctamente, completó `onStarted`, sincronizó acciones/propiedades y abrió la interfaz. La sonda exportó 430 elementos de navegación, 14 grupos de propiedades, 8.533 filas Property y 29.890 filas Action.

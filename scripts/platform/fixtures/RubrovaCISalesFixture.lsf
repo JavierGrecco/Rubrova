@@ -907,18 +907,15 @@ rubrovaTestMainRoleMembershipResolutionApi () {
 
 // CI-only native Security catalog.
 // Security.securityPolicy consumes NavigatorElement, ActionOrProperty and PropertyGroup.
-// Enumerate concrete Action and Property classes separately to avoid the abstract MULTI overload.
+// Enumerate the NavigatorElement base class once: Reflection synchronizes folders and actions
+// into this shared class table. Querying each concrete subtype separately duplicated every SID.
 // Counts distinguish empty subtype tables from missing canonicalName values.
 rubrovaTestSecurityPolicyCatalogApi () {
     EXPORT JSON FROM
-        navigatorTree =
-            (GROUP CONCAT
-                Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorAction na) + '|' + Reflection.caption[Reflection.NavigatorElement](na) + '|'
-                IF na, '\n' ORDER Reflection.canonicalName[Reflection.NavigatorElement](na))
-            + '\n' +
-            (GROUP CONCAT
-                Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorFolder nf) + '|' + Reflection.caption[Reflection.NavigatorElement](nf) + '|'
-                IF nf, '\n' ORDER Reflection.canonicalName[Reflection.NavigatorElement](nf)),
+        navigatorTree = GROUP CONCAT
+            Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne) + '|' + Reflection.caption[Reflection.NavigatorElement](ne) + '|'
+            IF ne, '\n'
+            ORDER Reflection.canonicalName[Reflection.NavigatorElement](ne),
         propertyGroupTree = GROUP CONCAT
             Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '||'
             IF pg AND Reflection.SID[Reflection.PropertyGroup](pg), '\n'
