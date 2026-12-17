@@ -3854,8 +3854,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "actionEntities": numeric("nativeActionEntityCount"),
         "propertyCanonicalNames": numeric("nativePropertyCanonicalNameCount"),
         "actionCanonicalNames": numeric("nativeActionCanonicalNameCount"),
-        "propertyCaptions": numeric("nativePropertyCaptionCount"),
-        "actionCaptions": numeric("nativeActionCaptionCount"),
         "propertyRows": len(property_rows),
         "actionRows": len(action_rows),
     }
