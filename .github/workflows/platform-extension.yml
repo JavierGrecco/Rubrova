@@ -319,7 +319,7 @@ jobs:
       - name: Validar sintaxis del runtime nativo
         run: |
           bash -n scripts/platform/test-runtime-native-smoke.sh
-          python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/inspect-mycompany-ui.py
+          python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/security_reflection_catalog.py scripts/platform/inspect-mycompany-ui.py
           python3 scripts/platform/test_native_runtime_url.py
       - name: Ejecutar servidor local y comprobar interfaz sin salida a Internet
         timeout-minutes: 20
@@ -544,7 +544,7 @@ jobs:
           python-version: "3.13"
       - name: Verificar construcción de rutas API del runtime nativo
         run: |
-          python3 -m py_compile scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/inspect-mycompany-ui.py
+          python3 -m py_compile scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/security_reflection_catalog.py scripts/platform/inspect-mycompany-ui.py
           python3 scripts/platform/test_native_runtime_url.py
       - name: Instalar y verificar PostgreSQL 18 nativo
         shell: bash
