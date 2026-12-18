@@ -1,3 +1,13 @@
+### 2026-12-18 — REP-250 — medir la configuración efectiva de Security para los diez roles
+
+- **Ejecución runtime:** plataforma [#1393 / run `50309366984`](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984), HEAD `25a6b39504e8c9f0121e0282e93eeaee0aedbc98`. Compilación lsFusion 6.2 + MyCompany 6.2, prevalidación, Windows, diagnóstico Docker/Linux y smoke nativo Linux x86_64: **success**. El runtime nativo terminó con `RUBROVA_NATIVE_SMOKE=passed`, la demo local pasó y el supervisor cerró ordenadamente. macOS ARM64: **skipped**.
+- **Matriz observada:** 10 roles Rubrova × 14 grupos nativos = **140 combinaciones únicas**. El API aislado devolvió 196 combinaciones totales de los 14 roles presentes en el runtime; el inspector filtró los diez perfiles propios y validó cobertura exacta sin duplicados ni grupos desconocidos.
+- **Hallazgo de seguridad:** las 140 combinaciones Rubrova tienen las cuatro dimensiones (`view`, `change`, `editObjects`, `groupChange`) sin regla directa; el permiso efectivo resuelto por el motor aparece como `default`. El runtime no demuestra mínimo privilegio mediante `securityPolicy` para estos perfiles. Esto no borra los controles de negocio server-side ya probados, pero tampoco los sustituye: membresía `UserRole`, predicados de negocio y política nativa general son capas distintas.
+- **Alcance:** REP-250 no sembró permisos ni modificó configuración de producción. La regla `default` no se convirtió en `forbid`; hacerlo sin una matriz de navegación/acciones/propiedades y sin medir la unión multirol podría bloquear funciones upstream y operaciones legítimas.
+- **Siguiente gate incorporado en el código de trabajo:** extender el inventario de sólo lectura a reglas directas de `ActionOrProperty`, preservando separado el valor directo y el efectivo heredado. La nueva sonda aún debe compilar y ejecutarse; no se declara aceptada hasta inspeccionar su artefacto.
+
+---
+
 ### 2026-12-18 — REP-249 — fijar el contrato nativo de permisos de securityPolicy
 
 - **Fuente upstream inspeccionada:** `vendor/platform/server/src/main/lsfusion/system/Security.lsf`. `securityPolicy` presenta un árbol `PropertyGroup → ActionOrProperty` y una tabla plana de selección `OBJECTS pr = ActionOrProperty`. Ambos representan la misma clase de entidad; la tabla plana no constituye un segundo motor ni un almacenamiento alternativo de reglas.

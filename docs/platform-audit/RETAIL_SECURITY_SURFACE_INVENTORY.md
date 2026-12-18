@@ -2,6 +2,10 @@
 
 > **Estado:** inventario dirigido de declaraciones `NAVIGATOR` observadas en fuentes del repositorio. No es una matriz aplicada ni una prueba de permisos efectivos. Los perfiles de la última columna son candidatos para evaluación funcional, no concesiones ya otorgadas.
 
+## Evidencia runtime disponible — REP-250
+
+En el smoke nativo [#1393](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984) se inspeccionaron los diez roles Rubrova contra los 14 grupos `PropertyGroup`: 140 combinaciones completas, cero reglas directas de grupo y valor efectivo `default` en las cuatro dimensiones. Este resultado es una línea de base, no una autorización ni una denegación. Todavía hay que cruzarlo con overrides directos sobre cada `ActionOrProperty` y con las pruebas de acceso positivas/negativas del runtime. No asignar permisos a partir de la columna “Perfiles a evaluar”.
+
 ## Criterio de identificación
 
 Las entradas `NEW` son identificadores simples dentro del `NAMESPACE` actual. La pantalla nativa `securityPolicy` expone el `canonicalName` real de cada `NavigatorElement`; ese valor de runtime es la fuente de verdad para configurar permisos. No se deben construir canonical names concatenando texto a mano ni inferirlos desde el nombre visible.

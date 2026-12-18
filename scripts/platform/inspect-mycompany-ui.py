@@ -3835,6 +3835,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         context, url, "rubrovaTestSecurityRoleGroupPolicyApi", "security_role_group_policy",
         timeout_ms=90_000,
     )
+    role_element_policy_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityRoleElementPolicyApi", "security_role_element_policy",
+        timeout_ms=90_000,
+    )
     property_rows_payload = fetch_sales_fixture_payload(
         context, url, "rubrovaTestSecurityPropertyRowsApi", "security_property_rows",
         timeout_ms=90_000,
@@ -3850,6 +3854,9 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     navigator_rows = rows(payload, "navigatorTree")
     property_group_rows = rows(property_groups_payload, "nativeSecurityPropertyGroupRows")
     role_group_policy_rows = rows(role_group_policy_payload, "nativeSecurityRoleGroupPolicyRows")
+    role_element_policy_rows = rows(
+        role_element_policy_payload, "nativeSecurityRoleElementPolicyRows"
+    )
     property_rows = rows(property_rows_payload, "nativeSecurityPropertyRows")
     action_rows = rows(action_rows_payload, "nativeSecurityActionRows")
     counts = {
@@ -3858,6 +3865,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "propertiesWithCanonicalName": len(property_rows),
         "actionsWithCanonicalName": len(action_rows),
         "nativeRoleGroupPolicyRows": len(role_group_policy_rows),
+        "nativeRoleElementPolicyRows": len(role_element_policy_rows),
     }
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_COUNTS=" + json.dumps(counts, ensure_ascii=False))
 
@@ -4013,6 +4021,75 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         for permission in row["permissions"].values()
         if permission["direct"] is not None
     )
+
+    # The native ActionOrProperty table stores point overrides separately from
+    # PropertyGroup rules. Capture only entries with at least one direct value.
+    native_role_element_policy: list[dict[str, Any]] = []
+    seen_role_element_policy: set[tuple[str, str, str]] = set()
+    explicit_role_element_rules = 0
+    for row in role_element_policy_rows:
+        parts = row.split("|")
+        if len(parts) != 13 or not all(parts[index] for index in (0, 1, 2)):
+            raise RuntimeError("Fila de política nativa de elemento incompleta: " + row[:500])
+        role_sid, canonical_name, element_kind, caption, parent_sid = parts[:5]
+        if role_sid not in expected_rubrova_roles:
+            raise RuntimeError(
+                f"La API de política por elemento devolvió un rol ajeno a Rubrova: {role_sid}"
+            )
+        if element_kind not in {"property", "action"}:
+            raise RuntimeError(
+                f"Tipo ActionOrProperty desconocido para {role_sid}/{canonical_name}: {element_kind!r}"
+            )
+        if parent_sid and parent_sid not in parsed_property_groups:
+            raise RuntimeError(
+                f"El elemento {canonical_name} referencia un PropertyGroup inexistente: {parent_sid}"
+            )
+        key = (role_sid, element_kind, canonical_name)
+        if key in seen_role_element_policy:
+            raise RuntimeError(
+                f"Política de elemento duplicada para {role_sid}/{element_kind}/{canonical_name}"
+            )
+        seen_role_element_policy.add(key)
+        values = parts[5:]
+        permissions: dict[str, dict[str, str | None]] = {}
+        has_direct_rule = False
+        for index, dimension in enumerate(("view", "change", "editObjects", "groupChange")):
+            direct, effective = values[index * 2:index * 2 + 2]
+            if direct.lower() not in permission_values | {""}:
+                raise RuntimeError(
+                    f"Permiso directo desconocido en {role_sid}/{canonical_name}/{dimension}: {direct!r}"
+                )
+            if effective.lower() not in permission_values:
+                raise RuntimeError(
+                    f"Permiso efectivo desconocido en {role_sid}/{canonical_name}/{dimension}: {effective!r}"
+                )
+            if direct:
+                has_direct_rule = True
+                explicit_role_element_rules += 1
+                if direct.lower() != effective.lower():
+                    raise RuntimeError(
+                        "La regla directa de ActionOrProperty no prevalece sobre el grupo padre: "
+                        f"{role_sid}/{canonical_name}/{dimension} direct={direct!r} effective={effective!r}"
+                    )
+            permissions[dimension] = {
+                "direct": direct or None,
+                "effective": effective,
+            }
+        if not has_direct_rule:
+            raise RuntimeError(
+                f"La API devolvió un elemento sin reglas directas: {role_sid}/{canonical_name}"
+            )
+        native_role_element_policy.append({
+            "roleSid": role_sid,
+            "canonicalName": canonical_name,
+            "elementKind": element_kind,
+            "caption": caption,
+            "parentGroupSid": parent_sid or None,
+            "permissions": permissions,
+        })
+    native_role_element_policy.sort(
+        key=lambda item: (item["roleSid"], item["elementKind"], item["canonicalName"])
+    )
     print(
         "UI_SECURITY_POLICY_ROLE_GROUP_BASELINE="
         + json.dumps(
@@ -4036,7 +4113,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "schemaVersion": 7,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
-        "countSemantics": "unique Reflection canonicalName rows per concrete class and PropertyGroup SID/caption/parent SID rows from separate APIs; duplicate rows, missing core groups, absent hierarchy, or unresolved parent SIDs are rejected",
+        "countSemantics": "unique Reflection canonicalName rows per concrete class; PropertyGroup SID/caption/parent rows; all native role×group rows; and only direct ActionOrProperty overrides for the ten Rubrova roles. Duplicate rows, missing core groups, absent hierarchy, unresolved parents, or mismatched direct/effective element permissions are rejected",
         "navigatorElements": [
             {"canonicalName": name, "caption": item["caption"], "parentCanonicalName": item["parent"]}
             for name, item in sorted(navigator.items())
@@ -4056,6 +4133,9 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "classAggregationsIsolated": True,
         "nativeRoleGroupPolicy": native_role_group_policy,
         "nativeRoleGroupPolicyExplicitRuleCount": explicit_role_group_rules,
+        "nativeRoleElementPolicy": native_role_element_policy,
+        "nativeRoleElementPolicyExplicitRuleCount": explicit_role_element_rules,
+        "nativeRoleElementPolicyConfigured": bool(native_role_element_policy),
     }
     serialized_catalog = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
     temporary_catalog = catalog_path.with_suffix(".json.tmp")
@@ -4071,6 +4151,18 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         + json.dumps(membership_properties, ensure_ascii=False, sort_keys=True)
     )
     print("UI_SECURITY_POLICY_ROLE_GROUP_BASELINE_VERIFIED=true")
+    print(
+        "UI_SECURITY_POLICY_ROLE_ELEMENT_BASELINE="
+        + json.dumps(
+            {
+                "rows": len(native_role_element_policy),
+                "explicitRules": explicit_role_element_rules,
+                "configured": bool(native_role_element_policy),
+            },
+            ensure_ascii=False,
+        )
+    )
+    print("UI_SECURITY_POLICY_ROLE_ELEMENT_BASELINE_VERIFIED=true")
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true")
 
 def cash_count_grid_property_cell(

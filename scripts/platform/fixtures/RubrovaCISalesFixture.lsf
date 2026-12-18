@@ -969,6 +969,65 @@ rubrovaTestSecurityRoleGroupPolicyApi () {
             ORDER Security.sid[Security.UserRole](ur) + '|' + Reflection.SID[Reflection.PropertyGroup](pg);
 } @@api;
 
+// Read-only audit of explicit per-element overrides in native securityPolicy.
+// Emit only ActionOrProperty rows with at least one direct rule; effective
+// permissions still resolve through the native PropertyGroup inheritance.
+rubrovaTestSecurityRoleElementPolicyApi () {
+    EXPORT JSON FROM
+        nativeSecurityRoleElementPolicyRows = GROUP CONCAT
+            Security.sid[Security.UserRole](Security.UserRole ur) + '|' +
+            Reflection.canonicalName[Reflection.ActionOrProperty](Reflection.ActionOrProperty aop) + '|' +
+            (IF Reflection.isProperty(aop) THEN 'property' ELSE 'action') + '|' +
+            Reflection.caption[Reflection.ActionOrProperty](aop) + '|' +
+            (IF Reflection.parent[Reflection.ActionOrProperty](aop) THEN
+                Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.ActionOrProperty](aop))
+             ELSE '') + '|' +
+            (IF Security.dataPermissionView[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+                THEN staticName(Security.dataPermissionView[Security.UserRole,Reflection.ActionOrProperty](ur, aop))
+             ELSE '') + '|' +
+            (IF Security.permissionView[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+                THEN staticName(Security.permissionView[Security.UserRole,Reflection.ActionOrProperty](ur, aop))
+             ELSE 'default') + '|' +
+            (IF Security.dataPermissionChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+                THEN staticName(Security.dataPermissionChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop))
+             ELSE '') + '|' +
+            (IF Security.permissionChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+                THEN staticName(Security.permissionChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop))
+             ELSE 'default') + '|' +
+            (IF Security.dataPermissionEditObjects[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+                THEN staticName(Security.dataPermissionEditObjects[Security.UserRole,Reflection.ActionOrProperty](ur, aop))
+             ELSE '') + '|' +
+            (IF Security.permissionEditObjects[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+                THEN staticName(Security.permissionEditObjects[Security.UserRole,Reflection.ActionOrProperty](ur, aop))
+             ELSE 'default') + '|' +
+            (IF Security.dataPermissionGroupChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+                THEN staticName(Security.dataPermissionGroupChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop))
+             ELSE '') + '|' +
+            (IF Security.permissionGroupChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+                THEN staticName(Security.permissionGroupChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop))
+             ELSE 'default')
+            IF ur AND aop AND (
+                Security.sid[Security.UserRole](ur) = 'rubrova_cajero' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_vendedor' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_encargado' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_gerente' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_administrador' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_propietario' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_deposito' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_cocina' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_contador' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_auditor'
+            ) AND (
+                Security.dataPermissionView[Security.UserRole,Reflection.ActionOrProperty](ur, aop) OR
+                Security.dataPermissionChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop) OR
+                Security.dataPermissionEditObjects[Security.UserRole,Reflection.ActionOrProperty](ur, aop) OR
+                Security.dataPermissionGroupChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
+            ), '\\n'
+            ORDER Security.sid[Security.UserRole](ur) + '|' +
+                (IF Reflection.isProperty(aop) THEN 'property' ELSE 'action') + '|' +
+                Reflection.canonicalName[Reflection.ActionOrProperty](aop);
+} @@api;
+
 
 // Each concrete-class row API exports one canonicalName per synchronized entity.
 // The inspector counts these rows after uniqueness validation. A standalone

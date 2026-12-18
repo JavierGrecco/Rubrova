@@ -6,6 +6,12 @@
 **Composición:** `RubrovaCustom` lo requiere directamente; `RubrovaRetailCashReconciliation` también lo requiere y `RubrovaPOSLocalization` compone ese flujo para el POS.  
 **Estado:** catálogo de diez roles y alcance comercial por empresa/sucursal/POS/turno implementados en fuente. El smoke nativo [#1311 del 16/12/2026](https://github.com/JavierGrecco/Rubrova/actions/runs/49829603196), sobre HEAD `2118cbbb`, volvió a aprobar el flujo POS, el arqueo y la persistencia offline. Confirmó revocación separada de POS/turno, denegación de acciones derivadas y, tras reinicio, el conteo `STALE` con un evento de auditoría persistido. Esto no constituye RBAC general de mínimo privilegio: el gobierno de membresías `UserRole`, los permisos de navegación/acciones/datos y los consumidores de crédito/mayorista/consignación siguen pendientes.
 
+## Evidencia runtime de política nativa — REP-250
+
+El smoke [#1393 del 18/12/2026](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984) compiló y ejecutó el runtime nativo Linux x86_64. La sonda de sólo lectura cubrió los diez SID `rubrova_*` y los 14 grupos `PropertyGroup` presentes: 140 pares únicos, sin reglas directas en ninguna de las cuatro dimensiones y con valor efectivo `default` en todos los pares.
+
+**Conclusión:** los diez roles existen como registros nativos, pero el runtime auditado todavía no tiene una matriz de mínimo privilegio configurada en `Security.securityPolicy` por grupos. Los predicados comerciales de Rubrova no prueban ni reemplazan esa matriz. La vista por elemento (`ActionOrProperty`) se está incorporando a la sonda para descartar overrides puntuales antes de cerrar el diagnóstico completo. No se debe presentar el RBAC general como terminado.
+
 ## Responsabilidad y límites
 
 `RubrovaRetailRoles` separa dos preguntas:
