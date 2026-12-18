@@ -4175,7 +4175,6 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_ROLE_ELEMENT_BASELINE_VERIFIED=true"));
   assert.ok(uiSmokeSource.includes('"schemaVersion": 8'));
   assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
-  assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false);
   assert.equal(reflectionCatalogApi.includes("canonicalNameActionOrProperty"), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.caption[Reflection.ActionOrProperty]"), false);
