@@ -4097,6 +4097,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   for (const apiName of [
     "rubrovaTestSecurityPolicyCatalogApi () {",
     "rubrovaTestSecurityPropertyGroupsApi () {",
+    "rubrovaTestSecurityRoleGroupPolicyApi () {",
     "rubrovaTestSecurityPropertyRowsApi () {",
     "rubrovaTestSecurityActionRowsApi () {",
   ]) assert.ok(ciSalesFixture.includes(apiName), apiName);
@@ -4119,6 +4120,23 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(propertyGroupsApi.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.PropertyGroup](pg))"));
   assert.ok(propertyGroupsApi.includes("ORDER Reflection.SID[Reflection.PropertyGroup](pg)"));
   assert.equal((propertyGroupsApi.match(/GROUP CONCAT/g) || []).length, 1);
+
+  const roleGroupPolicyStart = ciSalesFixture.indexOf("rubrovaTestSecurityRoleGroupPolicyApi () {");
+  const roleGroupPolicyEnd = ciSalesFixture.indexOf("} @@api;", roleGroupPolicyStart);
+  const roleGroupPolicyApi = ciSalesFixture.slice(roleGroupPolicyStart, roleGroupPolicyEnd);
+  assert.ok(roleGroupPolicyApi.includes("Security.dataPermissionView[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.permissionView[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.dataPermissionChange[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.permissionChange[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.dataPermissionEditObjects[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.permissionEditObjects[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.dataPermissionGroupChange[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.permissionGroupChange[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.equal((roleGroupPolicyApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityRoleGroupPolicyApi"));
+  assert.ok(uiSmokeSource.includes("expected_role_group_pairs"));
+  assert.ok(uiSmokeSource.includes("nativeRoleGroupPolicyExplicitRuleCount"));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 7'));
   assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false);
