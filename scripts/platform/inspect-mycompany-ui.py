@@ -3930,6 +3930,18 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             "Reflection no publicó los grupos base de Security.securityPolicy: "
             + ", ".join(missing_property_groups)
         )
+    if not any(item["parent"] for item in parsed_property_groups.values()):
+        raise RuntimeError(
+            "Reflection publicó los SID PropertyGroup, pero no devolvió ninguna relación padre-hijo."
+        )
+    unknown_property_group_parents = sorted({
+        item["parent"] for item in parsed_property_groups.values() if item["parent"]
+    } - set(parsed_property_groups))
+    if unknown_property_group_parents:
+        raise RuntimeError(
+            "Reflection devolvió padres PropertyGroup que no existen en el catálogo: "
+            + ", ".join(unknown_property_group_parents)
+        )
     property_groups = [
         {"sid": sid, "caption": item["caption"], "parentSid": item["parent"]}
         for sid, item in sorted(parsed_property_groups.items())
@@ -3942,10 +3954,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 5,
+        "schemaVersion": 6,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
-        "countSemantics": "unique Reflection canonicalName rows per concrete class and PropertyGroup SID rows from separate APIs; duplicate or unnamed rows are rejected",
+        "countSemantics": "unique Reflection canonicalName rows per concrete class and PropertyGroup SID/caption/parent SID rows from separate APIs; duplicate rows, missing core groups, absent hierarchy, or unresolved parent SIDs are rejected",
         "navigatorElements": [
             {"canonicalName": name, "caption": item["caption"], "parentCanonicalName": item["parent"]}
             for name, item in sorted(navigator.items())
