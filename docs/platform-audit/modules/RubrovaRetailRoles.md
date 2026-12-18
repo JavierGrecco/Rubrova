@@ -8,15 +8,21 @@
 
 ## Semántica nativa de navegación — REP-251
 
-La política de navegación utiliza `dataPermission(UserRole, NavigatorElement)` y su valor efectivo `permission(UserRole, NavigatorElement)`, heredado del padre más cercano. MyCompany/lsFusion 6.2 incorpora la sincronización de padres en el arranque: Reflection ejecuta `initReflectionTask` y `prereadSecurityPoliciesTask` espera a `syncNavigatorElementParentsTask`, dependiente de la sincronización de elementos. La rutina reconstruye el árbol desde el propio `NavigatorElement`; el smoke verifica que la jerarquía persistida esté completa. La metadata debe incluir `Reflection.parent(NavigatorElement)`; contar canonical names sin padres no valida el árbol de seguridad.
+La política de navegación utiliza `dataPermission(UserRole, NavigatorElement)` y su valor efectivo `permission(UserRole, NavigatorElement)`, heredado del padre más cercano. MyCompany/lsFusion 6.2 sincroniza los padres en el arranque: `initReflectionTask` espera a `prereadSecurityPoliciesTask`, que depende de `syncNavigatorElementParentsTask`, después de sincronizar los elementos. La rutina reconstruye el árbol desde `NavigatorElement.getChildrenList()`.
 
-El motor Java combina políticas de todos los roles activos con concesión prevalente: una concesión de cualquier rol habilitado prevalece sobre denegaciones de otros; si ninguno decide, el resultado queda permitido. Por ello no se puede usar `Forbid` en un rol como veto de un `Permit` de otro. Los perfiles Rubrova aún no tienen una matriz general de navegación configurada.
+**Aceptación runtime:** el smoke [#1399](https://github.com/JavierGrecco/Rubrova/actions/runs/50324620419), HEAD `e07b59b`, aceptó el catálogo schema 8: 215 elementos en 27 namespaces; 214 relaciones padre/hijo y un único root (`System.root`), sin padres desconocidos. Se comprobaron 2.150 pares rol/navegación (10 × 215), completos y sin duplicados. Todos tienen regla directa vacía y permiso efectivo `default`.
 
-## Evidencia runtime de política nativa — REP-250
+El motor Java combina políticas de todos los roles activos con concesión prevalente: una concesión de cualquier rol habilitado prevalece sobre denegaciones de otros; si ninguno decide, el resultado queda permitido. Por ello no se puede usar `Forbid` en un rol como veto de un `Permit` de otro. La matriz general sigue sin configurar.
 
-El smoke [#1393 del 18/12/2026](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984) compiló y ejecutó el runtime nativo Linux x86_64. La sonda de sólo lectura cubrió los diez SID `rubrova_*` y los 14 grupos `PropertyGroup` presentes: 140 pares únicos, sin reglas directas en ninguna de las cuatro dimensiones y con valor efectivo `default` en todos los pares.
+## Evidencia runtime de política nativa — REP-250 / REP-251
 
-**Conclusión:** los diez roles existen como registros nativos, pero el runtime auditado todavía no tiene una matriz de mínimo privilegio configurada en `Security.securityPolicy` por grupos. Los predicados comerciales de Rubrova no prueban ni reemplazan esa matriz. La vista por elemento (`ActionOrProperty`) se está incorporando a la sonda para descartar overrides puntuales antes de cerrar el diagnóstico completo. No se debe presentar el RBAC general como terminado.
+En el smoke [#1399 del 18/12/2026](https://github.com/JavierGrecco/Rubrova/actions/runs/50324620419) se cubrieron los diez SID `rubrova_*` y los 14 `PropertyGroup`: 140 pares completos, cero reglas directas en las cuatro dimensiones y valor efectivo `default`. La sonda de overrides `ActionOrProperty` devolvió cero filas con regla directa. El artefacto schema 8 contabiliza 8.533 propiedades, 29.894 acciones y 215 elementos de navegación. La prueba de membresía confirmó el camino alternativo `mainRole(User)` → `has(User, UserRole)`.
+
+**Conclusión:** los diez roles existen como registros nativos, pero no tienen una matriz de mínimo privilegio configurada en `Security.securityPolicy`. La auditoría de navegación/elementos está aceptada como inventario, no como autorización. Los predicados de negocio de Rubrova son otra capa y no sustituyen esa matriz. No se debe presentar RBAC general como terminado ni conceder carpetas/hojas basándose solamente en el SID.
+
+## Deuda operativa hallada en #1399 — REP-252
+
+El smoke terminó en `success`, pero el artefacto de logs conserva 82 `SQLTimeoutException`, siete conflictos `UPDATE_CONFLICT`, un conflicto de serialización, cuatro intentos de crear la base ya existente y dos referencias tempranas a `dumb`. Entre las firmas recurrentes destacan 30 consultas/proyecciones que cruzan `OutgoingPayment` con empresa/POS/sesión, nueve de iconos, ocho de inventario/costo y seis de metadata Reflection. No son una prueba de exposición ni una denegación incorrecta; requieren asociar SQL con formularios, propiedades, acciones y arranque antes de tocar rendimiento o autorización.
 
 ## Responsabilidad y límites
 

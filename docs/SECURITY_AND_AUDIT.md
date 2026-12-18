@@ -34,6 +34,10 @@ El rol `default` se agrega automáticamente en `WHEN SETCHANGED(User)`; hoy el c
 
 **Cuidado con el modo de sólo lectura:** el policy adicional de `showReadOnly` se agrega a la misma `SecurityPolicy`; no sustituye las políticas de los roles activos. Por la precedencia de concesión, un `Permit` de otro rol puede imponerse al `Forbid` del policy `readonly`. No tratar `showReadOnly` ni la existencia del rol `readonly` como barrera absoluta sin probar combinaciones de rol principal, roles adicionales y políticas aplicadas al formulario. Las acciones de dinero, inventario y cambios de membresía necesitan además invariantes/constraints server-side propios, incluso cuando un elemento no se muestre.
 
+### REP-252 — salud operativa del runtime tras la aceptación
+
+El mismo artefacto del smoke #1399 registra 82 `SQLTimeoutException`, siete `UPDATE_CONFLICT`, un conflicto de serialización, cuatro intentos de crear una base ya existente y dos referencias a `dumb` durante el arranque temprano. La aceptación funcional terminó en success, por lo que estos eventos no equivalen a un fallo del smoke; tampoco deben ignorarse. Se detectaron 30 firmas de timeout asociadas a proyecciones que cruzan `OutgoingPayment` con empresa/POS/sesión, nueve en búsqueda/indexación de iconos, ocho en inventario/costo y seis en metadata Reflection. El siguiente análisis debe correlacionar esas consultas con sus formularios, propiedades, acciones y secuencia de arranque antes de aplicar optimizaciones o filtros. La lista global `Invoicing.outgoingPayments` conserva su gate de seguridad por empresa y rol; el timeout no demuestra por sí solo una exposición de datos ni una autorización incorrecta.
+
 ### Límite nativo que sí debe respetarse
 
 `UserRole`, `mainRole`, `in` y las políticas de `Security` están modelados globalmente por usuario/rol, no por empresa. En MyCompany, `Employee.legalEntity` es una empresa principal, mientras que departamento y puesto son atributos organizativos; no equivalen automáticamente a sucursal, caja o turno.

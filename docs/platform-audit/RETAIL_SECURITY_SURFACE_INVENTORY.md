@@ -4,11 +4,15 @@
 
 ## Cobertura del catálogo de navegación — REP-251
 
-El runtime auditado contiene 215 `NavigatorElement` distribuidos en 27 namespaces. La exportación anterior era plana y no incluía `Reflection.parent(NavigatorElement)`; por ello no permitía comprobar herencia ni asignar reglas a carpetas con seguridad. El inspector schema 8 exige el grafo de padres resoluble y la matriz completa de 10 roles × cada elemento. Los perfiles candidatos de las tablas siguientes no son asignaciones ya concedidas.
+El smoke nativo [#1399](https://github.com/JavierGrecco/Rubrova/actions/runs/50324620419), HEAD `e07b59b`, aceptó schema 8: 215 `NavigatorElement` en 27 namespaces, 214 con padre, un único root `System.root` y cero referencias sin resolver. La matriz nativa cubre exactamente 10 roles × 215 elementos = 2.150 pares únicos; no hay reglas directas y los 2.150 permisos efectivos son `default`. La prueba runtime valida el árbol y la herencia, pero no configura una autorización. Los perfiles candidatos de las tablas siguientes no son concesiones ya otorgadas.
 
 ## Evidencia runtime disponible — REP-250
 
-En el smoke nativo [#1393](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984) se inspeccionaron los diez roles Rubrova contra los 14 grupos `PropertyGroup`: 140 combinaciones completas, cero reglas directas de grupo y valor efectivo `default` en las cuatro dimensiones. Este resultado es una línea de base, no una autorización ni una denegación. Todavía hay que cruzarlo con overrides directos sobre cada `ActionOrProperty` y con las pruebas de acceso positivas/negativas del runtime. No asignar permisos a partir de la columna “Perfiles a evaluar”.
+En el mismo smoke #1399 se inspeccionaron los diez roles Rubrova contra 14 grupos `PropertyGroup`: 140 pares completos, cero reglas directas en las cuatro dimensiones y valor efectivo `default`. El catálogo de overrides directos `ActionOrProperty` devolvió cero filas. La matriz está íntegramente medida pero no aplicada: el resultado `default` no equivale a denegación. No asignar permisos a partir de la columna “Perfiles a evaluar”.
+
+## Diagnóstico operativo del smoke — REP-252
+
+El smoke #1399 terminó success, aunque su artefacto contiene 82 `SQLTimeoutException`, siete `UPDATE_CONFLICT`, un conflicto de serialización, cuatro intentos de crear `rubrova_dev` ya existente y dos referencias tempranas a `dumb`. Firmas recurrentes: 30 proyecciones con `Invoicing_OutgoingPayment` y empresa/POS/sesión, nueve consultas de iconos, ocho de inventario/costo y seis de Reflection. El inventario global `Invoicing.outgoingPayments` sigue sin filtro de empresa en el formulario upstream y mantiene su gate de seguridad; correlacionar las consultas antes de inferir un defecto de autorización o corregir el vendor.
 
 ## Criterio de identificación
 
