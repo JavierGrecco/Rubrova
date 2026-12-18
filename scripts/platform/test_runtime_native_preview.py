@@ -10,6 +10,7 @@ import zipfile
 from xml.etree import ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
+from security_reflection_catalog import resolve_native_security_membership_properties
 
 
 SCRIPT = Path(__file__).with_name("run-local-native-preview.py")
@@ -27,6 +28,54 @@ class FakeProcess:
 
 
 class NativePreviewTests(unittest.TestCase):
+
+    def test_security_membership_catalog_uses_exact_native_reflection_signatures(self) -> None:
+        properties = {
+            "Security.in[Authentication.CustomUser,Security.UserRole]": {
+                "caption": "Membresía directa",
+                "parent": "",
+            },
+            "Security.mainRole[Authentication.User]": {
+                "caption": "Rol principal",
+                "parent": "",
+            },
+            # This overload delegates from CustomUser to User. It is not a substitute
+            # for the underlying DATA property required by the security audit.
+            "Security.mainRole[Authentication.CustomUser]": {
+                "caption": "Rol principal (sobrecarga)",
+                "parent": "",
+            },
+        }
+
+        resolved = resolve_native_security_membership_properties(properties)
+
+        self.assertEqual(
+            resolved,
+            [
+                {
+                    "canonicalName": "Security.in[Authentication.CustomUser,Security.UserRole]",
+                    "caption": "Membresía directa",
+                },
+                {
+                    "canonicalName": "Security.mainRole[Authentication.User]",
+                    "caption": "Rol principal",
+                },
+            ],
+        )
+
+    def test_security_membership_catalog_rejects_missing_native_signatures(self) -> None:
+        properties = {
+            # A similarly named overload must not make the native User DATA property
+            # appear present.
+            "Security.mainRole[Authentication.CustomUser]": {
+                "caption": "Rol principal (sobrecarga)",
+                "parent": "",
+            },
+        }
+
+        with self.assertRaisesRegex(ValueError, "Security\\.in\\[Authentication\\.CustomUser,Security\\.UserRole\\]"):
+            resolve_native_security_membership_properties(properties)
+
     def _write_validation_api_war(self, war_path: Path, api_classes: tuple[str, ...]) -> None:
         api_bytes = io.BytesIO()
         with zipfile.ZipFile(api_bytes, "w") as validation_api:
