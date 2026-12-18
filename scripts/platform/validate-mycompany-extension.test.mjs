@@ -4097,6 +4097,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   for (const apiName of [
     "rubrovaTestSecurityPolicyCatalogApi () {",
     "rubrovaTestSecurityPropertyGroupsApi () {",
+    "rubrovaTestSecurityRoleNavigatorPolicyApi () {",
     "rubrovaTestSecurityRoleGroupPolicyApi () {",
     "rubrovaTestSecurityRoleElementPolicyApi () {",
     "rubrovaTestSecurityPropertyRowsApi () {",
@@ -4121,6 +4122,21 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(propertyGroupsApi.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.PropertyGroup](pg))"));
   assert.ok(propertyGroupsApi.includes("ORDER Reflection.SID[Reflection.PropertyGroup](pg)"));
   assert.equal((propertyGroupsApi.match(/GROUP CONCAT/g) || []).length, 1);
+
+  const roleNavigatorPolicyStart = ciSalesFixture.indexOf("rubrovaTestSecurityRoleNavigatorPolicyApi () {");
+  const roleNavigatorPolicyEnd = ciSalesFixture.indexOf("} @@api;", roleNavigatorPolicyStart);
+  const roleNavigatorPolicyApi = ciSalesFixture.slice(roleNavigatorPolicyStart, roleNavigatorPolicyEnd);
+  assert.ok(roleNavigatorPolicyApi.includes("Security.dataPermission[Security.UserRole,Reflection.NavigatorElement]"));
+  assert.ok(roleNavigatorPolicyApi.includes("Security.permission[Security.UserRole,Reflection.NavigatorElement]"));
+  assert.ok(roleNavigatorPolicyApi.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne)"));
+  assert.ok(roleNavigatorPolicyApi.includes("Reflection.parent[Reflection.NavigatorElement](ne)"));
+  assert.ok(roleNavigatorPolicyApi.includes("Security.sid[Security.UserRole](ur) = 'rubrova_auditor'"));
+  assert.ok(roleNavigatorPolicyApi.includes("ORDER Security.sid[Security.UserRole](ur)"));
+  assert.equal((roleNavigatorPolicyApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityRoleNavigatorPolicyApi"));
+  assert.ok(uiSmokeSource.includes("expected_role_navigator_pairs"));
+  assert.ok(uiSmokeSource.includes("nativeRoleNavigatorPolicyExplicitRuleCount"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_ROLE_NAVIGATOR_BASELINE_VERIFIED=true"));
 
   const roleGroupPolicyStart = ciSalesFixture.indexOf("rubrovaTestSecurityRoleGroupPolicyApi () {");
   const roleGroupPolicyEnd = ciSalesFixture.indexOf("} @@api;", roleGroupPolicyStart);
@@ -4157,7 +4173,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("nativeRoleElementPolicyExplicitRuleCount"));
   assert.ok(uiSmokeSource.includes("nativeRoleElementPolicyConfigured"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_ROLE_ELEMENT_BASELINE_VERIFIED=true"));
-  assert.ok(uiSmokeSource.includes('"schemaVersion": 7'));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 8'));
   assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false);
@@ -4187,7 +4203,10 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     reflectionCatalogApi.indexOf("} @@api;"),
   );
   assert.ok(navigatorTreeQuery.includes("Reflection.NavigatorElement ne"));
+  assert.ok(navigatorTreeQuery.includes("Reflection.parent[Reflection.NavigatorElement](ne)"));
+  assert.ok(navigatorTreeQuery.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.parent[Reflection.NavigatorElement](ne))"));
   assert.ok(navigatorTreeQuery.includes("IF ne, '\\n'"));
+  assert.ok(uiSmokeSource.includes("unknown_navigator_parents"));
   assert.ok(navigatorTreeQuery.includes("ORDER Reflection.canonicalName[Reflection.NavigatorElement](ne)"));
   assert.equal((navigatorTreeQuery.match(/GROUP CONCAT/g) || []).length, 1);
   assert.equal(navigatorTreeQuery.includes("Reflection.NavigatorAction"), false);
@@ -4199,7 +4218,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("System_propertyPolicy"));
   assert.ok(uiSmokeSource.includes('if not any(item["parent"] for item in parsed_property_groups.values()):'));
   assert.ok(uiSmokeSource.includes("unknown_property_group_parents"));
-  assert.ok(uiSmokeSource.includes('"schemaVersion": 7'));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 8'));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyRowsApi"));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionRowsApi"));
   assert.ok(uiSmokeSource.includes("classAggregationsIsolated"));

@@ -913,7 +913,11 @@ rubrovaTestMainRoleMembershipResolutionApi () {
 rubrovaTestSecurityPolicyCatalogApi () {
     EXPORT JSON FROM
         navigatorTree = GROUP CONCAT
-            Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne) + '|' + Reflection.caption[Reflection.NavigatorElement](ne) + '|'
+            Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne) + '|' +
+            Reflection.caption[Reflection.NavigatorElement](ne) + '|' +
+            (IF Reflection.parent[Reflection.NavigatorElement](ne) THEN
+                Reflection.canonicalName[Reflection.NavigatorElement](Reflection.parent[Reflection.NavigatorElement](ne))
+             ELSE '')
             IF ne, '\n'
             ORDER Reflection.canonicalName[Reflection.NavigatorElement](ne);
 } @@api;
@@ -933,6 +937,41 @@ rubrovaTestSecurityPropertyGroupsApi () {
             ORDER Reflection.SID[Reflection.PropertyGroup](pg);
 } @@api;
  
+// Read-only native navigation policy for the ten Rubrova roles.
+// Every role is crossed with every synchronized NavigatorElement so gaps,
+// direct rules and inherited values cannot be hidden by a sparse export.
+rubrovaTestSecurityRoleNavigatorPolicyApi () {
+    EXPORT JSON FROM
+        nativeSecurityRoleNavigatorPolicyRows = GROUP CONCAT
+            Security.sid[Security.UserRole](Security.UserRole ur) + '|' +
+            Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne) + '|' +
+            Reflection.caption[Reflection.NavigatorElement](ne) + '|' +
+            (IF Reflection.parent[Reflection.NavigatorElement](ne) THEN
+                Reflection.canonicalName[Reflection.NavigatorElement](Reflection.parent[Reflection.NavigatorElement](ne))
+             ELSE '') + '|' +
+            (IF Security.dataPermission[Security.UserRole,Reflection.NavigatorElement](ur, ne)
+                THEN staticName(Security.dataPermission[Security.UserRole,Reflection.NavigatorElement](ur, ne))
+             ELSE '') + '|' +
+            (IF Security.permission[Security.UserRole,Reflection.NavigatorElement](ur, ne)
+                THEN staticName(Security.permission[Security.UserRole,Reflection.NavigatorElement](ur, ne))
+             ELSE 'default')
+            IF ur AND ne AND (
+                Security.sid[Security.UserRole](ur) = 'rubrova_cajero' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_vendedor' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_encargado' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_gerente' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_administrador' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_propietario' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_deposito' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_cocina' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_contador' OR
+                Security.sid[Security.UserRole](ur) = 'rubrova_auditor'
+            ), '\n'
+            ORDER Security.sid[Security.UserRole](ur) + '|' +
+                Reflection.canonicalName[Reflection.NavigatorElement](ne);
+} @@api;
+
+
 // Read-only baseline of the native Security policy by role and PropertyGroup.
 // Keep all four permission dimensions separate and show both direct and
 // inherited/effective values exactly as Security.securityPolicy does.

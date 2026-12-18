@@ -3835,6 +3835,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         context, url, "rubrovaTestSecurityRoleGroupPolicyApi", "security_role_group_policy",
         timeout_ms=90_000,
     )
+    role_navigator_policy_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityRoleNavigatorPolicyApi", "security_role_navigator_policy",
+        timeout_ms=90_000,
+    )
     role_element_policy_payload = fetch_sales_fixture_payload(
         context, url, "rubrovaTestSecurityRoleElementPolicyApi", "security_role_element_policy",
         timeout_ms=90_000,
@@ -3854,6 +3858,9 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     navigator_rows = rows(payload, "navigatorTree")
     property_group_rows = rows(property_groups_payload, "nativeSecurityPropertyGroupRows")
     role_group_policy_rows = rows(role_group_policy_payload, "nativeSecurityRoleGroupPolicyRows")
+    role_navigator_policy_rows = rows(
+        role_navigator_policy_payload, "nativeSecurityRoleNavigatorPolicyRows"
+    )
     role_element_policy_rows = rows(
         role_element_policy_payload, "nativeSecurityRoleElementPolicyRows"
     )
@@ -3865,6 +3872,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "propertiesWithCanonicalName": len(property_rows),
         "actionsWithCanonicalName": len(action_rows),
         "nativeRoleGroupPolicyRows": len(role_group_policy_rows),
+        "nativeRoleNavigatorPolicyRows": len(role_navigator_policy_rows),
         "nativeRoleElementPolicyRows": len(role_element_policy_rows),
     }
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_COUNTS=" + json.dumps(counts, ensure_ascii=False))
@@ -3897,6 +3905,18 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         return parsed
 
     navigator = parse_named_rows(navigator_rows, "NavigatorElement")
+    if not any(item["parent"] for item in navigator.values()):
+        raise RuntimeError(
+            "Reflection publicó NavigatorElement, pero no exportó ninguna relación padre-hijo."
+        )
+    unknown_navigator_parents = sorted({
+        item["parent"] for item in navigator.values() if item["parent"]
+    } - set(navigator))
+    if unknown_navigator_parents:
+        raise RuntimeError(
+            "Reflection devolvió padres NavigatorElement fuera del catálogo: "
+            + ", ".join(unknown_navigator_parents)
+        )
     properties = parse_named_rows(property_rows, "Property")
     actions = parse_named_rows(action_rows, "Action")
 
@@ -3967,6 +3987,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "rubrova_deposito", "rubrova_cocina", "rubrova_contador", "rubrova_auditor",
     }
     parsed_role_group_policy: dict[tuple[str, str], dict[str, dict[str, str | None]]] = {}
+    parsed_role_navigator_policy: dict[tuple[str, str], dict[str, Any]] = {}
     permission_values = {"permit", "forbid", "default"}
     for row in role_group_policy_rows:
         parts = row.split("|")
@@ -4010,6 +4031,81 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             "El inventario de Security no cubre exactamente los 10 roles Rubrova x PropertyGroup. "
             f"Faltantes={missing_role_group_pairs[:12]}, inesperados={unexpected_role_group_pairs[:12]}"
         )
+
+    expected_role_navigator_pairs = {
+        (role_sid, navigator_name)
+        for role_sid in expected_rubrova_roles
+        for navigator_name in navigator
+    }
+    for row in role_navigator_policy_rows:
+        parts = row.split("|")
+        if len(parts) != 6 or not parts[0] or not parts[1] or not parts[2]:
+            raise RuntimeError("Fila de política de navegación incompleta: " + row[:500])
+        role_sid, navigator_name, caption, parent_name, direct, effective = parts
+        if role_sid not in expected_rubrova_roles:
+            raise RuntimeError(
+                f"La API de navegación devolvió un rol ajeno a Rubrova: {role_sid}"
+            )
+        if navigator_name not in navigator:
+            raise RuntimeError(
+                f"La política de navegación referencia un elemento inexistente: {navigator_name}"
+            )
+        expected_parent = navigator[navigator_name]["parent"]
+        if parent_name != expected_parent:
+            raise RuntimeError(
+                f"El padre de {navigator_name} difiere entre el catálogo y la matriz de permisos: "
+                f"{expected_parent!r} != {parent_name!r}"
+            )
+        key = (role_sid, navigator_name)
+        if key in parsed_role_navigator_policy:
+            raise RuntimeError(
+                f"Política de navegación duplicada para {role_sid}/{navigator_name}"
+            )
+        if direct.lower() not in permission_values | {""}:
+            raise RuntimeError(
+                f"Permiso directo de navegación desconocido para {role_sid}/{navigator_name}: {direct!r}"
+            )
+        if effective.lower() not in permission_values:
+            raise RuntimeError(
+                f"Permiso efectivo de navegación desconocido para {role_sid}/{navigator_name}: {effective!r}"
+            )
+        if direct and direct.lower() != effective.lower():
+            raise RuntimeError(
+                f"La regla directa de navegación no prevalece para {role_sid}/{navigator_name}: "
+                f"{direct!r} != {effective!r}"
+            )
+        parsed_role_navigator_policy[key] = {
+            "caption": caption,
+            "parentCanonicalName": parent_name or None,
+            "direct": direct or None,
+            "effective": effective,
+        }
+
+    missing_role_navigator_pairs = sorted(
+        expected_role_navigator_pairs - set(parsed_role_navigator_policy)
+    )
+    unexpected_role_navigator_pairs = sorted(
+        set(parsed_role_navigator_policy) - expected_role_navigator_pairs
+    )
+    if missing_role_navigator_pairs or unexpected_role_navigator_pairs:
+        raise RuntimeError(
+            "La política nativa no cubre exactamente los diez roles Rubrova x NavigatorElement. "
+            f"Faltantes={missing_role_navigator_pairs[:12]}, "
+            f"inesperados={unexpected_role_navigator_pairs[:12]}"
+        )
+
+    native_role_navigator_policy = [
+        {
+            "roleSid": role_sid,
+            "canonicalName": navigator_name,
+            **policy,
+        }
+        for (role_sid, navigator_name), policy
+        in sorted(parsed_role_navigator_policy.items())
+    ]
+    explicit_role_navigator_rules = sum(
+        1 for row in native_role_navigator_policy if row["direct"] is not None
+    )
 
     native_role_group_policy = [
         {"roleSid": role_sid, "groupSid": group_sid, "permissions": permissions}
@@ -4110,10 +4206,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 7,
+        "schemaVersion": 8,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
-        "countSemantics": "unique Reflection canonicalName rows per concrete class; PropertyGroup SID/caption/parent rows; all native role×group rows; and only direct ActionOrProperty overrides for the ten Rubrova roles. Duplicate rows, missing core groups, absent hierarchy, unresolved parents, or mismatched direct/effective element permissions are rejected",
+        "countSemantics": "unique Reflection canonicalName rows per concrete class; PropertyGroup and NavigatorElement parent graphs; complete role×group and role×navigation matrices; and direct ActionOrProperty overrides for the ten Rubrova roles. Duplicate rows, missing core groups, absent/unresolved parents, missing matrix pairs, or mismatched direct/effective permissions are rejected",
         "navigatorElements": [
             {"canonicalName": name, "caption": item["caption"], "parentCanonicalName": item["parent"]}
             for name, item in sorted(navigator.items())
@@ -4133,6 +4229,9 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "classAggregationsIsolated": True,
         "nativeRoleGroupPolicy": native_role_group_policy,
         "nativeRoleGroupPolicyExplicitRuleCount": explicit_role_group_rules,
+        "nativeRoleNavigatorPolicy": native_role_navigator_policy,
+        "nativeRoleNavigatorPolicyExplicitRuleCount": explicit_role_navigator_rules,
+        "nativeRoleNavigatorPolicyConfigured": bool(explicit_role_navigator_rules),
         "nativeRoleElementPolicy": native_role_element_policy,
         "nativeRoleElementPolicyExplicitRuleCount": explicit_role_element_rules,
         "nativeRoleElementPolicyConfigured": bool(native_role_element_policy),
@@ -4151,6 +4250,20 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         + json.dumps(membership_properties, ensure_ascii=False, sort_keys=True)
     )
     print("UI_SECURITY_POLICY_ROLE_GROUP_BASELINE_VERIFIED=true")
+    print(
+        "UI_SECURITY_POLICY_ROLE_NAVIGATOR_BASELINE="
+        + json.dumps(
+            {
+                "roles": len(expected_rubrova_roles),
+                "navigatorElements": len(navigator),
+                "rows": len(native_role_navigator_policy),
+                "explicitRules": explicit_role_navigator_rules,
+                "hierarchyIncluded": any(item["parent"] for item in navigator.values()),
+            },
+            ensure_ascii=False,
+        )
+    )
+    print("UI_SECURITY_POLICY_ROLE_NAVIGATOR_BASELINE_VERIFIED=true")
     print(
         "UI_SECURITY_POLICY_ROLE_ELEMENT_BASELINE="
         + json.dumps(

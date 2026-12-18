@@ -1,3 +1,14 @@
+### 2026-12-18 — REP-251 — exportar la jerarquía y la matriz nativa de navegación
+
+- **Contrato upstream revisado:** `Security.dataPermission(UserRole, NavigatorElement)` guarda la regla directa; `Security.permission(UserRole, NavigatorElement)` resuelve la regla directa o la del ancestro más cercano. La relación padre de Reflection es `Reflection.parent[NavigatorElement]`; una lista plana de canonical names no valida el árbol.
+- **Semántica multirol en Java 6.2:** `SecurityPolicy.checkPermission` comienza con resultado permitido; si cualquier política de rol concede, devuelve permitido inmediatamente. Si una o varias políticas prohíben y ninguna concede, devuelve denegado. Si todas devuelven `null`/sin regla, conserva permitido. Por tanto, `Permit` prevalece sobre `Forbid`, y `Default` no equivale a denegación.
+- **Excepciones de cambio:** `RoleSecurityPolicy.checkPropertyChangePermission` puede devolver `null` para acciones con `ignoreReadOnlyPolicy` o `ignoreChangeSecurityPolicy` (según configuración de sólo lectura). Es una decisión neutra de esa política, no una concesión explícita. La vista de acciones no modificables también depende de la política de cambio; debe probarse por tipo de acción.
+- **Cambio de inspector:** el catálogo debe exportar `canonicalName`, caption y `parentCanonicalName` de los 215 `NavigatorElement`. Una sonda cubre las 10 × 215 combinaciones rol/navegación, separando regla directa de permiso efectivo. Rechaza duplicados, padres sin resolver, filas faltantes y discrepancias entre regla directa y efectiva.
+- **Estado runtime:** pendiente de compilación y smoke del schema 8. La exportación anterior listaba 215 elementos pero no incluía el padre, por lo que no permitía aceptar la herencia de navegación. No configura ni modifica permisos.
+- **Regla de integración:** no sembrar `Forbid` como veto local esperando que venza a `Permit` de otro rol. La matriz debe contemplar `default`, perfiles técnicos, rol principal y unión de membresías.
+
+---
+
 ### 2026-12-18 — REP-250 — medir la configuración efectiva de Security para los diez roles
 
 - **Ejecución runtime:** plataforma [#1393 / run `50309366984`](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984), HEAD `25a6b39504e8c9f0121e0282e93eeaee0aedbc98`. Compilación lsFusion 6.2 + MyCompany 6.2, prevalidación, Windows, diagnóstico Docker/Linux y smoke nativo Linux x86_64: **success**. El runtime nativo terminó con `RUBROVA_NATIVE_SMOKE=passed`, la demo local pasó y el supervisor cerró ordenadamente. macOS ARM64: **skipped**.

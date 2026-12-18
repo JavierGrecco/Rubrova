@@ -2,6 +2,10 @@
 
 > **Estado:** inventario dirigido de declaraciones `NAVIGATOR` observadas en fuentes del repositorio. No es una matriz aplicada ni una prueba de permisos efectivos. Los perfiles de la última columna son candidatos para evaluación funcional, no concesiones ya otorgadas.
 
+## Cobertura del catálogo de navegación — REP-251
+
+El runtime auditado contiene 215 `NavigatorElement` distribuidos en 27 namespaces. La exportación anterior era plana y no incluía `Reflection.parent(NavigatorElement)`; por ello no permitía comprobar herencia ni asignar reglas a carpetas con seguridad. El inspector schema 8 exige el grafo de padres resoluble y la matriz completa de 10 roles × cada elemento. Los perfiles candidatos de las tablas siguientes no son asignaciones ya concedidas.
+
 ## Evidencia runtime disponible — REP-250
 
 En el smoke nativo [#1393](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984) se inspeccionaron los diez roles Rubrova contra los 14 grupos `PropertyGroup`: 140 combinaciones completas, cero reglas directas de grupo y valor efectivo `default` en las cuatro dimensiones. Este resultado es una línea de base, no una autorización ni una denegación. Todavía hay que cruzarlo con overrides directos sobre cada `ActionOrProperty` y con las pruebas de acceso positivas/negativas del runtime. No asignar permisos a partir de la columna “Perfiles a evaluar”.

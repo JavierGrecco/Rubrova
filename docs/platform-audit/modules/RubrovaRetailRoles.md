@@ -6,6 +6,12 @@
 **Composición:** `RubrovaCustom` lo requiere directamente; `RubrovaRetailCashReconciliation` también lo requiere y `RubrovaPOSLocalization` compone ese flujo para el POS.  
 **Estado:** catálogo de diez roles y alcance comercial por empresa/sucursal/POS/turno implementados en fuente. El smoke nativo [#1311 del 16/12/2026](https://github.com/JavierGrecco/Rubrova/actions/runs/49829603196), sobre HEAD `2118cbbb`, volvió a aprobar el flujo POS, el arqueo y la persistencia offline. Confirmó revocación separada de POS/turno, denegación de acciones derivadas y, tras reinicio, el conteo `STALE` con un evento de auditoría persistido. Esto no constituye RBAC general de mínimo privilegio: el gobierno de membresías `UserRole`, los permisos de navegación/acciones/datos y los consumidores de crédito/mayorista/consignación siguen pendientes.
 
+## Semántica nativa de navegación — REP-251
+
+La política de navegación utiliza `dataPermission(UserRole, NavigatorElement)` y su valor efectivo `permission(UserRole, NavigatorElement)`, heredado del padre más cercano. La metadata debe incluir `Reflection.parent(NavigatorElement)`; contar canonical names sin padres no valida el árbol de seguridad.
+
+El motor Java combina políticas de todos los roles activos con concesión prevalente: una concesión de cualquier rol habilitado prevalece sobre denegaciones de otros; si ninguno decide, el resultado queda permitido. Por ello no se puede usar `Forbid` en un rol como veto de un `Permit` de otro. Los perfiles Rubrova aún no tienen una matriz general de navegación configurada.
+
 ## Evidencia runtime de política nativa — REP-250
 
 El smoke [#1393 del 18/12/2026](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984) compiló y ejecutó el runtime nativo Linux x86_64. La sonda de sólo lectura cubrió los diez SID `rubrova_*` y los 14 grupos `PropertyGroup` presentes: 140 pares únicos, sin reglas directas en ninguna de las cuatro dimensiones y con valor efectivo `default` en todos los pares.
