@@ -37,6 +37,15 @@ Para el primer escenario de Rubrova Retail —una empresa con varias sucursales 
 Una relación contextual `Employee + Company + UserRole` sólo se evaluará si el producto necesita que **la misma identidad** tenga roles diferentes simultáneamente en distintas empresas y las capacidades nativas verificadas no cubren ese caso. No es parte de la arquitectura base ni una tarea aprobada por defecto.
 
 
+## Evidencia runtime y forma nativa de la política
+
+La extracción de Reflection quedó comprobada en la plataforma [#1389](https://github.com/JavierGrecco/Rubrova/actions/runs/50303559706): 14 grupos de propiedades con captions y padres resueltos (`hierarchyIncluded=true`), 215 entradas de navegación, 8.533 propiedades y 29.888 acciones. Esto permite auditar el árbol nativo; no implica que los roles Rubrova tengan reglas aplicadas.
+
+La pantalla `securityPolicy` conserva dos formas de llegar a los mismos elementos: el árbol `PropertyGroup → ActionOrProperty` y la lista plana `pr = ActionOrProperty`. La macro upstream `initPropertyPermission` mantiene cuatro dimensiones independientes: `view`, `change`, `editObjects` y `groupChange`. Para cada dimensión existe una regla directa en `PropertyGroup` y otra en `ActionOrProperty`; el motor calcula la regla efectiva usando el ancestro más cercano. La regla directa del elemento tiene prioridad sobre la del grupo. El valor `Permission.default` representa ausencia de regla explícita y no es equivalente a `Permission.forbid`.
+
+Rubrova debe configurar estas reglas en el motor nativo, después de construir y probar la matriz por rol; no debe crear una segunda tabla o formulario de RBAC. La protección server-side de las escrituras de membresía `in(CustomUser, UserRole)` y `mainRole(User)` es un control separado y todavía pendiente.
+
+
 ## Identidad individual
 
 - Cada persona opera con su propio usuario.
