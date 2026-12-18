@@ -915,8 +915,15 @@ rubrovaTestSecurityPolicyCatalogApi () {
         navigatorTree = GROUP CONCAT
             Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne) + '|' + Reflection.caption[Reflection.NavigatorElement](ne) + '|'
             IF ne, '\n'
-            ORDER Reflection.canonicalName[Reflection.NavigatorElement](ne),
-        propertyGroupTree = GROUP CONCAT
+            ORDER Reflection.canonicalName[Reflection.NavigatorElement](ne);
+} @@api;
+
+// Keep PropertyGroup in its own aggregation. The combined export stopped
+// returning propertyGroupTree after NavigatorElement moved to its base class.
+// The inspector requires the native groups used by Security.securityPolicy.
+rubrovaTestSecurityPropertyGroupsApi () {
+    EXPORT JSON FROM
+        nativeSecurityPropertyGroupRows = GROUP CONCAT
             Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '||'
             IF pg AND Reflection.SID[Reflection.PropertyGroup](pg), '\n'
             ORDER Reflection.SID[Reflection.PropertyGroup](pg);
