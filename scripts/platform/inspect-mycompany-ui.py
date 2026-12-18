@@ -3827,6 +3827,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         context, url, "rubrovaTestSecurityPolicyCatalogApi", "security_policy_catalog",
         timeout_ms=90_000,
     )
+    property_groups_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityPropertyGroupsApi", "security_property_groups",
+        timeout_ms=90_000,
+    )
     property_rows_payload = fetch_sales_fixture_payload(
         context, url, "rubrovaTestSecurityPropertyRowsApi", "security_property_rows",
         timeout_ms=90_000,
@@ -3840,7 +3844,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         return [line for line in str(source.get(field) or "").splitlines() if line.strip()]
 
     navigator_rows = rows(payload, "navigatorTree")
-    property_group_rows = rows(payload, "propertyGroupTree")
+    property_group_rows = rows(property_groups_payload, "nativeSecurityPropertyGroupRows")
     property_rows = rows(property_rows_payload, "nativeSecurityPropertyRows")
     action_rows = rows(action_rows_payload, "nativeSecurityActionRows")
     counts = {
@@ -3854,6 +3858,11 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     if counts["navigatorElements"] < 100:
         raise RuntimeError(
             "Reflection devolvió un catálogo de navegación incompleto para Security.securityPolicy: "
+            + json.dumps(counts, ensure_ascii=False)
+        )
+    if counts["propertyGroups"] <= 0:
+        raise RuntimeError(
+            "Reflection no publicó PropertyGroup con SID; la jerarquía de securityPolicy no se puede aceptar: "
             + json.dumps(counts, ensure_ascii=False)
         )
     if counts["propertiesWithCanonicalName"] <= 0 or counts["actionsWithCanonicalName"] <= 0:
@@ -3910,16 +3919,21 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     except ValueError as error:
         raise RuntimeError(str(error)) from error
 
-    property_groups = []
-    seen_group_sids: set[str] = set()
-    for row in property_group_rows:
-        parts = row.split("|", 2)
-        if len(parts) != 3 or not parts[0]:
-            raise RuntimeError("Fila PropertyGroup sin SID: " + row[:500])
-        if parts[0] in seen_group_sids:
-            raise RuntimeError("SID PropertyGroup duplicado: " + parts[0])
-        seen_group_sids.add(parts[0])
-        property_groups.append({"sid": parts[0], "caption": parts[1], "parentSid": parts[2]})
+    parsed_property_groups = parse_named_rows(property_group_rows, "PropertyGroup")
+    expected_property_groups = {
+        "System_root", "System_public", "System_private", "System_base",
+        "System_id", "System_uid", "System_propertyPolicy",
+    }
+    missing_property_groups = sorted(expected_property_groups - set(parsed_property_groups))
+    if missing_property_groups:
+        raise RuntimeError(
+            "Reflection no publicó los grupos base de Security.securityPolicy: "
+            + ", ".join(missing_property_groups)
+        )
+    property_groups = [
+        {"sid": sid, "caption": item["caption"], "parentSid": item["parent"]}
+        for sid, item in sorted(parsed_property_groups.items())
+    ]
 
     smoke_dir_value = os.environ.get("RUBROVA_NATIVE_SMOKE_DIR", "").strip()
     if not smoke_dir_value:
@@ -3931,7 +3945,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "schemaVersion": 5,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
-        "countSemantics": "unique Reflection canonicalName rows exported per concrete class; duplicate or unnamed rows are rejected",
+        "countSemantics": "unique Reflection canonicalName rows per concrete class and PropertyGroup SID rows from separate APIs; duplicate or unnamed rows are rejected",
         "navigatorElements": [
             {"canonicalName": name, "caption": item["caption"], "parentCanonicalName": item["parent"]}
             for name, item in sorted(navigator.items())
@@ -3946,7 +3960,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             for name, item in sorted(actions.items())
         ],
         "membershipProperties": membership_properties,
-        "hierarchyIncluded": False,
+        "hierarchyIncluded": any(item["parentSid"] for item in property_groups),
         "formPropertyDrawsIncluded": False,
         "classAggregationsIsolated": True,
     }
