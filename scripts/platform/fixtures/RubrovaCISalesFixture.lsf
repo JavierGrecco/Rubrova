@@ -924,7 +924,11 @@ rubrovaTestSecurityPolicyCatalogApi () {
 rubrovaTestSecurityPropertyGroupsApi () {
     EXPORT JSON FROM
         nativeSecurityPropertyGroupRows = GROUP CONCAT
-            Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '||'
+            Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '|' +
+            Reflection.caption[Reflection.PropertyGroup](pg) + '|' +
+            (IF Reflection.parent[Reflection.PropertyGroup](pg) THEN
+                Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.PropertyGroup](pg))
+             ELSE '')
             IF pg AND Reflection.SID[Reflection.PropertyGroup](pg), '\n'
             ORDER Reflection.SID[Reflection.PropertyGroup](pg);
 } @@api;
