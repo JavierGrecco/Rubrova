@@ -3831,6 +3831,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         context, url, "rubrovaTestSecurityPropertyGroupsApi", "security_property_groups",
         timeout_ms=90_000,
     )
+    role_group_policy_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityRoleGroupPolicyApi", "security_role_group_policy",
+        timeout_ms=90_000,
+    )
     property_rows_payload = fetch_sales_fixture_payload(
         context, url, "rubrovaTestSecurityPropertyRowsApi", "security_property_rows",
         timeout_ms=90_000,
@@ -3845,6 +3849,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
 
     navigator_rows = rows(payload, "navigatorTree")
     property_group_rows = rows(property_groups_payload, "nativeSecurityPropertyGroupRows")
+    role_group_policy_rows = rows(role_group_policy_payload, "nativeSecurityRoleGroupPolicyRows")
     property_rows = rows(property_rows_payload, "nativeSecurityPropertyRows")
     action_rows = rows(action_rows_payload, "nativeSecurityActionRows")
     counts = {
@@ -3852,6 +3857,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "propertyGroups": len(property_group_rows),
         "propertiesWithCanonicalName": len(property_rows),
         "actionsWithCanonicalName": len(action_rows),
+        "nativeRoleGroupPolicyRows": len(role_group_policy_rows),
     }
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_COUNTS=" + json.dumps(counts, ensure_ascii=False))
 
@@ -3947,6 +3953,79 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         for sid, item in sorted(parsed_property_groups.items())
     ]
 
+    expected_rubrova_roles = {
+        "rubrova_cajero", "rubrova_vendedor", "rubrova_encargado",
+        "rubrova_gerente", "rubrova_administrador", "rubrova_propietario",
+        "rubrova_deposito", "rubrova_cocina", "rubrova_contador", "rubrova_auditor",
+    }
+    parsed_role_group_policy: dict[tuple[str, str], dict[str, dict[str, str | None]]] = {}
+    permission_values = {"permit", "forbid", "default"}
+    for row in role_group_policy_rows:
+        parts = row.split("|")
+        if len(parts) != 10 or not parts[0] or not parts[1]:
+            raise RuntimeError("Fila de política nativa de grupo incompleta: " + row[:500])
+        role_sid, group_sid = parts[0], parts[1]
+        if role_sid not in expected_rubrova_roles:
+            continue
+        if group_sid not in parsed_property_groups:
+            raise RuntimeError(
+                f"La política del rol {role_sid} referencia un grupo inexistente: {group_sid}"
+            )
+        key = (role_sid, group_sid)
+        if key in parsed_role_group_policy:
+            raise RuntimeError(
+                f"Política de grupo duplicada para {role_sid} / {group_sid}"
+            )
+        values = parts[2:]
+        for index, value in enumerate(values):
+            allowed = permission_values if index % 2 else permission_values | {""}
+            if value.lower() not in allowed:
+                raise RuntimeError(
+                    f"Valor Permission desconocido en {role_sid} / {group_sid}: {value!r}"
+                )
+        parsed_role_group_policy[key] = {
+            "view": {"direct": values[0] or None, "effective": values[1]},
+            "change": {"direct": values[2] or None, "effective": values[3]},
+            "editObjects": {"direct": values[4] or None, "effective": values[5]},
+            "groupChange": {"direct": values[6] or None, "effective": values[7]},
+        }
+
+    expected_role_group_pairs = {
+        (role_sid, group_sid)
+        for role_sid in expected_rubrova_roles
+        for group_sid in parsed_property_groups
+    }
+    missing_role_group_pairs = sorted(expected_role_group_pairs - set(parsed_role_group_policy))
+    unexpected_role_group_pairs = sorted(set(parsed_role_group_policy) - expected_role_group_pairs)
+    if missing_role_group_pairs or unexpected_role_group_pairs:
+        raise RuntimeError(
+            "El inventario de Security no cubre exactamente los 10 roles Rubrova x PropertyGroup. "
+            f"Faltantes={missing_role_group_pairs[:12]}, inesperados={unexpected_role_group_pairs[:12]}"
+        )
+
+    native_role_group_policy = [
+        {"roleSid": role_sid, "groupSid": group_sid, "permissions": permissions}
+        for (role_sid, group_sid), permissions in sorted(parsed_role_group_policy.items())
+    ]
+    explicit_role_group_rules = sum(
+        1
+        for row in native_role_group_policy
+        for permission in row["permissions"].values()
+        if permission["direct"] is not None
+    )
+    print(
+        "UI_SECURITY_POLICY_ROLE_GROUP_BASELINE="
+        + json.dumps(
+            {
+                "roles": len(expected_rubrova_roles),
+                "groups": len(parsed_property_groups),
+                "rows": len(native_role_group_policy),
+                "explicitRules": explicit_role_group_rules,
+            },
+            ensure_ascii=False,
+        )
+    )
+
     smoke_dir_value = os.environ.get("RUBROVA_NATIVE_SMOKE_DIR", "").strip()
     if not smoke_dir_value:
         raise RuntimeError("RUBROVA_NATIVE_SMOKE_DIR es obligatorio para conservar el catálogo Security.")
@@ -3954,7 +4033,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 6,
+        "schemaVersion": 7,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
         "countSemantics": "unique Reflection canonicalName rows per concrete class and PropertyGroup SID/caption/parent SID rows from separate APIs; duplicate rows, missing core groups, absent hierarchy, or unresolved parent SIDs are rejected",
@@ -3975,6 +4054,8 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "hierarchyIncluded": any(item["parentSid"] for item in property_groups),
         "formPropertyDrawsIncluded": False,
         "classAggregationsIsolated": True,
+        "nativeRoleGroupPolicy": native_role_group_policy,
+        "nativeRoleGroupPolicyExplicitRuleCount": explicit_role_group_rules,
     }
     serialized_catalog = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
     temporary_catalog = catalog_path.with_suffix(".json.tmp")
@@ -3989,6 +4070,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "UI_SECURITY_POLICY_MEMBERSHIP_PROPERTIES="
         + json.dumps(membership_properties, ensure_ascii=False, sort_keys=True)
     )
+    print("UI_SECURITY_POLICY_ROLE_GROUP_BASELINE_VERIFIED=true")
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true")
 
 def cash_count_grid_property_cell(
