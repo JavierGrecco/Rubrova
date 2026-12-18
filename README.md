@@ -42,7 +42,7 @@ Rubrova parte de **MyCompany 6.2 y lsFusion 6.2**. Reutiliza sus documentos, reg
 | Ticket comercial | Conservar una captura histórica de la venta y preparar un ticket interno detallado con plantilla Jasper de 80 mm | **Código incorporado**; runtime e impresora física pendientes |
 | Reposición | Exportar datos nativos en modo lectura y calcular sugerencias con adaptadores y un planificador Python propio | **Pruebas automatizadas aprobadas con fixtures**; falta conciliación con datos reales. No crea órdenes de compra |
 | Historial operativo | Incorporar un modelo transversal de eventos con actor, contexto, motivo y snapshots saneados | **Base en composición**; faltan instrumentación integral, permisos de consulta y aceptación end-to-end |
-| Conteo de efectivo | Registrar denominaciones y comparar el efectivo contado con el saldo esperado sin alterar el ledger | **Base inicial en main**; la ampliación del flujo sigue en revisión y no está aceptada |
+| Conteo de efectivo | Registrar denominaciones y comparar el efectivo contado con el saldo esperado sin alterar el ledger | **Smoke nativo Linux x86_64 aprobado en PR #23** para conteo/revisión, `STALE`, revocaciones y persistencia con datos sintéticos; PR aún en borrador y no fusionado |
 | Terminales de pago | Modelar proveedores, terminales, intentos, devoluciones y liquidaciones para futuras integraciones | **Modelo de configuración**; no ejecuta cobros bancarios |
 | Promociones | Diseñar descuentos determinísticos financiados por el comercio, configurables por local y aplicables a ventas anónimas cuando no se necesita identificar al cliente | **Diseño funcional**; todavía no existe el módulo ejecutable |
 
@@ -59,7 +59,7 @@ Actualmente:
 - Hay una ruta de compilación desde las fuentes versionadas de la plataforma y extensiones propias.
 - Se han validado en runtime escenarios específicos de venta, devolución, persistencia y gastos de caja.
 - La reposición, los validadores y varias herramientas de desarrollo cuentan con pruebas automatizadas.
-- El conteo físico de efectivo sigue en revisión; no se considera aceptado hasta que el smoke del PR activo pase sobre su versión actual.
+- El conteo físico de efectivo superó el smoke nativo Linux x86_64 del PR #23 el 18/12/2026 (incluye revisión, `STALE`, revocaciones y persistencia con fixtures sintéticos); el PR continúa en borrador, no está fusionado y la matriz general de seguridad sigue pendiente.
 - No hay integración fiscal productiva con ARCA ni adquirentes bancarios homologados.
 - La sincronización offline entre varias cajas y la operación diaria con datos reales siguen pendientes.
 
