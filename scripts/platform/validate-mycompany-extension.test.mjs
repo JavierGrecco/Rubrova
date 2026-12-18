@@ -72,6 +72,8 @@ const nativeListenerCheckSource = read("scripts/platform/native-listener-check.s
 const nativeListenerCheckTestsSource = read("scripts/platform/test-native-listener-check.sh");
 const nativePreviewSource = read("scripts/platform/run-local-native-preview.py");
 const nativeRuntimeTestsSource = read("scripts/platform/test_runtime_native_preview.py");
+const nativeSmokeDiagnosticsSource = read("scripts/platform/native_smoke_diagnostics.py");
+const nativeSmokeDiagnosticsTestsSource = read("scripts/platform/test_native_smoke_diagnostics.py");
 const localPreviewSource = read("scripts/platform/run-local-preview-macos.sh");
 const dockerOverrideSource = read("platform/compose.rubrova.override.yaml");
 const deploySmokeSource = read("scripts/platform/test-deploy-mycompany-6.2.sh");
@@ -5127,4 +5129,16 @@ test("el inventario identifica la lista nativa de egresos como superficie financ
   assert.match(navigatorBlock, /NEW outgoingPayments/);
   assert.ok(retailSecuritySurfaceInventorySource.includes("La lista genérica `Invoicing.outgoingPayments`"));
   assert.ok(securityAuditDocSource.includes("OutgoingPayment.lsf"));
+});
+
+test("el smoke nativo publica un resumen SQL estructurado y probado", () => {
+  assert.ok(nativeSmokeDiagnosticsSource.includes("def summarize_diagnostic_text("));
+  assert.ok(nativeSmokeDiagnosticsSource.includes("def normalize_sql_template("));
+  assert.ok(nativeSmokeDiagnosticsSource.includes("sqlTimeoutsByCategory"));
+  assert.ok(nativeSmokeDiagnosticsSource.includes("topSqlSignatures"));
+  assert.ok(nativeSmokeDiagnosticsTestsSource.includes("test_sql_categories_are_exclusive_and_cover_every_timeout"));
+  assert.ok(nativeSmokeDiagnosticsTestsSource.includes("test_generated_table_numbers_and_literals_share_a_fingerprint"));
+  assert.ok(localPreflightSource.includes("scripts/platform/test_native_smoke_diagnostics.py"));
+  assert.ok(runtimeWorkflowSource.includes("Resumir diagnósticos SQL del smoke nativo"));
+  assert.ok(runtimeWorkflowSource.includes("native-diagnostics-summary.json"));
 });

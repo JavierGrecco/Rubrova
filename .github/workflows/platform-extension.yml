@@ -319,7 +319,7 @@ jobs:
       - name: Validar sintaxis del runtime nativo
         run: |
           bash -n scripts/platform/test-runtime-native-smoke.sh
-          python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/security_reflection_catalog.py scripts/platform/inspect-mycompany-ui.py
+          python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/security_reflection_catalog.py scripts/platform/native_smoke_diagnostics.py scripts/platform/inspect-mycompany-ui.py
           python3 scripts/platform/test_native_runtime_url.py
       - name: Ejecutar servidor local y comprobar interfaz sin salida a Internet
         timeout-minutes: 20
@@ -338,6 +338,12 @@ jobs:
           RUBROVA_KEEP_NATIVE_SMOKE_DATA: "true"
           RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS: 600
         run: bash scripts/platform/test-runtime-native-smoke.sh
+      - name: Resumir diagnósticos SQL del smoke nativo
+        if: always()
+        run: |
+          python3 scripts/platform/native_smoke_diagnostics.py \
+            "${{ runner.temp }}/rubrova-native-smoke/native-diagnostics.log" \
+            --output "${{ runner.temp }}/rubrova-native-smoke/native-diagnostics-summary.json"
       - name: Conservar evidencia del runtime nativo
         if: always()
         uses: actions/upload-artifact@v7
@@ -346,6 +352,7 @@ jobs:
           path: |
             ${{ runner.temp }}/rubrova-native-smoke/native-runtime.log
             ${{ runner.temp }}/rubrova-native-smoke/native-diagnostics.log
+            ${{ runner.temp }}/rubrova-native-smoke/native-diagnostics-summary.json
             ${{ runner.temp }}/rubrova-native-smoke/demo-runtime.log
             ${{ runner.temp }}/rubrova-native-smoke/demo-ui-smoke.log
             ${{ runner.temp }}/rubrova-native-smoke/*.png

@@ -123,9 +123,12 @@ run_platform() {
     scripts/platform/native-postgres-backup.py \
     scripts/platform/test_native_postgres_backup.py \
     scripts/platform/security_reflection_catalog.py \
+    scripts/platform/native_smoke_diagnostics.py \
+    scripts/platform/test_native_smoke_diagnostics.py \
     scripts/platform/inspect-mycompany-ui.py
   run_step "$PYTHON_BIN" scripts/platform/test_native_runtime_url.py
   run_step "$PYTHON_BIN" scripts/platform/test_runtime_native_preview.py
+  run_step "$PYTHON_BIN" scripts/platform/test_native_smoke_diagnostics.py
   run_step "$PYTHON_BIN" scripts/platform/test_native_postgres_backup.py
 
   local shell_file
