@@ -59,15 +59,21 @@ Esta evidencia cubre filtros del formulario y de sus eventos. No demuestra por s
 
 **Decisión vigente:** no extender todavía un `FILTERS` global sobre `OutgoingPayment`; primero extraer canonical names/grupos/draws reales del runtime Reflection, decidir la política de visibilidad de la superficie genérica y probar las denegaciones. No tocar el vendor upstream.
 
+## Actualización runtime — 18 de diciembre de 2026
+
+El smoke nativo Linux x86_64 #1381 (run `50287580894`, HEAD `9a54a46`) terminó success y publicó un catálogo con 215 `NavigatorElement`, 8.533 `Property`, 29.886 `Action` y **0 `PropertyGroup` con SID**. El JSON declara `hierarchyIncluded=false` y `formPropertyDrawsIncluded=false`. Por tanto, el marcador `UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true` sólo confirma navegación, listas base de propiedades/acciones y las dos firmas de membresía; **no** confirma la jerarquía PropertyGroup, herencia ni draws de formularios.
+
+La fuente upstream `Security.securityPolicy` declara el árbol `PropertyGroup → ActionOrProperty` y, además, un objeto de tabla directa `pr = ActionOrProperty`. La ausencia de grupos en el artefacto no permite inferir si los grupos nombrados no se crearon o si la sincronización/exposición Reflection no los está entregando. El siguiente diagnóstico debe separar esas posibilidades y comprobar la tabla directa `pr` desde la interfaz nativa. No cargar políticas globales ni dar por aceptada la matriz hasta tener esa evidencia.
+
 ## Extracción runtime de canonical names y jerarquías — CI
 
 La fixture efímera RubrovaCISalesFixture consulta Reflection, la fuente utilizada por Security.securityPolicy, y mantiene tres conjuntos de metadata:
 
 - Navegación: canonicalName/caption de las clases concretas NavigatorAction y NavigatorFolder. Los campos de padre están temporalmente vacíos mientras se aísla un fallo de clase al resolver joins sobre la jerarquía abstracta.
-- PropertyGroup: SID y caption; el SID de padre está temporalmente vacío en la sonda diagnóstica.
-- PropertyDraw de formularios prioritarios: canonical name del formulario, SID del draw, canonical name mediante el helper nativo `Reflection.canonicalNameActionOrProperty(PropertyDraw)` y caption. El grupo padre está temporalmente vacío.
+- PropertyGroup: **0 filas con SID** en el artefacto nativo #1381 del 18/12/2026. El campo parent está ausente y la jerarquía no se considera disponible.
+- PropertyDraw: no exportado en el último smoke (`formPropertyDrawsIncluded=false`). No hay evidencia runtime de draws por formulario ni de su grupo padre.
 
-La inspección exige que Purchase.orders y Sales.orders permanezcan diferenciados, que existan las superficies prioritarias del POS/ERP y que la misma propiedad nativa in aparezca en Authentication.customUser y MasterData.employee. El resto de la matriz no se infiere desde esta muestra. La API debe especializar overloads con selectores de clase y declarar cada alias local una sola vez en su primera expresión. El catálogo actual es deliberadamente parcial: no exporta relaciones parent mientras se aísla el ClassCastException del run #1364. La sonda usa las clases concretas NavigatorAction/NavigatorFolder y el helper nativo canonicalNameActionOrProperty para evitar agregaciones directas sobre las clases abstractas.
+La inspección exige que Purchase.orders y Sales.orders permanezcan diferenciados, que existan las superficies prioritarias del POS/ERP y que la misma propiedad nativa in aparezca en Authentication.customUser y MasterData.employee. El resto de la matriz no se infiere desde esta muestra. La API debe especializar overloads con selectores de clase y declarar cada alias local una sola vez en su primera expresión. El catálogo actual es deliberadamente parcial: el último artefacto devuelve 0 PropertyGroup con SID y no incluye relaciones parent ni PropertyDraw; no se infiere su ausencia funcional desde ese resultado. La sonda usa las clases concretas NavigatorAction/NavigatorFolder y el helper nativo canonicalNameActionOrProperty para evitar agregaciones directas sobre las clases abstractas.
 
 **Artefacto de CI:** al superar todas las aserciones, el smoke guarda `security-policy-runtime-catalog.json` y lo publica explícitamente en el artefacto Linux y, cuando se ejecuta, macOS ARM64. Incluye sólo metadata Reflection; no contiene usuarios, contraseñas ni secretos.
 
