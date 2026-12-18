@@ -4096,6 +4096,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportDeniedRolesApi () {"));
   for (const apiName of [
     "rubrovaTestSecurityPolicyCatalogApi () {",
+    "rubrovaTestSecurityPropertyGroupsApi () {",
     "rubrovaTestSecurityPropertyRowsApi () {",
     "rubrovaTestSecurityActionRowsApi () {",
   ]) assert.ok(ciSalesFixture.includes(apiName), apiName);
@@ -4105,8 +4106,16 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")),
   );
   assert.ok(reflectionCatalogApi.includes("navigatorTree ="));
-  assert.ok(reflectionCatalogApi.includes("propertyGroupTree = GROUP CONCAT"));
+  assert.equal(reflectionCatalogApi.includes("propertyGroupTree"), false);
+  assert.equal((reflectionCatalogApi.match(/GROUP CONCAT/g) || []).length, 1);
   assert.equal(reflectionCatalogApi.includes("nativePropertyEntityCount"), false);
+
+  const propertyGroupsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityPropertyGroupsApi () {");
+  const propertyGroupsApiEnd = ciSalesFixture.indexOf("} @@api;", propertyGroupsApiStart);
+  const propertyGroupsApi = ciSalesFixture.slice(propertyGroupsApiStart, propertyGroupsApiEnd);
+  assert.ok(propertyGroupsApi.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '||'"));
+  assert.ok(propertyGroupsApi.includes("ORDER Reflection.SID[Reflection.PropertyGroup](pg)"));
+  assert.equal((propertyGroupsApi.match(/GROUP CONCAT/g) || []).length, 1);
   assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.parent["), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false);
@@ -4133,7 +4142,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
 
   const navigatorTreeQuery = reflectionCatalogApi.slice(
     reflectionCatalogApi.indexOf("navigatorTree ="),
-    reflectionCatalogApi.indexOf("propertyGroupTree ="),
+    reflectionCatalogApi.indexOf("} @@api;"),
   );
   assert.ok(navigatorTreeQuery.includes("Reflection.NavigatorElement ne"));
   assert.ok(navigatorTreeQuery.includes("IF ne, '\\n'"));
@@ -4143,6 +4152,9 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.equal(navigatorTreeQuery.includes("Reflection.NavigatorFolder"), false);
   assert.equal(uiSmokeSource.includes("rubrovaTestSecurityPropertyCountApi"), false);
   assert.equal(uiSmokeSource.includes("rubrovaTestSecurityActionCountApi"), false);
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyGroupsApi"));
+  assert.ok(uiSmokeSource.includes('"propertyGroups"] <= 0'));
+  assert.ok(uiSmokeSource.includes("System_propertyPolicy"));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyRowsApi"));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionRowsApi"));
   assert.ok(uiSmokeSource.includes("classAggregationsIsolated"));
