@@ -4113,7 +4113,10 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   const propertyGroupsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityPropertyGroupsApi () {");
   const propertyGroupsApiEnd = ciSalesFixture.indexOf("} @@api;", propertyGroupsApiStart);
   const propertyGroupsApi = ciSalesFixture.slice(propertyGroupsApiStart, propertyGroupsApiEnd);
-  assert.ok(propertyGroupsApi.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '||'"));
+  assert.ok(propertyGroupsApi.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '|' +"));
+  assert.ok(propertyGroupsApi.includes("Reflection.caption[Reflection.PropertyGroup](pg)"));
+  assert.ok(propertyGroupsApi.includes("Reflection.parent[Reflection.PropertyGroup](pg)"));
+  assert.ok(propertyGroupsApi.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.PropertyGroup](pg))"));
   assert.ok(propertyGroupsApi.includes("ORDER Reflection.SID[Reflection.PropertyGroup](pg)"));
   assert.equal((propertyGroupsApi.match(/GROUP CONCAT/g) || []).length, 1);
   assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
@@ -4155,6 +4158,9 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyGroupsApi"));
   assert.ok(uiSmokeSource.includes('"propertyGroups"] <= 0'));
   assert.ok(uiSmokeSource.includes("System_propertyPolicy"));
+  assert.ok(uiSmokeSource.includes('if not any(item["parent"] for item in parsed_property_groups.values()):'));
+  assert.ok(uiSmokeSource.includes("unknown_property_group_parents"));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 6'));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyRowsApi"));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionRowsApi"));
   assert.ok(uiSmokeSource.includes("classAggregationsIsolated"));
