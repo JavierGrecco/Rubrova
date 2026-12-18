@@ -20,6 +20,8 @@ const retailCashExpensesSource = read("extensions/lsfusion/RubrovaRetailCashExpe
 const retailCashReconciliationSource = read("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
 const retailRolesSource = read("extensions/lsfusion/RubrovaRetailRoles.lsf");
 const nativeSecuritySource = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
+const reflectionStartupXmlSource = read("vendor/platform/server/src/main/resources/lsfusion.xml");
+const nativeReflectionSyncTaskSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/reflection/controller/init/SyncTask.java");
 const nativeSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/SecurityPolicy.java");
 const nativeFormInstanceJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/logics/form/interactive/instance/FormInstance.java");
 const nativeElementSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/ElementSecurityPolicy.java");
@@ -4057,6 +4059,25 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(security.includes("CLASS UserRole"));
   assert.ok(security.includes("TREE navigatorElements te = NavigatorElement PARENT parent(te)"));
   assert.ok(security.includes("TREE properties tprs = PropertyGroup PARENT parent(tprs), prs = ActionOrProperty"));
+  assert.ok(reflectionStartupXmlSource.includes('<property name="initTask" ref="initReflectionTask"/>'));
+  const syncNavigatorParentsTask = reflectionStartupXmlSource.split(
+    '<bean id="syncNavigatorElementParentsTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(syncNavigatorParentsTask.includes('<ref bean="syncNavigatorElementsTask"/>'));
+  const syncNavigatorElementsTask = reflectionStartupXmlSource.split(
+    '<bean id="syncNavigatorElementsTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(syncNavigatorElementsTask.includes('<ref bean="syncPropertyEntitiesTask"/>'));
+  const prereadSecurityPoliciesTask = reflectionStartupXmlSource.split(
+    '<bean id="prereadSecurityPoliciesTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(prereadSecurityPoliciesTask.includes('<ref bean="syncNavigatorElementParentsTask"/>'));
+  const initReflectionTask = reflectionStartupXmlSource.split(
+    '<bean id="initReflectionTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(initReflectionTask.includes('<ref bean="prereadSecurityPoliciesTask"/>'));
+  assert.ok(nativeReflectionSyncTaskSource.includes('!SystemProperties.lightStart || runInDebug()'));
+
   assert.ok(security.includes("TABLE customUserRole (CustomUser, UserRole);"));
   assert.ok(security.includes("mainRole = DATA UserRole (User);"));
   assert.ok(security.includes("mainRole (CustomUser user) = mainRole[User](user) IF user IS CustomUser;"));

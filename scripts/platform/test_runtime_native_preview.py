@@ -10,7 +10,10 @@ import zipfile
 from xml.etree import ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
-from security_reflection_catalog import resolve_native_security_membership_properties
+from security_reflection_catalog import (
+    normalize_security_permission_name,
+    resolve_native_security_membership_properties,
+)
 
 
 SCRIPT = Path(__file__).with_name("run-local-native-preview.py")
@@ -62,6 +65,32 @@ class NativePreviewTests(unittest.TestCase):
                 },
             ],
         )
+
+    def test_native_permission_static_names_are_normalized_strictly(self) -> None:
+        self.assertEqual(normalize_security_permission_name("Security_Permission.permit"), "permit")
+        self.assertEqual(normalize_security_permission_name("Security_Permission.forbid"), "forbid")
+        self.assertEqual(normalize_security_permission_name("Security_Permission.default"), "default")
+        self.assertEqual(normalize_security_permission_name("PERMIT"), "permit")
+        self.assertIsNone(normalize_security_permission_name("", allow_empty=True))
+        with self.assertRaisesRegex(ValueError, "no puede estar vacío"):
+            normalize_security_permission_name("")
+        with self.assertRaisesRegex(ValueError, "Nombre cualificado inesperado"):
+            normalize_security_permission_name("OtherEnum.permit")
+        with self.assertRaisesRegex(ValueError, "Valor desconocido"):
+            normalize_security_permission_name("Security_Permission.unknown")
+
+    def test_navigator_policy_rows_allow_the_uncaptioned_native_root(self) -> None:
+        inspector = Path(__file__).with_name("inspect-mycompany-ui.py").read_text(encoding="utf-8")
+        start = inspector.index("for row in role_navigator_policy_rows:")
+        end = inspector.index("missing_role_navigator_pairs", start)
+        parser = inspector[start:end]
+        self.assertIn(
+            "if len(parts) != 6 or not parts[0] or not parts[1]:",
+            parser,
+        )
+        self.assertNotIn("or not parts[2]", parser)
+        self.assertIn("normalize_security_permission_name(direct_raw, allow_empty=True)", parser)
+        self.assertIn("normalize_security_permission_name(effective_raw)", parser)
 
     def test_security_membership_catalog_rejects_missing_native_signatures(self) -> None:
         properties = {

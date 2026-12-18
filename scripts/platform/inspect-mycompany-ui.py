@@ -17,7 +17,10 @@ from pathlib import Path
 from typing import Any
 
 from native_runtime_url import application_endpoint_url
-from security_reflection_catalog import resolve_native_security_membership_properties
+from security_reflection_catalog import (
+    normalize_security_permission_name,
+    resolve_native_security_membership_properties,
+)
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -3988,7 +3991,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     }
     parsed_role_group_policy: dict[tuple[str, str], dict[str, dict[str, str | None]]] = {}
     parsed_role_navigator_policy: dict[tuple[str, str], dict[str, Any]] = {}
-    permission_values = {"permit", "forbid", "default"}
     for row in role_group_policy_rows:
         parts = row.split("|")
         if len(parts) != 10 or not parts[0] or not parts[1]:
@@ -4005,18 +4007,15 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             raise RuntimeError(
                 f"Política de grupo duplicada para {role_sid} / {group_sid}"
             )
-        values = parts[2:]
-        for index, value in enumerate(values):
-            allowed = permission_values if index % 2 else permission_values | {""}
-            if value.lower() not in allowed:
-                raise RuntimeError(
-                    f"Valor Permission desconocido en {role_sid} / {group_sid}: {value!r}"
-                )
+        values = [
+            normalize_security_permission_name(value, allow_empty=(index % 2 == 0))
+            for index, value in enumerate(parts[2:])
+        ]
         parsed_role_group_policy[key] = {
-            "view": {"direct": values[0] or None, "effective": values[1]},
-            "change": {"direct": values[2] or None, "effective": values[3]},
-            "editObjects": {"direct": values[4] or None, "effective": values[5]},
-            "groupChange": {"direct": values[6] or None, "effective": values[7]},
+            "view": {"direct": values[0], "effective": values[1]},
+            "change": {"direct": values[2], "effective": values[3]},
+            "editObjects": {"direct": values[4], "effective": values[5]},
+            "groupChange": {"direct": values[6], "effective": values[7]},
         }
 
     expected_role_group_pairs = {
@@ -4039,9 +4038,11 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     }
     for row in role_navigator_policy_rows:
         parts = row.split("|")
-        if len(parts) != 6 or not parts[0] or not parts[1] or not parts[2]:
+        if len(parts) != 6 or not parts[0] or not parts[1]:
             raise RuntimeError("Fila de política de navegación incompleta: " + row[:500])
-        role_sid, navigator_name, caption, parent_name, direct, effective = parts
+        role_sid, navigator_name, caption, parent_name, direct_raw, effective_raw = parts
+        direct = normalize_security_permission_name(direct_raw, allow_empty=True)
+        effective = normalize_security_permission_name(effective_raw)
         if role_sid not in expected_rubrova_roles:
             raise RuntimeError(
                 f"La API de navegación devolvió un rol ajeno a Rubrova: {role_sid}"
@@ -4061,15 +4062,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             raise RuntimeError(
                 f"Política de navegación duplicada para {role_sid}/{navigator_name}"
             )
-        if direct.lower() not in permission_values | {""}:
-            raise RuntimeError(
-                f"Permiso directo de navegación desconocido para {role_sid}/{navigator_name}: {direct!r}"
-            )
-        if effective.lower() not in permission_values:
-            raise RuntimeError(
-                f"Permiso efectivo de navegación desconocido para {role_sid}/{navigator_name}: {effective!r}"
-            )
-        if direct and direct.lower() != effective.lower():
+        if direct is not None and direct != effective:
             raise RuntimeError(
                 f"La regla directa de navegación no prevalece para {role_sid}/{navigator_name}: "
                 f"{direct!r} != {effective!r}"
@@ -4150,25 +4143,18 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         permissions: dict[str, dict[str, str | None]] = {}
         has_direct_rule = False
         for index, dimension in enumerate(("view", "change", "editObjects", "groupChange")):
-            direct, effective = values[index * 2:index * 2 + 2]
-            if direct.lower() not in permission_values | {""}:
-                raise RuntimeError(
-                    f"Permiso directo desconocido en {role_sid}/{canonical_name}/{dimension}: {direct!r}"
-                )
-            if effective.lower() not in permission_values:
-                raise RuntimeError(
-                    f"Permiso efectivo desconocido en {role_sid}/{canonical_name}/{dimension}: {effective!r}"
-                )
-            if direct:
+            direct = normalize_security_permission_name(values[index * 2], allow_empty=True)
+            effective = normalize_security_permission_name(values[index * 2 + 1])
+            if direct is not None:
                 has_direct_rule = True
                 explicit_role_element_rules += 1
-                if direct.lower() != effective.lower():
+                if direct != effective:
                     raise RuntimeError(
                         "La regla directa de ActionOrProperty no prevalece sobre el grupo padre: "
                         f"{role_sid}/{canonical_name}/{dimension} direct={direct!r} effective={effective!r}"
                     )
             permissions[dimension] = {
-                "direct": direct or None,
+                "direct": direct,
                 "effective": effective,
             }
         if not has_direct_rule:

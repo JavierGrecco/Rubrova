@@ -8,7 +8,7 @@
 
 ## Semántica nativa de navegación — REP-251
 
-La política de navegación utiliza `dataPermission(UserRole, NavigatorElement)` y su valor efectivo `permission(UserRole, NavigatorElement)`, heredado del padre más cercano. La metadata debe incluir `Reflection.parent(NavigatorElement)`; contar canonical names sin padres no valida el árbol de seguridad.
+La política de navegación utiliza `dataPermission(UserRole, NavigatorElement)` y su valor efectivo `permission(UserRole, NavigatorElement)`, heredado del padre más cercano. MyCompany/lsFusion 6.2 incorpora la sincronización de padres en el arranque: Reflection ejecuta `initReflectionTask` y `prereadSecurityPoliciesTask` espera a `syncNavigatorElementParentsTask`, dependiente de la sincronización de elementos. La rutina reconstruye el árbol desde el propio `NavigatorElement`; el smoke verifica que la jerarquía persistida esté completa. La metadata debe incluir `Reflection.parent(NavigatorElement)`; contar canonical names sin padres no valida el árbol de seguridad.
 
 El motor Java combina políticas de todos los roles activos con concesión prevalente: una concesión de cualquier rol habilitado prevalece sobre denegaciones de otros; si ninguno decide, el resultado queda permitido. Por ello no se puede usar `Forbid` en un rol como veto de un `Permit` de otro. Los perfiles Rubrova aún no tienen una matriz general de navegación configurada.
 
