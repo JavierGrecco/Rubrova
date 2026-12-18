@@ -4876,6 +4876,21 @@ test("Security nativo combina permisos de múltiples roles con concesión preval
   assert.match(nativeSecuritySource, /in\(u, userRoleSID\('default'\)\) <- TRUE/);
   assert.match(nativeSecuritySource, /dataPermissionChange\(ur, propertyGroup\('System_root'\)\) <- Permission\.forbid/);
   assert.match(nativeSecuritySource, /dataPermission\(ur, navigatorElementCanonicalName\('System\.root'\)\) <- Permission\.forbid/);
+
+  // The upstream securityPolicy form stores both group and direct entity rules
+  // in the native model; Rubrova must not introduce a parallel permission table.
+  assert.match(nativeSecuritySource, /TABLE userRoleActionOrProperty \(UserRole, ActionOrProperty\);/);
+  assert.match(nativeSecuritySource, /TABLE userRolePropertyGroup \(UserRole, PropertyGroup\);/);
+  assert.match(nativeSecuritySource, /TREE properties tprs = PropertyGroup PARENT parent\(tprs\), prs = ActionOrProperty/);
+  assert.match(nativeSecuritySource, /OBJECTS pr = ActionOrProperty/);
+  assert.match(nativeSecuritySource, /dataPermission###type = DATA Permission \(UserRole, PropertyGroup\);/);
+  assert.match(nativeSecuritySource, /dataPermission###type = DATA Permission \(UserRole, ActionOrProperty\);/);
+  assert.match(nativeSecuritySource, /permission###type \(UserRole ur, ActionOrProperty p\) = OVERRIDE dataPermission###type\(ur, p\), nearestParentPermission###type\(ur, parent\(p\)\);/);
+  assert.match(nativeSecuritySource, /dataPermission###type\(to, ActionOrProperty property\) <- dataPermission###type\(from, property\)/);
+  assert.match(nativeSecuritySource, /dataPermission###type\(to, PropertyGroup propertyGroup\) <- dataPermission###type\(from, propertyGroup\)/);
+  for (const dimension of ["view", "change", "editObjects", "groupChange"]) {
+    assert.ok(nativeSecuritySource.includes("@initPropertyPermission(" + dimension + ","), "Falta la dimensión Security nativa: " + dimension);
+  }
   assert.match(nativeRoleSecurityPolicyJavaSource, /ignoreReadOnlyPolicy/);
   assert.match(nativeRoleSecurityPolicyJavaSource, /ignoreChangeSecurityPolicy/);
 
