@@ -932,6 +932,43 @@ rubrovaTestSecurityPropertyGroupsApi () {
             IF pg AND Reflection.SID[Reflection.PropertyGroup](pg), '\n'
             ORDER Reflection.SID[Reflection.PropertyGroup](pg);
 } @@api;
+ 
+// Read-only baseline of the native Security policy by role and PropertyGroup.
+// Keep all four permission dimensions separate and show both direct and
+// inherited/effective values exactly as Security.securityPolicy does.
+rubrovaTestSecurityRoleGroupPolicyApi () {
+    EXPORT JSON FROM
+        nativeSecurityRoleGroupPolicyRows = GROUP CONCAT
+            Security.sid[Security.UserRole](Security.UserRole ur) + '|' +
+            Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '|' +
+            (IF Security.dataPermissionView[Security.UserRole,Reflection.PropertyGroup](ur, pg)
+                THEN staticName(Security.dataPermissionView[Security.UserRole,Reflection.PropertyGroup](ur, pg))
+             ELSE '') + '|' +
+            (IF Security.permissionView[Security.UserRole,Reflection.PropertyGroup](ur, pg)
+                THEN staticName(Security.permissionView[Security.UserRole,Reflection.PropertyGroup](ur, pg))
+             ELSE 'default') + '|' +
+            (IF Security.dataPermissionChange[Security.UserRole,Reflection.PropertyGroup](ur, pg)
+                THEN staticName(Security.dataPermissionChange[Security.UserRole,Reflection.PropertyGroup](ur, pg))
+             ELSE '') + '|' +
+            (IF Security.permissionChange[Security.UserRole,Reflection.PropertyGroup](ur, pg)
+                THEN staticName(Security.permissionChange[Security.UserRole,Reflection.PropertyGroup](ur, pg))
+             ELSE 'default') + '|' +
+            (IF Security.dataPermissionEditObjects[Security.UserRole,Reflection.PropertyGroup](ur, pg)
+                THEN staticName(Security.dataPermissionEditObjects[Security.UserRole,Reflection.PropertyGroup](ur, pg))
+             ELSE '') + '|' +
+            (IF Security.permissionEditObjects[Security.UserRole,Reflection.PropertyGroup](ur, pg)
+                THEN staticName(Security.permissionEditObjects[Security.UserRole,Reflection.PropertyGroup](ur, pg))
+             ELSE 'default') + '|' +
+            (IF Security.dataPermissionGroupChange[Security.UserRole,Reflection.PropertyGroup](ur, pg)
+                THEN staticName(Security.dataPermissionGroupChange[Security.UserRole,Reflection.PropertyGroup](ur, pg))
+             ELSE '') + '|' +
+            (IF Security.permissionGroupChange[Security.UserRole,Reflection.PropertyGroup](ur, pg)
+                THEN staticName(Security.permissionGroupChange[Security.UserRole,Reflection.PropertyGroup](ur, pg))
+             ELSE 'default')
+            IF ur AND pg, '\n'
+            ORDER Security.sid[Security.UserRole](ur) + '|' + Reflection.SID[Reflection.PropertyGroup](pg);
+} @@api;
+
 
 // Each concrete-class row API exports one canonicalName per synchronized entity.
 // The inspector counts these rows after uniqueness validation. A standalone
