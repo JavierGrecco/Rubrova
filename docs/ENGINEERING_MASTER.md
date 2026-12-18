@@ -1,3 +1,12 @@
+### 2026-12-18 — REP-247 — aislar la exportación de PropertyGroup del catálogo de navegación
+
+- **Causa probable localizada:** la evidencia #1376 (run `49970237442`) exportó 14 grupos en `propertyGroupTree`. Tras REP-244, los runs #1378 y #1381 conservaron 215 `NavigatorElement`, propiedades y acciones, pero el payload de `rubrovaTestSecurityPolicyCatalogApi` dejó de incluir `propertyGroupTree`. La sincronización upstream `ReflectionManager.synchronizeGroupProperties()` sí terminó en #1381 (935 ms); la operación no mostró un fallo, pero su resultado dejó de llegar a la API combinada.
+- **Corrección propuesta en código:** mover la agregación de `Reflection.PropertyGroup` a `rubrovaTestSecurityPropertyGroupsApi`, una exportación con un solo `GROUP CONCAT`, siguiendo el aislamiento que ya se usa para Action y Property. El inspector consulta esa API aparte, exige grupos con SID y comprueba los siete grupos nativos base observados en la captura válida anterior (`System_root`, `System_public`, `System_private`, `System_base`, `System_id`, `System_uid`, `System_propertyPolicy`). Si la consulta vuelve vacía o incompleta, el smoke falla explícitamente.
+- **Prueba estructural:** la fixture ya no combina agregaciones de navegación y grupos en el mismo `EXPORT JSON`; el test comprueba un solo `GROUP CONCAT` por API.
+- **Alcance:** sólo fixture temporal CI, inspector, prueba y documentación; sin cambios a vendor, Security, permisos comerciales ni datos POS.
+- **Estado:** corrección incorporada en la rama de trabajo; pendiente de prevalidación y smoke nativo del nuevo HEAD. Hasta que el artefacto vuelva a incluir grupos y la jerarquía se exporte, no se considera aceptada la matriz de `securityPolicy`.
+
+---
 ### 2026-12-18 — REP-246 — catálogo Security y conteo físico aprobados en smoke nativo Linux
 
 - **Ejecución:** plataforma [#1381 / run `50287580894`](https://github.com/JavierGrecco/Rubrova/actions/runs/50287580894), HEAD `9a54a461fe16ec2eeff8f914aa28b157820283a2`. La prevalidación compartida, Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2, smoke nativo Linux x86_64 sin Docker y diagnóstico auxiliar Docker/Linux terminaron **success**. La validación documental [#779](https://github.com/JavierGrecco/Rubrova/actions/runs/50287580774) y el planificador de reposición [#158](https://github.com/JavierGrecco/Rubrova/actions/runs/50287580802) también terminaron **success**. macOS ARM64 quedó **skipped**; no se atribuye una validación nativa a esa plataforma.
