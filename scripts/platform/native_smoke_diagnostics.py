@@ -34,11 +34,11 @@ SQL_STATEMENT_MARKER = "TIMEOUT TIMEOUT"
 def normalize_sql_template(statement: str) -> str:
     """Remove generated aliases and literal values to create stable fingerprints."""
     value = statement.strip()
-    value = re.sub(r"\bw\\d+w\\d+LEALIAS\\b", "wXLEALIAS", value, flags=re.IGNORECASE)
-    value = re.sub(r"\bw\\d+[tw]\\d+\\b", "wXtX", value, flags=re.IGNORECASE)
-    value = re.sub(r"\bt_\\d+\\b", "t_N", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bw\d+w\d+LEALIAS\b", "wXLEALIAS", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bw\d+[tw]\d+\b", "wXtX", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bt_\d+\b", "t_N", value, flags=re.IGNORECASE)
     value = re.sub(r"'(?:''|[^'])*'", "'?'", value)
-    value = re.sub(r"(?<![A-Za-z_])\\d+(?:\\.\\d+)?(?![A-Za-z_])", "N", value)
+    value = re.sub(r"(?<![A-Za-z_])\d+(?:\.\d+)?(?![A-Za-z_])", "N", value)
     return re.sub(r"\s+", " ", value).strip()
 
 

@@ -91,7 +91,7 @@ class NativeSmokeDiagnosticsTests(unittest.TestCase):
             source = root / "native-diagnostics.log"
             output = root / "summary.json"
             source.write_text(
-                "SQLTimeoutException: TIMEOUT TIMEOUTSELECT * FROM Reflection_action\\n",
+                "SQLTimeoutException: TIMEOUT TIMEOUTSELECT * FROM Reflection_action\n",
                 encoding="utf-8",
             )
             self.assertEqual(main([str(source), "--output", str(output)]), 0)
