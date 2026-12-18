@@ -19,7 +19,7 @@ from native_smoke_diagnostics import (
 class NativeSmokeDiagnosticsTests(unittest.TestCase):
 
     def test_sql_categories_are_exclusive_and_cover_every_timeout(self) -> None:
-        content = "\\n".join(
+        content = "\n".join(
             [
                 "SQLTimeoutException: TIMEOUT TIMEOUTSELECT * FROM _auto_Invoicing_OutgoingPayment t0 WHERE t0.k0=123",
                 "SQLTimeoutException: TIMEOUT TIMEOUTSELECT ts_rank(t1.Icon_searchLabel_Icon, t0.k1) FROM t_41 t0",
@@ -60,7 +60,7 @@ class NativeSmokeDiagnosticsTests(unittest.TestCase):
         self.assertEqual(classify_sql_statement(statement), "outgoing_payment")
 
     def test_runtime_conflicts_and_startup_diagnostics_are_counted(self) -> None:
-        content = "\\n".join(
+        content = "\n".join(
             [
                 "SQLTimeoutException: TIMEOUT TIMEOUTSELECT * FROM t_1",
                 "UPDATE_CONFLICT retry exhausted",

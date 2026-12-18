@@ -34,12 +34,12 @@ SQL_STATEMENT_MARKER = "TIMEOUT TIMEOUT"
 def normalize_sql_template(statement: str) -> str:
     """Remove generated aliases and literal values to create stable fingerprints."""
     value = statement.strip()
-    value = re.sub(r"\\bw\\d+w\\d+LEALIAS\\b", "wXLEALIAS", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\bw\\d+[tw]\\d+\\b", "wXtX", value, flags=re.IGNORECASE)
-    value = re.sub(r"\\bt_\\d+\\b", "t_N", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bw\\d+w\\d+LEALIAS\\b", "wXLEALIAS", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bw\\d+[tw]\\d+\\b", "wXtX", value, flags=re.IGNORECASE)
+    value = re.sub(r"\bt_\\d+\\b", "t_N", value, flags=re.IGNORECASE)
     value = re.sub(r"'(?:''|[^'])*'", "'?'", value)
     value = re.sub(r"(?<![A-Za-z_])\\d+(?:\\.\\d+)?(?![A-Za-z_])", "N", value)
-    return re.sub(r"\\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def classify_sql_statement(statement: str) -> str:
@@ -91,11 +91,11 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
         "could not serialize access" in line.casefold() for line in lines
     )
     database_already_exists = sum(
-        bool(re.search(r'database ["\\']rubrova_dev["\\'] already exists', line, re.IGNORECASE))
+        bool(re.search(r"""database ["']rubrova_dev["'] already exists""", line, re.IGNORECASE))
         for line in lines
     )
     missing_dumb_relation = sum(
-        bool(re.search(r'relation ["\\']dumb["\\'] does not exist', line, re.IGNORECASE))
+        bool(re.search(r"""relation ["']dumb["'] does not exist""", line, re.IGNORECASE))
         for line in lines
     )
     cancelled_statements = sum(
@@ -178,7 +178,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     output_path = args.output or args.input_log.with_name("native-diagnostics-summary.json")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     print(
