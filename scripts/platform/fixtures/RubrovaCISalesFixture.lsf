@@ -1022,7 +1022,7 @@ rubrovaTestSecurityRoleElementPolicyApi () {
                 Security.dataPermissionChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop) OR
                 Security.dataPermissionEditObjects[Security.UserRole,Reflection.ActionOrProperty](ur, aop) OR
                 Security.dataPermissionGroupChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop)
-            ), '\\n'
+            ), '\n'
             ORDER Security.sid[Security.UserRole](ur) + '|' +
                 (IF Reflection.isProperty(aop) THEN 'property' ELSE 'action') + '|' +
                 Reflection.canonicalName[Reflection.ActionOrProperty](aop);

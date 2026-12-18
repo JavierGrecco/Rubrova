@@ -4148,6 +4148,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(roleElementPolicyApi.includes("Security.sid[Security.UserRole](ur) = 'rubrova_auditor'"));
   assert.ok(roleElementPolicyApi.includes("Security.dataPermissionGroupChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop)"));
   assert.ok(roleElementPolicyApi.includes("ORDER Security.sid[Security.UserRole](ur)"));
+  assert.ok(roleElementPolicyApi.includes("), '\\\\n'"), "La exportación usa un separador de fila real");
   assert.equal((roleElementPolicyApi.match(/GROUP CONCAT/g) || []).length, 1);
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityRoleGroupPolicyApi"));
   assert.ok(uiSmokeSource.includes("expected_role_group_pairs"));
