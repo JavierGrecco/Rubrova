@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from native_runtime_url import application_endpoint_url
+from security_reflection_catalog import resolve_native_security_membership_properties
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -3904,13 +3905,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             + ", ".join(sorted(order_namespaces))
         )
 
-    required_membership_properties = {"Security.in", "Security.mainRole"}
-    missing_membership_properties = sorted(required_membership_properties - set(properties))
-    if missing_membership_properties:
-        raise RuntimeError(
-            "Reflection no publicó las propiedades nativas de membresía de Security: "
-            + ", ".join(missing_membership_properties)
-        )
+    try:
+        membership_properties = resolve_native_security_membership_properties(properties)
+    except ValueError as error:
+        raise RuntimeError(str(error)) from error
 
     property_groups = []
     seen_group_sids: set[str] = set()
@@ -3923,10 +3921,6 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         seen_group_sids.add(parts[0])
         property_groups.append({"sid": parts[0], "caption": parts[1], "parentSid": parts[2]})
 
-    membership_properties = [
-        {"canonicalName": name, "caption": properties[name]["caption"]}
-        for name in sorted(required_membership_properties)
-    ]
     smoke_dir_value = os.environ.get("RUBROVA_NATIVE_SMOKE_DIR", "").strip()
     if not smoke_dir_value:
         raise RuntimeError("RUBROVA_NATIVE_SMOKE_DIR es obligatorio para conservar el catálogo Security.")
