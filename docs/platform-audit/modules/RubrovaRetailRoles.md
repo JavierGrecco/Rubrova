@@ -55,6 +55,29 @@ Los predicados de crédito/fiado, crédito mayorista y consignación están defi
 
 ## Catálogo runtime de Security/Reflection
 
+**REP-247 + REP-248 aceptados en runtime — plataforma [#1389 / run `50303559706`](https://github.com/JavierGrecco/Rubrova/actions/runs/50303559706), HEAD `c264a79f67b1ee0f2898d6c1f1775d0059ba9517`:** la prevalidación, Windows, compilación lsFusion 6.2 + MyCompany 6.2, smoke nativo Linux x86_64 y diagnóstico POS Docker/Linux terminaron success. El artefacto [rubrova-native-runtime-smoke #1389](https://github.com/JavierGrecco/Rubrova/actions/runs/50303559706/artifacts/17231242708) devuelve 215 `NavigatorElement`, 14 `PropertyGroup`, 8.533 `Property` y 29.888 `Action`. El esquema 6 contiene SID, caption y SID padre; `hierarchyIncluded=true`, todos los padres están resueltos y sólo `System_root` carece de padre. Se confirmaron también las firmas `Security.in[Authentication.CustomUser,Security.UserRole]` y `Security.mainRole[Authentication.User]`, junto con `UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true`. macOS ARM64 quedó skipped.
+
+**Límite explícito:** `formPropertyDrawsIncluded=false`; los draws de formulario no se exportaron. No son el árbol que utiliza `securityPolicy`: la fuente declara `TREE properties ... PropertyGroup PARENT parent(...), ActionOrProperty` y además `OBJECTS pr = ActionOrProperty`. La disponibilidad de árbol y canonical names no implica que haya reglas Permit/Forbid configuradas ni que las operaciones de negocio estén autorizadas.
+
+## Contrato nativo de permisos — REP-249
+
+El formulario nativo `securityPolicy` es el almacenamiento y editor que Rubrova debe reutilizar. `userRolePropertyGroup(UserRole, PropertyGroup)` y `userRoleActionOrProperty(UserRole, ActionOrProperty)` representan las dos superficies. La tabla plana `pr` es una selección directa de la misma clase `ActionOrProperty`, no otra tabla de permisos.
+
+La macro `initPropertyPermission` crea cuatro dimensiones distintas:
+
+| Dimensión | Grupo | Acción/propiedad |
+|---|---|---|
+| Ver | `dataPermissionView(UserRole, PropertyGroup)` | `dataPermissionView(UserRole, ActionOrProperty)` |
+| Cambiar | `dataPermissionChange(UserRole, PropertyGroup)` | `dataPermissionChange(UserRole, ActionOrProperty)` |
+| Editar objetos | `dataPermissionEditObjects(UserRole, PropertyGroup)` | `dataPermissionEditObjects(UserRole, ActionOrProperty)` |
+| Cambiar grupos | `dataPermissionGroupChange(UserRole, PropertyGroup)` | `dataPermissionGroupChange(UserRole, ActionOrProperty)` |
+
+El permiso efectivo de un grupo se deriva de su regla directa o de la regla del ancestro más cercano. Para una acción/propiedad se aplica la regla directa de ese elemento; si falta, se resuelve desde el grupo padre más cercano. `Permission.default` es un estado heredable/sin regla directa, no una denegación explícita. Las actualizaciones pasan por los manejadores nativos y la invalidación de caché del rol.
+
+No se agrega todavía una matriz de permisos a los roles Rubrova. Primero se necesita un inventario runtime de reglas directas y efectivas para las cuatro dimensiones, y después probar la unión multirol con los roles técnicos. Esta ficha no afirma que una configuración manual persistente de una instalación esté ausente: describe el código fuente y la instancia efímera del smoke.
+
+
+
 **REP-247 — grupos recuperados en runtime; jerarquía todavía pendiente:** la plataforma [#1385 / run `50297554597`](https://github.com/JavierGrecco/Rubrova/actions/runs/50297554597), HEAD `c1b206c32cdeaa65bf729d5429e95075060d0a53`, terminó success y exportó 14 `PropertyGroup`, 215 `NavigatorElement`, 8.533 `Property` y 29.888 `Action`. También verificó las firmas nativas `Security.in[Authentication.CustomUser,Security.UserRole]` y `Security.mainRole[Authentication.User]`. El artefacto [#1385](https://github.com/JavierGrecco/Rubrova/actions/runs/50297554597/artifacts/17229216115) confirma que REP-247 recuperó la lista de grupos. Sin embargo, sus campos `caption` y `parentSid` estaban vacíos y `hierarchyIncluded=false`; no se debe afirmar todavía que la herencia de grupos está validada. **REP-248** modifica la API para exportar `Reflection.parent[PropertyGroup]`, caption y SID padre, y agrega controles de padres resolubles. El smoke de ese nuevo código está pendiente.
 
 
