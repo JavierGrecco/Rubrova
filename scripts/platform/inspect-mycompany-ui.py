@@ -10907,14 +10907,32 @@ def inspect_page(url: str) -> int:
                 )
 
                 def request_ticket_pdf(action_label: str, stage: str) -> None:
-                    with context.expect_event(
-                        "response",
-                        predicate=lambda response: (
+                    captured_pdf: dict[str, Any] = {}
+
+                    def capture_pdf_response(response: Any) -> None:
+                        if captured_pdf or not (
                             "/file/temp/" in response.url
                             and ".pdf" in response.url.lower().split("?", 1)[0]
-                        ),
-                        timeout=60_000,
-                    ) as pdf_response:
+                        ):
+                            return
+
+                        # Capture the body while the response event is being delivered.
+                        # PRINT may navigate the newly opened tab immediately afterwards;
+                        # reading Response.body() after the action returns can then fail
+                        # with "No resource with given identifier found".
+                        captured_pdf["url"] = response.url
+                        captured_pdf["status"] = response.status
+                        try:
+                            finish_error = response.finished()
+                            if finish_error:
+                                raise RuntimeError(str(finish_error))
+                            captured_pdf["body"] = response.body()
+                            captured_pdf["body_captured_during_event"] = True
+                        except PlaywrightError as error:
+                            captured_pdf["body_error"] = str(error)[:1200]
+
+                    context.on("response", capture_pdf_response)
+                    try:
                         if not click_lsfusion_property_action(
                             page, "rubrovaPrintCustomerTicket(si)", action_label
                         ):
@@ -10924,20 +10942,38 @@ def inspect_page(url: str) -> int:
                                 f"No se pudo ejecutar la acción de impresión: {action_label}."
                             )
 
-                    # lsFusion PRINT can open the generated document in a new tab.
-                    # BrowserContext sees the response regardless of which page owns it.
-                    response = pdf_response.value
-                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_URL={response.url}")
-                    if response.status != 200:
+                        deadline = time.monotonic() + 60
+                        while (
+                            time.monotonic() < deadline
+                            and "body" not in captured_pdf
+                            and "body_error" not in captured_pdf
+                        ):
+                            page.wait_for_timeout(100)
+                    finally:
+                        context.remove_listener("response", capture_pdf_response)
+
+                    if not captured_pdf:
                         raise RuntimeError(
-                            f"La generación del PDF {stage} devolvió HTTP {response.status}: {response.url}"
+                            f"La acción {stage} no entregó una respuesta PDF en 60 segundos."
                         )
-                    pdf_bytes = response.body()
+                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_URL={captured_pdf['url']}")
+                    if "body_error" in captured_pdf:
+                        raise RuntimeError(
+                            f"No se pudo capturar el cuerpo del PDF {stage} durante el evento "
+                            f"de respuesta: {captured_pdf['body_error']}"
+                        )
+                    if captured_pdf["status"] != 200:
+                        raise RuntimeError(
+                            f"La generación del PDF {stage} devolvió HTTP "
+                            f"{captured_pdf['status']}: {captured_pdf['url']}"
+                        )
+                    pdf_bytes = captured_pdf["body"]
                     if not pdf_bytes.startswith(b"%PDF-"):
                         raise RuntimeError(
                             f"La respuesta de impresión {stage} no contiene un PDF válido."
                         )
-                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_HTTP_STATUS={response.status}")
+                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_BODY_CAPTURED_DURING_RESPONSE_EVENT=true")
+                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_HTTP_STATUS={captured_pdf['status']}")
                     print(f"UI_CUSTOMER_TICKET_{stage}_PDF_BYTES={len(pdf_bytes)}")
                     print(f"UI_CUSTOMER_TICKET_{stage}_PDF_DELIVERED=true")
 
