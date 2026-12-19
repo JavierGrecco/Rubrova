@@ -604,7 +604,10 @@ rubrovaCashCountCloseControlState (Session s) =
     ELSE IF rubrovaCashCountUncountedLineCount(rubrovaLastCashCount(s)) > 0 THEN 'INCOMPLETE'
     ELSE IF rubrovaCashCountStatus(rubrovaLastCashCount(s)) != 'CONFIRMED' THEN 'UNCONFIRMED'
     ELSE IF rubrovaCashCountPos(rubrovaLastCashCount(s)) != pos(s)
-        OR rubrovaCashCountAccount(rubrovaLastCashCount(s)) != cashAccount(pos(s)) THEN 'ACCOUNT_MISMATCH'
+        OR rubrovaCashCountCompany(rubrovaLastCashCount(s)) != company(pos(s))
+        OR rubrovaCashCountAccount(rubrovaLastCashCount(s)) != cashAccount(pos(s))
+        OR rubrovaCashCountCurrency(rubrovaLastCashCount(s))
+            != Invoicing.currency(cashAccount(pos(s))) THEN 'ACCOUNT_MISMATCH'
     ELSE IF rubrovaCashCountObservedLedger(rubrovaLastCashCount(s))
         != (OVERRIDE Invoicing.balance(cashAccount(pos(s))), 0.0) THEN 'BALANCE_CHANGED'
     ELSE 'READY';
@@ -628,7 +631,7 @@ beforeClose(Session s) + {
     }
     ELSE IF rubrovaCashCountCloseControlState(s) = 'ACCOUNT_MISMATCH' THEN {
         breakSession() <- TRUE;
-        MESSAGE 'La caja o la cuenta de efectivo cambió después del conteo. Realizá un nuevo conteo antes de cerrar';
+        MESSAGE 'La caja, empresa, moneda o cuenta de efectivo cambió después del conteo. Realizá un nuevo conteo antes de cerrar';
     }
     ELSE IF rubrovaCashCountCloseControlState(s) = 'BALANCE_CHANGED' THEN {
         breakSession() <- TRUE;
