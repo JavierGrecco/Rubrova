@@ -1524,6 +1524,14 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("rubrova-ci-cash-manager"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));
+  const cashCountStateApiStart = nativeSalesFixtureSource.indexOf("rubrovaTestCashCountStateApi () {");
+  const cashCountStateApiEnd = nativeSalesFixtureSource.indexOf("} @@api;", cashCountStateApiStart);
+  assert.ok(cashCountStateApiStart >= 0 && cashCountStateApiEnd > cashCountStateApiStart,
+    "La fixture debe declarar el endpoint de lectura del conteo físico.");
+  const cashCountStateApi = nativeSalesFixtureSource.slice(cashCountStateApiStart, cashCountStateApiEnd);
+  assert.ok(cashCountStateApi.includes(
+    "uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount())"
+  ), "La lectura del conteo debe distinguir denominaciones NULL de cero explícito.");
   assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaMarkCashControlCountReviewed(rubrovaCITestCashCount())"));
   assert.ok(nativeSalesFixtureSource.includes("Rubrova.eventCode(e) = 'CASH_COUNT_REVIEW_DENIED'"));
   assert.ok(nativeSalesFixtureSource.includes("deniedReviewAuditCount = rubrovaCITechnicalAdminReviewDeniedEventCount()"));
