@@ -154,7 +154,7 @@ Antes de editar una fuente transaccional:
 5. Reutilizar primero el punto de extensión nativo. Dentro del mismo ERP no introducir HTTP ni microservicios internos; mantener adaptadores externos sólo en las fronteras reales.
 6. Verificar el comportamiento con prueba negativa/positiva en servidor y UI, lectura independiente de documentos/ledgers y persistencia tras reinicio. Las pruebas estáticas y el grafo no reemplazan esa aceptación.
 
-### 3.5 Secuencia estratégica
+### 3.8 Secuencia estratégica
 
 1. **Cerrar Retail Core conectado:** configuración, catálogo/precios, POS, pagos, ticket, compras/recepción, inventario/costo, devolución, gastos/transferencias, conteo/cierre y reportes básicos.
 2. **Completar seguridad y operación:** permisos por rol y alcance, autorizaciones independientes, auditoría consultable, instalación limpia, backup/restore y lector/impresora reales.
