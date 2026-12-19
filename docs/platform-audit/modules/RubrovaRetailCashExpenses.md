@@ -393,7 +393,7 @@ La revisión documental `2cd6323` no cambió el código de la aplicación respec
 
 La comparación anterior necesita una precisión adicional después de revisar las sentencias completas de los cuatro artefactos, no sólo los contadores agregados.
 
-| Run | Timeouts totales | Categoría `outgoing_payment` | Consultas de esa categoría con identidad/registro de fixture |
+| Run | Timeouts totales | Categoría `outgoing_payment` | Eventos con contexto de sesión smoke (`CI Owner`) |
 |---|---:|---:|---:|
 | #1403 | 80 | 37 | 37 |
 | #1404 | 79 | 26 | 26 |
