@@ -46,7 +46,7 @@ Rubrova parte de **MyCompany 6.2 y lsFusion 6.2**. Reutiliza sus documentos, reg
 | Terminales de pago | Modelar proveedores, terminales, intentos, devoluciones y liquidaciones para futuras integraciones | **Modelo de configuración**; no ejecuta cobros bancarios |
 | Promociones | Diseñar descuentos determinísticos financiados por el comercio, configurables por local y aplicables a ventas anónimas cuando no se necesita identificar al cliente | **Diseño funcional**; todavía no existe el módulo ejecutable |
 
-El detalle de cada capacidad, sus dependencias, límites y evidencia está en [Diferenciales de Rubrova](docs/PRODUCT_DIFFERENTIATORS.md). El inventario de módulos, scripts, algoritmos, pruebas, herramientas y adaptaciones propias está en [Desarrollo propio y procedencia](docs/OWNERSHIP_AND_PRODUCT_CATALOG.md).
+El detalle de cada capacidad, sus dependencias, límites y evidencia está en [Diferenciales de Rubrova](docs/PRODUCT_DIFFERENTIATORS.md). El inventario de módulos, scripts, algoritmos, pruebas, herramientas y adaptaciones propias está en [Desarrollo propio y procedencia](docs/OWNERSHIP_AND_PRODUCT_CATALOG.md). La definición de los gates de salida del producto está en [Retail MVP punta a punta](docs/RETAIL_MVP_END_TO_END.md).
 
 ## Estado del proyecto
 
