@@ -1,3 +1,14 @@
+### 2026-12-19 — REP-257 — criterio de salida Retail E2E y prueba de impresión/reimpresión
+
+- **Objetivo de producto:** el usuario solicita una versión Retail utilizable de punta a punta. Se establece Retail Core para kiosco/minimercado/autoservicio y un perfil Rotisería/Panadería posterior, para no confundir composición de módulos con una jornada operativa aceptada.
+- **Nuevo documento de aceptación:** [Retail MVP punta a punta](RETAIL_MVP_END_TO_END.md) define gates G0–G8 y un escenario de jornada que enlaza configuración, turno/fondo, compra/recepción/costo, venta/cobro, ticket, stock, devolución/reintegro, gastos/transferencias, conteo/cierre, reportes y persistencia. También fija invariantes para reutilizar Invoice/Payment/Session/Inventory/CostLedger de MyCompany y límites fuera de la primera salida.
+- **Ticket comercial:** el smoke ya conciliaba el snapshot capturado al confirmar venta; ahora se amplía la prueba UI en la grilla nativa Ventas del turno para solicitar impresión y reimpresión. La fixture expone contador, etiqueta ORIGINAL/COPIA, última hora/usuario y eventos CUSTOMER_TICKET_PRINT. La prueba exige dos solicitudes, dos eventos auditados, la misma foto histórica y ningún cambio en factura, cobros, stock o saldo de caja.
+- **Estado de la prueba:** código añadido en el HEAD de esta entrada; build y smoke nativo aún pendientes. La prueba automatizada sólo acredita el procesamiento de la acción Jasper/PRINT en runtime; no sustituye la comprobación física de papel, corte y conectividad de una impresora térmica de 80 mm.
+- **Prioridad de salida:** cerrar G1–G6 y encadenarlos en un smoke único; después G7–G8 y prueba física. La matriz de permisos generales y la aprobación gerencial integral de devoluciones siguen siendo brechas de salida, no deben ocultarse.
+- **Integridad:** todo el trabajo continúa en `work/cash-count-review-lock-integration`, PR #23 draft; `main` sin cambios.
+
+---
+
 ### 2026-12-19 — REP-256 — cantidades completas y gate de cierre POS
 
 - **HEAD de implementación:** `9e3e5686a280f5eeef65f2f76249d3d97b817bf6`, rama `work/cash-count-review-lock-integration`. Las actualizaciones documentales posteriores se mantienen en la misma rama; `main` permanece en `0e2ae20fa0a9608a892e45e64a2328e71a0f5b01`.
