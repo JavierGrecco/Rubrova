@@ -4883,8 +4883,11 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(customerTicketSource.includes("PROPERTIES(i) READONLY rubrovaTicketPrintCopyLabel, rubrovaTicketCompanyName,"));
   assert.ok(customerTicketJrxmlSource.includes('<field name="rubrovaTicketPrintCopyLabel(i)" class="java.lang.String"/>'));
   assert.ok(customerTicketJrxmlSource.includes('$F{rubrovaTicketPrintCopyLabel(i)} + " | Caja: "'));
-  assert.ok(uiSmokeSource.includes("page.expect_response("));
+  assert.ok(uiSmokeSource.includes('context.expect_event(\n                        "response"'));
   assert.ok(uiSmokeSource.includes('"/file/temp/" in response.url'));
+  assert.ok(uiSmokeSource.includes("timeout=60_000"));
+  assert.ok(uiSmokeSource.includes("response.status != 200"));
+  assert.ok(uiSmokeSource.includes('pdf_bytes.startswith(b"%PDF-")'));
   assert.ok(uiSmokeSource.includes('pdf_bytes.startswith(b"%PDF-")'));
   assert.ok(uiSmokeSource.includes('request_ticket_pdf("Imprimir ticket comercial original", "ORIGINAL")'));
   assert.ok(uiSmokeSource.includes('request_ticket_pdf("Reimprimir ticket comercial", "REPRINT")'));

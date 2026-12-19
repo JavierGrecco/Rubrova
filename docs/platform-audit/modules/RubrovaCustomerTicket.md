@@ -76,7 +76,7 @@ El precio/importe tiene que mostrar dos decimales monetarios y hasta tres decima
 
 La restricción se incorporó en la rama de integración. Su fuente y regresión estática están presentes; todavía falta probar en runtime tanto los intentos denegados de cajero/vendedor como los cambios válidos de gerente/administrador de negocio/propietario, además de la persistencia del evento tras reinicio. No declarar este control validado hasta completar esos casos.
 
-El smoke de runtime debe verificar dos resultados distintos: que la solicitud y su evento queden persistidos, y que el servidor entregue un PDF válido (HTTP 200 y firma `%PDF-`). Esto demuestra generación/entrega del documento, no que el papel haya salido físicamente de una impresora.
+El smoke de runtime debe verificar dos resultados distintos: que la solicitud y su evento queden persistidos, y que el servidor entregue un PDF válido (HTTP 200 y firma `%PDF-`). Esto demuestra generación/entrega del documento, no que el papel haya salido físicamente de una impresora. La respuesta se observa a nivel de contexto Playwright porque la acción nativa `PRINT` puede abrir el archivo temporal en una pestaña separada de la pantalla POS.
 Las restricciones de la aplicación no protegen contra un administrador con acceso SQL directo a PostgreSQL. La bitácora del pedido de impresión y la evidencia final de impresora deben probarse por separado.
 
 ## 7. Criterios de aceptación

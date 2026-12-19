@@ -10907,12 +10907,13 @@ def inspect_page(url: str) -> int:
                 )
 
                 def request_ticket_pdf(action_label: str, stage: str) -> None:
-                    with page.expect_response(
-                        lambda response: (
+                    with context.expect_event(
+                        "response",
+                        predicate=lambda response: (
                             "/file/temp/" in response.url
                             and ".pdf" in response.url.lower().split("?", 1)[0]
                         ),
-                        timeout=20_000,
+                        timeout=60_000,
                     ) as pdf_response:
                         if not click_lsfusion_property_action(
                             page, "rubrovaPrintCustomerTicket(si)", action_label
@@ -10923,7 +10924,10 @@ def inspect_page(url: str) -> int:
                                 f"No se pudo ejecutar la acción de impresión: {action_label}."
                             )
 
+                    # lsFusion PRINT can open the generated document in a new tab.
+                    # BrowserContext sees the response regardless of which page owns it.
                     response = pdf_response.value
+                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_URL={response.url}")
                     if response.status != 200:
                         raise RuntimeError(
                             f"La generación del PDF {stage} devolvió HTTP {response.status}: {response.url}"
