@@ -10751,6 +10751,140 @@ def inspect_page(url: str) -> int:
                         f"filas seleccionadas={selected_sales_row_count}."
                     )
 
+                # Exercise the real sales-history toolbar action twice. The first
+                # request prints the original ticket; the second must be marked COPIA.
+                ticket_before_print = fetch_sales_fixture_payload(
+                    context, url, "rubrovaTestCustomerTicketSnapshotApi", "ticket_before_print"
+                )
+                if (
+                    _cash_expense_number(
+                        ticket_before_print, "ticketPrintCount", "ticket before print"
+                    ) != 0
+                    or ticket_before_print.get("ticketCopyLabel") != "ORIGINAL"
+                    or _cash_expense_number(
+                        ticket_before_print, "ticketCaptured", "ticket before print"
+                    ) != 1
+                ):
+                    raise RuntimeError(
+                        "El ticket no está en estado ORIGINAL antes de imprimir: "
+                        + json.dumps(ticket_before_print, ensure_ascii=False)
+                    )
+
+                sales_before_ticket_print = fetch_sales_fixture_payload(
+                    context, url, "rubrovaTestSalesReconciliationApi", "sales_before_ticket_print"
+                )
+                if not click_lsfusion_property_action(
+                    page,
+                    "rubrovaPrintCustomerTicket(si)",
+                    "Imprimir ticket comercial original",
+                ):
+                    visible_snapshot(page, "UI_CUSTOMER_TICKET_PRINT_ACTION_MISSING")
+                    raise RuntimeError(
+                        "La venta seleccionada no expuso la acción nativa Imprimir ticket comercial."
+                    )
+
+                def wait_for_ticket_print_count(expected_count: int, stage: str) -> dict[str, Any]:
+                    deadline = time.monotonic() + 20
+                    payload: dict[str, Any] = {}
+                    while time.monotonic() < deadline:
+                        payload = fetch_sales_fixture_payload(
+                            context, url, "rubrovaTestCustomerTicketSnapshotApi", stage,
+                            log_payload=False,
+                        )
+                        if _cash_expense_number(
+                            payload, "ticketPrintCount", stage
+                        ) == expected_count:
+                            return payload
+                        page.wait_for_timeout(400)
+                    raise RuntimeError(
+                        f"La solicitud de impresión {stage} no persistió el contador esperado "
+                        f"{expected_count}: {json.dumps(payload, ensure_ascii=False)}"
+                    )
+
+                original_print = wait_for_ticket_print_count(1, "ticket_original_printed")
+                if (
+                    original_print.get("ticketCopyLabel") != "COPIA"
+                    or _cash_expense_number(
+                        original_print, "ticketPrintAuditCount", "ticket original printed"
+                    ) != 1
+                    or _cash_expense_number(
+                        original_print, "ticketLastPrintedAtFound", "ticket original printed"
+                    ) != 1
+                    or not str(original_print.get("ticketLastPrintedBy") or "").strip()
+                ):
+                    raise RuntimeError(
+                        "La primera impresión no registró contador, auditoría, fecha y usuario: "
+                        + json.dumps(original_print, ensure_ascii=False)
+                    )
+                print("UI_CUSTOMER_TICKET_PRINT_ORIGINAL_REQUESTED=true")
+
+                if not click_lsfusion_property_action(
+                    page,
+                    "rubrovaPrintCustomerTicket(si)",
+                    "Reimprimir ticket comercial",
+                ):
+                    visible_snapshot(page, "UI_CUSTOMER_TICKET_REPRINT_ACTION_MISSING")
+                    raise RuntimeError("No se pudo solicitar la reimpresión desde Ventas del turno.")
+                reprinted = wait_for_ticket_print_count(2, "ticket_reprinted")
+                if (
+                    reprinted.get("ticketCopyLabel") != "COPIA"
+                    or _cash_expense_number(
+                        reprinted, "ticketPrintAuditCount", "ticket reprinted"
+                    ) != 2
+                    or reprinted.get("ticketNumber") != ticket_before_print.get("ticketNumber")
+                ):
+                    raise RuntimeError(
+                        "La reimpresión no quedó como COPIA del mismo número de venta: "
+                        + json.dumps(reprinted, ensure_ascii=False)
+                    )
+
+                for field in (
+                    "ticketBranchName", "ticketBranchCode", "ticketPosCode",
+                    "ticketSessionNumber", "ticketCashierName",
+                    "ticketLineCount", "ticketLineQuantity", "ticketLineTotal",
+                    "ticketNetSubtotal", "ticketTaxAmount", "ticketTotal",
+                    "ticketPaidAtSale", "ticketBalanceAtSale",
+                ):
+                    if reprinted.get(field) != ticket_before_print.get(field):
+                        try:
+                            same_numeric = abs(
+                                float(reprinted.get(field)) - float(ticket_before_print.get(field))
+                            ) <= 0.001
+                        except (TypeError, ValueError):
+                            same_numeric = False
+                        if not same_numeric:
+                            raise RuntimeError(
+                                f"La reimpresión alteró el snapshot histórico {field}: "
+                                + json.dumps(
+                                    {"before": ticket_before_print, "after": reprinted},
+                                    ensure_ascii=False,
+                                )
+                            )
+
+                sales_after_ticket_print = fetch_sales_fixture_payload(
+                    context, url, "rubrovaTestSalesReconciliationApi", "sales_after_ticket_print"
+                )
+                for field in (
+                    "salesCount", "paidSalesCount", "invoiceAmount", "paidAmount",
+                    "cashPaidAmount", "incomingPaymentCount", "salesLedgerRowCount",
+                    "salesLedgerQuantity", "salesLedgerCostAmount", "cashBalance",
+                ):
+                    before_value = sales_before_ticket_print.get(field)
+                    after_value = sales_after_ticket_print.get(field)
+                    try:
+                        unchanged = abs(float(before_value) - float(after_value)) <= 0.001
+                    except (TypeError, ValueError):
+                        unchanged = before_value == after_value
+                    if not unchanged:
+                        raise RuntimeError(
+                            f"Imprimir/reimprimir el ticket modificó {field}: "
+                            f"antes={before_value!r}, después={after_value!r}."
+                        )
+                print("UI_CUSTOMER_TICKET_REPRINT_REQUESTED=true")
+                print("UI_CUSTOMER_TICKET_REPRINT_MARKED_COPY=true")
+                print("UI_CUSTOMER_TICKET_PRINT_AUDITED=true")
+                print("UI_CUSTOMER_TICKET_PRINT_NO_LEDGER_EFFECT=true")
+
                 # lsFusion serializes this action container without whitespace after
                 # the comma: PROPERTY(return(s,si)). Keep this selector tied to the
                 # exact native property, not its translated caption.
