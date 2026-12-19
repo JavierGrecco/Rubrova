@@ -2329,7 +2329,9 @@ test("el cierre de Session exige un conteo físico confirmado y vigente", () => 
   assert.ok(closeGuard.includes("breakSession() <- TRUE;"));
   assert.ok(closeGuard.includes("Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"));
   assert.ok(closeGuard.includes("Realizá un nuevo conteo antes de cerrar"));
-  assert.doesNotMatch(closeGuard, /Invoicing\\.(IncomingPayment|OutgoingPayment)|Invoicing\\.done\\(/,
+  assert.ok(!closeGuard.includes("Invoicing.IncomingPayment"));
+  assert.ok(!closeGuard.includes("Invoicing.OutgoingPayment"));
+  assert.ok(!closeGuard.includes("Invoicing.done("),
     "El control de cierre no debe crear pagos ni alterar el ledger.");
   assert.ok(nativeSalesFixtureSource.includes(
     "cashCountCloseControlState = Retail.rubrovaCashCountCloseControlState(rubrovaCITestSession())"
