@@ -70,12 +70,128 @@ loadDefaultData () + {
             Purchase.confirmed(purchaseOrderCI) <- TRUE;
         }
 
+        // Existencia inicial que después consumirá el POS: compra real del fixture,
+        // Receipt Ready nativa y confirmación posterior mediante ReceiptDone.
+        NEW posStockOrderCI = Purchase.Order {
+            Purchase.type(posStockOrderCI) <- Purchase.orderType('order');
+            Purchase.vendor(posStockOrderCI) <- rubrovaCIReplenishmentPartner();
+            Purchase.company(posStockOrderCI) <- MasterData.defaultCompany();
+            Purchase.location(posStockOrderCI) <- Sales.rubrovaCITestLocation();
+            Purchase.currency(posStockOrderCI) <- MasterData.defaultCurrency();
+            Purchase.scheduledDateTime(posStockOrderCI) <- currentDateTime();
+            Purchase.vendorReference(posStockOrderCI) <- 'rubrova-ci-pos-stock';
+            NEW posStockOrderLineCI = Purchase.OrderLine {
+                Purchase.order(posStockOrderLineCI) <- posStockOrderCI;
+                Purchase.item(posStockOrderLineCI) <- Sales.rubrovaCITestProduct();
+                Purchase.quantity(posStockOrderLineCI) <- 10;
+                Purchase.price(posStockOrderLineCI) <- 400;
+            }
+            Purchase.confirmed(posStockOrderCI) <- TRUE;
+        }
+
         rubrovaCIHistoricalFixturePrepared() <- NULL;
         rubrovaCIHistoricalPrecheckPrepared() <- NULL;
         rubrovaCIHistoricalFixtureCleaned() <- NULL;
         rubrovaCIReplenishmentFixtureSeeded() <- TRUE;
     }
 }
+
+// Recepción que abastece el POS del smoke integrado. El pedido se crea durante
+// loadDefaultData; esta API ejecuta sólo la recepción, usando ReceiptDone y los
+// ledgers nativos. La bandera hace que la acción sea segura ante reintentos HTTP.
+rubrovaCIPosStockOrder() = GROUP MAX Purchase.Order o
+    IF Purchase.vendorReference(o) = 'rubrova-ci-pos-stock';
+rubrovaCIPosStockOrderLine() = GROUP MAX Purchase.OrderLine l
+    IF Purchase.order(l) = rubrovaCIPosStockOrder();
+// PurchaseOrderReceipt libera reserveReceipt(order) cuando ReceiptDone cambia
+// el documento desde Ready. La fixture conserva su identidad antes de validar,
+// para poder conciliar después la recepción ya completada sin cambiar MyCompany.
+rubrovaCIPosStockReceiptReference = DATA Inventory.Receipt ();
+rubrovaCIPosStockReceipt() = rubrovaCIPosStockReceiptReference();
+rubrovaCIPosStockReceiptLine() = GROUP MAX Inventory.ReceiptLine l
+    IF rubrovaCIPosStockReceipt() AND Inventory.receipt(l) = rubrovaCIPosStockReceipt();
+
+rubrovaCIPosStockReceiptProcessed = DATA BOOLEAN ();
+rubrovaCIPosStockOnHandBefore = DATA NUMERIC[16,3] ();
+rubrovaCIPosStockOnHandAfter = DATA NUMERIC[16,3] ();
+rubrovaCIPosStockReceiptCost = DATA NUMERIC[14,2] ();
+
+rubrovaPrepareRetailPurchaseStockApi 'Recibir compra para abastecer el POS' () {
+    IF NOT rubrovaCIPosStockReceiptProcessed() THEN {
+        IF NOT rubrovaCIPosStockOrder()
+            OR NOT rubrovaCIPosStockOrderLine() THEN {
+            MESSAGE 'No se encontró la orden de compra o su línea para el POS.';
+            RETURN;
+        }
+
+        // Capturar la Receipt nativa mientras reserveReceipt(order) todavía apunta
+        // al documento Ready. ReceiptDone cambia su estado y el evento nativo
+        // libera esa referencia al recalcular toReceive(order).
+        IF NOT rubrovaCIPosStockReceiptReference() THEN {
+            IF NOT Purchase.reserveReceipt(rubrovaCIPosStockOrder()) THEN {
+                MESSAGE 'El pedido confirmado no generó su recepción Ready nativa.';
+                RETURN;
+            }
+            rubrovaCIPosStockReceiptReference() <- Purchase.reserveReceipt(rubrovaCIPosStockOrder());
+            APPLY;
+            IF canceled() THEN RETURN;
+        }
+
+        IF NOT rubrovaCIPosStockReceipt()
+            OR NOT rubrovaCIPosStockReceiptLine()
+            OR Inventory.canceled(rubrovaCIPosStockReceipt()) THEN {
+            MESSAGE 'No se encontró la recepción vinculada a la compra del POS.';
+            RETURN;
+        }
+
+        IF NOT Inventory.done(rubrovaCIPosStockReceipt()) THEN {
+            // Capturar el baseline sólo mientras la Receipt todavía no produjo
+            // InvLedger. Si la petición se reintenta después de validar ReceiptDone,
+            // no pisar el saldo inicial (0) con el stock ya recibido (10).
+            rubrovaCIPosStockOnHandBefore() <- (OVERRIDE
+                Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0);
+            APPLY;
+            IF canceled() THEN RETURN;
+
+            Inventory.done(rubrovaCIPosStockReceiptLine()) <-
+                Purchase.quantity(rubrovaCIPosStockOrderLine());
+            APPLY;
+            IF canceled() THEN RETURN;
+
+            Inventory.validate(rubrovaCIPosStockReceipt());
+            APPLY;
+            IF canceled() THEN RETURN;
+        }
+
+        // Capturar la existencia/costo producidos por los ledgers de recepción.
+        rubrovaCIPosStockOnHandAfter() <- (OVERRIDE
+            Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0);
+        rubrovaCIPosStockReceiptCost() <- (OVERRIDE
+            Inventory.costAmount(rubrovaCIPosStockReceipt()), 0);
+        rubrovaCIPosStockReceiptProcessed() <- TRUE;
+        APPLY;
+        IF canceled() THEN RETURN;
+    }
+
+    EXPORT JSON FROM
+        prepared = rubrovaCIPosStockReceiptProcessed(),
+        orderFound = CASE WHEN rubrovaCIPosStockOrder() THEN 1 ELSE 0,
+        orderNumber = Purchase.number(rubrovaCIPosStockOrder()),
+        orderQuantity = (OVERRIDE Purchase.quantity(rubrovaCIPosStockOrderLine()), 0),
+        receiptFound = CASE WHEN rubrovaCIPosStockReceipt() THEN 1 ELSE 0,
+        receiptNumber = Inventory.number(rubrovaCIPosStockReceipt()),
+        receiptDone = CASE WHEN Inventory.done(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
+        receiptCanceled = CASE WHEN Inventory.canceled(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
+        receivedQuantity = (OVERRIDE Inventory.done(rubrovaCIPosStockReceiptLine()), 0),
+        receiptLedgerDoneQuantity = (OVERRIDE Inventory.ledgerDone(rubrovaCIPosStockReceiptLine()), 0),
+        orderPendingQuantity = (OVERRIDE Purchase.toReceive(rubrovaCIPosStockOrderLine()), 0),
+        stockOnHandBefore = rubrovaCIPosStockOnHandBefore(),
+        stockOnHandAfter = rubrovaCIPosStockOnHandAfter(),
+        receiptCostAmount = rubrovaCIPosStockReceiptCost(),
+        incomingQuantity = Inventory.inQuantity(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()),
+        outgoingQuantity = (OVERRIDE Inventory.outQuantity(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0),
+        onHand = Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct());
+} @@api;
 
 // Confirmada la orden, el trigger nativo crea un Shipment waiting con su línea.
 // La reserva usa prevAvailableRec, por eso se ejecuta en una llamada API posterior

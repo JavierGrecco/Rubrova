@@ -94,6 +94,14 @@ No se sustituye por active(receipt): en la fuente active(Receipt) significa done
 
 El diagrama representa el contrato y la ruta revisada; los efectos aceptados por runtime se delimitan en §11.
 
+## 3.1 Compra recibida que abastece el POS — nueva prueba integrada CI
+
+La fixture efímera agrega el pedido `rubrova-ci-pos-stock` por 10 unidades a ARS 400 en el mismo depósito y producto que utiliza `Rubrova.pos('rubrova-ci')`. El inspector automatizado invoca una API de fixture que ejecuta la acción nativa `ReceiptDone.validate`; no simula la carga manual del pedido en el formulario ni inserta filas directamente en `InvLedger` o usa `Inventory.Adjustment` para crear el stock inicial del POS.
+
+La aceptación concilia el número de pedido y recepción, cantidad recibida, cantidad pendiente del pedido, `ReceiptInvLedger`, `ReceiptCostLedger` y las magnitudes `inQuantity`, `outQuantity` y `onHand` en la misma ubicación que consume el POS. El valor de referencia es 10 unidades y ARS 4.000 de costo recibido; la venta posterior debe llevar `onHand` a 9 y la devolución lo debe restituir a 10.
+
+**Evidencia del smoke #1486:** la recepción ya quedó conciliada: orden `ZKP/000002`, Receipt `PIC/000002`, estado Done, 10 unidades recibidas, stock de 0 a 10 y costo de ARS 4.000. La fixture conserva la referencia propia a la Receipt antes de validarla, porque `PurchaseOrderReceipt` limpia `reserveReceipt(order)` al cambiar el documento de `Ready` a `Done`. El único bloqueo de esa ejecución fue que `Inventory.outQuantity` devolvió `NULL` al no existir movimientos de salida; la nueva versión exporta ese agregado con valor por defecto cero. Falta confirmar esta última normalización en un nuevo smoke y recorrer la compra desde los formularios operativos con un proveedor real. Los demás escenarios de recepción parcial, put-away, cancelación y factura de proveedor siguen aislados para no contaminar este recorrido.
+
 ## 4. Modelo de datos, cardinalidades y semántica
 
 ### 4.1 Entidades y relaciones

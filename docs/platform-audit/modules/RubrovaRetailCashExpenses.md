@@ -2,7 +2,7 @@
 
 **Identificador real:** `MODULE RubrovaRetailCashExpenses` · **Namespace:** `Retail`  
 **Fuente propia:** [RubrovaRetailCashExpenses.lsf](../../../extensions/lsfusion/RubrovaRetailCashExpenses.lsf)  
-**Dependencias:** `MyCompany`, `Numerator`  
+**Dependencias:** `MyCompany`, `Numerator`, `RubrovaRetailRoles`  
 **Composición:** `RubrovaCustom` incorpora `RubrovaPOSLocalization`, que requiere esta extensión.  
 **Autoridad de movimientos:** MyCompany `OutgoingPayment` + `Payment`; no crea una entidad ni un ledger paralelo.  
 **Evidencia de runtime:** aceptación funcional RCE-01 completada en [workflow #717](https://github.com/JavierGrecco/Rubrova/actions/runs/46561796058), commit `363ac9a`, con compilación completa lsFusion/MyCompany 6.2 y smoke en macOS ARM64. Se verificaron alta UI, borrador sin efecto de caja, bloqueo de cierre, pago, cierre normal del turno y persistencia del gasto después de reiniciar el servidor.
@@ -27,7 +27,7 @@ La extensión registra egresos operativos pagados desde el efectivo del POS. El 
 - **Módulo:** `RubrovaRetailCashExpenses`.
 - **Namespace:** `Retail`.
 - **Ruta:** `extensions/lsfusion/RubrovaRetailCashExpenses.lsf`.
-- **REQUIRE:** `MyCompany, Numerator`.
+- **REQUIRE:** `MyCompany, Numerator, RubrovaRetailRoles`.
 - **Módulo raíz:** `RubrovaCustom` incorpora `RubrovaPOSLocalization`, que a su vez requiere este módulo.
 - **Fuente upstream:** MyCompany 6.2 fijado en `platform/source-lock.json`, commit `d21ca6978717b98b6300d90267f9767db7414008`.
 - **Dependencia de sesión:** `PosDashboardCash` ya declara `Retail.session(OutgoingPayment)`; no se vuelve a declarar.
@@ -101,7 +101,7 @@ Los textos es_AR se definen en `RubrovaPOSLocalization`. La extensión utiliza f
 
 ### Informe de gastos operativos
 
-El informe es una vista de sólo lectura del mismo `OutgoingPayment`; no introduce otra clase ni otro ledger. Presenta tres cortes sincronizados por fecha: evolución semanal, total por `AnalyticAccount` y detalle con fecha/número, turno, caja, categoría, nota, estado e importe. Las tres vistas filtran por el tipo `rubrova-cash`, `Done` y no cancelado. Por diseño excluye borradores, Ready, depósitos/retiros internos y pagos de otros tipos. No representa por sí solo el resultado operativo completo ni sustituye los informes de ventas y costo de inventario.
+El informe es una vista de sólo lectura del mismo `OutgoingPayment`; no introduce otra clase ni otro ledger. Presenta tres cortes sincronizados por fecha: evolución semanal, total por `AnalyticAccount` y detalle con fecha/número, turno, caja, categoría, nota, estado e importe. Las tres vistas filtran por el tipo `rubrova-cash`, `Done`, no cancelado y el predicado server-side `rubrovaCanReadCashExpenseReport(currentUser(), documento)`. Ese predicado combina un único agregado de roles financieros sobre `Security.has(User, UserRole)`, empresa principal del empleado y sesión POS legible cuya empresa coincide con el egreso. Por diseño excluye borradores, Ready, depósitos/retiros internos y pagos de otros tipos. No representa por sí solo el resultado operativo completo ni sustituye los informes de ventas y costo de inventario.
 
 ## 6. Contratos de integración y comunicación
 
@@ -138,7 +138,11 @@ Referencias de contrato: [Interactive view v6 — lifecycle actions](https://doc
 
 Las validaciones de negocio se ejecutan en el servidor: sesión válida, misma empresa, cuenta de efectivo del POS, importe positivo, nota y categoría obligatorios, turno abierto al pagar, ausencia de espejo y protección frente a eliminación/cancelación de un egreso pagado.
 
-La extensión no define roles propios. Está pendiente verificar permisos negativos por rol, sucursal y empresa, visibilidad de las acciones y auditoría de actor/fecha/origen. Ocultar un botón en la UI no sustituye una autorización de servidor.
+**Autorización del informe de gastos — runtime #1404:** la lectura financiera se limita con `rubrovaCanReadCashExpenseReport`, aplicada por separado a Evolución (`ew`), Categorías (`ec`) y Detalle (`e`). El agregado `rubrovaFinancialCashExpenseRoleCount(User)` cuenta la relación nativa `has(User, UserRole)` una vez, con los SID gerente, administrador de negocio, contador, auditor y propietario. `has()` conserva la semántica nativa: contempla tanto membresías directas como `mainRole(User)` a través de `overIn`; no se crea un catálogo RBAC paralelo.
+
+El smoke #1404 comprobó desde el servidor: propietario, gerente, administrador de negocio, contador, auditor y un gerente cuyo permiso procede sólo de `mainRole` pueden leer el documento de su empresa/sesión; cajero y administrador técnico no pueden; una persona cuyo empleado pertenece principalmente a otra empresa tampoco puede leerlo, aunque tenga acceso comercial adicional a esa segunda empresa. La API de fixture devuelve `UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true`. El formulario también abrió y llegó a estado `ready`, con las tres vistas inspeccionadas. Estos resultados prueban el predicado y la consulta del informe, no una matriz general de `Security.securityPolicy` ni la lista genérica upstream `Invoicing.outgoingPayments`.
+
+La extensión no define roles propios ni reemplaza el RBAC nativo. Las pruebas de permisos de este informe no configuran por sí solas mínimos privilegios en navegación, acciones, propiedades o en otras pantallas financieras. Ocultar un botón en la UI no sustituye una autorización de servidor.
 
 ## 9. Configuración y prerrequisitos de runtime
 
@@ -326,3 +330,81 @@ Próximos pasos: completar la aceptación integrada del informe después de volv
 - #760 terminó antes del build con 46/47 pruebas Node. La única aserción obsoleta esperaba el selector CSS literal de Devolver, eliminado al mover la resolución a `find_unique_visible_native_action`. Los tests Python de parches upstream (16) y `py_compile` pasaron.
 - Se actualiza la regresión para proteger el contrato actual del resolver (container, caption exacto, visible único, habilitado y no readonly), sin acoplar la prueba al selector CSS interno.
 - No hubo ejecución de runtime en #760. La evidencia de cierre normal y persistencia sigue pendiente.
+
+
+## 14. Validación de autorización y comparación SQL — #1404 (19 de diciembre de 2026)
+
+**Revisión vigente:** rama `work/cash-count-review-lock-integration`, HEAD `a61b3bd90d179a8666cf87df8c2c49474056debc`; PR [#23](https://github.com/JavierGrecco/Rubrova/pull/23) abierto en borrador. `main` permanece en `0e2ae20fa0a9608a892e45e64a2328e71a0f5b01`. La compilación de lsFusion 6.2, GWT y MyCompany 6.2, el empaquetado del runtime, diagnóstico Docker/Linux y smoke nativo Linux sin Docker terminaron en `success` en [platform run #1404](https://github.com/JavierGrecco/Rubrova/actions/runs/50453148411). El mapa documental también pasó en [run #802](https://github.com/JavierGrecco/Rubrova/actions/runs/50453148431).
+
+### Aceptación de permisos en runtime
+
+El smoke ejecutó las APIs temporales de la fixture con HTTP 200 y obtuvo:
+
+| Escenario | Resultado |
+|---|---:|
+| Propietario, gerente, administrador de negocio, contador y auditor en su empresa/turno | Permitido |
+| Gerente con rol únicamente en `mainRole(User)`, sin membresía directa `in` | Permitido |
+| Cajero y administrador técnico | Denegado |
+| Propietario de empresa distinta / empleado con empresa principal no coincidente | Denegado |
+| Empresa del egreso distinta de la empresa del POS de la sesión | Denegado por el contrato del predicado |
+
+La fixture confirma que el egreso de prueba existe y que su empresa coincide con la empresa de la sesión. El marker final fue `UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true`. Las tres tablas/gráficos del informe se aplican al mismo predicado, y el smoke abrió el formulario y confirmó el estado `ready`. Las pruebas evalúan el predicado servidor con usuarios de fixture; no implican que se haya realizado una sesión visual separada de cada perfil.
+
+### Comparación de los diagnósticos SQL
+
+Se compararon los artefactos nativos de [#1403 / HEAD `5465ef2`](https://github.com/JavierGrecco/Rubrova/actions/runs/50330572057) y [#1404 / HEAD `a61b3bd`](https://github.com/JavierGrecco/Rubrova/actions/runs/50453148411). Cada run es una ejecución individual del smoke, no un benchmark controlado. La columna de variación es meramente descriptiva y no debe leerse como porcentaje de mejora.
+
+| Métrica | #1403 | #1404 | Variación |
+|---|---:|---:|---:|
+| `SQLTimeoutException` total | 80 | 79 | −1 (descriptivo) |
+| Timeouts clasificados como `OutgoingPayment` | 37 | 26 | −11 (mezcla de fixture no comparable) |
+| Firmas SQL normalizadas únicas | 54 | 52 | −2 |
+| Seguridad/autenticación/sesión | 15 | 20 | +5 |
+| Metadata Reflection | 8 | 14 | +6 |
+| Búsqueda de iconos | 9 | 8 | −1 |
+| Costos/inventario | 8 | 8 | Sin cambio |
+| Conflictos de serialización | 1 | 2 | +1 |
+
+La comparación de SQL completo confirma el cambio estructural, no la desaparición de toda referencia: en consultas representativas de fixture de #1403 aparecen seis referencias a `Security_has_User_UserRole` (cinco roles financieros independientes y la excepción de propietario en el alcance de sucursal); en #1404–#1406 aparecen dos (el agregado financiero y esa misma excepción). El resumen sólo muestra los primeros 320 caracteres de cada firma; por tanto, que el fragmento visible no contenga `Security_has_User_UserRole` no demuestra que la sentencia completa carezca de esa relación. La reducción del contador de timeouts por categoría se debe interpretar con la relectura de fixture de la sección 15, no como una mejora de rendimiento.
+
+**Límite de la conclusión (revisado tras #1406):** la categoría `outgoing_payment` agrupa SQL que contiene nombres de esa entidad; no identifica por sí sola un endpoint ni un recorrido productivo. La caída de 37 a 26 eventos no es un benchmark comparable: las cantidades de consultas emitidas por las APIs de fixture cambiaron entre revisiones y explican la mayoría de los eventos clasificados. La evidencia sólida de esta iteración es estructural —menos referencias duplicadas a la membresía de roles en el predicado—, no una reducción demostrada del tiempo de respuesta del informe. No se modifica el alcance de permisos para reducir cifras.
+
+### Estado de aceptación
+
+- **Aceptado para esta iteración:** la compilación; el contrato del predicado en runtime para perfiles permitidos/denegados; la vía `mainRole`; la denegación multiempresa; la aplicación del filtro a evolución, categorías y detalle; y la consolidación estructural de los cinco roles financieros en un agregado.
+- **No aceptado como rendimiento productivo:** la variación 37 → 26 de `OutgoingPayment`; la cantidad está contaminada por llamadas de fixture y por cambios en la propia matriz de prueba. No equivale a 29,7 % menos latencia ni menos consultas para un comercio en operación.
+- **Todavía pendiente:** capturar planes de ejecución del informe durante su sesión real (las consultas lsFusion usan relaciones temporales `dumb`/`t_N`, por lo que no alcanza con copiar el SQL del log y ejecutarlo después en otra conexión); separar el recorrido visual del informe de las APIs de prueba multiusuario; repetir con el mismo workload y revisar por separado Reflection, seguridad/sesiones e inventario; analizar la lista genérica `Invoicing.outgoingPayments`; y completar la matriz general de mínimo privilegio de `Security.securityPolicy`.
+- **Integridad:** no se fusiona PR #23; `main` permanece sin cambios y el PR sigue en borrador.
+
+## Revalidación posterior — #1405 (19 de diciembre de 2026)
+
+La revisión documental `2cd6323` no cambió el código de la aplicación respecto de `a61b3bd`; el workflow volvió a compilar y ejecutar el mismo runtime desde el nuevo HEAD:
+
+- [Platform run #1405](https://github.com/JavierGrecco/Rubrova/actions/runs/50459072512): prevalidación, Windows, compilación lsFusion 6.2/GWT/MyCompany 6.2, empaquetado, smoke nativo Linux sin Docker/egress y diagnóstico POS Docker/Linux: **success**.
+- [Mapa documental #803](https://github.com/JavierGrecco/Rubrova/actions/runs/50459072505) y [planificador #183](https://github.com/JavierGrecco/Rubrova/actions/runs/50459072506): **success**.
+- La fixture repitió las seis autorizaciones permitidas (propietario, gerente, administrador de negocio, contador, auditor y `mainRole`), las denegaciones de cajero/administrador técnico y la restricción de empresa principal. Marcadores `UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true` y `UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true`. Los tres endpoints de fixture devolvieron HTTP 200.
+- El SQL volvió a registrar 79 timeouts, de los cuales 26 se clasificaron como `OutgoingPayment`, exactamente los mismos totales que #1404. Distribución restante: icon search 11, inventory cost 10, Reflection 10, authentication/session/security 19, invoicing other 1 y other 2. No hay evidencia de una mejora global adicional.
+- La lectura de las sentencias confirma la separación de responsabilidades: el filtro financiero agregado sigue evitando el OR de cinco `has()` independientes; se conserva el chequeo de membresía usado por la excepción de propietario al alcance de sucursal. Las comprobaciones multirol que siguen apareciendo en otros SQL pertenecen a consumidores diferentes —por ejemplo, solicitud/alcance del arqueo— y no deben quitarse por esta tarea.
+
+**Decisión de rendimiento revisada tras #1406:** no se acepta una mejora de rendimiento localizada a partir de 37 → 26 timeouts `OutgoingPayment`, porque estos eventos proceden del workload automatizado del smoke nativo bajo el usuario sintético `CI Owner`, que mezcla distintas pantallas y acciones; además, la carga no fue idéntica entre revisiones. Los totales globales #1403–#1406 fueron 80, 79, 79 y 80. Se acepta únicamente el cambio estructural de seis a dos referencias de rol en consultas representativas, sin eliminar la excepción de propietario. No agregar índices ni simplificar permisos a partir de los conteos. Para evaluar rendimiento productivo hay que repetir exactamente el mismo recorrido del informe, capturar los planes mientras vive la sesión lsFusion (las relaciones temporales `dumb`/`t_N` no se pueden asumir disponibles en una conexión posterior) y vincular cada sentencia con su acción/formulario.
+
+
+## 15. Relectura forense de SQL — #1403 a #1406 (19 de diciembre de 2026)
+
+La comparación anterior necesita una precisión adicional después de revisar las sentencias completas de los cuatro artefactos, no sólo los contadores agregados.
+
+| Run | Timeouts totales | Categoría `outgoing_payment` | Eventos con contexto de sesión smoke (`CI Owner`) |
+|---|---:|---:|---:|
+| #1403 | 80 | 37 | 37 |
+| #1404 | 79 | 26 | 26 |
+| #1405 | 79 | 26 | 26 |
+| #1406 | 80 | 26 | 26 |
+
+El clasificador detecta el nombre `Invoicing_OutgoingPayment`, pero esa categoría por sí sola no identifica pantalla ni endpoint. Al revisar la línea de log completa (no sólo la sentencia SQL), los 37/37 eventos de #1403 y los 26/26 de #1404–#1406 llevan el prefijo de sesión sintética `CI Owner` del smoke nativo. Por tanto, todos pertenecen al workload automatizado de CI, no a sesiones de comercios en producción. Este contexto no demuestra que cada evento provenga de la API de permisos: el smoke también navega el POS y los formularios financieros. Los contadores 37 → 26 reflejan una diferencia en el SQL generado por distintas ejecuciones del smoke y **no son comparables como benchmark de producción**.
+
+La forma SQL sí permite comprobar la consolidación del predicado. En las consultas representativas de #1403 aparecen seis referencias a `Security_has_User_UserRole`: cinco membresías separadas para los roles financieros y una adicional, necesaria, para la excepción de propietario en el alcance de sucursal. En los equivalentes de #1404–#1406 aparecen dos: una para esa misma excepción de sucursal y otra para el agregado financiero. No se eliminó la verificación de propietario ni la restricción de empresa/sucursal. Ésta es una mejora estructural verificable; no prueba por sí sola una reducción de latencia.
+
+También se corrigió una limitación del reporte: `normalizedSqlTemplate` muestra sólo los primeros 320 caracteres de cada firma. Contar referencias de roles en ese fragmento podía ocultar las referencias posteriores. Desde la siguiente ejecución, `native_smoke_diagnostics.py` incluirá `securityHasUserRoleReferences` calculado sobre la sentencia completa, además de `outgoingPaymentTimeoutsByContext` para identificar SQL bajo el contexto de sesión CI sintética a partir del prefijo de log, aunque la sentencia no contenga un literal de fixture. Los valores literales y las identidades no se publican en el resumen.
+
+**Criterio para la próxima medición:** ejecutar el informe como usuario autenticado normal y medir por separado Evolución, Categorías y Detalle; ejecutar las APIs de autorización multiusuario en una fase etiquetada distinta; capturar planes mientras las relaciones temporales de lsFusion siguen disponibles; y comparar varias repeticiones del mismo workload. Hasta entonces se acepta el cambio de forma SQL y de autorización, no una mejora de rendimiento productivo.
+

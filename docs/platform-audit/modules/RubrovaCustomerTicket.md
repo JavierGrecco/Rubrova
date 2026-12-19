@@ -4,7 +4,7 @@
 **Fuentes propias:** [RubrovaCustomerTicket.lsf](../../../extensions/lsfusion/RubrovaCustomerTicket.lsf) y [Retail_printRubrovaCustomerTicket.jrxml](../../../extensions/lsfusion/Retail_printRubrovaCustomerTicket.jrxml)  
 **Dependencias:** `MyCompany`, `RubrovaAuditTrail`  
 **Autoridad comercial:** MyCompany `Invoice` / `InvoiceLine`; no crea un segundo documento de venta ni un ledger alternativo.  
-**Estado:** fuente, composición, lock y despliegues incorporados; compilación/runtime y aceptación de impresora pendientes.
+**Estado:** fuente, composición, lock y despliegues incorporados. El smoke ya valida la captura y conciliación del snapshot de venta; la rama agrega una prueba UI de impresión y reimpresión desde Ventas del turno, con contador, marca COPIA, auditoría y ausencia de efectos en ventas/pagos/stock. El primer intento actualizado (#50510252832) llegó a la respuesta PDF, pero falló al leer el cuerpo después de una navegación de pestaña; el smoke nativo fue cancelado mientras ejecutaba el flujo de cierre, sin reportar una excepción funcional. La lectura ahora se captura dentro del evento `response` (`ab16104`) y una regresión fija el orden (`4de2d39`); la nueva ejecución debe aceptar ambos recorridos. La impresora térmica física también requiere aceptación en equipo real.
 
 ## 1. Problema que resuelve
 
@@ -69,10 +69,14 @@ El precio/importe tiene que mostrar dos decimales monetarios y hasta tres decima
 
 - Los snapshots por renglón no se pueden eliminar ni modificar desde la lógica comercial. Una corrección posterior debe quedar vinculada a la venta original, no reescribir el ticket histórico.
 - Reimprimir no altera ventas, stock, pagos, turno ni deuda.
-- La acción conserva contador de copias y última solicitud de impresión, con fecha/hora y usuario.
-- La configuración de impresora y de impresión automática debe quedar restringida a roles de administración.
+- La acción registra primero la solicitud, el contador, el tipo previsto ORIGINAL/COPIA, la fecha/hora y el usuario, y confirma esa auditoría antes de generar el PDF. Así un error de impresora no borra el intento ni revierte la venta. El PDF conserva el rótulo correcto aunque el contador ya se haya incrementado.
+- La opción de impresión automática por caja sólo se muestra a gerente, administrador de negocio o propietario con acceso efectivo al POS y autoridad en la empresa principal. `RubrovaRetailRoles` la protege además con `CONSTRAINT CHANGED` en servidor y registra `CUSTOMER_TICKET_AUTO_PRINT_CHANGED`. Esto gobierna el toggle de impresión automática; no equivale a un RBAC general de todos los ajustes de impresoras.
 - No se almacena ningún dato completo de tarjeta, CVV, PIN o credenciales del adquirente.
 
+
+La restricción se incorporó en la rama de integración. Su fuente y regresión estática están presentes; todavía falta probar en runtime tanto los intentos denegados de cajero/vendedor como los cambios válidos de gerente/administrador de negocio/propietario, además de la persistencia del evento tras reinicio. No declarar este control validado hasta completar esos casos.
+
+El smoke de runtime debe verificar dos resultados distintos: que la solicitud y su evento queden persistidos, y que el servidor entregue un PDF válido (HTTP 200 y firma `%PDF-`). Esto demuestra generación/entrega del documento, no que el papel haya salido físicamente de una impresora. La respuesta se observa a nivel de contexto Playwright porque la acción nativa `PRINT` puede abrir el archivo temporal en una pestaña separada de la pantalla POS.
 Las restricciones de la aplicación no protegen contra un administrador con acceso SQL directo a PostgreSQL. La bitácora del pedido de impresión y la evidencia final de impresora deben probarse por separado.
 
 ## 7. Criterios de aceptación
@@ -87,7 +91,7 @@ Las restricciones de la aplicación no protegen contra un administrador con acce
 | TKT-06 | Venta en dos cajas/sucursales distintas | Cada ticket identifica correctamente local y caja |
 | TKT-13 | Local con código y artículos con EAN/impuesto | El código del local, EAN e impuesto por renglón aparecen cuando existen, sin truncar el ticket de 80 mm |
 | TKT-07 | Cambio posterior de nombre/precio del producto, sucursal, caja u operador | La reimpresión conserva los valores originales |
-| TKT-08 | Dos o más reimpresiones | Se marca COPIA, aumenta contador y no se duplican documentos ni movimientos |
+| TKT-08 | Dos o más reimpresiones | Se marca COPIA, aumenta contador y no se duplican documentos ni movimientos | La prueba UI/fixture de esta rama lo ejecuta dos veces sobre la venta POS del smoke y compara los documentos y ledgers antes/después; falta runtime pass en el HEAD actual.
 | TKT-09 | Impresora desconectada o sin papel | La venta sigue confirmada; operador recibe aviso y puede reintentar |
 | TKT-10 | Impresión automática deshabilitada/habilitada por caja | Deshabilitada: no imprime automáticamente pero permite manual; habilitada: intenta imprimir tras el commit |
 | TKT-11 | Factura sin sucursal asignada | Bloquea la confirmación del POS hasta asignar el local |
@@ -135,3 +139,12 @@ El workflow [#1069](https://github.com/JavierGrecco/Rubrova/actions/runs/4833560
 La captura histórica ahora normaliza explícitamente a cero descuento, subtotal neto, impuesto, pagado y saldo cuando la propiedad nativa correspondiente viene vacía. La prueba exige que cada campo numérico esté presente y no sea `null` antes de convertirlo. Esto es especialmente importante para ventas saldadas y, más adelante, para tickets de fiado con saldo positivo.
 
 **Pendiente:** repetir el smoke, comprobar que el JSON incluya `ticketBalanceAtSale=0` para una venta saldada y un saldo positivo para una factura pendiente, además de reimpresión, persistencia tras reinicio y TKT-01…TKT-14. No declarar aceptado el ticket ni su impresión física todavía.
+
+
+## 12. Captura del cuerpo PDF antes de navegar — 19 de diciembre de 2026
+
+- En el diagnóstico Docker/Linux del run de plataforma [#1487](https://github.com/JavierGrecco/Rubrova/actions/runs/50510252832), la acción nativa entregó una URL temporal bajo `/file/temp/`, pero el inspector recibió `Response.body: Protocol error (Network.getResponseBody): No resource with given identifier found`. Playwright indicó que el cuerpo ya no estaba disponible para una respuesta cuya página había navegado.
+- El problema estaba en el inspector: esperaba el evento de contexto y sólo después llamaba a `response.body()`. No es evidencia de un error en el PDF Jasper ni en la persistencia de la auditoría de impresión.
+- Commit `ab16104`: el listener del contexto captura estado y bytes dentro del callback `response`, espera `response.finished()` y retira el listener en `finally`. Así no se depende de leer el cuerpo después de que `PRINT` abra/navegue otra pestaña.
+- Commit `4de2d39`: regresión estática para exigir captura del cuerpo dentro del evento, el límite de espera, la eliminación del listener y la firma PDF. La validación runtime de ORIGINAL y REPRINT permanece pendiente hasta que el smoke del nuevo HEAD emita ambos marcadores `PDF_DELIVERED=true`.
+- El job nativo del mismo run llegó a la revisión del motivo de diferencia del conteo y fue cancelado por GitHub en ese paso; no se debe contarlo como aprobado ni como fallo funcional. El siguiente smoke debe completar esa etapa y los gates posteriores.

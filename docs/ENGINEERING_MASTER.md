@@ -1,3 +1,440 @@
+### 2026-12-19 — REP-258 — integración de capacidades base y Retail Core conectado
+
+- **Decisión estratégica:** Rubrova Retail se construye como una solución integrada sobre MyCompany 6.2/lsFusion 6.2. Se reutilizan documentos, formularios, acciones, estados y ledgers nativos; Rubrova adapta flujos y agrega sólo controles/experiencia que falten. No se activa todo el snapshot ni se crean POS, ventas, pagos, stock o caja paralelos.
+- **Composición verificada:** `RubrovaCustom` incorpora MyCompany y las extensiones Rubrova; el cierre transitivo de `RubrovaPOSLocalization` incorpora `RubrovaRetailCashExpenses`, `RubrovaRetailCashReconciliation` y `RubrovaRetailRefundLimits`. Gastos, conteos, devoluciones, ticket, roles y auditoría consumen entidades/operaciones de MyCompany mediante dependencias LSF, no por HTTP interno.
+- **Nuevo contrato de integración:** [Retail MVP punta a punta](RETAIL_MVP_END_TO_END.md) contiene la matriz por capacidad (base reutilizada, extensión propia, estado y brecha), y cinco niveles C0–C4: identificada, compuesta, integrada, validada y operable. Estar en `REQUIRE` no equivale a aceptación de runtime; cada capacidad crítica debe llegar a C4 antes de declarar Retail listo.
+- **Experiencia objetivo:** empresa/local/POS/turno/empleado/depósito/moneda y documentos origen deben conservarse a lo largo de compras, recepción, venta, pagos, ticket, devoluciones, caja, reportes y recuperación. Los perfiles sectoriales componen capacidades sobre los mismos ledgers; Rotisería/Panadería se suma después sin duplicar catálogo, stock, pagos ni caja.
+- **Secuencia:** cerrar Retail Core de punta a punta; completar permisos, autorizaciones, auditoría y continuidad; luego activar perfiles sectoriales; finalmente canales externos y proveedores con adaptadores y pruebas específicas. Las funciones sin proveedor, hardware o aceptación permanecen deshabilitadas/no disponibles.
+- **Integridad:** trabajo en `work/cash-count-review-lock-integration`, PR #23 draft; `main` sin cambios.
+
+---
+
+### 2026-12-19 — REP-257 — criterio de salida Retail E2E y prueba de impresión/reimpresión
+
+- **Objetivo de producto:** el usuario solicita una versión Retail utilizable de punta a punta. Se establece Retail Core para kiosco/minimercado/autoservicio y un perfil Rotisería/Panadería posterior, para no confundir composición de módulos con una jornada operativa aceptada.
+- **Nuevo documento de aceptación:** [Retail MVP punta a punta](RETAIL_MVP_END_TO_END.md) define gates G0–G8 y un escenario de jornada que enlaza configuración, turno/fondo, compra/recepción/costo, venta/cobro, ticket, stock, devolución/reintegro, gastos/transferencias, conteo/cierre, reportes y persistencia. También fija invariantes para reutilizar Invoice/Payment/Session/Inventory/CostLedger de MyCompany y límites fuera de la primera salida.
+- **Ticket comercial:** el smoke ya conciliaba el snapshot capturado al confirmar venta; ahora se amplía la prueba UI en la grilla nativa Ventas del turno para solicitar impresión y reimpresión. La fixture expone contador, etiqueta ORIGINAL/COPIA, última hora/usuario y eventos CUSTOMER_TICKET_PRINT. La prueba exige dos solicitudes, dos eventos auditados, la misma foto histórica y ningún cambio en factura, cobros, stock o saldo de caja.
+- **Estado de la prueba:** código añadido en el HEAD de esta entrada; build y smoke nativo aún pendientes. La prueba automatizada sólo acredita el procesamiento de la acción Jasper/PRINT en runtime; no sustituye la comprobación física de papel, corte y conectividad de una impresora térmica de 80 mm.
+- **Prioridad de salida:** cerrar G1–G6 y encadenarlos en un smoke único; después G7–G8 y prueba física. La matriz de permisos generales y la aprobación gerencial integral de devoluciones siguen siendo brechas de salida, no deben ocultarse.
+- **Integridad:** todo el trabajo continúa en `work/cash-count-review-lock-integration`, PR #23 draft; `main` sin cambios.
+
+---
+
+### 2026-12-19 — REP-256 — cantidades completas y gate de cierre POS
+
+- **HEAD de implementación:** `9e3e5686a280f5eeef65f2f76249d3d97b817bf6`, rama `work/cash-count-review-lock-integration`. Las actualizaciones documentales posteriores se mantienen en la misma rama; `main` permanece en `0e2ae20fa0a9608a892e45e64a2328e71a0f5b01`.
+- **Brecha de integridad corregida en fuente:** el importe histórico normaliza cantidades nulas a cero para sumar, pero esa normalización no debe declarar contado un billete que el operador omitió. `rubrovaCashCountUncountedLineCount` cuenta líneas `NULL`; las acciones de revisión/confirmación y constraints server-side rechazan denominaciones sin cantidad. Cero explícito sigue siendo válido.
+- **Protección del cierre:** la política de `beforeClose(Session)` clasifica el último conteo como incompleto cuando quedan cantidades sin cargar y bloquea el cierre. El hook no abre formularios ni crea movimientos; exige que la revisión y confirmación se hayan realizado antes, en el circuito normal. La creación ya exige al menos una denominación activa por empresa/moneda.
+- **Pruebas agregadas:** UI intenta revisar un borrador con tres denominaciones `NULL` y verifica rechazo/estado inalterado; fixture adversarial intenta escribir `reviewed=true` directamente y verifica la constraint; otra fixture carga cero explícito en las tres líneas y exige `uncountedLineCount=0`. El flujo existente luego carga valores normales y prueba revisión/cierre final.
+- **CI al registrar este corte:** plataforma [#1448 / run 50472758320](https://github.com/JavierGrecco/Rubrova/actions/runs/50472758320), sobre HEAD `9e3e568`: prevalidación compartida y Windows **success**; compilación/empaquetado en cola y smoke nativo pendiente. Mapa documental [#846 / run 50472758370](https://github.com/JavierGrecco/Rubrova/actions/runs/50472758370) y planificador [#226 / run 50472758358](https://github.com/JavierGrecco/Rubrova/actions/runs/50472758358) **success** sobre el mismo SHA. No declarar aceptado el gate hasta que el smoke nativo del SHA final confirme rechazo del cierre STALE, revisión/confirmación del conteo final y cierre nativo sin cambios en ledger.
+- **Límites:** sigue siendo conteo de control durante el turno, no arqueo formal de apertura/cierre ni fondo inicial. RBAC general, ticket/impresora física, devoluciones UI completas, fiado, mayorista, consignación, promociones y operación offline multi-caja continúan siendo tareas separadas.
+- **Integridad:** PR [#23](https://github.com/JavierGrecco/Rubrova/pull/23) abierto y draft; no fusionar. `main` sin cambios.
+
+---
+
+### 2026-12-19 — REP-254 — corte Retail y cierre de validación del HEAD #1420
+
+- **HEAD validado:** `9b62a99f432e6653f3d8d1a0a3c5d5af03c51fea`, rama `work/cash-count-review-lock-integration`. `main` permanece en `0e2ae20fa0a9608a892e45e64a2328e71a0f5b01`.
+- **Plataforma #1420:** [run 50465314241](https://github.com/JavierGrecco/Rubrova/actions/runs/50465314241) terminó `success`: prevalidación compartida, validación Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2, diagnóstico POS Docker/Linux y smoke nativo Linux x86_64 sin Docker ni salida a Internet. macOS ARM64 quedó `skipped`.
+- **Validaciones auxiliares:** [mapa documental #818](https://github.com/JavierGrecco/Rubrova/actions/runs/50465314238) y [planificador #198](https://github.com/JavierGrecco/Rubrova/actions/runs/50465314267) terminaron `success` en el mismo HEAD.
+- **Retail ya presente en la composición:** POS, sesiones, venta/cobro, inventario/compras, pagos y ledgers nativos de MyCompany; extensiones Rubrova para gastos POS, límites de devoluciones/reintegros, roles y alcance comercial, snapshots/ticket, auditoría, resiliencia, terminales (modelo, no adquirente real), exportación de datos para reposición y conteo de efectivo.
+- **Alcance de aceptación:** el smoke nativo previo #1399 y el ciclo específico #1279 cubren venta/cobro, devolución/reintegro en escenarios probados, gastos/movimientos de caja, conteo físico de control, revisión por identidad distinta, concurrencia de creación de un único borrador, revalidación `STALE`, revocaciones POS/turno, inventario y persistencia tras reinicio. Son fixtures/datos sintéticos, no aceptación comercial con datos de un comercio.
+- **Límites que no se deben ocultar:** el conteo de efectivo es durante el turno, no arqueo formal de apertura/cierre; el ticket está compilado pero no aceptado en impresora física; devoluciones carecen de aprobación gerencial integral y su recorrido UI completo no está aceptado; promociones/loyalty aún no tienen módulo LSF; fiado, consignación y mayorista requieren integración/aceptación propia; no hay ARCA, adquirente bancario real ni sincronización offline multi-caja aceptada.
+- **Seguridad:** roles y controles de negocio específicos existen, pero no hay matriz general de mínimo privilegio configurada y probada para navegación/acciones/propiedades/datos ni gobierno integral de membresías `UserRole`. No asignar perfiles de operador como si RBAC estuviera terminado.
+- **Corrección de interpretación SQL:** #1403–#1406 fueron workloads del smoke con prefijo de sesión sintética `CI Owner` (37/37 y 26/26 eventos `OutgoingPayment` respectivamente). No son sesiones de producción ni un benchmark. La comparación representativa del predicado financiero pasa de seis a dos referencias `Security_has_User_UserRole`; es un cambio estructural, no una mejora de latencia demostrada. Los timeouts globales 80/79/79/80 no muestran mejora global.
+- **Estado de revisión:** PR [#23](https://github.com/JavierGrecco/Rubrova/pull/23) abierto y draft; no fusionar. `main` sin modificaciones.
+
+---
+
+### 2026-12-18 — REP-252 — separar aceptación funcional de deuda SQL del smoke nativo
+
+- **Ejecución:** plataforma [#1399 / run `50324620419`](https://github.com/JavierGrecco/Rubrova/actions/runs/50324620419), HEAD `e07b59b`: el smoke nativo Linux x86_64 terminó `success` sin Docker y con salida a Internet bloqueada. El diagnóstico complementario POS sobre runtime Docker/Linux también terminó `success`; Windows, prevalidación y build/empaquetado pasaron. macOS ARM64 quedó `skipped`.
+- **Aceptación funcional:** POS, venta/cobro, devolución y reintegro, gastos y movimientos de caja, conteo confirmado y conteo `STALE`, revocación de permisos POS/turno, informes actuales e históricos de inventario, persistencia después de reinicio y demo local aislada. Se verificó además el camino alternativo de membresía `mainRole(User)` hacia `has(User, UserRole)`.
+- **Seguridad nativa:** schema 8 aceptó 215 nodos de navegación y 2.150 combinaciones rol/navegación; 140 combinaciones rol/grupo; cero reglas directas en navegación/grupos/ActionOrProperty, con valor efectivo `default`. Es una línea de base válida, no una matriz de mínimo privilegio ni una denegación. No aplicar `Forbid` sin diseñar los permisos acumulados de todos los roles.
+- **Diagnóstico del artefacto de logs:** 82 `SQLTimeoutException`, 7 conflictos `UPDATE_CONFLICT`, un conflicto de serialización PostgreSQL, cuatro intentos de crear `rubrova_dev` ya existente y dos referencias tempranas a la relación `dumb` todavía no creada. Estos eventos no impidieron la aceptación funcional del smoke, pero requieren diagnóstico y no se deben descartar como ruido.
+- **Firmas de consulta recurrentes:** 30 timeouts comparten proyecciones SQL que cruzan `Invoicing_OutgoingPayment` con empresa/POS/sesión; nueve se relacionan con búsqueda/indexación de iconos; ocho con inventario/costo; seis con sincronización de metadata Reflection. Las categorías SQL pueden solaparse con autenticación/sesión y filtros multiempresa; no atribuir automáticamente las 30 consultas a una pantalla concreta. La lista genérica `Invoicing.outgoingPayments` sigue siendo un gate independiente de aislamiento y autorización.
+- **Siguiente diagnóstico:** vincular cada firma SQL con la forma, propiedad y evento que la dispara; comparar primer arranque vs. reinicio; distinguir timeout de consulta costosa de cancelación por cierre del proceso; verificar si la proyección genérica de `OutgoingPayment` evalúa innecesariamente cada permiso/campo. Corregir sólo después de reproducir y preservar pruebas negativas de empresa/POS/turno.
+- **Política de seguridad:** no se asignaron permisos. Mantener PR #23 draft y `main` intacta hasta cerrar la matriz de mínimo privilegio y sus pruebas multirol.
+
+---
+
+### 2026-12-18 — REP-251 — exportar la jerarquía y la matriz nativa de navegación
+
+- **Contrato upstream revisado:** `Security.dataPermission(UserRole, NavigatorElement)` guarda la regla directa; `Security.permission(UserRole, NavigatorElement)` resuelve la regla directa o la del ancestro más cercano. La relación padre de Reflection es `Reflection.parent[NavigatorElement]`; una lista plana de canonical names no valida el árbol.
+- **Semántica multirol en Java 6.2:** `SecurityPolicy.checkPermission` comienza con resultado permitido; si cualquier política de rol concede, devuelve permitido inmediatamente. Si una o varias políticas prohíben y ninguna concede, devuelve denegado. Si todas devuelven `null`/sin regla, conserva permitido. Por tanto, `Permit` prevalece sobre `Forbid`, y `Default` no equivale a denegación.
+- **Excepciones de cambio:** `RoleSecurityPolicy.checkPropertyChangePermission` puede devolver `null` para acciones con `ignoreReadOnlyPolicy` o `ignoreChangeSecurityPolicy` (según configuración de sólo lectura). Es una decisión neutra de esa política, no una concesión explícita. La vista de acciones no modificables también depende de la política de cambio; debe probarse por tipo de acción.
+- **Ciclo de arranque upstream confirmado:** `ReflectionManager` ejecuta `initReflectionTask`; la tarea depende de `prereadSecurityPoliciesTask`, que depende de `syncNavigatorElementParentsTask`; ésta depende de `syncNavigatorElementsTask`. La última exporta los elementos antes de que la tarea de padres reconstruya `Reflection.parent(NavigatorElement)` desde `NavigatorElement.getChildrenList()`. `SyncTask` ejecuta la sincronización cuando cambió el hash de fuentes y el inicio no es `lightStart`. El test estructural ahora fija esta cadena de dependencias; el smoke sigue siendo quien demuestra que los datos llegaron a Reflection.
+- **Cambio de inspector:** el catálogo debe exportar `canonicalName`, caption y `parentCanonicalName` de los 215 `NavigatorElement`. Una sonda cubre las 10 × 215 combinaciones rol/navegación, separando regla directa de permiso efectivo. Rechaza duplicados, padres sin resolver, filas faltantes y discrepancias entre regla directa y efectiva.
+- **Aceptación runtime:** plataforma [#1399 / run `50324620419`](https://github.com/JavierGrecco/Rubrova/actions/runs/50324620419), HEAD `e07b59b55e20901d31ef8d316b2e1acdc82d1638): prevalidación, Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2, smoke nativo Linux x86_64 sin Docker y diagnóstico POS Docker/Linux: **success**. macOS ARM64: `skipped`. El artefacto [`17241175878`](https://github.com/JavierGrecco/Rubrova/actions/runs/50324620419/artifacts/17241175878) conservó el catálogo schema 8.
+- **Resultado de jerarquía:** 215 `NavigatorElement`, 214 con padre, un único root `System.root`, cero padres desconocidos; los 215 elementos están distribuidos en 27 namespaces. La sincronización upstream quedó confirmada y los datos de padres quedaron presentes en Reflection.
+- **Matriz de navegación:** 10 roles × 215 elementos = **2.150 pares únicos**, completos y sin duplicados. Cero reglas directas y todos los valores efectivos `default`.
+- **Matriz de grupos:** 10 roles × 14 `PropertyGroup` = **140 pares únicos**; cero reglas directas en las cuatro dimensiones y todos los valores efectivos `default`. La lista de overrides directos `ActionOrProperty` también quedó vacía (cero filas).
+- **Catálogo Reflection:** 8.533 propiedades, 29.894 acciones y 215 elementos de navegación. El test de membresía confirmó que la ausencia de `in` con `mainRole(User)=rubrova_gerente` sigue resolviendo `has()` y `rubrovaIsManager()`.
+- **Alcance:** REP-251 ya está aceptado como inventario runtime. No configura ni modifica permisos. Confirma que no hay una matriz general de mínimo privilegio configurada para los diez perfiles; no convierte `default` en `forbid`.
+- **Regla de integración:** no sembrar `Forbid` como veto local esperando que venza a `Permit` de otro rol. La matriz debe contemplar `default`, perfiles técnicos, rol principal y unión de membresías.
+
+---
+
+### 2026-12-18 — REP-250 — medir la configuración efectiva de Security para los diez roles
+
+- **Ejecución runtime:** plataforma [#1393 / run `50309366984`](https://github.com/JavierGrecco/Rubrova/actions/runs/50309366984), HEAD `25a6b39504e8c9f0121e0282e93eeaee0aedbc98`. Compilación lsFusion 6.2 + MyCompany 6.2, prevalidación, Windows, diagnóstico Docker/Linux y smoke nativo Linux x86_64: **success**. El runtime nativo terminó con `RUBROVA_NATIVE_SMOKE=passed`, la demo local pasó y el supervisor cerró ordenadamente. macOS ARM64: **skipped**.
+- **Matriz observada:** 10 roles Rubrova × 14 grupos nativos = **140 combinaciones únicas**. El API aislado devolvió 196 combinaciones totales de los 14 roles presentes en el runtime; el inspector filtró los diez perfiles propios y validó cobertura exacta sin duplicados ni grupos desconocidos.
+- **Hallazgo de seguridad:** las 140 combinaciones Rubrova tienen las cuatro dimensiones (`view`, `change`, `editObjects`, `groupChange`) sin regla directa; el permiso efectivo resuelto por el motor aparece como `default`. El runtime no demuestra mínimo privilegio mediante `securityPolicy` para estos perfiles. Esto no borra los controles de negocio server-side ya probados, pero tampoco los sustituye: membresía `UserRole`, predicados de negocio y política nativa general son capas distintas.
+- **Alcance:** REP-250 no sembró permisos ni modificó configuración de producción. La regla `default` no se convirtió en `forbid`; hacerlo sin una matriz de navegación/acciones/propiedades y sin medir la unión multirol podría bloquear funciones upstream y operaciones legítimas.
+- **Siguiente gate incorporado en el código de trabajo:** extender el inventario de sólo lectura a reglas directas de `ActionOrProperty`, preservando separado el valor directo y el efectivo heredado. La nueva sonda aún debe compilar y ejecutarse; no se declara aceptada hasta inspeccionar su artefacto.
+
+---
+
+### 2026-12-18 — REP-249 — fijar el contrato nativo de permisos de securityPolicy
+
+- **Fuente upstream inspeccionada:** `vendor/platform/server/src/main/lsfusion/system/Security.lsf`. `securityPolicy` presenta un árbol `PropertyGroup → ActionOrProperty` y una tabla plana de selección `OBJECTS pr = ActionOrProperty`. Ambos representan la misma clase de entidad; la tabla plana no constituye un segundo motor ni un almacenamiento alternativo de reglas.
+- **Almacenamiento nativo:** `userRolePropertyGroup(UserRole, PropertyGroup)` y `userRoleActionOrProperty(UserRole, ActionOrProperty)` relacionan los roles con los elementos de la política. La macro `initPropertyPermission` declara para cada dimensión una propiedad `dataPermission` directa sobre grupo y otra sobre `ActionOrProperty`, además de la propiedad calculada `permission`.
+- **Cuatro dimensiones separadas:** `view`, `change`, `editObjects` y `groupChange`. No deben colapsarse en un permiso genérico “editar”. La misma estructura se usa para configurar el elemento del árbol y una acción/propiedad puntual.
+- **Herencia fuente:** el permiso efectivo del grupo es la regla directa del grupo o la regla directa del ancestro más cercano; para `ActionOrProperty`, la regla directa de la entidad tiene precedencia sobre la regla del grupo padre más cercano. Un valor ausente se muestra como `Permission.default`; no equivale por sí mismo a una denegación.
+- **Persistencia/cache:** al cambiar un permiso calculado, la fuente invoca las acciones internas nativas `updatePermissionUserRoleActionOrProperty` o `updatePermissionUserRoleNavigatorElement`; cambios masivos eliminan la caché del rol mediante `dropCachedSecurityPolicy`. La copia de roles copia tanto reglas por `ActionOrProperty` como por `PropertyGroup`.
+- **Decisión de Rubrova:** conservar los diez `UserRole` nativos y configurar el formulario `securityPolicy` existente. No crear tablas, formularios ni reglas paralelas. Antes de asignar cualquier `Permit/Forbid`, construir una matriz basada en superficies concretas de Rubrova y medir la unión efectiva de los roles simultáneos, incluido `default`, `readonly` y las excepciones de acción.
+- **Regresión añadida:** el test estructural exige las dos superficies de almacenamiento, las cuatro dimensiones, la resolución por ancestro y la selección directa `pr = ActionOrProperty`. Este guard prueba el contrato del código upstream versionado, no que una instalación persistente tenga una matriz manual ya configurada.
+- **Siguiente gate:** fixture de sólo lectura que enumere las reglas directas y efectivas de los diez roles Rubrova en las cuatro dimensiones, incluyendo grupos y elementos concretos; comparar el resultado con la matriz propuesta y los casos positivos/negativos antes de configurar permisos.
+
+---
+### 2026-12-18 — REP-248 — exportar y validar la jerarquía padre/hijo de PropertyGroup
+
+- **Ejecución aceptada:** plataforma [#1389 / run `50303559706`](https://github.com/JavierGrecco/Rubrova/actions/runs/50303559706), HEAD `c264a79f67b1ee0f2898d6c1f1775d0059ba9517`. Prevalidación, Windows, compilación lsFusion 6.2 + MyCompany 6.2, smoke nativo Linux x86_64 sin Docker y diagnóstico POS Docker/Linux: **success**. Documentación #787 y planificador #167: **success**. macOS ARM64: **skipped**.
+- **REP-247 y REP-248 validados en runtime:** el artefacto [rubrova-native-runtime-smoke #1389](https://github.com/JavierGrecco/Rubrova/actions/runs/50303559706/artifacts/17231242708) conserva 215 `NavigatorElement`, 14 `PropertyGroup`, 8.533 `Property` y 29.888 `Action`. La lista de grupos ahora incluye captions y SID padre. El JSON `schemaVersion=6` declara `hierarchyIncluded=true`; los 13 grupos no raíz tienen padre y cada SID padre está contenido entre los 14 grupos exportados. El grupo raíz `System_root` es el único sin padre.
+- **Firma de membresía:** se verificaron `Security.in[Authentication.CustomUser,Security.UserRole]` y `Security.mainRole[Authentication.User]`; `UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true` confirmó que `mainRole(User)` participa en `has()` aunque no exista membresía directa.
+- **Cambio que queda probado:** la API aislada exporta `SID`, `caption` y `Reflection.parent[PropertyGroup]`; el inspector exige al menos una relación, rechaza padres sin SID en el catálogo y produce el indicador de jerarquía. No se modificó `Security.lsf`, los permisos comerciales ni los datos POS.
+- **Flujo operativo #1389:** `RUBROVA_NATIVE_POS_ACCEPTANCE=passed`, `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`. El supervisor se apagó correctamente. El job completó la aceptación local offline.
+- **Límite:** `formPropertyDrawsIncluded=false` sigue siendo intencional y pendiente de análisis separado; los draws son metadata de presentación, mientras `Security.securityPolicy` usa `PropertyGroup` y `ActionOrProperty`. La jerarquía disponible no significa que exista una matriz Permit/Forbid ya configurada ni que RBAC comercial esté completo. Todavía faltan la extracción de reglas directas y efectivas, la validación de combinaciones multirol y la gobernanza server-side de `in/mainRole`.
+- **Diagnóstico residual:** revisar los SQL timeouts/conflictos registrados en evidencia y el arranque antes de producción; macOS ARM64 quedó skipped. PR #23 sigue en borrador y `main` permanece intacta.
+
+---
+### 2026-12-18 — REP-247 — aislar la exportación de PropertyGroup del catálogo de navegación
+
+- **Causa probable localizada:** la evidencia #1376 (run `49970237442`) exportó 14 grupos en `propertyGroupTree`. Tras REP-244, los runs #1378 y #1381 conservaron 215 `NavigatorElement`, propiedades y acciones, pero el payload de `rubrovaTestSecurityPolicyCatalogApi` dejó de incluir `propertyGroupTree`. La sincronización upstream `ReflectionManager.synchronizeGroupProperties()` sí terminó en #1381 (935 ms); la operación no mostró un fallo, pero su resultado dejó de llegar a la API combinada.
+- **Corrección propuesta en código:** mover la agregación de `Reflection.PropertyGroup` a `rubrovaTestSecurityPropertyGroupsApi`, una exportación con un solo `GROUP CONCAT`, siguiendo el aislamiento que ya se usa para Action y Property. El inspector consulta esa API aparte, exige grupos con SID y comprueba los siete grupos nativos base observados en la captura válida anterior (`System_root`, `System_public`, `System_private`, `System_base`, `System_id`, `System_uid`, `System_propertyPolicy`). Si la consulta vuelve vacía o incompleta, el smoke falla explícitamente.
+- **Prueba estructural:** la fixture ya no combina agregaciones de navegación y grupos en el mismo `EXPORT JSON`; el test comprueba un solo `GROUP CONCAT` por API.
+- **Alcance:** sólo fixture temporal CI, inspector, prueba y documentación; sin cambios a vendor, Security, permisos comerciales ni datos POS.
+- **Estado:** corrección incorporada en la rama de trabajo; pendiente de prevalidación y smoke nativo del nuevo HEAD. Hasta que el artefacto vuelva a incluir grupos y la jerarquía se exporte, no se considera aceptada la matriz de `securityPolicy`.
+
+---
+### 2026-12-18 — REP-246 — catálogo Security y conteo físico aprobados en smoke nativo Linux
+
+- **Ejecución:** plataforma [#1381 / run `50287580894`](https://github.com/JavierGrecco/Rubrova/actions/runs/50287580894), HEAD `9a54a461fe16ec2eeff8f914aa28b157820283a2`. La prevalidación compartida, Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2, smoke nativo Linux x86_64 sin Docker y diagnóstico auxiliar Docker/Linux terminaron **success**. La validación documental [#779](https://github.com/JavierGrecco/Rubrova/actions/runs/50287580774) y el planificador de reposición [#158](https://github.com/JavierGrecco/Rubrova/actions/runs/50287580802) también terminaron **success**. macOS ARM64 quedó **skipped**; no se atribuye una validación nativa a esa plataforma.
+- **Corrección REP-245 validada en runtime:** `UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true`. Reflection publicó exactamente `Security.in[Authentication.CustomUser,Security.UserRole]` y `Security.mainRole[Authentication.User]`. El smoke distinguió la propiedad de datos `mainRole(User)` de la sobrecarga para `CustomUser`; no fue necesario alterar ni duplicar `Security.lsf`. El JSON del runtime registró 215 `NavigatorElement`, 8.533 `Property`, 29.886 `Action` y **0 `PropertyGroup` con SID** (`hierarchyIncluded=false`, `formPropertyDrawsIncluded=false`). El marcador acepta el catálogo base y las firmas de membresía; no acepta el árbol de grupos, su herencia ni los draws por formulario. La definición upstream de `securityPolicy` también declara una tabla directa `pr = ActionOrProperty`, cuya representación y configuración efectiva aún deben verificarse.
+- **Seguridad de informe y membresía:** `UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true` comprobó propietario, gerente, contador y auditor permitidos; cajero y admin técnico denegados; y aislamiento al consultar otra empresa. `UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true` verificó que el rol principal se incorpora a `has()` aunque no exista membresía directa.
+- **Conteo físico / caja:** el inspector completó escenarios de creación, revisión, bloqueo de mutaciones, movimiento que vuelve obsoleto el snapshot (`STALE`), revocación independiente de POS y turno, eventos de auditoría y conciliación de transferencias. La captura runtime de conteo confirmado conservó snapshot ARS 200, valor físico ARS 190 y diferencia -ARS 10. El flujo de aceptación POS cerró con `RUBROVA_NATIVE_POS_ACCEPTANCE=passed` y `RUBROVA_NATIVE_UI_SMOKE=passed`.
+- **Continuidad local:** `RUBROVA_NATIVE_EXTERNAL_CONNECTIVITY=blocked`; la aplicación sobrevivió la comprobación offline, el backup/restore PostgreSQL terminó `passed`, la persistencia tras reinicio terminó `passed` y la demo aislada terminó `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed`. El job cerró `RUBROVA_NATIVE_SMOKE=passed`. Se publicó el [artefacto de evidencia](https://github.com/JavierGrecco/Rubrova/actions/runs/50287580894/artifacts/17224554121), con capturas, logs y catálogo JSON.
+- **Arranque observado:** el primer sondeo HTTP local permaneció en `HTTP=000` durante aproximadamente 4 minutos mientras iniciaba el servidor y sincronizaba Reflection; luego respondió HTTP 200 y el smoke completó dentro de los límites configurados. No fue un bloqueo infinito, pero se conserva como tarea de rendimiento/observabilidad para reducir el tiempo de disponibilidad y explicar mejor los hitos de arranque.
+- **Diagnóstico residual:** el artefacto conserva algunas cancelaciones/timeout SQL, conflictos de actualización y avisos de hilos/RMI al detener los runtimes temporales. No impidieron los marcadores de aceptación, pero deben revisarse separadamente antes de presentar la instalación como producción.
+- **Alcance y límite:** la prueba valida los escenarios sintéticos ejecutados sobre Linux x86_64; no valida hardware, impresoras, ARCA, adquirentes, operación prolongada con datos reales ni macOS ARM64. El catálogo Reflection prueba disponibilidad de metadata, no una matriz completa de permisos efectivos.
+- **Estado de integración:** PR #23 sigue abierto y en borrador; `main` no fue modificada. No se declara RBAC comercial completo ni autorización de mínima privilegio aceptada. Siguen abiertos los gates enumerados en la descripción del PR: gobierno server-side de membresías, matriz por rol, aislamiento del listado genérico de pagos y conexión de los predicados de fiado/mayorista/consignación a sus consumidores.
+
+---
+
+### 2026-12-18 — REP-245 — comparar las firmas canónicas completas de membresía en Reflection
+
+- **Evidencia runtime — plataforma #1378 / run `49976577285`, HEAD `3328edb6`:** prevalidación compartida (176 pruebas), Windows y compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2 **success**; el diagnóstico Docker/Linux también terminó **success**, sin sustituir la prueba nativa. El servidor nativo inició y ejecutó el POS. El flujo de devoluciones, gastos de caja, lectura del informe con aislamiento entre empresas y la prueba de rol principal alcanzaron sus marcadores de verificación. En particular, `UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true` confirmó asignación directa ausente, resolución de `mainRole`, pertenencia efectiva `has()` y predicado de gerente.
+- **Fallo real del smoke:** el inspector se detuvo en el último gate del catálogo con el mensaje `Reflection no publicó ... Security.in, Security.mainRole`. La prueba comparaba nombres cortos sin firma, mientras Reflection publica `canonicalName` con sus tipos de parámetro. No era una ausencia demostrada de las propiedades ni un fallo del POS.
+- **Fuente upstream 6.2:** `Security.in` es `DATA BOOLEAN (CustomUser, UserRole)`; `Security.mainRole` es `DATA UserRole (User)` y existe además una sobrecarga `mainRole(CustomUser)`. Las claves que deben comprobarse son `Security.in[Authentication.CustomUser,Security.UserRole]` y `Security.mainRole[Authentication.User]`. La sobrecarga `Security.mainRole[Authentication.CustomUser]` no sustituye la propiedad de datos sobre `User`.
+- **Corrección REP-245:** helper independiente `security_reflection_catalog.py` resuelve las dos firmas exactas; el inspector lo usa y conserva la validación estricta. Se añaden pruebas unitarias que comprueban la selección de la propiedad nativa y rechazan que la sobrecarga se acepte por similitud de nombre. El helper se incorpora a la prevalidación y al chequeo de sintaxis Linux/macOS.
+- **Alcance:** sólo descubrimiento/validación de metadata Reflection, pruebas y documentación. No cambia `Security.lsf`, membresías, permisos, configuración productiva, POS, ventas ni ledgers.
+- **Estado:** corrección incorporada en la rama de trabajo; pendiente de nueva prevalidación, compilación y smoke nativo sobre el nuevo HEAD. PR #23 continúa en borrador y `main` permanece intacta. No declarar RBAC general ni el catálogo runtime aceptados hasta completar esa ejecución.
+
+---
+
+### 2026-12-17 — REP-244 — enumerar NavigatorElement una sola vez en el catálogo runtime
+
+- **Evidencia runtime — plataforma #1377 / run `49973482380`, HEAD `8a3cf5c`:** prevalidación, Windows y compilación **success**. El servidor nativo arrancó, sincronizó Reflection y abrió POS. El inspector recibió 430 filas de navegación, pero eran 215 canonicalName repetidos exactamente dos veces (por ejemplo, `Authentication.account`). La API había concatenado dos agregaciones: una para `Reflection.NavigatorAction` y otra para `Reflection.NavigatorFolder`.
+- **Causa en upstream:** `Reflection.lsf` define `NavigatorAction` y `NavigatorFolder` como subclases de una única clase/tabla `NavigatorElement`. `ReflectionManager.synchronizeNavigatorElements()` sincroniza ambas clases concretas hacia esa misma tabla base en pasadas separadas. Para el catálogo el origen correcto es la clase base una sola vez; no concatenar las dos lecturas.
+- **Corrección:** `rubrovaTestSecurityPolicyCatalogApi` exporta ahora un único `GROUP CONCAT` sobre `Reflection.NavigatorElement`, ordenado por canonicalName. Se conserva el rechazo de duplicados en el inspector como barrera; no se eliminan filas duplicadas de forma silenciosa.
+- **Regresión:** el test exige exactamente un GROUP CONCAT del tipo base y prohíbe los recorridos duplicados por subclase.
+- **Estado:** pendiente de nueva prevalidación, build y smoke nativo. #1377 no alcanzó `UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true`; se detuvo por duplicación de NavigatorElement antes de validar el resto del catálogo.
+- **Alcance:** fixture de CI, regresión y documentación. Sin cambios al vendor ni a los permisos productivos.
+
+### 2026-12-17 — REP-243 — derivar los conteos Reflection de filas canonicalName verificadas
+
+- **Evidencia runtime — plataforma #1376 / run `49970237442`, HEAD `35bfa620`:** prevalidación, Windows y compilación lsFusion/GWT/MyCompany **success**. El servidor nativo arrancó correctamente, completó `onStarted`, sincronizó acciones/propiedades y abrió la interfaz. La sonda exportó 430 elementos de navegación, 14 grupos de propiedades, 8.533 filas Property y 29.890 filas Action.
+- **Causa del fallo siguiente:** los endpoints añadidos como contadores independientes `GROUP SUM 1 IF Reflection.Property` y `GROUP SUM 1 IF Reflection.Action` serializaron `1` en este contexto, no el total de entidades. La comparación contra las filas de nombres descubrió la discrepancia; no era una carencia de Reflection ni un error del servidor.
+- **Corrección:** eliminar esos dos endpoints de conteo y sus llamadas. Los recuentos ahora salen de las filas exportadas por las APIs concretas, tras validar que cada línea tenga canonicalName/SID y que no haya identificadores duplicados. El JSON del catálogo sube a schemaVersion 5 y declara explícitamente esta semántica.
+- **Regresión:** el test estructural prohíbe volver a introducir las APIs de conteo escalar y exige que el inspector derive las cifras de filas canonicalName.
+- **Estado:** pendiente de repetir prevalidación, compilación y smoke nativo. #1376 no obtuvo `UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true`; el catálogo no se considera aceptado todavía. El smoke Docker de #1376 falló antes del arranque porque GitHub reinició la descarga del Compose oficial; no sustituye ni explica el resultado nativo.
+- **Alcance:** sólo fixture CI, inspector, test y documentación; no cambia permisos productivos ni lógica POS/caja.
+
+### 2026-12-17 — REP-242 — corregir orden determinista y exigir integridad de catálogo Reflection
+
+- **Causa confirmada en workflow #1375 / run `49966961984`:** el servidor nativo se detenía durante la inicialización de `RubrovaCISalesFixture`. El parser informaba `mismatched input ';' expecting 'ORDER'` en las dos APIs que exportan filas de `Reflection.Property` y `Reflection.Action` (líneas 944 y 951 del HEAD anterior). La API `GROUP CONCAT` exige la cláusula `ORDER`; la sintaxis ya se utiliza en otros módulos del repositorio.
+- **Corrección LSF:** ambas exportaciones ordenan por su `Reflection.canonicalName[...]` tipado. Se mantiene una sola agregación por endpoint y se evita volver a combinar `Property`/ `Action` o agregar `caption` en el mismo `GROUP`.
+- **Regresión estática:** se invirtieron las aserciones defectuosas que prohibían `ORDER`. Ahora exigen el orden tipado y una sola expresión `GROUP CONCAT` por endpoint.
+- **Inspector:** se quitaron métricas duplicadas (`propertyRows`/`actionRows`) y ahora se compara la cantidad exportada de canonical names con el número de entidades Reflection. Una discrepancia bloquea el smoke como catálogo incompleto, en lugar de aceptar dos contadores positivos pero incompatibles.
+- **Validación:** este cambio debe pasar prevalidación, compilación lsFusion/MyCompany y smoke nativo en el nuevo HEAD. El fallo #1375 no se considera aceptado; el smoke Docker tampoco sustituye la prueba nativa. RBAC general continúa fuera de aceptación.
+- **Integridad de repositorio:** modificar sólo la rama de trabajo; `main` permanece intacta y PR #23 continúa en borrador.
+
+### 2026-12-17 — REP-231 — especializar overloads Reflection por clase en el catálogo runtime
+
+- **Causa exacta:** el parser #1358/#1360 mostró que `Reflection.canonicalName` tiene cinco signatures disponibles dentro del mismo módulo. El namespace por sí solo no permite inferir una única sobrecarga.
+- **Cambio LSF:** el catálogo usa selectores de tipo explícitos en propiedades compartidas: `canonicalName[NavigatorElement]`, `caption[NavigatorElement]`, `parent[NavigatorElement]`, `SID[PropertyGroup]`, `form[PropertyDraw]`, `canonicalName[Form]`, `sid[PropertyDraw]`, `actionOrProperty[PropertyDraw]`, `canonicalName[ActionOrProperty]`, `parent[ActionOrProperty]` y `caption[PropertyDraw]`.
+- **Regresión:** el test estático exige firmas tipadas y rechaza cualquier llamada Reflection sin selector dentro de `rubrovaTestSecurityPolicyCatalogApi`.
+- **REP-230:** se fortalece el guard del listado upstream para proteger `company NONULL`, `defaultCompany()`, coherencia entre empresa/cuenta, propagación al ledger y separación entre pagos genéricos sin POS e informe RCE con sesión. No se modifica upstream ni se aplica todavía un filtro.
+- **Estado:** corrección tipada y regresión preparadas; prevalidación y smoke runtime del nuevo HEAD pendientes.
+
+
+### 2026-12-17 — REP-230 — especificar el aislamiento del listado genérico de pagos
+
+- **Fuente upstream:** `OutgoingPayment.lsf` almacena `company(OutgoingPayment)` como propiedad obligatoria, inicializa con `defaultCompany()` y comprueba coherencia con el titular de `companyAccount`. `OutgoingPaymentLedger` copia ambos campos.
+- **Brecha de lectura:** `FORM outgoingPayments` expone socio, tipo, importe, empresa, cuentas, nota y referencia, pero no declara filtro por empresa. `OutgoingPaymentFilter` agrega fecha/tipo/socio y `OutgoingPaymentDone` agrega estado; ninguno resuelve ámbito por empresa.
+- **Distinción de negocio:** a diferencia del informe de gastos de caja, un pago genérico puede no tener sesión POS (por ejemplo, pago a proveedor o transferencia bancaria). No reutilizar el predicado `rubrovaCanReadCashExpenseReport`, que exige turno/sesión.
+- **Contrato candidato (no implementado):** lectura sólo para gerente, administrador de negocio, contador, auditor o propietario de la empresa principal del empleado. Una concesión de acceso adicional a empresa secundaria no se convierte en rol financiero en esa empresa; el usuario técnico `admin` no recibe acceso de negocio implícito.
+- **Pruebas de aceptación:** positivos por rol financiero en empresa propia; negativos en otra empresa, incluso con acceso adicional; negativos para caja/ventas/encargado sin rol financiero y admin técnico; lectura de pagos sin sesión sólo dentro de empresa propia; apertura y acciones directas/API también denegadas fuera del alcance.
+- **Decisión:** no aplicar un `FILTERS` global aún. Primero revisar el catálogo runtime Reflection y decidir la política de `securityPolicy`; cualquier filtro de formulario será complementario, no sustituto de autorización server-side. No modificar el vendor.
+
+### 2026-12-17 — REP-229 — identificar la ambigüedad de overloads en Reflection
+
+- **Evidencia:** los smokes #1355, #1358 y #1360 terminaron durante el arranque de la fixture. La primera versión reportó `canonicalName` ambiguo entre módulos; REP-229 agregó `Reflection.`, pero el parser siguió encontrando cinco overloads dentro del propio módulo: `NavigatorElement`, `Form`, `Property`, `Action` y `TableColumn`.
+- **Conclusión:** calificar el namespace no identifica la firma cuando el mismo módulo declara varias propiedades con el mismo nombre. Java/GWT compila el motor, pero no valida la resolución de cada llamada LSF.
+- **Estado histórico:** la versión `Reflection.canonicalName(...)` no quedó aceptada; falló en #1358/#1360 antes de iniciar la UI.
+- **Corrección siguiente:** REP-231 especializa cada firma con la sintaxis nativa `Reflection.canonicalName[Reflection.NavigatorElement](ne)` y equivalentes para `Form`, `PropertyGroup`, `PropertyDraw` y `ActionOrProperty`. La regresión exige esos selectores y prohíbe llamadas Reflection sobrecargadas sin selector dentro de la API.
+
+### 2026-12-17 — REP-228 — acotar las sondas del informe de gastos que excedían el timeout
+
+- **Evidencia revisada:** artefacto `rubrova-native-runtime-smoke` del run #1351. La UI abrió y recorrió Evolución/Categorías/Detalle del informe, volvió al POS y aprobó los escenarios de matriz de conteo. El fallo ocurrió únicamente al consultar `Sales.rubrovaTestCashExpenseReportScopeApi`: `APIRequestContext.get` agotó 30 segundos. Las sondas `mainRole` y Reflection todavía no se habían ejecutado.
+- **Causa en el harness:** la API única exportaba diez valores y repetía la evaluación del predicado `rubrovaCanReadCashExpenseReport` para propietario, gerente, contador, auditor, contador de otra empresa, cajero y admin técnico dentro de un mismo plan SQL.
+- **Cambio:** separar la prueba en tres endpoints temporales: perfiles financieros autorizados; aislamiento de empresa principal; denegación a cajero/admin técnico. La UI los consulta secuencialmente, une los resultados y mantiene los diez campos/expectativas originales. No se debilitan las aserciones ni la autorización de producción.
+- **Diagnóstico futuro:** `fetch_sales_fixture_payload` registra API, tiempo y HTTP status. Los tres grupos reciben 60 s; el catálogo Reflection recibe 90 s porque recorre toda la metadata sincronizada. El timeout continúa acotado y se informa con el nombre exacto de API.
+- **Estado:** cambio de fixture/harness y regresión estática añadidos; validación y smoke nativo del nuevo HEAD pendientes.
+### 2026-12-16 — REP-226 — fijar la precedencia efectiva de Security 6.2 antes de diseñar el RBAC
+
+- **Fuentes nativas inspeccionadas:** `SecurityPolicy.java`, `RoleSecurityPolicy.java`, `ElementSecurityPolicy.java` y `Security.lsf` en el vendor 6.2 fijado.
+- **Semántica multirol del servidor:** `SecurityPolicy.checkPermission` inicia con `true`; cada `forbid` explícito deja el acumulado en falso, pero cualquier `permit` de otro rol retorna verdadero inmediatamente. Si ningún rol tiene regla, el resultado queda permitido. `disableRole` excluye roles deshabilitados. La fórmula LSF de navegación coincide con ese comportamiento.
+- **Herencia dentro de un rol:** `PropertyGroup` y `NavigatorElement` resuelven permiso directo con precedencia sobre el permiso del ancestro más cercano. Para `ActionOrProperty`, la herencia parte del `PropertyGroup` padre. Esto no modifica la unión multirol del servidor.
+- **Acciones:** `RoleSecurityPolicy` puede ocultar una acción al prohibir su cambio, según la configuración; `ignoreReadOnlyPolicy` e `ignoreChangeSecurityPolicy` pueden dejar el control de cambio sin regla (`null`). Deben inventariarse antes de confiar en los permisos visuales.
+- **Regresión:** la prueba estática compara estos contratos Java y LSF contra el vendor fijado; documenta expresamente que `forbid` no es un veto frente a otro rol con `permit`.
+- **Decisión:** no asignar ni sembrar todavía la matriz comercial. Primero extraer el catálogo runtime (REP-225), definir combinaciones permitidas de membresías, tratar `default` técnico y verificar permisos efectivos por identidad; mantener las constraints server-side para aprobaciones y operaciones de dinero/stock.
+- **Estado:** semántica fuente verificada y protegida por regresión; matriz de mínimo privilegio y aceptación runtime todavía pendientes.
+
+### 2026-12-16 — REP-225 — extraer la jerarquía de Security desde Reflection nativo
+
+- **Fuente confirmada:** vendor/platform/server/src/main/lsfusion/system/Reflection.lsf declara NavigatorElement, PropertyGroup, ActionOrProperty, PropertyDraw, sus relaciones parent, canonicalName, SID, y la relación formPropertyDraw(Form, PropertyDraw). Security.securityPolicy consume esas mismas clases mediante dos árboles: navegación y grupos/propiedades.
+- **Implementación:** la fixture efímera RubrovaCISalesFixture ahora requiere Reflection directamente y agrega rubrovaTestSecurityPolicyCatalogApi. La API exporta (a) canonical names/captions/padres de todos los elementos de navegación, (b) SIDs/captions/padres de grupos y (c) draws de 23 formularios prioritarios vinculados a su ActionOrProperty y grupo padre.
+- **Contrato del smoke:** la inspección UI valida que cantidades y filas coincidan, que los canonical names prioritarios existan, que Sales.orders y Purchase.orders no colisionen, y que Authentication.customUser y MasterData.employee presenten la misma propiedad in. El test estático ata el extractor a los tipos/relaciones reales de Reflection.
+- **Alcance:** el extractor no siembra ni modifica dataPermission, dataPermissionView, dataPermissionChange, dataPermissionEditObjects, dataPermissionGroupChange, disableRole ni UserRole. La matriz queda sin aplicar hasta revisar el catálogo y las precedencias de cada tipo de permiso. Los resultados del extractor no son evidencia hasta que el smoke nativo termine correctamente.
+- **Archivos:** fixture CI, inspección Playwright, regresión estática, inventario de superficies, pasaporte RubrovaRetailRoles, SECURITY_AND_AUDIT.md y este manual.
+- **Prevalidación inicial (#1352):** Windows pasó; el test estático falló porque una regresión previa fijaba por regex la lista REQUIRE exacta anterior y no contemplaba Reflection directo. Compilación y smokes quedaron omitidos. Se actualiza esa expectativa para conservar la dependencia directa requerida por el nuevo extractor.
+- **Prevalidación #1353:** Windows pasó; la regresión restante estaba en `test_runtime_native_preview.py`, que todavía exigía el REQUIRE anterior sin la dependencia directa Reflection. Se alinea ese test con el módulo real.
+- **Artefacto:** la inspección UI guarda `security-policy-runtime-catalog.json`; el workflow lo publica con rutas exactas para Linux y macOS ARM64 y evita adjuntar otros JSON de configuración.
+- **Estado:** extractor, aserciones y persistencia escritos; prevalidación corregida, compilación y smoke nativo del nuevo HEAD pendientes.
+
+### 2026-12-16 — REP-224 — discriminar la ruta nativa de mainRole en el smoke CI
+
+- **Cambio en fixture efímera:** `RubrovaCISalesFixture.lsf` crea `rubrova-ci-main-role-only`, un empleado activo de la empresa CI que no recibe `in(..., rubrova_gerente)`. En `onFinallyStarted()` se asigna el rol mediante `mainRole[User](...)` después de que existan usuario y SID.
+- **Contrato de la sonda:** `rubrovaTestMainRoleMembershipResolutionApi` exporta cuatro resultados independientes: membresía directa ausente, `mainRole` resuelto a gerente, `has(User, UserRole)` efectivo y `rubrovaIsManager(User)` verdadero. El smoke exige los cuatro; una respuesta favorable sólo por la existencia de la cadena o del SID no alcanza.
+- **UI/CI:** `inspect-mycompany-ui.py` ejecuta la API con el contexto de prueba ya autenticado y exige `UI_MAIN_ROLE_MEMBERSHIP_RESOLUTION_VERIFIED=true`. La prueba estática permite exactamente un writer `mainRole`, sólo en `RubrovaCISalesFixture.lsf`; cualquier writer en módulos de producción o fixtures adicionales requiere revisión explícita.
+- **Seguridad:** esto demuestra la ruta de lectura `mainRole → overIn → has`, no una autorización para escribir roles. No agrega permisos a operadores reales, no introduce un bypass de `admin` y no cierra todavía el gobierno server-side de altas/revocaciones, bootstrap de un solo uso, último propietario ni auditoría transaccional.
+- **Estado de aceptación:** fixture, sonda API, aserciones UI y guard estático incorporados; compilación y smoke nativo del nuevo HEAD pendientes. PR #23 continúa draft.
+
+### 2026-12-16 — REP-223 — fijar la superficie completa de membresías nativas antes de gobernarla
+
+- **Capacidad reutilizada:** no se agrega otro RBAC. `Employee : Individual, CustomUser`, `UserRole`, `in(CustomUser, UserRole)`, `mainRole(User)`, `overIn` y `has(User, UserRole)` pertenecen a MyCompany/lsFusion 6.2.
+- **Dos pantallas, una propiedad:** el formulario MyCompany `employee` expone `PROPERTIES(e,ur) in`; el formulario upstream `customUser` expone `PROPERTIES(u, ur) in`. Ambos escriben la misma propiedad nativa `in(CustomUser, UserRole)`. Proteger sólo una pantalla no sería suficiente.
+- **Ruta efectiva adicional:** `mainRole(CustomUser)` proyecta `mainRole[User](user)`; `overIn(User, UserRole)` incorpora ese rol y `has(User, UserRole)` combina `in` con `overIn`. No se observó una asignación a `mainRole` en el barrido dirigido de 115 archivos LSF de identidad/seguridad/empleados/importación ni en el guard estático de los 868 archivos LSF. Esto no demuestra que canales externos o futuros no puedan escribirla.
+- **Inventario de membresías en la rama:** el guard estático detecta 15 asignaciones directas por SID: 3 del bootstrap de plataforma, 11 en la fixture CI y 1 en la demo aislada. La fixture CI asigna diez perfiles a sus usuarios y el perfil contador a una segunda identidad de otra empresa; ese segundo usuario es necesario para que el test de aislamiento mida empresa, no ausencia de rol.
+- **Decisión:** no insertar una constraint parcial todavía. Antes se necesita una prueba discriminante que demuestre por separado la membresía directa `in` y la heredada `mainRole`, además de identificar el bootstrap legítimo. Una regla que cubra sólo `employee` o sólo `in` dejaría una ruta incompleta; un bypass general de `admin` o un bloqueo antes de crear roles/usuarios puede abrir una elevación o romper arranque.
+- **Diseño de aceptación para el siguiente paso:** (1) identidad CI con `in` directo y resultado esperado en `has`; (2) identidad CI sin `in` del rol pero con `mainRole` asignado y resultado esperado en `has`; (3) intentos de cambio desde `employee` y `customUser`; (4) actor propietario válido frente a actor sin autoridad y `admin` técnico; (5) intento de retirar el último propietario activo; (6) auditoría y rollback en la misma transacción; (7) persistencia de denegaciones/estado tras reinicio. Los casos 3–7 no se consideran implementados por el registro de diseño.
+- **Archivos alineados:** `docs/platform-audit/modules/RubrovaRetailRoles.md`, `docs/SECURITY_AND_AUDIT.md` y la regresión de catálogo ahora describen el inventario de 15 escrituras, no el conteo histórico 14.
+- **Estado:** análisis y contrato documentados; todavía no hay gobierno server-side de membresías ni matriz general de mínimo privilegio. PR #23 permanece draft.
+
+### 2026-12-16 — REP-222 — corregir la fixture de rechazo técnico y el inventario de membresías multiempresa
+
+- **Ejecución que originó la corrección:** workflow de plataforma #1344, HEAD `a224f85`. Falló en la prevalidación compartida y por eso no ejecutó compilación ni smoke; Windows pasó. No fue un fallo de runtime de la aplicación.
+- **Semántica NULL de lsFusion:** los valores BOOLEAN son `TRUE` o `NULL`; `NOT propiedad(...)` es la forma nativa de comprobar ausencia. No comparar una propiedad con `IS NULL`. Referencias: [operadores lógicos de lsFusion 6](https://docs.lsfusion.org/v6/Logical_operators_AND_OR_NOT_XOR/) y [operadores de comparación de lsFusion 6](https://docs.lsfusion.org/v6/Comparison_operators_%3D_etc/).
+- **Fixture financiera:** `technicalAdminCannotReadReport` vuelve a usar `NOT Retail.rubrovaCanReadCashExpenseReport(...)`. La cuenta técnica `admin`, sin perfil financiero ni empleado comercial, debe quedar denegada aunque el predicado resulte NULL.
+- **Prueba multiempresa:** el contador de la segunda empresa recibe también el rol nativo `rubrova_contador`. Así, el test verifica que el rechazo depende de la empresa principal y el alcance del egreso, no de que al usuario le falte el rol financiero.
+- **Inventario estático:** se detectan 15 escrituras directas por SID: 3 de la plataforma, 11 en la fixture CI y 1 en la demo aislada. La fixture CI incluye dos usuarios con rol contador para probar empresas distintas. La regresión espera ahora esas 15 escrituras y lista los dos SID `rubrova_contador`.
+- **Commits:** `1a904ef` corrige la expresión NULL de la fixture; `702a4d7` actualiza el inventario estático.
+- **Validación del HEAD `702a4d7`:** Windows del workflow #1345 pasó; la prevalidación compartida seguía en ejecución al registrar esta entrada. El mapa documental #743 terminó success. Compilación y smoke nativo no se consideran aprobados hasta ver su resultado para el HEAD correspondiente.
+- **Límite:** esta corrección sólo repara el oráculo de pruebas y hace explícito el caso de contador de otra empresa. No resuelve el gobierno de membresías en producción ni sustituye el aislamiento server-side de las listas financieras genéricas de MyCompany.
+
+### 2026-12-16 — REP-221 — distinguir el informe filtrado de la lista genérica OutgoingPayment
+
+- **Fuente upstream:** `vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPayment.lsf`, namespace `Invoicing`, crea `outgoingPayments` dentro de `Invoicing → operations`. El formulario lista `OutgoingPayment` sin un `FILTERS` explícito por empresa o sesión.
+- **Riesgo:** esta lista genérica es independiente del informe `rubrovaRetailCashExpenseReport`; no hereda el predicado nuevo del informe. No concederla a cajeros, vendedores u otros perfiles operativos ni tratarla como aislada por empresa sin una política de lectura y scope verificada.
+- **Corrección parcial aceptada en fuente:** los tres datasets del informe Rubrova (evolución, categorías y detalle) ahora requieren perfil financiero, coincidencia de `Employee.legalEntity`, empresa del gasto igual a la empresa del POS de la sesión y `rubrovaCanReadSession`. Los egresos sin sesión quedan excluidos deliberadamente; la lectura histórica de sesión cerrada sigue permitida.
+- **CI:** se agrega una regresión que comprueba el formulario genérico de MyCompany y conserva el riesgo como gate explícito; no modifica vendor.
+- **Pendiente:** configurar Security nativo y probar la lectura de `OutgoingPayment` en los formularios estándar y accesos directos/API. La mejora del informe no se debe extender como afirmación a todas las listas nativas de pagos.
+  ### 2026-12-16 — REP-220 — cerrar el alcance del informe de gastos de caja
+
+- **Problema observado:** `rubrovaRetailCashExpenseReport` consultaba `OutgoingPayment` por tipo pagado/no cancelado y fecha, sin filtrar empresa o sesión. El objeto nativo tiene `company(OutgoingPayment)`; el formulario estándar no añade un filtro automático por empresa al navegarlo.
+- **Corrección propia:** `RubrovaRetailCashExpenses` requiere explícitamente `RubrovaRetailRoles` y define `rubrovaCanReadCashExpenseReport`. Exige perfil financiero (gerente, administrador de negocio, contador, auditor o propietario), coincidencia con `Employee.legalEntity` y `rubrovaCanReadSession` sobre el POS/turno asociado.
+- **Cobertura:** el predicado se aplica a evolución semanal, categorías y detalle. La lectura histórica admite turno cerrado porque usa `rubrovaCanReadSession`, no `rubrovaCanAccessSession`. Registros sin turno quedan excluidos.
+- **Regresión:** se fija la dependencia directa y las tres aplicaciones del filtro; evita que un pivot o el detalle quede sin alcance.
+- **Límite:** el filtro limita el formulario, no sustituye `dataPermissionView` general ni prueba todos los accesos directos a `OutgoingPayment`. Esos controles siguen bajo el gate global de Security/RBAC.
+  
+### 2026-12-16 — REP-219 — trazar la aplicación de Security dentro de formularios
+
+- **Fuente Java revisada:** `FormInstance.java` conserva el `SecurityPolicy` de la sesión, agrega el policy nativo `readonly` cuando se abre con `showReadOnly`, agrega propiedades al formulario sólo si `checkPropertyViewPermission()` concede y filtra eventos automáticos con `checkPropertyChangePermission()`.
+- **Hallazgo de composición:** el policy `readonly` se agrega a la misma colección de políticas de usuario; no sustituye a los demás roles. Puesto que `SecurityPolicy.checkPermission` usa concesión prevalente, un `Permit` de otro rol puede imponerse a su `Forbid`. No declarar el modo `showReadOnly` como frontera de seguridad absoluta.
+- **Límite:** esta evidencia traza filtros de formulario/eventos; no certifica todos los puntos de entrada de acción directa, API, importación o jobs. Operaciones sensibles siguen necesitando constraints y predicados server-side.
+- **Regresión:** se fijan en CI las llamadas de `FormInstance` a `checkPropertyViewPermission`, `checkPropertyChangePermission` y la adición del policy `readonly`.
+- **Decisión:** no cargar todavía una denegación general en `default`; terminar primero el inventario de grupos/propiedades, la matriz técnica y los escenarios de roles combinados.
+  
+### 2026-12-16 — REP-218 — auditar composición real de permisos nativos y superficies Retail
+
+- **Hallazgo Java 6.2 ampliado:** `SecurityPolicy.checkPermission` aplica concesión prevalente en las cinco verificaciones: navegación, lectura, cambio, edición de objetos y cambio de grupos. Si un rol activo permite, el resultado es permitido; los `Forbid` de otros roles no lo anulan. Si todos responden `Default`/sin entrada, el resultado inicial es permitido. `disableRole` excluye roles al construir el conjunto efectivo.
+- **Efectos nativos:** `default` se agrega automáticamente a usuarios en `WHEN SETCHANGED(User)` y no trae matriz explícita; `readonly` niega cambios en `System_root`; `selfRegister` restringe la raíz y permite `Authentication.account`; `admin` recibe concesiones de plataforma. Las acciones pueden declarar `ignoreReadOnlyPolicy`/ `ignoreChangeSecurityPolicy`, por lo que se debe revisar cada acción sensible y no confiar sólo en el grupo.
+- **Decisión:** no sembrar todavía una denegación global en `default` ni un `Forbid` general de propiedades. Primero reconstruir los permisos que requieren los cuatro roles técnicos, la herencia de grupos, el árbol de carpetas y todas las acciones de escritura.
+- **Inventario dirigido:** se documentan entradas `NAVIGATOR` de MyCompany para empleados, empresas, cajas, sesiones, pedidos de venta/compra, ubicaciones, recepciones, envíos, ajustes y POS; y las entradas propias de Rubrova para sucursales, control de efectivo, informes y terminales de pago. Las hojas de denominaciones y conteos comparten carpeta pero no autoridad, por lo que no se debe conceder el folder entero al cajero.
+- **Identificadores:** los SID declarados son locales al namespace; los canonical names reales deben capturarse desde el formulario nativo `securityPolicy` con Reflection sincronizada. El inventario no inventa canonical names.
+- **Pruebas:** se agregan regresiones sobre el algoritmo Java, `ElementSecurityPolicy`, exclusión `disableRole`, roles técnicos y superficies del inventario. El guard confirma el contrato del motor, no la política productiva ni los permisos asignados en una instalación concreta.
+- **Estado:** no hay matriz efectiva cargada; PR #23 sigue en draft. Próximo gate: exportar canonical names y PropertyGroups reales, clasificar permisos por formulario/acción, definir perfiles técnicos y ejecutar pruebas runtime de usuarios de un rol y varios roles.
+ 
+### 2026-12-16 — REP-217 — revalidar matriz Retail, revocaciones y conteo STALE
+
+- **Ejecución primaria:** workflow [#1326 / `49851486598`](https://github.com/JavierGrecco/Rubrova/actions/runs/49851486598), HEAD `9407528ee77c7f2cc9c2a64d5900ccee5d6441c4`: prevalidación compartida, Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2 y smoke nativo Linux x86_64: **success**. Diagnóstico Docker/Linux: success como job complementario. macOS ARM64: skipped.
+- **Prevalidación:** la suite principal tuvo 76/76 pruebas aprobadas, incluidas las regresiones de precedencia real de `Security`, variantes de autorización con `Company` y ausencia de consumidores comerciales sin alcance validado.
+- **Matriz del conteo:** `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`. Cajero, vendedor, encargado, gerente y propietario pueden solicitar. Gerente y propietario pueden aprobar a otra persona, nunca su propio conteo. Administrador de negocio, administrador técnico, depósito, cocina, contador y auditor no solicitan ni aprueban.
+- **Alcance:** `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true` y `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`. El payload cubrió empresa/sucursal/POS/turno asignados, cruces denegados, gerente dentro de su turno, alcance heredado del propietario, denegación al administrador técnico, y tres denominaciones para la empresa principal frente a cero para la segunda.
+- **Revocaciones:** turno y POS se revocaron por separado. Primero el cajero conservó POS y perdió turno; luego ambos quedaron denegados. El gerente no pudo aprobar el turno revocado. Tras reinicio persistieron denegaciones, modos restrictivos y un evento de auditoría por ámbito: `UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true`, `UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true`, `UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true`.
+- **STALE:** un egreso real de ARS 1 entre snapshot ARS 200 y confirmación produjo estado `STALE` con saldo observado ARS 199. Tras reinicio persistieron `staleAt`, `staleBy`, revisor `CI Manager`, un evento `CASH_COUNT_STALE`, ausencia de borrador pendiente y ledger conciliado ARS 3.199.
+- **Resto de runtime:** POS/turno, devoluciones, gastos y movimientos de efectivo, informe histórico de inventario y demo local terminaron correctamente. PostgreSQL backup/restore pasó; la demo abrió el turno y encontró el producto. Marcadores globales: `RUBROVA_NATIVE_POS_ACCEPTANCE=passed`, `RUBROVA_NATIVE_POSTGRES_BACKUP_RESTORE=passed`, `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed`, `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed`, `RUBROVA_NATIVE_SMOKE=passed`.
+- **Límite de aceptación:** #1326 valida predicados propios del conteo y su alcance; no configura el `securityPolicy` general, no gobierna las escrituras de `in(CustomUser, UserRole)`/`mainRole(User)`, no acepta revocación de empresa/sucursal ni rollback integral de auditoría, y no conecta todavía los flujos de crédito/fiado, mayorista y consignación. No declarar RBAC general listo.
+- **Documentación:** se actualizan `SECURITY_AND_AUDIT.md` y el pasaporte `RubrovaRetailRoles.md`; una regresión exige conservar marcadores y límites de esta ejecución.
+
+### 2026-12-16 — REP-216 — aceptar el smoke nativo de caja, alcance y persistencia
+
+- **Ejecución primaria:** workflow [#1279 / `49685303647`](https://github.com/JavierGrecco/Rubrova/actions/runs/49685303647), HEAD `337c5f486759aeb82e8ae15b139fda5fe1578376`, terminó `success`. Prevalidación compartida, Windows, compilación/empaquetado de lsFusion 6.2/GWT/MyCompany 6.2 y smoke nativo Linux: success. El paso de reporte funcional del diagnóstico Docker/Linux quedó `skipped`; ese job no se usa como aceptación POS equivalente.
+- **Matriz de autorización:** `UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true`, `UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true` y `UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true`. El log incluye accesos positivos/negativos por empresa, sucursal, POS y turno; aislamiento del administrador técnico; y tres denominaciones para la empresa principal frente a cero para la segunda empresa.
+- **Concurrencia:** dos sesiones autenticadas de cajero sobre el mismo POS/turno dispararon acciones `Nuevo conteo físico` desde dos contextos de navegador. El estado final persistido fue un único borrador con tres líneas y el snapshot del saldo. Se emitió `UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true`.
+- **Movimiento y arqueo obsoleto:** el flujo confirmó un conteo sin alterar el ledger; luego un egreso concurrente hizo que otro conteo pasara a `STALE`. Se registró el evento y el log emitió `UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true` y `UI_CASH_COUNT_STALE_AUDIT_RECORDED=true`.
+- **Persistencia después de reinicio:** `UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true` y `UI_RESTART_PERSISTENCE_VERIFIED=true`. El gasto se consultó por su nota estable, no por ser el más reciente. El payload conservó dos egresos pagados por ARS 301, el original `RCE/000001` por ARS 300 y el saldo de caja/ledger ARS 3.199. La auditoría del conteo obsoleto mantuvo `staleAuditEventCount=1`.
+- **Demostración aislada:** la segunda instancia, con PostgreSQL separado, abrió el turno de la caja demo, encontró el producto y cerró con `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed`. El smoke completo publicó `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`.
+- **Corrección causal:** el run anterior #1277 había fallado porque el selector del gasto apuntaba al egreso más reciente; tras el movimiento STALE, eso era el egreso de ARS 1 en vez del gasto original de ARS 300. `ae012a3` filtra por nota estable y reconcilia ambos gastos. El run #1279 confirma esa corrección tras reiniciar.
+- **Documentación:** `SECURITY_AND_AUDIT.md` se actualiza con la aceptación parcial de alcance y los gates restantes; `RubrovaRetailCashReconciliation.md` y el nuevo pasaporte `RubrovaRetailRoles.md` documentan responsabilidades, pruebas y límites actuales.
+- **Límite de seguridad:** el smoke no gobierna la membresía compartida `in(CustomUser, UserRole)` ni configura mínimo privilegio completo para navegación/acciones/propiedades/datos. La revocación y persistencia específica de permisos de alcance y los consumidores de crédito/fiado, mayorista y consignación siguen pendientes. PR #23 permanece draft; no fusionar por la aceptación del smoke solamente.
+
+### 2026-12-12 — REP-215 — aislar las denominaciones de efectivo por empresa y versionar cambios
+
+- **Ruta y fuentes verificadas:** `RubrovaRetailCashReconciliation` está incluido en `RubrovaCustom`; depende directamente de `MyCompany`, `RubrovaRetailRoles` y `RubrovaAuditTrail`, y su consumidor directo es `RubrovaPOSLocalization`. Se siguió el pasaporte `docs/platform-audit/modules/RubrovaRetailCashReconciliation.md` y el árbol real de formularios, acciones de conteo, snapshot de línea y auditoría.
+- **Brecha encontrada:** el catálogo anterior se consultaba únicamente por moneda; dos comercios de una misma base podían ver/modificar el mismo conjunto de denominaciones. El formulario ofrecía `NEWSESSION NEW, EDIT` y las reglas previas no exigían una empresa titular.
+- **Contrato implementado en la rama:** cada `RubrovaCashDenomination` tiene `rubrovaCashDenominationCompany`. El conteo guarda `rubrovaCashCountCompany` como snapshot y filtra sus líneas por empresa+moneda. La disponibilidad se consulta mediante `rubrovaActiveCashDenominationCount(company, currency)`.
+- **Protección:** la edición del catálogo exige `rubrovaCanManageCompanyScope(currentUser(), company)`, propiedad que exige propietario de la empresa y alcance activo. La empresa no se puede transferir; el `admin` técnico no recibe una excepción.
+- **Versionado e historia:** única versión activa por empresa/moneda/código; versión no duplicada; si el registro ya fue usado por `RubrovaCashCountLine` se bloquean cambios a moneda, código, nombre, valor facial, versión y orden. Se deshabilita y crea nueva versión; no se borra. Las líneas siguen preservando clave/código/nombre/valor/versión/orden históricos.
+- **Auditoría:** altas, cambios y deshabilitaciones producen `CASH_DENOMINATION_CONFIG_CHANGED` mediante `RubrovaAuditTrail` dentro de la transacción de configuración. Los smokes nativos #1240 y #1245 compilaron/empaquetaron, pero el arranque rechazó la llamada al helper y mostró una firma efectiva de 12 argumentos en `RubrovaRetailCashReconciliation:170/174:6`. Primero se quitó `CONCAT`; la concatenación `+` con conversiones explícitas tampoco resolvió los parámetros 12/13, declarados como `TEXT` por `RubrovaAuditTrail`. La solución actual coloca los estados anterior/nuevo dentro de `summary` (ISTRING[300]) y pasa `NULL` en `beforeSnapshot`/`afterSnapshot`, preservando los 20 argumentos restantes y los detalles de código/valor/versión/estado en el texto de auditoría. Una nueva regresión protege ese contrato; el nuevo smoke debe confirmar arranque y persistencia.
+- **Legacy:** denominaciones anteriores con empresa nula quedan fuera del catálogo. No se autoasignan por moneda ni se adjudican a `defaultCompany()`. La migración debe ser explícita y revisada por el propietario que corresponda.
+- **Fixtures y aceptación:** CI crea sus tres denominaciones en una sesión autenticada del propietario y comprueba ARS: tres registros para la empresa principal, cero para otra empresa; la demo local siembra sus denominaciones al iniciar sesión de su propietario. Las corridas #1235–#1239 encontraron una aserción JS antigua con la firma `(Currency cur)`; 69/70 pruebas pasaron. #1242 confirmó prevalidación empresa+moneda. #1244 falló por una aserción de escape, corregida después. #1245 y #1246 pasaron Windows y prevalidación. En runtime, #1240 compiló/empaquetó y falló en la carga por el snapshot auditado construido con `CONCAT`; se corrigió con concatenación de texto y conversiones explícitas. [#1247 / run `48931746091`](https://github.com/JavierGrecco/Rubrova/actions/runs/48931746091), HEAD de corrección `2c40c058aab39c6ce9ec413ac8384f0ba4bd8d0c`: Windows y prevalidación success; compilación aún pending al registrar esta entrada. No declarar runtime aceptado hasta comprobar el nuevo inicio nativo y la UI.
+- **Alcance:** no cambia el ledger, los pagos, los conteos históricos ni los módulos upstream. El catálogo nuevo protege futuras escrituras; no resuelve automáticamente la propiedad del legacy.
+### 2026-12-12 — REP-214 — vincular la caja demo al equipo nativo de la sesión web
+
+- **Evidencia primaria:** run [#1227 / `48926090270`](https://github.com/JavierGrecco/Rubrova/actions/runs/48926090270), SHA de prueba `458ecea55a4cd3dcccbd3aba745599da9b463d06`. Prevalidación (26 pruebas de runtime nativo y 9 de backup), Windows, compilación y empaquetado: success. El smoke nativo arrancó PostgreSQL, lsFusion y Tomcat, autenticó a `rubrova-demo-owner` y abrió la navegación Comercio/POS, pero la pantalla no mostró la caja demo. El diagnóstico Docker terminó con success en su job y capturó el POS; su paso de reporte funcional estaba configurado como skipped, por lo que no se cuenta como aceptación equivalente al smoke nativo.
+- **Qué cambió respecto del fallo anterior:** el parser ya aceptó la declaración explícita `FOR Computer c IS Computer DO`; no se repitió el ClassCastException. La nueva evidencia dejó la pantalla POS sin contenido comercial y la caja no se encontró. No es correcto seguir describiendo el único problema como error de sintaxis.
+- **Ciclo de vida verificado en fuente 6.2:** `Authentication.lsf` declara `currentComputer = NATIVE Computer ();`, y `Pos.lsf` define `in(Pos, Computer)` como relación usada por el filtro de `PosDashboard`. La relación asignada recorriendo computadoras en `loadDefaultData()` no garantiza incluir el objeto nativo de la conexión web, que puede crearse cuando el cliente inicia después del sembrado inicial.
+- **Corrección propia en curso:** `RubrovaLocalDemoRetail.lsf` deja de enumerar computadoras durante la carga inicial. En `onWebClientStarted()`, si el usuario actual es el propietario de la demo aislada y existe `pos('rubrova-demo')`, asigna sólo ese POS a `currentComputer()`. No cambia `PosDashboard` upstream ni modifica asignaciones de POS de instalaciones comerciales.
+- **Regresión estática:** `test_runtime_native_preview.py` exige el hook de sesión web, la identidad demo y la asignación exacta a `currentComputer()`; prohíbe volver a enumerar `Computer` durante el sembrado y una asignación genérica a todos los POS.
+- **Límite:** la hipótesis de ciclo de vida es la explicación técnica más consistente con las fuentes y el resultado; sólo el próximo smoke nativo puede confirmar que el hook se ejecuta con `currentComputer()` válido y que el selector muestra la caja. No declarar aceptación del demo hasta verificar login, POS visible, apertura de turno y búsqueda del producto.
+- **Estado:** cambio de fixture y test aplicado en la rama canónica; requiere prevalidación, build y smoke nativo nuevamente.
+
+### 2026-12-12 — REP-213 — corregir la declaración de iteración de computadoras en la fixture demo
+
+- **Evidencia primaria:** workflow de plataforma [run 48923141334](https://github.com/JavierGrecco/Rubrova/actions/runs/48923141334), HEAD `178792521654f035c0106776e687e298448cb15f`. La prevalidación compartida (26 pruebas, incluida la regresión de visibilidad), validación Windows, documentación, compilación lsFusion/GWT/MyCompany y empaquetado de runtime terminaron en success. El diagnóstico Docker/Linux terminó en success e informó que MyCompany inició, la UI POS confirmó una venta sintética y CI concilió pago, caja e inventario.
+- **Fallo nativo separado:** el smoke sin Docker falló al parsear `RubrovaLocalDemoRetail:85:4`, antes de iniciar la UI demo. El error era `ClassCastException` en el parser de lsFusion, no un fallo de PostgreSQL, Tomcat ni del filtro del selector. La línea había usado `FOR Computer c DO`, omitiendo la condición de clase requerida por la gramática (documentada como `FOR Store st IS Store DO`).
+- **Corrección de fuente propia:** la fixture ahora itera explícitamente con `FOR Computer c IS Computer DO { ... }` y conserva la asignación idempotente únicamente de la caja local demo. No cambia `PosDashboard` upstream ni toca las relaciones de otras cajas.
+- **Regresión reforzada:** el test nativo exige la sintaxis completa `FOR Computer c IS Computer DO` y sigue verificando que no haya una asignación genérica a todos los POS.
+- **Alcance:** fixture de demostración local aislada y prueba automatizada. La aceptación funcional de Docker/Linux para venta sintética no convierte en aprobado el smoke nativo ni sustituye pruebas completas de devoluciones, arqueo, permisos, concurrencia, backup/restore o hardware.
+- **Estado:** corrección publicada en la misma rama activa; pendiente repetir prevalidación, compilación y smoke nativo para confirmar arranque y navegación de la demo local.
+
+### 2026-12-12 — REP-212 — reparar la visibilidad del POS en la demostración local aislada
+
+- **Evidencia primaria:** workflow #1221, run [48920833200](https://github.com/JavierGrecco/Rubrova/actions/runs/48920833200), HEAD probado `b6ef79ea2129e2c91d66144d2a8f39ab06fa4cc0`. Prevalidación, validación Windows, compilación lsFusion/GWT/MyCompany y empaquetado: success. El runtime nativo inició PostgreSQL, servidor lsFusion y Tomcat; autenticó y abrió la navegación Retail/POS. El flujo comercial principal alcanzó los marcadores de venta, devolución, gastos, arqueo y persistencia tras reinicio. El smoke global falló sólo al entrar a la demostración local: la UI no ofrecía la caja `Caja de demostración Rubrova`.
+- **Causa comprobada en MyCompany 6.2:** `vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/PosDashboard.lsf` filtra el selector con `in(p, currentComputer()) OR NOT countPos(currentComputer())`. Cuando el equipo actual tiene alguna asignación de caja, el POS demo sin asignación queda fuera del selector aunque exista y esté asociado a la empresa. No era un fallo de arranque web, de autenticación ni de la lógica de arqueo.
+- **Corrección en fuente propia:** `RubrovaLocalDemoRetail.lsf` asigna idempotentemente la única caja local demo a los objetos `Computer` presentes en la base de demostración, en cada `loadDefaultData()`. Esto permite reparar instalaciones demo anteriores y no modifica asignaciones de otros POS. No se altera la regla upstream ni se relaja el filtro de UI.
+- **Regresión añadida:** `test_runtime_native_preview.py` compara el contrato del selector upstream y exige la asignación explícita de la caja demo; también verifica que no se aplique una escritura genérica a todos los POS.
+- **Documentación:** ficha `docs/platform-audit/modules/Pos.md` ampliada con la semántica exacta de `currentComputer()`, diferenciando el filtro de disponibilidad por equipo del RBAC de negocio.
+- **Alcance:** fixture de demostración aislada, regresión automatizada y dossier Pos. No modifica datos reales, roles comerciales, permisos de producción, POS upstream, ni ledgers. No convierte la demostración en un instalador productivo.
+- **Estado:** corrección incorporada; la CI del nuevo HEAD debe compilar y repetir el smoke nativo para confirmar la visibilidad real de la caja, login demo, apertura de turno y búsqueda del producto. La corrida #1221 permanece fallida en su SHA anterior; no atribuirle aceptación a esta corrección hasta una nueva ejecución completa.
+
+### 2026-12-11 — REP-211 — definir el control de asignación de roles comerciales nativos
+
+- **Fuentes revisadas en la rama activa:** `vendor/platform/server/src/main/lsfusion/system/Security.lsf`, `vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf` y `extensions/lsfusion/RubrovaRetailRoles.lsf`. MyCompany presenta `in(Employee, UserRole)` en `employee`; lsFusion también presenta la misma membresía en `customUser`. La propiedad de servidor es compartida y `has(User, UserRole)` combina membresías directas y heredadas.
+- **Contrato compartido fijado en regresión estática:** `Security.lsf` declara la tabla `customUserRole(CustomUser, UserRole)` y la propiedad `in(CustomUser, UserRole)`; el formulario `customUser` y el formulario `employee` escriben esa misma propiedad. `scripts/platform/validate-mycompany-extension.test.mjs` comprueba ahora ambas superficies. Esta prueba protege el mapa de fuente, no acepta todavía el gate de escritura.
+- **Brecha de fuente:** Rubrova protege cambios de alcance por empresa/sucursal/caja/turno, pero el módulo `RubrovaRetailRoles` no contiene aún un control equivalente ni auditoría de concesión/revocación de `in(Employee, UserRole)`. Es una brecha de diseño observada, no una explotación productiva demostrada; falta confirmar la política efectiva de cada superficie nativa en runtime.
+- **Decisión:** documentar un único control server-side sobre la membresía nativa, aplicable a `employee`, `customUser` y cualquier vía autorizada de escritura; propietario de la empresa como autoridad inicial; sin bypass del `admin` técnico; empleados activos y dentro del ámbito; evento de auditoría atómico; protección del último propietario y bootstrap inicial de un solo uso separado de CI/demo. No crear tablas paralelas ni alterar los roles técnicos.
+- **Precisión sobre fiado:** la inclusión del encargado en `rubrovaCanApproveCredit(User)` es una excepción deliberada y documentada para fiado. No es un permiso general de gerente: para separación de funciones se debe usar la variante de dos argumentos y para anulaciones/devoluciones/cortesías/ajustes rige la matriz específica de gerente o propietario. No cambiar ese predicado sin redefinir el requisito comercial.
+- **Validación CI #1220 / HEAD `65eb328fb574cffd992ada4fd2958cdcdeaef57a`:** prevalidación, Windows, compilación lsFusion/GWT/MyCompany y empaquetado: success. Diagnóstico Docker/Linux: job success (su paso final de reporte fue omitido y no constituye aceptación funcional del arqueo). Smoke nativo Linux: cancelado durante la comprobación de interfaz aislada de Internet; el paso de conservar evidencia falló después de la cancelación. macOS ARM64: skipped. No se atribuye aceptación nativa al run.
+- **Alcance de este registro:** documentación y criterios de aceptación; no se modificó lógica LSF, permisos ni datos. El PR #23 sigue draft. Antes de implementar la restricción, completar la ruta obligatoria del módulo, el diseño del bootstrap y pruebas discriminantes de las dos superficies nativas.
+- **Estado:** gate de membresías pendiente; RBAC general no aceptado; mantener PR #23 sin fusionar.
+
+### 2026-12-11 — REP-210 — verificar la denegación del administrador técnico sin concederle navegación POS
+
+- **Evidencia:** workflow #1212, HEAD `51ee80f7066f37c4062ed1ab53fd3a44829a5d61`. El smoke creó un único DRAFT con tres líneas tras dos altas concurrentes, verificó el snapshot ARS 200 y el conteo ARS 190, y rechazó confirmar sin revisión. La ejecución se detuvo en la prueba negativa del administrador técnico porque su interfaz no muestra la pestaña `Turno`; el error era exigir una pestaña que debe estar ausente por diseño.
+- **Corrección:** sustituir la inspección de UI del administrador por una llamada de servidor autenticada mediante `admin_context` que ejecuta la acción real `Retail.rubrovaMarkCashControlCountReviewed` sobre el conteo. El endpoint comprueba que el estado permanece DRAFT, que no aparece revisor y que se genera un evento `CASH_COUNT_REVIEW_DENIED` atribuido al administrador técnico. No se concede navegación, acceso comercial ni acceso a POS.
+- **Alcance:** fixture de CI y harness de interfaz; los predicados y permisos productivos no se relajan.
+- **Estado:** pendiente de prevalidación, compilación y repetición de smoke nativo/Docker con la prueba de denegación autenticada en servidor.
+
+### 2026-12-11 — REP-209 — normalizar el comentario de aceptación de venta sintética
+
+- **Evidencia:** prevalidación #1211 sobre `4355e97215dc7dc1b6615a25bf403f26408aaa03`. El test de plataforma encontró el comentario de secuencia de venta, pero su comparación literal distingue mayúsculas y esperaba la frase iniciada en minúscula.
+- **Corrección:** normalizar la inicial del comentario para que coincida con la frase documentada por la prueba. La secuencia real permanece igual: el propietario abre el turno y el smoke confirma la venta más adelante mediante la UI.
+- **Alcance:** comentario del harness de CI, sin cambios de lógica comercial.
+- **Estado:** pendiente de nueva prevalidación, compilación y smoke en el siguiente SHA. #1211 se detuvo en preflight y no ejecutó runtime.
+
+### 2026-12-11 — REP-208 — documentar que la venta se confirma después de abrir el turno comercial
+
+- **Evidencia:** prevalidación del workflow #1210 sobre `b0fe1a89491df229fc64f061bfbb8561ce107b2c`. La prueba estática comprueba la secuencia POS: primero abrir el turno comercial, después confirmar la venta sintética a través de la interfaz.
+- **Corrección:** reponer esa explicación junto al punto del flujo donde el propietario confirma el turno, antes de entrar en el circuito de venta y cobro. El comentario refleja la secuencia real y no sustituye ninguna aserción de UI ni de conciliación.
+- **Alcance:** comentario del harness de CI exclusivamente.
+- **Estado:** pendiente de nueva prevalidación, compilación y smoke; #1210 terminó en preflight y no ejecutó runtime.
+
+### 2026-12-11 — REP-207 — alinear las regresiones estáticas con el contexto POS preapertura
+
+- **Evidencia:** prevalidación del workflow #1209 sobre `712a634d02bf464e29a2114a6f045f3f22d9d70a`. Dos aserciones del test principal seguían describiendo la espera de pantalla POS en el caller antiguo y la variable local `register_name`, aunque el comportamiento se trasladó al helper de propietario.
+- **Corrección:** la prueba verifica ahora que `wait_until_form_loaded` corre dentro de la rama preapertura del helper, recibe `register_name=pos_register_name`, y que la lectura de la caja y la sesión compara contra el mismo identificador. Se agrega una aserción para el parámetro explícito del helper y su caller.
+- **Alcance:** sólo aserciones estáticas; no se eliminan comprobaciones de UI ni de alcance comercial.
+- **Estado:** pendiente de una nueva prevalidación, build y smoke en el nuevo SHA. #1209 falló en preflight; los smokes no se ejecutaron.
+
+### 2026-12-11 — REP-206 — usar una única variable para la caja seleccionada por el smoke
+
+- **Evidencia:** prevalidación del workflow #1208 sobre `06f22a4b80d91f1fbaffbe62d8437d1cb061313f`. La verificación estática restante exigía que la selección nativa usara el mismo nombre de caja que se valida en pantalla y que se pasa al formulario.
+- **Corrección:** el helper de contexto POS ahora recibe y utiliza explícitamente `pos_register_name` para detectar la opción, seleccionar la caja, esperar el formulario y validar el texto. El caller propietario pasa el mismo valor. No se debilitan las pruebas de selección ni las autorizaciones.
+- **Alcance:** harness de CI y documentación exclusivamente; no hay cambios en los permisos comerciales del producto.
+- **Estado:** pendiente de prevalidación, compilación y smokes del nuevo SHA. #1208 terminó en prevalidación y sus smokes se omitieron.
+
+### 2026-12-11 — REP-205 — pasar el POS objetivo explícitamente al contexto de propietario
+
+- **Evidencia:** prevalidación del workflow #1207 sobre `561dc457a741cafa4ff573d31cc412be8c22838b`. Las regresiones de navegación y extracción flexible de la sesión pasaron; una verificación estructural restante exigía que el nombre exacto de caja se pase al contexto POS mediante `register_name=pos_register_name`.
+- **Corrección:** `open_cash_count_test_pos_context` acepta un nombre de caja explícito, y el flujo principal calcula/valida `pos_register_name` antes de autenticar al propietario y lo pasa al helper. El helper sigue usando ese mismo nombre para selección y verificación de la UI.
+- **Alcance:** harness de CI únicamente; no modifica roles de negocio, autorizaciones del servidor ni datos productivos.
+- **Estado:** pendiente de nueva prevalidación, compilación y smokes sobre el nuevo SHA. #1207 falló sólo en prevalidación, por lo que sus smokes no llegaron a ejecutarse.
+
+### 2026-12-11 — REP-204 — desacoplar las verificaciones estáticas del formato del smoke POS
+
+- **Evidencia:** prevalidación compartida del workflow #1206 sobre `3ea4650fc1ae24da827365c0e1f03f43b59f19d5`. El código de navegador había cambiado el operador de POS de `admin` a `rubrova-ci-owner`, pero dos aserciones seguían acopladas al recorrido y al espaciado previos: faltaba el marcador diagnóstico `UI_RETAIL_NAVIGATION` y una aserción buscaba un bloque multilinea con indentación exacta.
+- **Corrección:** restaurar la captura `UI_RETAIL_NAVIGATION` después de autenticar al propietario comercial y antes de la apertura del turno; cambiar la comprobación de `fetch_sales_fixture_payload` por una expresión regular tolerante a espacios/indentación, conservando la exigencia de que la lectura de sesión se haga mediante el contexto padre autorizado.
+- **Alcance:** sólo harness de CI y sus pruebas estáticas. No se modifican roles, autorizaciones ni comportamiento productivo.
+- **Estado:** pendiente de nueva prevalidación, compilación y repetición del smoke nativo/Docker en el nuevo SHA. #1206 se detuvo en prevalidación, por lo que no hay runtime que atribuir a este ajuste.
+
+### 2026-12-11 — REP-203 — separar la identidad técnica del operador de POS en el smoke
+
+- **Evidencia:** workflow de plataforma #1205, HEAD `14074e76121aa2eaf43a8a5a6dffc86a51906d98`. Los 729 módulos inicializaron, la pantalla POS se abrió y `openSession(p)` se despachó, pero el smoke no observó el turno abierto; el usuario autenticado era `admin`.
+- **Causa:** el recorrido de aceptación reutilizaba la identidad técnica para ejecutar operaciones comerciales. Esa cuenta no tiene un `MasterData.Employee` ni alcance de empresa, y Rubrova debe mantener esa separación.
+- **Corrección de pruebas:** conservar la sesión técnica de `admin` para lecturas de fixture y comprobaciones negativas; abrir una segunda sesión de navegador como `rubrova-ci-owner` para seleccionar el POS, abrir el turno y ejecutar operaciones comerciales. La prueba de arqueo recibe ambas identidades por separado: el contexto técnico prueba la denegación y la cuenta comercial ejecuta el circuito. La función auxiliar distingue explícitamente la preparación preapertura de la verificación posterior con turno ya abierto.
+- **Límite:** no se agrega una excepción al rol técnico, no se asigna un Employee al usuario `admin` y no se modifican permisos del producto para hacer pasar el smoke.
+- **Estado:** ajuste publicado en el harness de CI; pendiente de prevalidación, compilación y repetición de smoke nativo/Docker. El turno todavía no se considera aprobado hasta observar apertura real y el resto de los escenarios.
+
+### 2026-12-11 — REP-202 — ordenar el selector de sesión antes de sus consumidores
+
+- **Evidencia:** el smoke nativo Linux #1203, sobre `8b66a25d57004d6c88e4eac4d90d99d57ee81d71`, superó la colisión de identidad REP-200 y avanzó hasta la carga de `RubrovaCISalesFixture`. La inicialización se detuvo en `RubrovaCISalesFixture:178:13` porque `rubrovaCITestSession[]` todavía no estaba declarado.
+- **Causa:** el selector `rubrovaCITestSession()` estaba definido al final del módulo, después de su primer consumidor en la preparación de alcances. La carga de lógica de lsFusion requiere que este selector de la fixture esté disponible antes de las acciones que lo usan.
+- **Corrección:** mover la declaración junto a los selectores iniciales de la fixture `Sales`, antes de `loadDefaultData()` y de los callbacks/API que preparan el acceso al turno. No se altera el modelo de sesiones productivo.
+- **Regresión:** la prueba estática exige que el selector exista antes del cargador inicial y que no haya referencias anteriores a su declaración.
+- **Ajuste de regresión:** al mover el selector, la prueba del cálculo de costo de devoluciones dejó de poder usar la declaración como delimitador. Se sustituyó ese límite por el inicio estable del bloque de consultas de sesiones, sin ampliar el bloque que verifica que el cálculo de costo no dependa de la sesión actual.
+- **Estado:** publicado en la misma rama de trabajo. La prevalidación #1204 detectó y permitió corregir este acoplamiento del test estático; debe repetirse prevalidación, compilación y smoke nativo en el nuevo SHA. El fallo anterior no constituye una prueba de funcionamiento del arqueo.
+
+### 2026-12-11 — REP-200 — resolver colisiones de nombres en la fixture de identidades CI
+
+- **Evidencia:** el smoke nativo Linux del workflow [#1202](https://github.com/JavierGrecco/Rubrova/actions/runs/48847796051), sobre `0bc7d44fd5218130b4c92a775077f015bbd7174b`, se detuvo al inicializar `RubrovaCISalesFixture` en la línea 49: `firstName` era ambiguo entre `Authentication.firstName` e `Individual.firstName`.
+- **Causa:** la fixture crea objetos `MasterData.Employee`, pero usaba los setters heredados `firstName`, `lastName` y `email` sin namespace. La resolución global encuentra propiedades homónimas fuera del dominio de datos maestros.
+- **Corrección:** los diez registros CI califican explícitamente esos setters como `MasterData.firstName`, `MasterData.lastName` y `MasterData.email`. No cambia roles, permisos, empresas, sucursales ni datos productivos; sólo hace explícita la propiedad usada por la fixture efímera.
+- **Regresión:** `validate-mycompany-extension.test.mjs` exige los namespaces y rechaza setters de identidad sin calificar.
+- **Estado:** corrección preparada en la rama única del PR #23. Pendiente de prevalidación, compilación y repetición del arranque nativo sobre el nuevo SHA. No se considera aceptado el conteo ni el smoke hasta que runtime continúe más allá de la inicialización y ejecute los escenarios.
+
 ### 2026-12-11 — REP-199 — catálogo de autoría, aportes propios y señalización de producto
 
 - **Objetivo:** que cada aportación original de Rubrova esté visible y explicada en el proyecto, desde el código comercial hasta la ingeniería que permite construir, probar y operar el producto.
@@ -794,3 +1231,255 @@ No crear la fixture ni cambiar los flujos de negocio hasta confirmar en runtime 
 - **Prueba:** el smoke pulsa la acción nativa, cierra su mensaje, espera reviewed=1, comprueba usuario/hora y el indicador visual; después mantiene las pruebas de rechazo sin motivo, motivo, confirmación y reinicio. No se escribe la revisión desde la fixture ni por HTTP.
 - **Límite de seguridad:** se registra el usuario autenticado que ejecuta la revisión, pero esto no implementa por sí solo aprobación gerencial, doble control ni RBAC comercial; esas autorizaciones siguen pendientes de aceptación según `SECURITY_AND_AUDIT.md`.
 - **Estado:** pendiente de compilar y ejecutar el nuevo smoke nativo Linux. El conteo no se acepta hasta persistencia de la revisión, motivo, CONFIRMED, identidad/fecha y ledger intacto tras reinicio.
+
+### 2026-12-10 — REP-182 — conservar identidad legible del revisor del conteo
+
+- **Evidencia:** workflow #1083 (https://github.com/JavierGrecco/Rubrova/actions/runs/48448109161), SHA `5e312ba5c6aca961aef5638cc878039470559f2c`. Build y diagnóstico Docker/Linux pasaron. El smoke nativo creó el conteo DRAFT, concilió ARS 190 contados frente a snapshot/ledger ARS 200, rechazó confirmar sin revisión y persistió `reviewed=1` con fecha y usuario.
+- **Fallo aislado:** el endpoint de lectura omitió `reviewedByName` aunque `reviewedByFound=1`. El inspector exigía que el nombre histórico no fuera vacío y detuvo la aceptación antes del control visual, motivo y confirmación.
+- **Causa:** `name(User)` puede no devolver texto para un usuario sin nombre de contacto. `Authentication.lsf` ofrece `currentUserLogin()`; el ticket comercial ya usa el login como respaldo cuando falta el nombre.
+- **Corrección en rama `fix/cash-count-reviewer-identity`:** guardar `rubrovaCashCountReviewedByNameSnapshot` al revisar, con nombre preferido y login de respaldo; la presentación histórica usa la instantánea y conserva `name(User)` como compatibilidad para registros anteriores. Se añade un test estático para impedir la regresión.
+- **Estado:** pendiente de prevalidación, compilación lsFusion/MyCompany y smoke nativo Linux. No declarar aceptado hasta verificar la etiqueta, la grilla, el guard de motivo, la confirmación `CONFIRMED` y la persistencia tras reinicio. No se atribuye el `SQL serialization conflict` observado en los logs a este conteo sin evidencia causal.
+
+### REP-183 — commit explícito del motivo de conteo desde la grilla
+
+- **Evidencia:** workflow #1084 confirmó la instantánea de revisor (`admin`), la fecha, `reviewed=1` y el estado visual; también rechazó confirmar sin motivo. La grilla llegó a mostrar `Diferencia de prueba CI`, pero la lectura server-side devolvió `reason=null` y el conteo permaneció DRAFT.
+- **Causa:** el smoke usaba Tab para terminar la edición. La fuente upstream lsFusion 6.2 demuestra que `ISTRING` se edita con `StringCellEditor`, cuyo atajo de commit es Enter; el cambio de foco con Tab no confirmó el valor en esta interacción.
+- **Corrección:** el harness comprueba el valor real del editor y utiliza Enter. Se registra tipo/HTML del editor como evidencia. La prueba sigue exigiendo el motivo exacto desde el API de lectura, sin mutar el dato mediante fixture/API.
+- **Estado:** pendiente de repetir prevalidación/build y smoke nativo Linux. No aceptar hasta comprobar motivo persistido, CONFIRMED, saldo/ledger inalterados y persistencia tras reinicio.
+
+### 2026-12-10 — REP-184 — no asumir que Enter confirma el motivo de GRID(rcc)
+
+- **Evidencia:** workflow [#1085](https://github.com/JavierGrecco/Rubrova/actions/runs/48454359499), SHA `fb5775e5f6f4352576e8f45a86d2b8dfbf67e113`. Prevalidación, Windows, build lsFusion/MyCompany y diagnóstico Docker/Linux pasaron. El smoke nativo Linux confirmó `reviewed=1`, revisor `admin`, ARS 190 contados, diferencia -ARS 10 y saldo/ledger ARS 200; también rechazó confirmar sin motivo.
+- **Fallo:** tras escribir `Diferencia de prueba CI` y enviar Enter, el API de sólo lectura devolvió `reason=null` en 32 consultas. El log de servidor registró el evento `rubrovaCashCountReason(rcc)`, pero no quedó demostrado que la edición terminara ni que el dato se persistiera. La captura muestra el texto, lo cual no constituye evidencia de guardado. No hubo confirmación ni prueba de reinicio.
+- **Corrección del harness:** escribir mediante secuencia de teclado real, salir explícitamente de `GRID(rcc)` hacia `Denominaciones del conteo seleccionado` para provocar blur, exigir que desaparezca `is-editing`, volver a `Conteos físicos del turno` y comprobar la celda renderizada y el API independiente. La fixture no escribe el motivo.
+- **Regresión:** la prueba estática ahora exige la ruta de blur y evita volver a dar por válido Enter/Tab sin observar el cierre del editor.
+- **Estado:** cambio preparado en la rama del PR #21; falta prevalidación/build y smoke nativo. No aceptar hasta demostrar motivo, CONFIRMED y persistencia tras reinicio con el ledger intacto.
+
+
+### 2026-12-10 — REP-185 — distinguir blur real de commit y resolver la celda visible del motivo
+
+- **Evidencia:** workflow [#1090](https://github.com/JavierGrecco/Rubrova/actions/runs/48457447910), SHA `8ea53c6317f3b5ab16c46f4dccd729138650fc3f`. Build, prevalidación, Windows y diagnóstico Docker/Linux pasaron. El smoke nativo confirmó revisión persistida por `admin`, guard de motivo al confirmar, total ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
+- **Avance comprobado:** al cambiar desde Conteos físicos a Denominaciones, el editor del motivo salió de estado `is-editing` y el foco quedó fuera de `GRID(rcc)`. Al regresar, la captura muestra `Diferencia de prueba CI` en la celda.
+- **Fallo restante del harness:** antes de la lectura del endpoint, Playwright rechazó `reason_grid.wait_for()` porque el selector global coincidía con dos nodos `GRID(rcc)` conservados por formularios/paneles anidados. Por lo tanto, no atribuir todavía persistencia de dominio al valor renderizado en la captura.
+- **Corrección:** esperar una única celda de datos visible que contenga exactamente el motivo, seleccionarla sin depender de la cardinalidad global de `GRID(rcc)` y, después, exigir el valor exacto desde el API de sólo lectura.
+- **Estado:** nueva corrección y regresiones estáticas en PR #21; la aceptación queda pendiente de repetir el smoke, confirmar `CONFIRMED` y verificar persistencia tras reinicio con saldo/ledger ARS 200.
+
+
+### 2026-12-10 — REP-187 — registrar el motivo del conteo mediante una acción nativa explícita
+
+- **Evidencia:** workflow [#1092](https://github.com/JavierGrecco/Rubrova/actions/runs/48460331324), SHA `d408e89768059570081cfbcb7b0543954a277000`. Prevalidación, Windows, compilación/empaquetado y diagnóstico Docker/Linux pasaron. El smoke nativo confirmó revisión/identidad `admin`, guard contra confirmar sin motivo, total ARS 190, diferencia -ARS 10 y ledger/saldo ARS 200.
+- **Fallo persistente:** el smoke consiguió cerrar el editor ISTRING inline mediante blur y encontró el texto exacto en la celda, pero el endpoint de estado devolvió `reason=null` después de 32 lecturas. El log muestra solicitudes `getAsyncValues` por prefijo y un evento remoto `rubrovaCashCountReason(rcc)`, sin evidencia de que la propiedad quedara persistida. La apariencia y el cierre del editor no son prueba suficiente.
+- **Decisión de UX/dominio:** no seguir cambiando teclas para el mismo editor. La columna `rubrovaCashCountReason` pasa a READONLY y el POS ofrece `rubrovaSetCashControlCountReason(rcc)` con `INPUT motivo = ISTRING[300]`. La acción exige DRAFT, turno abierto, revisión y diferencia distinta de cero; escribe el dato en `NEWSESSION`, ejecuta `APPLY SERIALIZABLE` y confirma con mensaje nativo. La edición sigue disponible mediante la acción mientras el conteo no esté confirmado.
+
+- **Regla de servidor:** una constraint bloquea SET del motivo cuando `reviewed=false`; la existente lo bloquea cuando el estado no es DRAFT. El texto sólo se puede cambiar después de la revisión y antes de confirmar/anular.
+- **Prueba:** el smoke abre la acción desde POS, resuelve el control nativo `PROPERTY(motivo)`, ingresa el valor y confirma mediante `formOk()`. Sólo continúa si el API read-only devuelve exactamente el texto, manteniendo ARS 190/-ARS 10 y ledger ARS 200. Después debe completar CONFIRMED y la prueba de reinicio. No se escribe el motivo desde la fixture.
+- **Estado:** nuevo flujo en PR #21; pendiente prevalidación, compilación y smoke nativo. No fusionar hasta demostrar persistencia, confirmación e integridad después de reiniciar.
+
+### 2026-12-10 — REP-188 — admitir acciones DRAW de lsFusion renderizadas como div enfocable
+
+- **Evidencia:** workflow [#1112](https://github.com/JavierGrecco/Rubrova/actions/runs/48463336413), SHA `342b9400e70a5096692a355e868f740df4698fe1`. Prevalidación, Windows, build/empaquetado y diagnóstico Docker/Linux pasaron. El smoke nativo confirmó creación, conciliación ARS 190/-ARS 10, ledger ARS 200, revisor `admin` y rechazo de confirmación sin motivo.
+- **Fallo exacto:** el inspector intentó abrir `rubrovaSetCashControlCountReason(rcc)`. El helper reportó cero acciones, pero el diagnóstico del mismo helper encontró un contenedor único visible: `div[tabindex="0"]` con clase `btn` y el atributo exacto `lsfusion-container="PROPERTY(rubrovaSetCashControlCountReason(rcc))"`. No era un problema de disponibilidad de la acción ni de dominio: el helper sólo aceptaba BUTTON e INPUT submit.
+- **Corrección:** permitir superficies nativas DIV/SPAN sólo cuando son focusables (`tabindex=0`) y llevan clase `btn` o `role=button`, siempre dentro del contenedor PROPERTY exacto. Se mantienen hit-test y click físico. Test estático protege la variante para que los botones no se consideren la única representación válida de DRAW.
+- **Estado:** pendiente prevalidación/build y smoke nativo del diálogo INPUT motivo, persistencia server-side, CONFIRMED y reinicio. No aceptar por el hecho de que el helper encuentre el control.
+
+### 2026-12-10 — REP-186 — bloquear cantidades de un conteo revisado
+
+- **Regla de dominio:** `rubrovaCashCountLinesEditable(c)` permite modificar denominaciones únicamente mientras el conteo siga en DRAFT y todavía no esté revisado. La misma regla gobierna `DISABLEIF` en POS y la constraint server-side `CHANGED(rubrovaCashCountLineQuantity(l))`, que también rechaza cambios valor→valor y borrados a NULL.
+- **Secuencia:** la identidad histórica del revisor y la captura del motivo mediante formulario `DIALOG` se conservan desde PR #21. El nuevo bloqueo de cantidades se porta encima de esa base para que la revisión no pueda invalidarse antes de documentar la diferencia.
+- **Pruebas agregadas:** el smoke intenta abrir cada editor de cantidad y un endpoint efímero intenta cambiar ARS 100 de 1 a 99 tras la revisión; la lectura independiente debe conservar ARS 190, diferencia -ARS 10 y saldo/ledger ARS 200.
+- **Estado:** cambios integrados en la rama `work/cash-count-review-lock-integration`; pendiente ejecutar CI nativo integrado. No aceptar por compilación solamente. Segregación de funciones y RBAC comercial siguen pendientes.
+
+### 2026-12-10 — REP-189 — usar CHANGED para bloquear toda modificación de cantidades revisadas
+
+- **Hallazgo del smoke #1120:** el bloqueo visual funcionó, pero el probe server-side cambió la línea ARS 100 de 1 a 99 y el total pasó de ARS 190 a ARS 9.990. El test adversarial reveló que `SET(property)` sólo detecta NULL→valor; no detecta valor→valor ni valor→NULL.
+- **Corrección:** sustituir por `CHANGED(rubrovaCashCountLineQuantity(l))` y usar también `CHANGED` en las restricciones de motivo y marca de revisión para proteger reemplazos y borrados. La regla visual `rubrovaCashCountLinesEditable(c)` se conserva.
+- **Pruebas:** el fixture efímero captura `applyMessage()` y expone dos intentos aislados: cambiar 1→99 y borrar 1→NULL. Cada intento debe devolver el mensaje exacto de la constraint y dejar ARS 190/-ARS 10 y ledger/saldo ARS 200.
+- **Estado:** cambios integrados en `work/cash-count-review-lock-integration`; pendiente de smoke nativo posterior a la corrección. No aceptar por la protección UI solamente.
+
+
+### 2026-12-10 — REP-190 — abrir un DIALOG para capturar el motivo desde la toolbar
+
+- **Hallazgo del smoke #1126:** el botón «Registrar motivo de diferencia» recibía el clic, pero la pantalla no mostraba ningún editor. La evidencia sólo permite afirmar que ese `INPUT motivo = ISTRING[300]` no abrió un editor desde esta acción de toolbar; no demuestra una limitación general del operador, cuya documentación v6 incluye también un ejemplo independiente de selección de archivo. Para aislar la interacción se pasó a un formulario `DIALOG` dedicado. Referencias: [INPUT v6](https://docs.lsfusion.org/v6/INPUT_operator/) y [DIALOG v6](https://docs.lsfusion.org/v6/DIALOG_operator/).
+- **Corrección:** crear el formulario `rubrovaCashCountReasonInput` con objeto `motivo = ISTRING[300] PANEL` y `PROPERTIES(motivo) VALUE`. La acción usa `DIALOG ... OBJECTS motivo INPUT`, y luego conserva `NEWSESSION`, `APPLY SERIALIZABLE` y los controles de estado/turno/revisión.
+- **Resultado #1129:** el runtime abrió `Retail.rubrovaCashCountReasonInput`; la captura muestra el modal «Motivo de la diferencia», el campo `String (Insensitive)` y los botones «Ok»/«Cerrar». El fallo no fue abrir el diálogo: el test buscaba `PROPERTY(VALUE(motivo))`, identificador que el cliente no expone para ese objeto built-in.
+- **Corrección del smoke:** resolver el editor único dentro del ancestro visible que contiene el título del DIALOG, limitando la búsqueda al modal y conservando un diagnóstico de ancestros/HTML cuando no haya un único control.
+- **Criterio pendiente:** validar escritura exacta del motivo, `formOk()`, persistencia por API, transición a CONFIRMED y lectura después del reinicio. Las dos probes server-side de cantidades revisadas ya pasaron en #1126; #1129 volvió a ejecutar las mismas probes antes de llegar al editor.
+
+
+### 2026-12-10 — REP-192 — aceptar el flujo funcional del conteo de efectivo en runtime nativo
+
+- **Evidencia primaria:** workflow [#1135](https://github.com/JavierGrecco/Rubrova/actions/runs/48559558789), intento 2, rama `work/cash-count-review-lock-integration`, commit de código `37c30c19755ad257f51f4e0b92ab5581270e1972`, merge ref probado `6b13713284e15491925d733671ded57b096dede2`. El smoke nativo Linux x86_64 sin Docker terminó success; se conservó el artefacto [rubrova-native-runtime-smoke](https://github.com/JavierGrecco/Rubrova/actions/runs/48559558789/artifacts/16415525008).
+- **Esperado vs observado:** se creó un conteo del turno `SM/000001`, snapshot/ledger ARS 200, tres denominaciones, total físico ARS 190 y diferencia -ARS 10. Se persistieron revisión, fecha y revisor `admin`; los intentos server-side de mutar 1→99 y valor→NULL fueron rechazados. Confirmar sin motivo fue rechazado; el DIALOG guardó `Diferencia de prueba CI`, verificado por lectura independiente; se confirmó el documento sin afectar caja ni ledger. Tras reinicio de runtime y PostgreSQL, el conteo mantuvo estado, líneas, snapshot, total, diferencia, identidad, hora y motivo.
+- **Interpretación del saldo:** en el momento de confirmar, caja y ledger eran ARS 200. La comprobación posterior al reinicio ocurrió después de otros casos del smoke: el saldo global era ARS 3.200 y el ledger también ARS 3.200, mientras el snapshot/observedLedger histórico del conteo seguía en ARS 200. El conteo no debe confundirse con movimientos contables posteriores.
+- **Decisión:** aceptar el flujo funcional probado de alta/revisión/inmutabilidad/motivo/confirmación/persistencia bajo el usuario y las fixtures sintéticas de CI. La ficha [RubrovaRetailCashReconciliation](platform-audit/modules/RubrovaRetailCashReconciliation.md) contiene el detalle del escenario, el entorno y la evidencia.
+- **Bloqueo de publicación:** no fusionar PR #23 ni declararlo listo para producción todavía. El módulo no exige aún rol comercial autorizado al revisar/confirmar ni identidad distinta entre operador y revisor. El rol técnico `admin` no equivale a gerente/propietario. También siguen pendientes la carrera de dos conteos simultáneos y la prueba del estado `STALE` ante un movimiento concurrente de caja.
+- **Siguiente gate:** ejecutar el CLI `scripts/platform/module-integration-route.mjs` con el nombre declarado exacto `RubrovaRetailCashReconciliation` y con `RubrovaRetailRoles`; leer sus consumidores, dependencias, pasaportes, mapas y contratos upstream antes de tocar LSF. Diseñar las pruebas de autorización antes de implementar: cajero/encargado no aprueban por defecto; gerente/propietario sí; solicitante y revisor no pueden ser la misma identidad; la cuenta técnica `admin` no concede permiso comercial por sí sola; denegación server-side no altera conteo ni ledger. Alinear también la discrepancia actual de `rubrovaCanApproveCredit`, que incluye al encargado aunque la matriz de seguridad no lo habilita por defecto.
+
+
+### 2026-12-10 — REP-193 — centralizar ramas y cerrar PRs duplicados de conteo de efectivo
+
+- **Inventario inicial:** cinco ramas: `main`, `work/cash-count-review-lock-integration`, `fix/cash-count-reviewer-identity`, `fix/cash-count-lock-after-review` y `work/retail-cash-reconciliation`.
+- **Rama canónica:** `work/cash-count-review-lock-integration` es la única rama temporal activa para el control de efectivo y contiene el flujo integrado. #21 estaba completamente contenida en esta rama. #22 divergía en historial, pero sus seis archivos modificados y su bloqueo de cantidades se incorporaron y ampliaron: la condición `CHANGED` cubre cambio de valor y borrado a `NULL`, y el smoke incluye pruebas negativas para ambos casos.
+- **PRs:** #21 y #22 se comentaron y cerraron como reemplazados por #23; no se fusionaron por separado. #23 es el único PR abierto y sigue draft hasta completar autorización comercial/RBAC y concurrencia. No fusionar por presión de limpiar ramas.
+- **Rama obsoleta:** `work/retail-cash-reconciliation` está 247 commits detrás de `main` y no tiene commits exclusivos; no es base de trabajo y debe eliminarse.
+- **Referencias obsoletas pendientes de eliminación:** `fix/cash-count-reviewer-identity`, `fix/cash-count-lock-after-review` y `work/retail-cash-reconciliation`. Los PRs #21/#22 ya están cerrados, pero el inventario remoto sigue mostrando sus tres referencias; no se declara completada la limpieza física hasta que se eliminen.
+- **Regla permanente:** `main` será la única rama permanente; como máximo se admite una rama temporal de integración y un PR para un flujo de negocio completo. Reutilizar la rama activa para correcciones/tests relacionados; no crear ramas por subproblema. Al fusionar o cerrar el PR, eliminar la rama temporal. La regla se fija en `docs/WORKFLOW.md` y `AGENTS.md`.
+- **Seguridad de historial:** no mover ni forzar refs para simular un borrado; no reescribir `main`. Los cierres y eliminaciones se hacen de forma explícita, conservando commits auditables.
+
+### 2026-12-10 — REP-194 — RBAC de conteo físico y reparación de expectativas CI
+
+- **Autorización incorporada:** cajero/vendedor/encargado/gerente/propietario pueden iniciar un conteo; sólo gerente o propietario pueden revisar/confirmar y deben ser distintos del operador. El mismo revisor autorizado confirma y documenta la diferencia. El encargado, administrador de negocio y admin técnico no obtienen aprobación implícita.
+- **Protección en servidor:** acciones y constraints CHANGED controlan revisión, identidad, motivo, cantidades, confirmación y anulación; las acciones usan transacción serializable y auditoría. La interfaz no es el límite de seguridad.
+- **Prueba ampliada:** fixture CI con CustomUser reales y los diez roles Rubrova, más el admin técnico. Comprueba permisos de solicitud, denegación de aprobación para cajero/vendedor/encargado/administrador de negocio/depósito/cocina/contador/auditor/admin, y aprobación/autoseparación para gerente y propietario. El smoke de UI intenta la revisión con admin técnico y exige rechazo; después usa un gerente real diferente del operador.
+- **Causa de la corrida fallida posterior a REP-193:** expectativas obsoletas del mapa de dependencias (RubrovaAuditTrail y RubrovaRetailCashReconciliation), dependencia directa RubrovaRetailRoles en fixture de ventas y cantidad de selecciones de pestaña POS. Se actualizaron las aserciones sin relajar sus comprobaciones. La aceptación de esos cambios queda supeditada a la nueva corrida CI.
+- **Evidencia histórica acotada:** workflow #1135 aceptó conteo, bloqueo de cantidades, motivo, confirmación y persistencia antes de este RBAC; no debe presentarse como evidencia de autorización comercial.
+- **Bloqueos para cerrar PR #23:** smoke nativo con RBAC actual, alcance por empresa/sucursal/caja/turno, dos altas concurrentes para una misma sesión/caja y transición a STALE frente a un movimiento concurrente. Mantener draft y no fusionar.
+
+
+### 2026-12-11 — REP-195 — documentar alcance real de RBAC por empresa, sucursal, caja y turno
+
+- **Fuentes upstream leídas:** `Employee.lsf`, `Individual.lsf`, `Security.lsf`, `Pos.lsf` y `Session.lsf` de los snapshots fijados en MyCompany/lsFusion 6.2; además `RubrovaCustomerTicket.lsf`, `RubrovaRetailRoles.lsf` y `RubrovaRetailCashReconciliation.lsf`.
+- **Identidad:** `Employee : Individual, CustomUser`; el formulario nativo ya permite administrar membresías `UserRole` mediante `in`. Reutilizar ese flujo, sin segunda tabla de usuarios ni credenciales.
+- **Empresa:** `Individual.legalEntity` es el vínculo del empleado a una entidad legal. `Pos.company` identifica la empresa de cada caja y Rubrova valida que el local asignado al POS pertenezca a esa misma empresa.
+- **Sucursal:** Rubrova usa `RubrovaRetailStore` y `rubrovaStore(Pos)`. No se debe equiparar automáticamente la sucursal a `Individual.department`: el departamento es una unidad organizativa, no el local comercial.
+- **Caja y turno:** MyCompany `Pos` contiene empresa y asignación a computadoras; `Session` enlaza la caja y fechas de apertura/cierre, pero no tiene usuario operador/asignado. El alcance del turno debe derivarse del POS; una delegación a una sesión concreta requerirá una autorización explícita y auditada, no un campo upstream supuesto.
+- **Diseño registrado:** separar predicados de rol y alcance. Validar empleado/empresa, asignaciones de local, caja y sesión; denegar por defecto identidad no asociada, empresa ajena, sucursal/caja no asignada, empleado bloqueado y alcance revocado. Una asignación de sucursal puede habilitar sus cajas; una asignación directa a caja no habilita otras cajas. Falta decidir el caso de propietario multiempresa sin duplicar credenciales.
+- **Estado:** investigación y diseño documentados en `docs/SECURITY_AND_AUDIT.md`. No se añadió todavía modelo LSF de asignaciones ni se anuncia RBAC completo. La matriz del PR #23 sigue siendo global por rol; su aceptación requiere pruebas runtime positivas/negativas de cruce de empresa/local/caja/turno, además de concurrencia de alta y movimiento de caja→STALE.
+
+### 2026-12-11 — sincronización de main y control de ramas
+
+- Se conserva una única rama temporal activa para el PR #23; las cuatro ramas históricas fueron eliminadas del remoto.
+- Esta integración documental incorpora REP-198/199 de `main` y preserva REP-182..195, que sólo estaban en la línea de trabajo del conteo.
+- El PR #23 permanece en borrador. La aceptación funcional previa del conteo no se extiende automáticamente a RBAC por empresa/sucursal/caja/turno, concurrencia ni transición a STALE.
+- No se da por creada la etiqueta de archivo del antiguo trabajo de bloqueo: aún debe identificarse el SHA correcto si se decide preservar ese puntero.
+
+
+### 2026-12-11 — REP-201 — separar lectura histórica y operación sobre turnos
+
+- Se incorpora `rubrovaCanReadSession` para conservar la consulta histórica de conteos de sesiones cerradas dentro del alcance autorizado.
+- `rubrovaCanAccessSession` mantiene el requisito de turno abierto y se usa para altas, revisión, confirmación y demás operaciones.
+- Los formularios de conteos aplican filtros de alcance al consultar registros; no basta con proteger botones y escrituras.
+- La fixture CI fija el `defaultCompany` nativo antes de crear una segunda empresa sintética, evitando que el escenario de aislamiento vuelva ambiguo el tenant principal. El propietario prueba herencia de sucursales sin una asignación redundante.
+- **Estado:** cambios y pruebas estructurales publicados; requiere prevalidación, compilación y smoke nativo.
+
+
+### 2026-12-11 — REP-202 — alinear el gate del smoke nativo de conteo con sus marcadores actuales
+
+- **Ejecución analizada:** workflow #1213, run `48860286012`, HEAD `7a990ddd3738c91d31bfa7022dfda36e34bf7b0d`. Prevalidación compartida, Windows y compilación completa lsFusion 6.2/GWT/MyCompany 6.2: success. El servidor nativo arrancó y ejecutó el escenario de conteo; el workflow terminó en failure dentro de la comprobación de marcadores del harness.
+- **Causa precisa:** `scripts/platform/test-runtime-native-smoke.sh` exigía `UI_CASH_COUNT_ACTION_CLICKED=true`, pero el flujo actualizado emite `UI_CASH_COUNT_CREATED=true` y `UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true`. No faltó el resultado funcional: faltaba una señal antigua que el escenario ya no publica.
+- **Evidencia observada en el log:** dos altas despachadas con 118 ms de separación dejaron un encabezado, un borrador activo y tres líneas; el administrador técnico fue rechazado por la acción server-side; un gerente distinto del operador revisó; la revisión persistió; el servidor rechazó las mutaciones de cantidades posteriores a la revisión; el motivo se persistió; y la confirmación no modificó Payment/ledger.
+- **Corrección:** reemplazar el marcador obsoleto por el de alta concurrente con un solo borrador y exigir expresamente los marcadores de rechazo del admin técnico, revisión persistida, cantidades bloqueadas/mutaciones rechazadas y motivo persistido. Se actualiza la ficha `RubrovaRetailCashReconciliation.md` con el diagnóstico y el alcance exacto.
+- **Límite:** no se afirma que #1213 sea una corrida exitosa ni que el conteo esté aceptado por este cambio. Debe repetirse el smoke con el gate corregido.
+- **Siguiente gate de producto/seguridad:** administración de membresías `Employee.in(UserRole)); autorización y auditoría del catálogo global de denominaciones; alcance por empresa/sucursal/POS/turno y pruebas negativas; movimiento de caja concurrente que produzca `STALE`; persistencia de auditoría tras reinicio. Mantener PR #23 en draft y no fusionar hasta cerrar los gates.
+- **Alcance del cambio:** únicamente harness shell y documentación. No se modifica código LSF, composición, fuentes upstream ni contrato de negocio; la ruta de integración por módulo no se vuelve a ejecutar por este cambio de test.
+
+
+
+### 2026-12-11 — REP-203 — separar la identidad de la demo local de las cuentas CI
+
+- **Ejecución analizada:** workflow #1214, run `48864920986`, HEAD `0547e95ed918a97b53e6f697a4d3b46156835f76`. Prevalidación, Windows, compilación y empaquetado: success. El diagnóstico Docker/Linux: success. El smoke nativo completó el recorrido de arqueo y confirmó sus marcadores, además de la persistencia después del reinicio; falló en el paso final de demostración aislada al intentar iniciar sesión con `rubrova-ci-owner`, cuenta que no existe en esa base deliberadamente limpia.
+- **Causa:** el inspector reutilizaba el login de propietario de CI dentro de `RUBROVA_UI_DEMO_MODE`, aunque la demo no incorpora módulos ni usuarios de CI. También intentaba leer una API de fixture CI luego de abrir el turno, a pesar de que la demo debe verificar esa selección sólo por UI.
+- **Corrección:** la fixture local optativa crea un `Employee` independiente y le asigna la membresía nativa `rubrova_propietario`; la contraseña se genera una vez y se conserva en un archivo local protegido con permisos `0600` cuando están disponibles. El inspector mantiene `rubrova-ci-*` únicamente en CI y usa `rubrova-demo-owner` en la demo; la comprobación del turno en modo demo omite las APIs CI.
+- **Aislamiento:** no se agrega el usuario al módulo productivo ni a la base normal. La cuenta pertenece exclusivamente a la base de demostración separada; las contraseñas de CI no se reutilizan.
+- **Alcance:** tooling, fixture LSF de demostración, smoke y pruebas automatizadas. No cambia el contrato del POS, los ledgers ni el RBAC productivo.
+- **Aceptación pendiente:** repetir el workflow nativo completo sobre este commit y comprobar login demo, apertura del turno y búsqueda del producto. La corrida #1214 conserva valor como evidencia de arqueo y persistencia, pero sigue siendo failure global hasta que la etapa demo cierre correctamente.
+- **Ajuste del validador:** las corridas #1215/#1216 se detuvieron en prevalidación porque un test estructural todavía exigía el literal `UI_POS_SESSION_OPERATOR=rubrova-ci-owner` y un comentario del flujo anterior. Se cambió a comprobar las dos ramas de identidad (CI/demo), la ausencia de API CI en la ruta demo y se conservó el comentario contractual. No se llegó a ejecutar build ni runtime en esas dos corridas.
+
+
+### 2026-12-17 — REP-232 — tipar los alias Reflection en el primer uso de GROUP CONCAT
+
+- **Ejecución analizada:** plataforma #1361, run `49941695550`, HEAD `6b134980900073f426b7eebe5b1232370c98f91c`. Windows, prevalidación compartida y compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2 terminaron correctamente. El smoke nativo Linux falló al iniciar la instancia de lógica, antes de ejecutar las pruebas UI.
+- **Error exacto:** `RubrovaCISalesFixture:916:46 class of parameter 'ne' should be defined at first usage`. Los overloads de Reflection ya estaban seleccionados, pero el alias `ne` aparecía en la expresión del `GROUP CONCAT` antes de que el filtro posterior `IF Reflection.NavigatorElement ne` declarase su clase. El mismo patrón podía afectar a `pg` y `pd` en sus agregados.
+- **Corrección:** tipar cada alias en su primer argumento (`Reflection.NavigatorElement ne`, `Reflection.PropertyGroup pg`, `Reflection.PropertyDraw pd`) manteniendo selectores de clase en las funciones Reflection. No se cambia la lógica de seguridad ni se suprimen las filas del catálogo.
+- **Regresión:** el test estático exige que los tres agregados introduzcan el tipo en su primera llamada. El inventario de seguridad documenta la diferencia entre resolver overloads y tipar alias locales.
+- **Docker:** el job diagnóstico terminó `success` por la política no bloqueante, pero su reporte explícito dice que el smoke funcional falló; el contenedor de servidor no quedó escuchando. No cuenta como aceptación.
+- **Estado:** corrección preparada en la rama de trabajo; prevalidación, compilación y smoke de un nuevo HEAD todavía pendientes. PR #23 permanece draft y `main` intacta.
+
+
+### 2026-12-17 — REP-233 — evitar la redeclaración de alias Reflection en GROUP CONCAT
+
+- **Ejecución analizada:** plataforma #1362, run `49944525039`, HEAD `ef3411534638616941e20b7b0d1ca59e3414314c`. Windows, prevalidación compartida y compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2 terminaron correctamente. El smoke nativo Linux falló al iniciar la instancia de lógica, antes de ejecutar las pruebas UI.
+- **Error exacto:** `RubrovaCISalesFixture:916:46 class of parameter 'ne' was already defined as 'Reflection.NavigatorElement'`.
+- **Causa:** REP-232 tipó el alias dentro de la primera expresión de cada `GROUP CONCAT`, pero mantuvo la declaración `Reflection.NavigatorElement ne` (y sus equivalentes `pg`/`pd`) también en el filtro posterior `IF`. lsFusion interpreta esa repetición como una segunda declaración del mismo parámetro.
+- **Corrección:** conservar los tipos explícitos en la primera expresión y hacer que los filtros posteriores reutilicen el alias ya declarado: `IF ne`, `IF pg` e `IF pd`. Los agregados de conteo separados mantienen sus propias declaraciones tipadas. No se elimina metadata ni se modifica la política de seguridad.
+- **Regresión:** el test estructural comprueba la declaración tipada de cada alias en su primera expresión y exige que el filtro correspondiente no vuelva a declarar su clase.
+- **Diagnóstico Docker/Linux:** el job #1362 figura `success` sólo por `continue-on-error`; su reporte explícito marca el smoke funcional como fallido. El servidor no quedó escuchando en `127.0.0.1:8080`; no es una aceptación alternativa.
+- **Alcance:** se modifican únicamente la fixture efímera de CI, su regresión estática, el inventario de superficies y este registro. No se toca `main`, el cierre de módulos productivos ni las fuentes upstream fijadas.
+- **Estado:** corrección preparada en la rama de trabajo. La aceptación sigue pendiente de un nuevo build y smoke nativo completo; PR #23 permanece draft.
+
+
+### 2026-12-17 — REP-234 — aislar ClassCastException durante la inicialización del catálogo Reflection
+
+- **Ejecución:** plataforma #1364, run `49948206818`, HEAD `f131ab6ea431e8c147cbd1365baf6400d2b97a22`. Windows, prevalidación compartida, validación documental #762 y compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2: **success**. El smoke nativo Linux falla durante el arranque inicial; no llega a la UI.
+- **Error exacto:** `java.lang.ClassCastException: MeanClassWheres cannot be cast to ClassExprWhere`, durante `InitStoredTask`; la traza pasa por `AggregateProperty.calculateQueryExpr`, `JoinProperty.calculateExpr` y `Table$Join$Expr$NotNull.calculateClassWhere`. Se cargaron los 729 módulos antes del cierre.
+- **Límite del diagnóstico:** la traza identifica un join de propiedad dentro de un agregado, pero no señala el nombre LSF del agregado. No atribuir todavía la causa a una única expresión ni modificar el motor upstream.
+- **Hipótesis a discriminar:** la sonda introdujo GROUP CONCAT que atraviesa clases Reflection con herencia/múltiples implementaciones (`NavigatorElement`, `ActionOrProperty`) y relaciones `parent`. La combinación con la inferencia de clase de un join nullable puede producir el cast observado. Esto es hipótesis, no causa raíz confirmada.
+- **Diagnóstico REP-234:** enumerar `NavigatorAction` y `NavigatorFolder` en agregados separados; sustituir el acceso dinámico directo a `canonicalName[ActionOrProperty]` por el helper nativo `canonicalNameActionOrProperty(PropertyDraw)`; dejar vacíos temporalmente los campos parent de navegación/grupos/draws. Se mantienen cantidades, canonical names, captions, formularios y SID para determinar si el catálogo puede arrancar sin esos joins.
+- **Regresión:** el validador exige las clases concretas y el helper nativo, y prohíbe reintroducir los joins `Reflection.parent` y el `MULTI` `canonicalName[ActionOrProperty]` dentro de esta sonda diagnóstica.
+- **Límites:** el catálogo resultante será deliberadamente incompleto y no puede usarse para configurar `securityPolicy`; la jerarquía padre/hijo sigue pendiente. No se modifican el vendor, los permisos productivos, documentos comerciales ni ledgers.
+- **Estado:** corrección diagnóstica preparada en la única rama de trabajo; nuevo smoke nativo pendiente. PR #23 permanece draft y `main` intacta.
+
+
+### 2026-12-17 — REP-235 — alinear el catálogo Reflection con las entidades reales de Security
+
+- **Ejecución:** plataforma #1367, run 49952739191, HEAD 4c9390835e368496da429be1cf6de4d32bc1888c. Validación documental #765, Windows, prevalidación compartida y build completo lsFusion 6.2/GWT/MyCompany 6.2: **success**. El servidor nativo Linux inició correctamente y completó la sincronización de formularios, propiedades, navegador y políticas; no volvió a aparecer el ClassCastException de #1364.
+- **Fallo real del smoke:** el verificador detectó un contrato incoherente en la sonda: el agregado de navegación exportó 430 filas mientras el contador informado era 2; PropertyGroup informó 1 pero su fila concatenada fue nula/vacía; el mapa PropertyDraw seleccionado fue 0. Esto es un fallo de inventario/verificación, no evidencia de una regresión POS. El smoke global sigue en **failure** y no se considera aceptación.
+- **Causa de diseño identificada en upstream:** Security.securityPolicy consume NavigatorElement, ActionOrProperty y PropertyGroup. La Reflection canonicalName[ActionOrProperty] usa MULTI entre Property y Action; PropertyDraw pertenece a la configuración de presentación de formularios, y ReflectionManager.synchronizePropertyDraws() sólo importa draws de formularios que needsToBeSynchronized(). No corresponde usar ese mapa como gate central de disponibilidad de permisos.
+- **Corrección REP-235 preparada en la rama:** reemplazar contadores redundantes por cantidad de filas parseadas; exportar NavigatorAction/NavigatorFolder por separado, y las clases concretas Property/Action por consultas independientes; incluir sólo grupos con SID; exigir Security.in y Security.mainRole; no consultar PropertyDraw, no invocar el MULTI abstracto, y mantener vacíos los enlaces parent hasta resolver la jerarquía sin joins problemáticos. Se mantienen las comprobaciones de canonical names de navegación y la distinción Purchase.orders/Sales.orders.
+- **Alcance:** fixture CI, inspector, pruebas estructurales y documentación. No se cambian permisos productivos, ventas, devoluciones, cajas, inventario ni ledgers. No se relaja la aceptación POS.
+- **Estado:** corrección estructural pendiente de prevalidación, compilación y smoke nativo. PR #23 permanece en borrador; main permanece intacta.
+
+
+
+### 2026-12-17 — REP-236 — discriminar tablas Reflection.Property/Action y claves canónicas
+
+- **Ejecución:** plataforma #1368, run 49955896286, HEAD cd0cee098d12497341e07fc72d9b91739f678107. Validación documental #766, Windows, prevalidación, compilación/empaquetado lsFusion 6.2/GWT/MyCompany 6.2: **success**. El servidor nativo inició y completó las pruebas de venta, devolución, gasto y arqueo antes de detener el recorrido por el catálogo.
+- **Fallo:** el payload de la API contenía 430 filas de NavigatorElement y 14 SID de PropertyGroup, pero no contenía las claves de exportación de Property/Action; el verificador reportó ambos listados vacíos. No es un fallo demostrado de POS.
+- **Hipótesis a separar:** no está probado si las clases concretas están sin instancias, si los registros no tienen canonicalName o si los nombres de salida chocaban con otro identificador. No dar por hecho cuál de esos motivos aplica.
+- **Corrección diagnóstica:** REP-236 agrega conteos separados de ActionOrProperty, Property, Action, canonical names y captions; cambia los nombres de salida por identificadores exclusivos (nativeSecurityPropertyRows / nativeSecurityActionRows); y conserva las comprobaciones de navegación y Security.in/Security.mainRole. El inspector informará explícitamente qué capa falta.
+- **Alcance:** fixture de CI, inspector, regresiones estructurales y documentación. Sin cambios en la lógica de ventas, caja, devoluciones, inventario o permisos productivos.
+- **Estado:** diagnóstico pendiente de prevalidación, compilación y nuevo smoke nativo. PR #23 sigue en borrador; main intacta.
+
+
+### 2026-12-17 — REP-237 — hacer únicos los aliases de cada agregado Reflection
+
+- **Ejecución:** plataforma #1370, run \`49961710636\`, HEAD \`142080cae68eb1df2a6bf446759257c3a019b519\`. Windows, prevalidación compartida, validación documental y compilación/empaquetado lsFusion 6.2/GWT/MyCompany 6.2: **success**. El runtime nativo volvió a detenerse durante la inicialización, antes de la UI.
+- **Error exacto:** \`RubrovaCISalesFixture:930:83 class of parameter 'p' was already defined as 'Reflection.Property'\`. La iteración anterior retiró los \`OVERRIDE\` incompatibles, pero reutilizó \`p\` y \`a\` en varias expresiones de agregación del mismo \`EXPORT\`; lsFusion conserva la inferencia de clase del parámetro y rechaza la redeclaración.
+- **Corrección REP-237:** usar aliases distintos por expresión (\`propEntityCount\`, \`propNameCount\`, \`propRow\`; y sus equivalentes \`actEntityCount\`, \`actNameCount\`, \`actRow\`), sin cambiar las clases consultadas ni el contenido funcional exportado. Se agregan regresiones estructurales para cada alias.
+- **Alcance:** fixture temporal de CI, test estructural y dossier de diagnóstico. Sin cambios en módulos productivos ni en reglas/permisos de POS, ventas, caja, devoluciones o stock.
+- **Estado:** pendiente de prevalidación, build y smoke nativo. La sonda no está aceptada hasta que el runtime inicie y el catálogo devuelva sus filas; PR #23 continúa draft y \`main\` permanece intacta.
+
+
+### 2026-12-17 — REP-238 — evitar joins heredados en la concatenación del catálogo Reflection
+
+- **Ejecución:** plataforma #1371, run 49963611609, HEAD f8e2f510a4e2a60050ed76f192c4ba84b714a14f. Windows, prevalidación, documentación, compilación, empaquetado y publicación de artefactos: **success**. PostgreSQL 18, Tomcat preflight y sintaxis del runtime nativo: **success**. El servidor no completó su inicialización.
+- **Error exacto:** `RubrovaCISalesFixture:942:70 multiple aggregate properties are forbidden with GroupingType`. Tras corregir los aliases de REP-237, el fallo quedó limitado a las consultas `GROUP CONCAT` de Property/Action que combinaban el `canonicalName` de la clase concreta con `caption[ActionOrProperty]` heredado de la clase base.
+- **Corrección REP-238:** exportar sólo el `canonicalName` nativo de cada subclase y dos separadores vacíos para conservar el contrato de filas del inspector. Se omite `caption` deliberadamente: no participa en la identidad de permisos y su lectura heredada introduce la combinación de propiedades agregadas que lsFusion rechaza. Los nombres de clase y los aliases únicos se mantienen.
+- **Regresión:** el test estructural exige los campos `canonicalName` concretos, los separadores vacíos y prohíbe volver a combinar `Reflection.caption[Reflection.ActionOrProperty]` en esta sonda.
+- **Alcance:** fixture temporal CI, test estructural y documentación. No se cambian los permisos productivos ni los flujos de ventas, caja, devoluciones o inventario.
+- **Estado:** pendiente de prevalidación, build y nuevo smoke nativo. No se acepta el catálogo ni RBAC general hasta que el servidor inicie y el inventario Reflection se verifique en runtime.
+
+
+### 2026-12-17 — REP-239 — ordenar las aserciones del contrato Reflection
+
+- **Motivo:** al agregar REP-238, tres aserciones sobre las filas Property/Action quedaron antes de la declaración local `reflectionCatalogApi`, lo que produciría una referencia antes de inicializar en Node.js.
+- **Corrección:** mover esas aserciones inmediatamente después de construir el fragmento de la API; no cambia la lógica de LSF ni el contrato JSON.
+- **Estado:** el siguiente run debe confirmar la prevalidación y luego el smoke nativo del catálogo REP-238.
+
+
+### 2026-12-17 — REP-240 — aislar agregaciones Reflection por endpoint
+
+- **Ejecución:** plataforma #1373, run \`49965157928\`, HEAD \`4a87279321ffd16b735236460f67e057040f6032\`. Windows, prevalidación compartida, documentación, compilación/empaquetado y publicación de artefactos: **success**. PostgreSQL 18, Tomcat preflight y validación de sintaxis nativa: **success**. El servidor falló al inicializar la API de Security/Reflection con \`RubrovaCISalesFixture:940:70 multiple aggregate properties are forbidden with GroupingType\`.
+- **Diagnóstico:** REP-238 eliminó caption heredado, pero el mismo \`EXPORT JSON FROM\` todavía declaraba varias agregaciones sobre las clases concretas Property/Action (conteos y listas). lsFusion 6.2 rechaza esa combinación dentro del mismo GroupingType; no es un error de compilación ni de POS.
+- **Corrección REP-240:** la API base conserva sólo NavigatorElement y PropertyGroup. Se separan en cuatro APIs efímeras: conteo de Property, conteo de Action, filas canonicalName de Property y filas canonicalName de Action. Cada API contiene una única agregación por clase y las filas usan \`IF propRow/actRow\` sin ordenar ni volver a evaluar canonicalName en el filtro.
+- **Inspector:** consulta los cinco endpoints, valida las entidades y nombres por separado, conserva el contrato \`canonicalName||\` y genera schemaVersion 4 con marca \`classAggregationsIsolated\`.
+- **Alcance:** fixture de CI, inspector, test estructural y documentación. No se modifica la lógica comercial ni los permisos productivos.
+- **Estado:** pendiente de prevalidación, build y smoke nativo. No aceptar el catálogo ni RBAC general hasta obtener sus filas reales en runtime.
+
+
+### 2026-12-17 — REP-241 — consolidar las regresiones de APIs Reflection aisladas
+
+- **Ejecución:** plataforma #1374, run 49966649203, HEAD fa3c0745e72578142bf120ac3bee7768197cac91. Windows **success**; la prevalidación se detuvo antes de ejecutar las pruebas por un `SyntaxError: Identifier 'reflectionCatalogApi' has already been declared` en el test estructural, después de la extracción REP-240.
+- **Corrección:** consolidar en un único bloque las aserciones sobre API base, conteos Property/Action y filas canonicalName por endpoint. Se elimina la declaración repetida y se quitan comprobaciones heredadas que todavía apuntaban al catálogo monolítico.
+- **Alcance:** test estático y registro de ingeniería; no cambia LSF, el inspector ni reglas productivas.
+- **Estado:** pendiente de nueva prevalidación. El smoke #1373 no alcanzó las APIs separadas de REP-240; no hay aceptación runtime.

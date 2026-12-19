@@ -10,6 +10,10 @@ import zipfile
 from xml.etree import ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
+from security_reflection_catalog import (
+    normalize_security_permission_name,
+    resolve_native_security_membership_properties,
+)
 
 
 SCRIPT = Path(__file__).with_name("run-local-native-preview.py")
@@ -27,6 +31,80 @@ class FakeProcess:
 
 
 class NativePreviewTests(unittest.TestCase):
+
+    def test_security_membership_catalog_uses_exact_native_reflection_signatures(self) -> None:
+        properties = {
+            "Security.in[Authentication.CustomUser,Security.UserRole]": {
+                "caption": "Membresía directa",
+                "parent": "",
+            },
+            "Security.mainRole[Authentication.User]": {
+                "caption": "Rol principal",
+                "parent": "",
+            },
+            # This overload delegates from CustomUser to User. It is not a substitute
+            # for the underlying DATA property required by the security audit.
+            "Security.mainRole[Authentication.CustomUser]": {
+                "caption": "Rol principal (sobrecarga)",
+                "parent": "",
+            },
+        }
+
+        resolved = resolve_native_security_membership_properties(properties)
+
+        self.assertEqual(
+            resolved,
+            [
+                {
+                    "canonicalName": "Security.in[Authentication.CustomUser,Security.UserRole]",
+                    "caption": "Membresía directa",
+                },
+                {
+                    "canonicalName": "Security.mainRole[Authentication.User]",
+                    "caption": "Rol principal",
+                },
+            ],
+        )
+
+    def test_native_permission_static_names_are_normalized_strictly(self) -> None:
+        self.assertEqual(normalize_security_permission_name("Security_Permission.permit"), "permit")
+        self.assertEqual(normalize_security_permission_name("Security_Permission.forbid"), "forbid")
+        self.assertEqual(normalize_security_permission_name("Security_Permission.default"), "default")
+        self.assertEqual(normalize_security_permission_name("PERMIT"), "permit")
+        self.assertIsNone(normalize_security_permission_name("", allow_empty=True))
+        with self.assertRaisesRegex(ValueError, "no puede estar vacío"):
+            normalize_security_permission_name("")
+        with self.assertRaisesRegex(ValueError, "Nombre cualificado inesperado"):
+            normalize_security_permission_name("OtherEnum.permit")
+        with self.assertRaisesRegex(ValueError, "Valor desconocido"):
+            normalize_security_permission_name("Security_Permission.unknown")
+
+    def test_navigator_policy_rows_allow_the_uncaptioned_native_root(self) -> None:
+        inspector = Path(__file__).with_name("inspect-mycompany-ui.py").read_text(encoding="utf-8")
+        start = inspector.index("for row in role_navigator_policy_rows:")
+        end = inspector.index("missing_role_navigator_pairs", start)
+        parser = inspector[start:end]
+        self.assertIn(
+            "if len(parts) != 6 or not parts[0] or not parts[1]:",
+            parser,
+        )
+        self.assertNotIn("or not parts[2]", parser)
+        self.assertIn("normalize_security_permission_name(direct_raw, allow_empty=True)", parser)
+        self.assertIn("normalize_security_permission_name(effective_raw)", parser)
+
+    def test_security_membership_catalog_rejects_missing_native_signatures(self) -> None:
+        properties = {
+            # A similarly named overload must not make the native User DATA property
+            # appear present.
+            "Security.mainRole[Authentication.CustomUser]": {
+                "caption": "Rol principal (sobrecarga)",
+                "parent": "",
+            },
+        }
+
+        with self.assertRaisesRegex(ValueError, "Security\\.in\\[Authentication\\.CustomUser,Security\\.UserRole\\]"):
+            resolve_native_security_membership_properties(properties)
+
     def _write_validation_api_war(self, war_path: Path, api_classes: tuple[str, ...]) -> None:
         api_bytes = io.BytesIO()
         with zipfile.ZipFile(api_bytes, "w") as validation_api:
@@ -117,6 +195,20 @@ class NativePreviewTests(unittest.TestCase):
             )
             self.assertEqual(selected, tomcat_home.resolve())
 
+    def test_offline_tomcat_preflight_fails_fast_when_cache_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(native.RuntimeErrorRubrova, "No se encontró Tomcat 9"):
+                native.download_tomcat(Path(temporary) / "empty-cache", allow_download=False)
+
+    def test_native_smoke_prepares_tomcat_before_offline_server_start(self) -> None:
+        smoke = Path(__file__).with_name("test-runtime-native-smoke.sh").read_text(encoding="utf-8")
+        self.assertIn("RUBROVA_NATIVE_TOMCAT_PREFLIGHT_START=true", smoke)
+        self.assertIn("timeout=210", smoke)
+        self.assertIn("RUBROVA_NATIVE_TOMCAT_PREFLIGHT_PASSED=true", smoke)
+        self.assertIn('run-local-native-preview.py" --offline --no-open start', smoke)
+        self.assertIn("RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS:-600", smoke)
+        self.assertLess(smoke.index("RUBROVA_NATIVE_TOMCAT_PREFLIGHT_PASSED=true"), smoke.index("--offline --no-open start"))
+
     def test_configured_tomcat_with_wrong_version_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -197,7 +289,7 @@ class NativePreviewTests(unittest.TestCase):
             sales_fixture = (logics_dir / "RubrovaCISalesFixture.lsf").read_text(encoding="utf-8")
             retail_fixture = (logics_dir / "RubrovaCIRetailFixture.lsf").read_text(encoding="utf-8")
             integration_fixture = (logics_dir / "RubrovaCIIntegrationFixture.lsf").read_text(encoding="utf-8")
-            self.assertIn("REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket;", sales_fixture)
+            self.assertIn("REQUIRE MyCompany, Reflection, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;", sales_fixture)
             self.assertIn("rubrovaTestSalesReconciliationApi", sales_fixture)
             self.assertIn("rubrovaTestSessionCloseApi", sales_fixture)
             self.assertIn("Caja de prueba Rubrova", retail_fixture)
@@ -231,7 +323,9 @@ class NativePreviewTests(unittest.TestCase):
 
     def test_local_demo_fixture_is_added_to_temporary_runtime_only(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            logics_dir = Path(temporary)
+            logics_dir = Path(temporary) / "logic"
+            logics_dir.mkdir()
+            user_data = Path(temporary) / "private-user-data"
             entrypoint = logics_dir / "RubrovaCustom.lsf"
             entrypoint.write_text(
                 "MODULE RubrovaCustom;\\n"
@@ -239,8 +333,18 @@ class NativePreviewTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            native.ensure_local_demo_fixture(logics_dir)
-            native.ensure_local_demo_fixture(logics_dir)
+            with (
+                patch.object(native, "user_data_root", return_value=user_data),
+                patch.dict(native.os.environ, {"RUBROVA_LOCAL_DEMO_PASSWORD": "RubrovaDemoCI26_Only"}),
+            ):
+                native.ensure_local_demo_fixture(logics_dir)
+                native.ensure_local_demo_fixture(logics_dir)
+
+            owner_password_file = user_data / "demo-owner-password.txt"
+            self.assertTrue(owner_password_file.is_file())
+            self.assertEqual(owner_password_file.read_text(encoding="utf-8").strip(), "RubrovaDemoCI26_Only")
+            if native.os.name != "nt":
+                self.assertEqual(owner_password_file.stat().st_mode & 0o077, 0)
 
             updated_entrypoint = entrypoint.read_text(encoding="utf-8")
             self.assertEqual(updated_entrypoint.count("RubrovaLocalDemoRetail"), 1)
@@ -253,6 +357,10 @@ class NativePreviewTests(unittest.TestCase):
             retail_fixture = (logics_dir / "RubrovaLocalDemoRetail.lsf").read_text(encoding="utf-8")
             inventory_fixture = (logics_dir / "RubrovaLocalDemoInventory.lsf").read_text(encoding="utf-8")
             self.assertIn("Caja de demostración Rubrova", retail_fixture)
+            self.assertIn("rubrova-demo-owner", retail_fixture)
+            self.assertIn("rubrova_propietario", retail_fixture)
+            self.assertIn("setSHA256Password(demoOwner, 'RubrovaDemoCI26_Only')", retail_fixture)
+            self.assertNotIn("__RUBROVA_LOCAL_DEMO_OWNER_PASSWORD__", retail_fixture)
             self.assertIn("Producto de demostración Rubrova", retail_fixture)
             self.assertIn("canBeSold(item('rubrova-demo-product')) <- TRUE;", retail_fixture)
             self.assertIn("archived(item('rubrova-demo-product')) <- NULL;", retail_fixture)
@@ -271,6 +379,32 @@ class NativePreviewTests(unittest.TestCase):
             self.assertNotIn("rubrovaTest", retail_fixture + inventory_fixture)
             self.assertNotIn("mock-provider", retail_fixture + inventory_fixture)
 
+    def test_local_demo_owner_password_is_generated_once_and_persisted(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "private-user-data"
+            with (
+                patch.object(native, "user_data_root", return_value=root),
+                patch.dict(native.os.environ, {}, clear=True),
+            ):
+                first = native.local_demo_owner_password()
+                second = native.local_demo_owner_password()
+
+            self.assertEqual(first, second)
+            self.assertRegex(first, r"^[A-Za-z0-9_-]{20,128}$")
+            password_file = root / "demo-owner-password.txt"
+            self.assertTrue(password_file.is_file())
+            if native.os.name != "nt":
+                self.assertEqual(password_file.stat().st_mode & 0o077, 0)
+
+    def test_local_demo_owner_password_rejects_a_different_override(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "private-user-data"
+            with patch.object(native, "user_data_root", return_value=root):
+                with patch.dict(native.os.environ, {"RUBROVA_LOCAL_DEMO_PASSWORD": "RubrovaDemoCI26_Only"}):
+                    native.local_demo_owner_password()
+                with patch.dict(native.os.environ, {"RUBROVA_LOCAL_DEMO_PASSWORD": "RubrovaDemoCI26_Changed"}):
+                    with self.assertRaisesRegex(native.RuntimeErrorRubrova, "No se reemplazará automáticamente"):
+                        native.local_demo_owner_password()
     def test_demo_config_uses_an_isolated_database_and_distinct_ports(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -304,6 +438,22 @@ class NativePreviewTests(unittest.TestCase):
         self.assertIn('register_name: str = "Caja de prueba Rubrova"', inspector)
         self.assertIn("register_name=pos_register_name", inspector)
         self.assertIn('RUBROVA_UI_POS_REGISTER_NAME="Caja de demostración Rubrova"', smoke)
+        self.assertIn('RUBROVA_UI_DEMO_OWNER_USERNAME=rubrova-demo-owner', smoke)
+        self.assertIn('RUBROVA_UI_DEMO_OWNER_PASSWORD="$DEMO_OWNER_PASSWORD"', smoke)
+        self.assertIn('owner_username = os.environ.get(', inspector)
+        self.assertIn('owner_username = "rubrova-ci-owner"', inspector)
+        self.assertIn('owner_username = os.environ.get(', inspector)
+        owner_flow_start = inspector.index("if demo_mode:", inspector.index("admin_context = context"))
+        owner_flow_end = inspector.index('visible_snapshot(page, "UI_RETAIL_NAVIGATION")', owner_flow_start)
+        owner_flow = inspector[owner_flow_start:owner_flow_end]
+        self.assertIn("rubrova-demo-owner", owner_flow)
+        self.assertIn("rubrova-ci-owner", owner_flow)
+        session_start = inspector.index("wait_for_session_open(page, timeout_seconds=45)", owner_flow_end)
+        session_end = inspector.index("session_screenshot = screenshot_path.with_name(", session_start)
+        session_flow = inspector[session_start:session_end]
+        demo_branch = session_flow[:session_flow.index("                else:")]
+        self.assertNotIn("rubrovaTestPosSessionSelectionApi", demo_branch)
+        self.assertEqual(session_flow.count("rubrovaTestPosSessionSelectionApi"), 1)
         self.assertIn("name(cashRegisterDemo) <- 'Caja de demostración Rubrova'", fixture_text)
         self.assertIn("bank(cardAccountDemo) <- bankDemo;", fixture_text)
         self.assertLess(
@@ -314,6 +464,170 @@ class NativePreviewTests(unittest.TestCase):
             fixture_text.index("NEW cardAccountDemo = BankAccount {"),
             fixture_text.index("NEW cashRegisterDemo = Pos {"),
         )
+
+    def test_pos_acceptance_preserves_single_register_selector_values(self) -> None:
+        inspector = Path(__file__).with_name("inspect-mycompany-ui.py").read_text(encoding="utf-8")
+        start = inspector.index("def wait_until_form_loaded(")
+        end = inspector.index("def wait_until_pos_session_ready(", start)
+        form_wait = inspector[start:end]
+
+        # MyCompany renders a single available POS as an input value. The wait
+        # helper must return that visible selector value as part of its snapshot;
+        # otherwise the caller rejects a valid POS because body.innerText omits it.
+        self.assertIn("const selectors = [...document.querySelectorAll(", form_wait)
+        self.assertIn('value: "value" in element ? element.value || "" : ""', form_wait)
+        self.assertIn("register_available = register_name in searchable", form_wait)
+        self.assertIn("return searchable", form_wait)
+        self.assertNotIn("return last_text", form_wait)
+
+    def test_local_demo_pos_is_visible_under_the_native_current_computer_filter(self) -> None:
+        fixture = Path(__file__).with_name("fixtures") / "RubrovaLocalDemoRetail.lsf"
+        fixture_text = fixture.read_text(encoding="utf-8")
+        vendor = Path(__file__).parents[2] / "vendor"
+        dashboard = (
+            vendor
+            / "mycompany"
+            / "src"
+            / "main"
+            / "lsfusion"
+            / "retail"
+            / "pos"
+            / "dashboard"
+            / "PosDashboard.lsf"
+        ).read_text(encoding="utf-8")
+        authentication = (
+            vendor / "platform" / "server" / "src" / "main" / "lsfusion" / "system" / "Authentication.lsf"
+        ).read_text(encoding="utf-8")
+        security = (
+            vendor / "platform" / "server" / "src" / "main" / "lsfusion" / "system" / "Security.lsf"
+        ).read_text(encoding="utf-8")
+
+        # Protect the exact upstream availability rule rather than weakening the UI smoke.
+        self.assertIn("currentComputer = NATIVE Computer ();", authentication)
+        self.assertIn("onWebClientStarted()", security)
+        self.assertIn(
+            "FILTERS in(p, currentComputer()) OR NOT countPos(currentComputer())",
+            dashboard,
+        )
+        # currentComputer() is connection-scoped; bind the demo POS after the
+        # owner web session exists, rather than enumerating computers during seeding.
+        self.assertIn("onWebClientStarted() + {", fixture_text)
+        self.assertIn("IF currentUser() = rubrovaLocalDemoOwner() AND pos('rubrova-demo') THEN {", fixture_text)
+        self.assertIn("in(pos('rubrova-demo'), currentComputer()) <- TRUE;", fixture_text)
+        self.assertIn("IF NOT rubrovaDemoCashDenomination100() THEN", fixture_text)
+        self.assertIn("rubrovaCashDenominationCompany(demoCashDenomination100) <- defaultCompany();", fixture_text)
+        self.assertIn("rubrovaCashDenominationCompany(demoCashDenomination50) <- defaultCompany();", fixture_text)
+        self.assertIn("rubrovaCashDenominationCompany(demoCashDenomination20) <- defaultCompany();", fixture_text)
+        self.assertNotIn("NEW demoCashDenomination100 = RubrovaCashDenomination", fixture_text.split("onWebClientStarted() + {", 1)[0])
+        self.assertNotIn("FOR Computer c IS Computer DO", fixture_text)
+        self.assertNotIn("in(Pos p, Computer c) <- TRUE;", fixture_text)
+
+
+    def test_cash_count_ci_fixture_keys_match_company_scoped_denominations(self) -> None:
+        fixture_dir = Path(__file__).with_name("fixtures")
+        sales_fixture = (fixture_dir / "RubrovaCISalesFixture.lsf").read_text(encoding="utf-8")
+        retail_fixture = (fixture_dir / "RubrovaCIRetailFixture.lsf").read_text(encoding="utf-8")
+
+        for code in ("100", "50", "20"):
+            key = f"rubrova-ci-company-cash-{code}"
+            self.assertIn("rubrovaCashDenominationKey(d) = '" + key + "'", retail_fixture)
+            self.assertIn("Retail.rubrovaCashCountLineKey(l) = '" + key + "'", sales_fixture)
+
+        self.assertIn("lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0", sales_fixture)
+        self.assertIn("lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage()", sales_fixture)
+        self.assertIn("rubrovaCreateCashCountStaleMovementApi", sales_fixture)
+        self.assertLess(
+            sales_fixture.index("rubrovaCITestCashCountStaleAuditCount() ="),
+            sales_fixture.index("staleAuditEventCount = rubrovaCITestCashCountStaleAuditCount()"),
+        )
+        self.assertLess(
+            sales_fixture.index("rubrovaCITestCashCountStaleAuditCount() ="),
+            sales_fixture.index("rubrovaSetCITestCashCountLinesApi ()"),
+        )
+        self.assertIn("Retail.rubrovaMarkCashExpensePaid(rubrovaCITestStaleCashMovement())", sales_fixture)
+        self.assertIn("Rubrova.eventCode(e) = 'CASH_COUNT_STALE'", sales_fixture)
+        self.assertIn("rubrovaTestConfirmedCashCountStateApi", sales_fixture)
+
+        # The same read endpoint used by the runtime smoke must export the
+        # persisted STALE metadata and its linked audit event. Checking a
+        # similarly named field in another fixture endpoint is insufficient.
+        self.assertIn("rubrovaTestCashCountStateApi () {", sales_fixture)
+        stale_state_api = sales_fixture.split(
+            "rubrovaTestCashCountStateApi () {", 1
+        )[1].split("} @@api;", 1)[0]
+        self.assertIn(
+            "staleAtFound = CASE WHEN Retail.rubrovaCashCountStaleAt(rubrovaCITestCashCount()) THEN 1 ELSE 0",
+            stale_state_api,
+        )
+        self.assertIn(
+            "staleByFound = CASE WHEN Retail.rubrovaCashCountStaleBy(rubrovaCITestCashCount()) THEN 1 ELSE 0",
+            stale_state_api,
+        )
+        self.assertIn(
+            "staleByName = name(Retail.rubrovaCashCountStaleBy(rubrovaCITestCashCount()))",
+            stale_state_api,
+        )
+        self.assertIn(
+            "staleAuditEventCount = rubrovaCITestCashCountStaleAuditCount()",
+            stale_state_api,
+        )
+
+        ui_script = (Path(__file__).with_name("inspect-mycompany-ui.py")).read_text(encoding="utf-8")
+        smoke = (Path(__file__).with_name("test-runtime-native-smoke.sh")).read_text(encoding="utf-8")
+        self.assertIn("def verify_cash_count_stale_balance(", ui_script)
+        self.assertIn("UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true", ui_script)
+        self.assertIn("draft_indexes = [", ui_script)
+        self.assertIn("UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true", smoke)
+        self.assertIn("UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true", smoke)
+        initial_markers = smoke.split("for marker in \\\n", 1)[1].split("; do", 1)[0]
+        restart_markers = smoke.split("RESTART_REQUIRED_MARKERS=(", 1)[1].split(")", 1)[0]
+        self.assertNotIn('"UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true"', initial_markers)
+        self.assertIn('"UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true"', restart_markers)
+
+    def test_cash_transfer_smoke_accounts_for_stale_cash_movement(self) -> None:
+        ui_script = (Path(__file__).with_name("inspect-mycompany-ui.py")).read_text(encoding="utf-8")
+        transfer_flow = ui_script.split("def verify_cash_transfer_workflow(", 1)[1]
+
+        # The prior STALE test posts a real ARS 1 expense and deliberately
+        # retains it. Transfer assertions must preserve that ledger effect.
+        self.assertIn('"cashBalance": 199', transfer_flow)
+        self.assertIn('"combinedBalance": 100199', transfer_flow)
+        self.assertIn('"cashBalance": 5199', transfer_flow)
+        self.assertIn('"cashBalance": 3199', transfer_flow)
+        self.assertNotIn('"cashBalance": 200', transfer_flow)
+        self.assertNotIn('"cashBalance": 5200', transfer_flow)
+        self.assertNotIn('"cashBalance": 3200', transfer_flow)
+        self.assertNotIn('"combinedBalance": 100200', transfer_flow)
+
+
+    def test_restart_cash_expense_persistence_includes_stale_movement(self) -> None:
+        fixture = Path(__file__).with_name("fixtures") / "RubrovaCISalesFixture.lsf"
+        sales_fixture = fixture.read_text(encoding="utf-8")
+        ui_script = Path(__file__).with_name("inspect-mycompany-ui.py").read_text(encoding="utf-8")
+
+        # The restart API must keep targeting the original ARS 300 UI expense,
+        # not the newer ARS 1 outgoing payment that intentionally makes the
+        # second cash count STALE.
+        self.assertIn(
+            "AND Invoicing.note(op) = 'Gasto de prueba Rubrova CI - limpieza';",
+            sales_fixture,
+        )
+        restart_check = ui_script.split(
+            'cash_expense = fetch_restart_api_payload(', 1
+        )[1].split('if cash_expense.get("sessionStatus")', 1)[0]
+        for expected in (
+            '"expenseCount": 2',
+            '"paidCount": 2',
+            '"paidAmount": 301',
+            '"cashBalance": 3199',
+            '"expenseAmount": 300',
+        ):
+            self.assertIn(expected, restart_check)
+        self.assertIn(
+            'if cash_expense.get("expenseNote") != "Gasto de prueba Rubrova CI - limpieza":',
+            ui_script,
+        )
+
 
     def test_preexisting_postgres_is_never_stopped_by_preview_cleanup(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

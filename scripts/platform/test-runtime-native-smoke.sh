@@ -209,6 +209,99 @@ assert_native_ports_released() {
   echo "RUBROVA_NATIVE_PORTS_RELEASED=true"
 }
 
+run_playwright_with_watchdog() {
+  local log_file="$1"
+  shift
+  if [[ -z "$log_file" || "$#" -lt 2 ]]; then
+    echo "Uso interno: run_playwright_with_watchdog LOG_FILE SCRIPT URL [ARGUMENTOS...]" >&2
+    return 2
+  fi
+
+  python3 -u - "$PLAYWRIGHT_PYTHON" "$@" <<'PY' 2>&1 | tee "$log_file"
+import os
+import signal
+import subprocess
+import sys
+import time
+
+try:
+    timeout_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "600"))
+    heartbeat_seconds = int(os.environ.get("RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS", "30"))
+except ValueError as error:
+    raise SystemExit(f"Configuración inválida del watchdog Playwright: {error}")
+if timeout_seconds <= 0 or heartbeat_seconds <= 0:
+    raise SystemExit("Los límites de tiempo del watchdog Playwright deben ser mayores que cero.")
+
+phase = os.environ.get("RUBROVA_NATIVE_UI_PHASE", "unspecified")
+command = [sys.argv[1], "-u", *sys.argv[2:]]
+process = subprocess.Popen(command, start_new_session=True)
+started_at = time.monotonic()
+deadline = started_at + timeout_seconds
+print(
+    f"RUBROVA_NATIVE_UI_WATCHDOG=started phase={phase} "
+    f"limit_seconds={timeout_seconds} heartbeat_seconds={heartbeat_seconds}",
+    flush=True,
+)
+
+return_code = None
+while return_code is None:
+    return_code = process.poll()
+    if return_code is not None:
+        break
+
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        elapsed = int(time.monotonic() - started_at)
+        print(
+            f"RUBROVA_NATIVE_UI_WATCHDOG_TIMEOUT=true phase={phase} "
+            f"elapsed_seconds={elapsed} limit_seconds={timeout_seconds}",
+            flush=True,
+        )
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            pass
+        # The Python supervisor may exit on SIGTERM while a Chromium descendant
+        # is still alive. Kill the whole isolated process group after the grace
+        # period, regardless of whether the direct child has already exited.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        if process.poll() is None:
+            process.wait()
+        raise SystemExit(124)
+
+    try:
+        return_code = process.wait(timeout=min(float(heartbeat_seconds), remaining))
+    except subprocess.TimeoutExpired:
+        elapsed = int(time.monotonic() - started_at)
+        print(
+            f"RUBROVA_NATIVE_UI_WATCHDOG_RUNNING=phase:{phase} "
+            f"elapsed:{elapsed}s/limit:{timeout_seconds}s",
+            flush=True,
+        )
+
+elapsed = int(time.monotonic() - started_at)
+if return_code != 0:
+    print(
+        f"RUBROVA_NATIVE_UI_WATCHDOG=failed phase={phase} "
+        f"elapsed_seconds={elapsed} exit_code={return_code}",
+        flush=True,
+    )
+    raise SystemExit(return_code)
+
+print(
+    f"RUBROVA_NATIVE_UI_WATCHDOG=passed phase={phase} elapsed_seconds={elapsed}",
+    flush=True,
+)
+PY
+}
+
 cleanup() {
   local exit_code=$?
   trap - EXIT
@@ -265,6 +358,27 @@ print(f"Directorio temporal de datos del smoke: {data_directory}")
 PY
 python3 "$SCRIPT_DIR/runtime-config.py" validate
 
+echo "2/5 Preparando las dependencias nativas antes de la prueba offline"
+echo "RUBROVA_NATIVE_TOMCAT_PREFLIGHT_START=true"
+python3 -u - "$SCRIPT_DIR/run-local-native-preview.py" <<'PY'
+import subprocess
+import sys
+
+command = [sys.executable, "-u", sys.argv[1], "doctor"]
+try:
+    result = subprocess.run(command, timeout=210, check=False)
+except subprocess.TimeoutExpired:
+    print(
+        "ERROR: la preparación de dependencias nativas superó 210 segundos; "
+        "no se iniciará el servidor con una descarga pendiente.",
+        file=sys.stderr,
+    )
+    raise SystemExit(124)
+if result.returncode:
+    raise SystemExit(result.returncode)
+PY
+echo "RUBROVA_NATIVE_TOMCAT_PREFLIGHT_PASSED=true"
+
 echo "2/5 Iniciando el proveedor simulado local y PostgreSQL, lsFusion/MyCompany y Tomcat sin Docker"
 python3 -u "$SCRIPT_DIR/mock-integration-provider.py" --host 127.0.0.1 --port "$MOCK_PROVIDER_PORT" >"$MOCK_PROVIDER_LOG_FILE" 2>&1 &
 MOCK_PROVIDER_PID=$!
@@ -286,11 +400,11 @@ if [[ "$MOCK_PROVIDER_READY" != "true" ]]; then
 fi
 echo "RUBROVA_NATIVE_MOCK_PROVIDER_READY=true"
 RUBROVA_CI_SALES_FIXTURE=true RUBROVA_CI_MOCK_PROVIDER_PORT="$MOCK_PROVIDER_PORT" \
-  python3 -u "$SCRIPT_DIR/run-local-native-preview.py" --no-open start >"$LOG_FILE" 2>&1 &
+  python3 -u "$SCRIPT_DIR/run-local-native-preview.py" --offline --no-open start >"$LOG_FILE" 2>&1 &
 SUPERVISOR_PID=$!
 SUPERVISOR_LOG_FILE="$LOG_FILE"
 
-STARTUP_TIMEOUT="${RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS:-1200}"
+STARTUP_TIMEOUT="${RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS:-600}"
 SECONDS=0
 HTTP_STATUS=""
 while (( SECONDS < STARTUP_TIMEOUT )); do
@@ -369,13 +483,14 @@ fi
 }
 UI_LOG_FILE="$WORK_DIR/ui-smoke.log"
 echo "RUBROVA_NATIVE_PHASE=POS_ACCEPTANCE_START"
+RUBROVA_NATIVE_UI_PHASE=POS_ACCEPTANCE \
 RUBROVA_UI_SCREENSHOT="$SCREENSHOT" \
 RUBROVA_UI_TEST_LOGIN=true \
 RUBROVA_UI_TEST_USERNAME=admin \
 RUBROVA_UI_STOP_AFTER_LOGIN=false \
 RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true \
 RUBROVA_UI_VERIFY_FIFO_COST=true \
-"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$UI_LOG_FILE"
+run_playwright_with_watchdog "$UI_LOG_FILE" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL"
 for marker in \
   "UI_LOGIN_STATUS=authenticated:admin" \
   "UI_POS_SCREEN_AVAILABLE=true" \
@@ -387,6 +502,13 @@ for marker in \
   "UI_CUSTOMER_TICKET_TOTAL_RECONCILED=true" \
   "UI_CUSTOMER_TICKET_PAID_BALANCE_RECONCILED=true" \
   "UI_CUSTOMER_TICKET_CONTEXT_COMPLETE=true" \
+  "UI_CUSTOMER_TICKET_PRINT_ORIGINAL_REQUESTED=true" \
+  "UI_CUSTOMER_TICKET_ORIGINAL_PDF_DELIVERED=true" \
+  "UI_CUSTOMER_TICKET_REPRINT_REQUESTED=true" \
+  "UI_CUSTOMER_TICKET_REPRINT_PDF_DELIVERED=true" \
+  "UI_CUSTOMER_TICKET_REPRINT_MARKED_COPY=true" \
+  "UI_CUSTOMER_TICKET_PRINT_AUDITED=true" \
+  "UI_CUSTOMER_TICKET_PRINT_NO_LEDGER_EFFECT=true" \
   "UI_SALE_STOCK_DEDUCTED=true" \
   "UI_RETURN_ACTION_CLICKED=true" \
   "UI_RETURN_DRAFT_GRID_RENDERED=true" \
@@ -410,18 +532,31 @@ for marker in \
   "UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true" \
   "UI_CASH_EXPENSE_GRID_ROW_RENDERED=true" \
   "UI_CASH_EXPENSE_CLOSE_BLOCKED=true" \
+  "UI_CASH_COUNT_CLOSE_BLOCKED_AFTER_EXPENSE=true" \
+  "UI_CASH_EXPENSE_AND_COUNT_CLOSE_MESSAGES_DISMISSED=true" \
   "UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true" \
   "UI_CASH_EXPENSE_NO_INCOMING_MIRROR=true" \
   "UI_CASH_EXPENSE_RECONCILED=true" \
-  "UI_CASH_COUNT_ACTION_CLICKED=true" \
+  "UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true" \
+  "UI_CASH_COUNT_TECHNICAL_ADMIN_SERVER_ACTION_DENIED=true" \
+  "UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true" \
+  "UI_CASH_COUNT_REVIEWED_PERSISTED=true" \
+  "UI_CASH_COUNT_REVIEWED_QUANTITIES_LOCKED=true" \
+  "UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_REJECTED=true" \
+  "UI_CASH_COUNT_SERVER_QUANTITY_DROP_REJECTED=true" \
   "UI_CASH_COUNT_CREATED=true" \
   "UI_CASH_COUNT_LINES_RECONCILED=true" \
   "UI_CASH_COUNT_DENOMINATION_GRID_RENDERED=true" \
   "UI_CASH_COUNT_REVIEW_REQUIRED=true" \
   "UI_CASH_COUNT_REASON_REQUIRED=true" \
+  "UI_CASH_COUNT_REASON_PERSISTED=true" \
   "UI_CASH_COUNT_CONFIRMED=true" \
   "UI_CASH_COUNT_NO_LEDGER_EFFECT=true" \
   "UI_CASH_COUNT_RECONCILED=true" \
+  "UI_CASH_COUNT_STALE_AFTER_MOVEMENT=true" \
+  "UI_CASH_COUNT_STALE_AUDIT_RECORDED=true" \
+  "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true" \
+  "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true" \
   "UI_SESSION_SALES_TAB_ACTIVATED=true" \
   "UI_SESSION_RETURN_ACTION_FOUND=true" \
   "UI_SESSION_RETURN_ACTION_VISIBLE=true" \
@@ -431,6 +566,7 @@ for marker in \
   "UI_SESSION_SALES_RECONCILED=true" \
   "UI_SESSION_CASH_RECONCILED=true" \
   "UI_INTEGRATION_INCIDENT_PERSISTED=true" \
+  "UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true" \
   "UI_REPLENISHMENT_SOURCE_EXPORT_VERIFIED=true" \
   "UI_COST_LEDGER_FIFO_DIAGNOSTIC_CAPTURED=true" \
   "UI_COST_LEDGER_FIFO_NEGATIVE_HISTORY_DIAGNOSTIC=true" \
@@ -540,7 +676,14 @@ grep -Fq "Servidor Rubrova y PostgreSQL están listos." "$RESTART_LOG_FILE" || {
   exit 1
 }
 
-RUBROVA_UI_SCREENSHOT="$SCREENSHOT" RUBROVA_UI_TEST_LOGIN=true RUBROVA_UI_TEST_USERNAME=admin RUBROVA_UI_STOP_AFTER_LOGIN=false RUBROVA_UI_VERIFY_PERSISTED_ONLY=true RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true "$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL" 2>&1 | tee "$RESTART_UI_LOG_FILE"
+RUBROVA_NATIVE_UI_PHASE=RESTART_PERSISTENCE \
+RUBROVA_UI_SCREENSHOT="$SCREENSHOT" \
+RUBROVA_UI_TEST_LOGIN=true \
+RUBROVA_UI_TEST_USERNAME=admin \
+RUBROVA_UI_STOP_AFTER_LOGIN=false \
+RUBROVA_UI_VERIFY_PERSISTED_ONLY=true \
+RUBROVA_UI_REQUIRE_POSITIVE_REPLENISHMENT=true \
+run_playwright_with_watchdog "$RESTART_UI_LOG_FILE" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$WEB_URL"
 RESTART_REQUIRED_MARKERS=(
   "UI_SALES_LEDGER_COST_SOURCE_DIAGNOSTIC_CAPTURED=true"
   "UI_SALES_LEDGER_RETURN_COST_DIAGNOSTIC_CAPTURED=true"
@@ -552,6 +695,8 @@ RESTART_REQUIRED_MARKERS=(
   "UI_RESTART_PERSISTENCE_CASH_EXPENSE=true"
   "UI_RESTART_PERSISTENCE_CASH_RECONCILED=true"
   "UI_RESTART_PERSISTENCE_CASH_COUNT=true"
+  "UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true"
+  "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true"
   "UI_RESTART_PERSISTENCE_STOCKTAKE=true"
   "UI_RESTART_PERSISTENCE_NATIVE_RETURN=true"
   "UI_RESTART_PERSISTENCE_CUMULATIVE_REFUNDS=true"
@@ -584,7 +729,9 @@ mkdir -p "$DEMO_USER_DATA_ROOT"
 export RUBROVA_RUNTIME_CONFIG_PATH="$DEMO_CONFIG_PATH"
 python3 "$SCRIPT_DIR/run-local-native-preview.py" init-demo
 
-RUBROVA_LOCAL_DEMO_DATA=true python3 -u "$SCRIPT_DIR/run-local-native-preview.py" --no-open start >"$DEMO_LOG_FILE" 2>&1 &
+RUBROVA_LOCAL_DEMO_DATA=true \
+RUBROVA_LOCAL_DEMO_PASSWORD="${RUBROVA_LOCAL_DEMO_PASSWORD:-RubrovaDemoCI26_Only}" \
+python3 -u "$SCRIPT_DIR/run-local-native-preview.py" --no-open start >"$DEMO_LOG_FILE" 2>&1 &
 SUPERVISOR_PID=$!
 SUPERVISOR_LOG_FILE="$DEMO_LOG_FILE"
 DEMO_WEB_URL="http://127.0.0.1:8081/login"
@@ -621,14 +768,27 @@ grep -Fq "Servidor Rubrova y PostgreSQL están listos." "$DEMO_LOG_FILE" || {
   tail -n 180 "$DEMO_LOG_FILE" >&2 || true
   exit 1
 }
+DEMO_OWNER_PASSWORD_FILE="$DEMO_USER_DATA_ROOT/demo-owner-password.txt"
+[[ -s "$DEMO_OWNER_PASSWORD_FILE" ]] || {
+  echo "No se creó la credencial persistida del propietario demo." >&2
+  exit 1
+}
+DEMO_OWNER_PASSWORD="$(cat "$DEMO_OWNER_PASSWORD_FILE")"
+[[ "${#DEMO_OWNER_PASSWORD}" -ge 20 ]] || {
+  echo "La credencial persistida del propietario demo es inválida." >&2
+  exit 1
+}
 
+RUBROVA_NATIVE_UI_PHASE=LOCAL_DEMO \
 RUBROVA_UI_SCREENSHOT="$DEMO_SCREENSHOT_BASE" \
 RUBROVA_UI_TEST_LOGIN=true \
 RUBROVA_UI_TEST_USERNAME=admin \
+RUBROVA_UI_DEMO_OWNER_USERNAME=rubrova-demo-owner \
+RUBROVA_UI_DEMO_OWNER_PASSWORD="$DEMO_OWNER_PASSWORD" \
 RUBROVA_UI_STOP_AFTER_LOGIN=false \
 RUBROVA_UI_DEMO_MODE=true \
 RUBROVA_UI_POS_REGISTER_NAME="Caja de demostración Rubrova" \
-"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py" "$DEMO_WEB_URL" 2>&1 | tee "$DEMO_UI_LOG_FILE"
+run_playwright_with_watchdog "$DEMO_UI_LOG_FILE" "$SCRIPT_DIR/inspect-mycompany-ui.py" "$DEMO_WEB_URL"
 for marker in "UI_LOCAL_DEMO_SESSION_OPEN=true" "UI_LOCAL_DEMO_PRODUCT_FOUND=true"; do
   grep -Fq "$marker" "$DEMO_UI_LOG_FILE" || {
     echo "La aceptación de demostración no confirmó el resultado esperado: $marker" >&2

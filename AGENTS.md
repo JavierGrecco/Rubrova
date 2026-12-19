@@ -2,6 +2,16 @@
 
 Estas reglas aplican a toda tarea sobre Rubrova. No dependas de la memoria de una conversación ni supongas que conocés el repositorio por haber trabajado antes en él: verificá siempre el estado de `main` y los documentos vigentes.
 
+## Ramas y centralización
+
+- `main` es la única rama permanente. Se permite como máximo una rama temporal de trabajo/integración a la vez.
+- Antes de crear una rama, revisar las ramas y PRs existentes; reutilizar la rama activa del mismo objetivo. No crear una rama por test, corrección o subcomponente.
+- Un flujo de negocio completo se consolida en una sola rama y un solo PR. No crear PRs dependientes entre sí para completar la misma función.
+- No trabajar desde ramas viejas o desfasadas. Toda nueva rama temporal parte de `main` actualizado.
+- Al fusionar o cerrar un PR, eliminar la rama temporal correspondiente. Eliminar también las ramas sin commits exclusivos respecto de `main`; cerrar primero los PRs reemplazados y registrar por qué.
+- No reescribir ni borrar la historia de `main` para limpiar ramas. Los cambios descartados se conservan en la historia de commits y se eliminan sólo sus referencias temporales.
+
+
 ## Lectura obligatoria antes de tocar código
 
 1. Leer `README.md`.

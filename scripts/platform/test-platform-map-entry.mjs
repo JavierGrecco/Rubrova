@@ -60,6 +60,7 @@ const requiredDossiers = [
   "modules/Session.md",
   "modules/PosDashboardCash.md",
   "modules/RubrovaRetailCashReconciliation.md",
+  "modules/RubrovaRetailRoles.md",
   "modules/RubrovaLoyalty.md",
   "MODULE_INTEGRATION_PASSPORT_TEMPLATE.md",
   "MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md",
@@ -75,6 +76,7 @@ const requiredDossiers = [
   "MYCOMPANY_6_2_FLEET_VEHICLE_COSTS_MAP.md",
   "MYCOMPANY_6_2_UTILITY_MODULES.md",
   "MYCOMPANY_6_2_REGIONAL_MODULES.md",
+  "RETAIL_SECURITY_SURFACE_INVENTORY.md",
   "LSFUSION_6_2_CAPABILITY_MAP.md",
 ];
 
@@ -113,9 +115,11 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
   assert.ok(
     index.includes("docs/platform-audit/modules/RubrovaRetailCashExpenses.md") &&
     index.includes("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md") &&
+    index.includes("docs/platform-audit/modules/RubrovaRetailRoles.md") &&
     index.includes("docs/platform-audit/modules/RubrovaCustomerTicket.md") &&
     index.includes("docs/platform-audit/modules/RubrovaLoyalty.md") &&
     index.includes("docs/PRODUCT_DIFFERENTIATORS.md") &&
+    index.includes("docs/RETAIL_MVP_END_TO_END.md") &&
     index.includes("docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md") &&
     index.includes("docs/RETAIL_LOYALTY_AND_CASHBACK.md") &&
     index.includes("docs/OWNERSHIP_AND_PRODUCT_CATALOG.md"),
@@ -124,8 +128,8 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
-  assert.equal(docsFiles.length, 110, "Cambió el inventario de docs/: actualizar el catálogo.");
-  assert.equal(files.length, 114, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
+  assert.equal(docsFiles.length, 113, "Cambió el inventario de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 117, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
   for (const file of files) {
     assert.ok(index.includes(file), `Documento fuera de vendor sin clasificar en el índice integral: ${file}`);
   }
@@ -151,7 +155,7 @@ test("los siete documentos Markdown auxiliares de vendor quedan identificados", 
 test("todos los archivos de docs, incluidos fixtures y recursos gráficos, están catalogados", () => {
   const index = read(indexPath);
   const files = filesUnder("docs");
-  assert.equal(files.length, 118, "Cambió el inventario completo de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 121, "Cambió el inventario completo de docs/: actualizar el catálogo.");
   for (const file of files) {
     assert.ok(index.includes(file), `Recurso de docs sin clasificar en el índice: ${file}`);
   }
@@ -200,13 +204,13 @@ test("el índice mantiene las rutas de lectura, relaciones cruzadas y anexos his
     "Inventario, stock, depósitos, conteos y costos",
     "Facturación, impuestos, deuda, pagos y contabilidad argentina",
     "800 módulos LSF",
-    "110 documentos Markdown en",
-    "1.152 archivos Markdown",
-    "114 documentos mantenidos por Rubrova",
+    "113 documentos Markdown en",
+    "1.155 archivos Markdown",
+    "117 documentos mantenidos por Rubrova",
     "1.038 archivos Markdown",
     "1.031 páginas de documentación upstream",
     "retención de 30 días",
-    "118 recursos",
+    "121 recursos",
     "demand-monthly-history.json",
     "mycompany-native-replenishment-export.json",
     "platform-evaluation.json",
@@ -228,6 +232,7 @@ test("el índice mantiene las rutas de lectura, relaciones cruzadas y anexos his
     "Ficha SalesOrder",
     "Ficha Session",
     "Ficha PosDashboardCash",
+    "RETAIL_SECURITY_SURFACE_INVENTORY.md",
     "RUNTIME VALIDATION POLICY",
     "Ficha PurchaseOrder",
     "Ficha Invoice",
