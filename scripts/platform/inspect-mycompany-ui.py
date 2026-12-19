@@ -5827,6 +5827,7 @@ def verify_cash_count_final_close(parent_context: Any, url: str, screenshot_path
         for field, expected in {
             "lineSetupCompleted": 1,
             "lineCount": 3,
+            "uncountedLineCount": 0,
             "ledgerSnapshot": 3199,
             "countedTotal": 3190,
             "difference": -9,
@@ -5928,6 +5929,7 @@ def verify_cash_count_final_close(parent_context: Any, url: str, screenshot_path
         )
         expected_confirmed = {
             "lineCount": 3,
+            "uncountedLineCount": 0,
             "ledgerSnapshot": 3199,
             "observedLedger": 3199,
             "countedTotal": 3190,
