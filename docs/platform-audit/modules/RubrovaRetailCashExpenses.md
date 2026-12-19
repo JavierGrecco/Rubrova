@@ -352,12 +352,12 @@ La fixture confirma que el egreso de prueba existe y que su empresa coincide con
 
 ### Comparación de los diagnósticos SQL
 
-Se compararon los artefactos nativos de [#1403 / HEAD `5465ef2`](https://github.com/JavierGrecco/Rubrova/actions/runs/50330572057) y [#1404 / HEAD `a61b3bd`](https://github.com/JavierGrecco/Rubrova/actions/runs/50453148411). Cada run es una ejecución individual del smoke, no un benchmark controlado.
+Se compararon los artefactos nativos de [#1403 / HEAD `5465ef2`](https://github.com/JavierGrecco/Rubrova/actions/runs/50330572057) y [#1404 / HEAD `a61b3bd`](https://github.com/JavierGrecco/Rubrova/actions/runs/50453148411). Cada run es una ejecución individual del smoke, no un benchmark controlado. La columna de variación es meramente descriptiva y no debe leerse como porcentaje de mejora.
 
 | Métrica | #1403 | #1404 | Variación |
 |---|---:|---:|---:|
-| `SQLTimeoutException` total | 80 | 79 | −1 (−1,25 %) |
-| Timeouts clasificados como `OutgoingPayment` | 37 | 26 | −11 (−29,7 %) |
+| `SQLTimeoutException` total | 80 | 79 | −1 (descriptivo) |
+| Timeouts clasificados como `OutgoingPayment` | 37 | 26 | −11 (mezcla de fixture no comparable) |
 | Firmas SQL normalizadas únicas | 54 | 52 | −2 |
 | Seguridad/autenticación/sesión | 15 | 20 | +5 |
 | Metadata Reflection | 8 | 14 | +6 |
