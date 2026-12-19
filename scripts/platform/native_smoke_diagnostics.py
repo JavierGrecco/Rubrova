@@ -41,7 +41,7 @@ def is_native_smoke_fixture(statement: str, log_line: str = "") -> bool:
         or CASH_EXPENSE_FIXTURE_IDENTITY_PREFIX in folded
     )
     has_ci_login_context = re.search(
-        r"\\bCI (?:Owner|Manager|Cashier|Accountant|Auditor)\\s+-\\s+",
+        r"\bCI (?:Owner|Manager|Cashier|Accountant|Auditor)\s+-\s+",
         log_line,
         flags=re.IGNORECASE,
     ) is not None
