@@ -33,13 +33,19 @@ CASH_EXPENSE_FIXTURE_MARKER = "gasto de prueba rubrova ci - limpieza"
 CASH_EXPENSE_FIXTURE_IDENTITY_PREFIX = "rubrova-ci-"
 
 
-def is_cash_expense_permission_fixture(statement: str) -> bool:
-    """Identify synthetic cash-expense permission probes without retaining user values."""
+def is_native_smoke_fixture(statement: str, log_line: str = "") -> bool:
+    """Recognize smoke-fixture SQL by its synthetic document marker or CI login context."""
     folded = statement.casefold()
-    return (
+    has_fixture_sql_marker = (
         CASH_EXPENSE_FIXTURE_MARKER in folded
         or CASH_EXPENSE_FIXTURE_IDENTITY_PREFIX in folded
     )
+    has_ci_login_context = re.search(
+        r"\\bCI (?:Owner|Manager|Cashier|Accountant|Auditor)\\s+-\\s+",
+        log_line,
+        flags=re.IGNORECASE,
+    ) is not None
+    return has_fixture_sql_marker or has_ci_login_context
 
 
 def security_has_user_role_reference_count(statement: str) -> int:
@@ -107,19 +113,19 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
             signature_key,
             {
                 "securityHasUserRoleReferences": security_has_user_role_reference_count(template),
-                "observedInCashExpensePermissionFixture": False,
+                "observedInNativeSmokeFixture": False,
             },
         )
-        metadata["observedInCashExpensePermissionFixture"] = bool(
-            metadata["observedInCashExpensePermissionFixture"]
-            or is_cash_expense_permission_fixture(statement)
+        metadata["observedInNativeSmokeFixture"] = bool(
+            metadata["observedInNativeSmokeFixture"]
+            or is_native_smoke_fixture(statement, line)
         )
         categories[category] += 1
         if category == "outgoing_payment":
             context = (
-                "cash_expense_permission_fixture"
-                if is_cash_expense_permission_fixture(statement)
-                else "other_outgoing_payment"
+                "native_smoke_fixture"
+                if is_native_smoke_fixture(statement, line)
+                else "unattributed_outgoing_payment"
             )
             outgoing_payment_contexts[context] += 1
 
@@ -170,11 +176,11 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
         },
         "uniqueSqlSignatures": len(signatures),
         "outgoingPaymentTimeoutsByContext": {
-            "cash_expense_permission_fixture": outgoing_payment_contexts.get(
-                "cash_expense_permission_fixture", 0
+            "native_smoke_fixture": outgoing_payment_contexts.get(
+                "native_smoke_fixture", 0
             ),
-            "other_outgoing_payment": outgoing_payment_contexts.get(
-                "other_outgoing_payment", 0
+            "unattributed_outgoing_payment": outgoing_payment_contexts.get(
+                "unattributed_outgoing_payment", 0
             ),
         },
         "topSqlSignatures": top_signatures,
@@ -204,8 +210,8 @@ def analyze_diagnostic_file(input_path: Path) -> dict:
             "sqlTimeoutsByCategory": {category: 0 for category in CATEGORY_ORDER},
             "uniqueSqlSignatures": 0,
             "outgoingPaymentTimeoutsByContext": {
-                "cash_expense_permission_fixture": 0,
-                "other_outgoing_payment": 0,
+                "native_smoke_fixture": 0,
+                "unattributed_outgoing_payment": 0,
             },
             "topSqlSignatures": [],
             "notes": ["No se encontró el log de diagnóstico; el resumen se conserva como no disponible."],
