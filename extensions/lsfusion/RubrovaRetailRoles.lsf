@@ -421,3 +421,31 @@ rubrovaCanManageWholesalePolicy(User u, MasterData.Company c) =
 rubrovaCanManageConsignment(User u, MasterData.Company c) =
     rubrovaEmployeePrimaryCompanyMatches(u, c)
     AND rubrovaCanManageConsignment(u);
+
+// La impresión automática es configuración del comercio, no una preferencia del
+// cajero. El rol administrativo se valida para la empresa principal y el usuario
+// debe además tener acceso efectivo a esa caja (sucursal/POS).
+rubrovaCanManageCustomerTicketPrinting(User u, Pos p) =
+    rubrovaCanAccessPos(u, p)
+    AND rubrovaCanManageCreditPolicy(u, company(p));
+
+CONSTRAINT CHANGED(rubrovaAutoPrintTicket(Pos p))
+    AND NOT rubrovaCanManageCustomerTicketPrinting(currentUser(), p)
+    MESSAGE 'Sólo un gerente, administrador de negocio o propietario con acceso a esta caja puede cambiar la impresión automática del ticket';
+
+WHEN CHANGED(rubrovaAutoPrintTicket(Pos p)) DO
+    Rubrova.rubrovaAppendAuditEvent(
+        'CUSTOMER_TICKET_AUTO_PRINT_CHANGED', 'RETAIL', 'INFO',
+        IF rubrovaAutoPrintTicket(p) THEN 'ENABLED' ELSE 'DISABLED',
+        'RubrovaRetailRoles', 'rubrovaAutoPrintTicket',
+        p, 'Pos', id(p), name(p),
+        'Se modificó la configuración de impresión automática del ticket.',
+        NULL, NULL, NULL, NULL, NULL,
+        MasterData.id(company(p)), rubrovaRetailStoreId(rubrovaStore(p)),
+        id(p), NULL
+    );
+
+EXTEND FORM pos
+    PROPERTIES(p) rubrovaAutoPrintTicket
+        SHOWIF rubrovaCanManageCustomerTicketPrinting(currentUser(), p)
+;
