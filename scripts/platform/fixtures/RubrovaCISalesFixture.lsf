@@ -1388,6 +1388,7 @@ rubrovaTestCashCountStateApi () {
         cashCountByPosCount = rubrovaCITestCashCountByPosCount(),
         cashCountBySessionCount = rubrovaCITestCashCountBySessionCount(),
         lineCount = rubrovaCITestCashCountLineCount(),
+        uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount()),
         ledgerSnapshot = Retail.rubrovaCashCountLedgerSnapshot(rubrovaCITestCashCount()),
         observedLedger = Retail.rubrovaCashCountObservedLedger(rubrovaCITestCashCount()),
         countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
