@@ -4,7 +4,7 @@
 **Fuente:** [RubrovaRetailCashReconciliation.lsf](../../../extensions/lsfusion/RubrovaRetailCashReconciliation.lsf)  
 **Dependencia:** `MyCompany` · **Consumidor:** `RubrovaPOSLocalization`  
 **Autoridad del saldo:** MyCompany `Invoicing.Account` / `Payment.balance`  
-**Estado vigente — workflow #1420 (19/12/2026):** prevalidación, Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2, diagnóstico POS Docker/Linux y smoke nativo Linux x86_64 sin Docker/egress: `success` sobre HEAD `9b62a99`. Se conserva además la aceptación funcional específica del workflow #1279. El flujo verificó solicitud, revisión por un usuario distinto, confirmación sin efecto en el ledger, dos altas concurrentes desde sesiones autenticadas con un único borrador, transición a `STALE` tras un movimiento y persistencia del conteo/auditoría después de reiniciar servidor y PostgreSQL. También pasó el aislamiento del catálogo por empresa. Siguen pendientes el gobierno de las membresías `UserRole`, el RBAC general de mínimo privilegio, pruebas específicas de revocación y persistencia de cambios de alcance, y la validación runtime de los consumidores de crédito/mayorista/consignación.
+**Evidencia histórica:** workflow #1420 (19/12/2026) terminó `success` sobre HEAD `9b62a99`, incluyendo prevalidación, Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2, diagnóstico POS Docker/Linux y smoke nativo Linux x86_64 sin Docker/egress. También se conserva la aceptación funcional específica del workflow #1279. **Cambio posterior en validación:** HEAD `79f73ff` agrega un gate no interactivo en `beforeClose(Session)` y la validación de cantidades completas; en plataforma #1442 la prevalidación compartida y Windows pasaron, pero build y smoke nativo aún están pendientes. No declarar aceptado este gate hasta que cierre el smoke del SHA actual. El flujo verificó solicitud, revisión por un usuario distinto, confirmación sin efecto en el ledger, dos altas concurrentes desde sesiones autenticadas con un único borrador, transición a `STALE` tras un movimiento y persistencia del conteo/auditoría después de reiniciar servidor y PostgreSQL. También pasó el aislamiento del catálogo por empresa. Siguen pendientes el gobierno de las membresías `UserRole`, el RBAC general de mínimo privilegio, pruebas específicas de revocación y persistencia de cambios de alcance, y la validación runtime de los consumidores de crédito/mayorista/consignación.
 
 ## Alcance de esta iteración
 
@@ -20,6 +20,9 @@ Registra un conteo físico de control durante un turno POS abierto. No es aún e
 - La confirmación vuelve a leer el saldo en una transacción nueva. Si cambió, conserva el intento como `STALE`; si coincide, confirma con usuario y hora mediante `APPLY SERIALIZABLE`.
 - La creación vuelve a consultar los borradores dentro de `NEWSESSION` y aplica `APPLY SERIALIZABLE` antes de guardar. El siguiente conteo se enlaza al anterior no anulado. En #1279, dos sesiones autenticadas de cajero sobre el mismo POS/turno dispararon acciones casi simultáneas y el servidor dejó un único borrador con tres líneas. Este escenario de carrera está aceptado en el smoke; no equivale a una prueba de carga/estrés multi-instancia.
 - No crea `IncomingPayment`, `OutgoingPayment`, `Payment` ni ajustes contables.
+
+- **Completitud obligatoria:** una línea con cantidad `NULL` significa que la denominación todavía no se contó; una cantidad explícita `0` sí es válida. La acción de revisión y la confirmación bloquean cualquier conteo con cantidades sin cargar, y las restricciones del servidor también impiden escribir directamente `reviewed=true` o `status=CONFIRMED` mientras falte alguna cantidad. El alta ya exige al menos una denominación activa para empresa/moneda.
+- **Gate previo al cierre (en validación):** `beforeClose(Session)` no abre formularios ni intenta crear un conteo dentro del hook. Comprueba el último conteo existente y bloquea el cierre si hay borrador, falta conteo, está incompleto/no confirmado, cambió la cuenta/POS o cambió el saldo después de confirmar. El control no crea pagos ni movimientos compensatorios.
 
 ## Aislamiento del catálogo de denominaciones — implementado y validado en #1279, 16 de diciembre de 2026
 
@@ -49,7 +52,7 @@ El workflow [#1279 / `49685303647`](https://github.com/JavierGrecco/Rubrova/acti
 
 La misma ejecución verificó la matriz de roles de conteo, el alcance positivo/negativo por empresa/sucursal/POS/turno y el catálogo de denominaciones aislado por empresa. El saldo contable permaneció sin efecto por confirmar el conteo; el movimiento real que cambió caja fue conciliado y dejó el saldo en ARS 199 antes de las operaciones posteriores del smoke. Después del ciclo completo de venta/devolución/transferencia, la lectura tras reinicio conservó saldo de caja/ledger ARS 3.199, dos gastos pagados por ARS 301 (RCE/000001 por ARS 300 y el movimiento STALE por ARS 1) y `staleAuditEventCount=1`.
 
-**No significa RBAC general listo:** siguen pendientes gobierno de membresías `UserRole`, matriz de mínimo privilegio para navegación/acciones/propiedades/datos, revocación del último alcance y auditoría/persistencia específica de los cambios de asignación. La auditoría de configuración de denominaciones `CASH_DENOMINATION_CONFIG_CHANGED` también requiere una prueba CRUD dedicada. No integrar aún con `beforeClose(Session)`: el cierre se ejecuta dentro de `NEWSESSION` y no es seguro abrir allí un conteo interactivo.
+**No significa RBAC general listo:** siguen pendientes gobierno de membresías `UserRole`, matriz de mínimo privilegio para navegación/acciones/propiedades/datos, revocación del último alcance y auditoría/persistencia específica de los cambios de asignación. La auditoría de configuración de denominaciones `CASH_DENOMINATION_CONFIG_CHANGED` también requiere una prueba CRUD dedicada. No abrir un conteo ni mostrar un formulario interactivo desde `beforeClose(Session)`, porque el cierre corre dentro de `NEWSESSION`. La rama actual incorpora únicamente un guard no interactivo que valida un conteo previamente confirmado y detiene el cierre con `breakSession()` cuando la evidencia es insuficiente; su aceptación runtime sobre el HEAD actual sigue pendiente.
 
 ## Diseño de pruebas RCC
 
@@ -62,6 +65,8 @@ La misma ejecución verificó la matriz de roles de conteo, el alcance positivo/
 | RCC-05 | Diferencia sin motivo | La confirmación se rechaza y el borrador sigue editable |
 | RCC-06 | Anular y crear recuento | Se conserva CANCELLED y se enlaza el conteo nuevo |
 | RCC-07 | Dos operadores y un movimiento simultáneo | No se confirma contra un saldo obsoleto; serialización verificada |
+| RCC-08 | Denominaciones incompletas | `NULL` bloquea revisión/confirmación; cero explícito es válido; escritura directa `reviewed=true` rechazada |
+| RCC-09 | Cierre POS | `beforeClose(Session)` exige último conteo completo, confirmado, misma caja/cuenta y saldo vigente; no altera el ledger |
 
 La configuración inicial de denominaciones es manual. La función no reemplaza un cierre de caja, no aprueba diferencias ni crea movimientos compensatorios.
 
