@@ -1338,6 +1338,17 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
     "El numerador RCE debe conservar el formato nativo RCE/000001.");
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_CLOSE_BLOCKED=true/);
+  assert.ok(uiSmokeSource.includes(
+    'cash_count_blocked_message = dismiss_ls_fusion_message('
+  ), "El smoke debe cerrar el segundo MESSAGE generado por el gate de conteo.");
+  assert.ok(uiSmokeSource.includes(
+    "Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"
+  ));
+  assert.ok(uiSmokeSource.includes(
+    'wait_for_no_visible_gwt_modal(page, "gasto_pendiente_y_conteo_faltante")'
+  ), "No debe volver a hacer clic sobre la UI hasta retirar el overlay de ambos bloqueos.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CLOSE_BLOCKED_AFTER_EXPENSE=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_AND_COUNT_CLOSE_MESSAGES_DISMISSED=true"));
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true/);
   assert.ok(uiSmokeSource.includes('rubrovaMarkCashExpensePaid(rce)'));
   assert.ok(uiSmokeSource.includes('rubrovaMarkCashExpensePaid(p)'));
