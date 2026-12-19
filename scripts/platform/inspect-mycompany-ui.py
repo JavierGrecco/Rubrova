@@ -4967,6 +4967,30 @@ def verify_cash_count_workflow(
     select_cash_count_header_on_pos(
         incomplete_manager_page, "UI_CASH_COUNT_INCOMPLETE_MANAGER"
     )
+    direct_review = fetch_sales_fixture_payload(
+        incomplete_manager_context, url,
+        "rubrovaAttemptIncompleteCashCountReviewApi",
+        "incomplete_denomination_direct_review",
+    )
+    direct_review_message = str(direct_review.get("applyMessage") or "")
+    if (
+        _cash_expense_number(
+            direct_review, "mutationAttemptCompleted", "incomplete direct review"
+        ) != 0
+        or _cash_expense_number(
+            direct_review, "reviewed", "incomplete direct review"
+        ) != 0
+        or _cash_expense_number(
+            direct_review, "uncountedLineCount", "incomplete direct review"
+        ) != 3
+        or "Completá la cantidad de todas las denominaciones" not in direct_review_message
+    ):
+        raise RuntimeError(
+            "La constraint permitió escribir directamente la revisión de un conteo incompleto: "
+            + json.dumps(direct_review, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_INCOMPLETE_DIRECT_REVIEW_REJECTED=true")
+
     if not click_lsfusion_property_action(
         incomplete_manager_page, "rubrovaMarkCashControlCountReviewed(rcc)",
         "Revisar conteo incompleto"
