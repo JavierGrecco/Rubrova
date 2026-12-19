@@ -1921,6 +1921,58 @@ def dismiss_ls_fusion_message(page: Any, expected_text: str) -> str:
 
 
 
+def wait_for_no_visible_gwt_modal(
+    page: Any, label: str, timeout_seconds: float = 8.0
+) -> None:
+    """Wait until sequential GWT MESSAGE dialogs and their Bootstrap backdrops are gone."""
+    deadline = time.monotonic() + timeout_seconds
+    last_state: dict[str, Any] = {"modals": [], "backdrops": []}
+    while time.monotonic() < deadline:
+        last_state = page.evaluate(
+            """() => {
+                const visible = element => {
+                    for (let current = element; current; current = current.parentElement) {
+                        const style = getComputedStyle(current);
+                        if (style.display === "none" || style.visibility === "hidden" ||
+                            style.contentVisibility === "hidden" || Number(style.opacity) === 0) {
+                            return false;
+                        }
+                    }
+                    const rect = element.getBoundingClientRect();
+                    return rect.width > 0 && rect.height > 0;
+                };
+                const describe = element => ({
+                    className: typeof element.className === "string" ? element.className : "",
+                    text: (element.innerText || element.textContent || "").trim().slice(0, 700),
+                    opacity: getComputedStyle(element).opacity,
+                    rect: (() => {
+                        const r = element.getBoundingClientRect();
+                        return {left: r.left, top: r.top, width: r.width, height: r.height};
+                    })()
+                });
+                return {
+                    modals: [...document.querySelectorAll(".modal.show")]
+                        .filter(visible).map(describe),
+                    backdrops: [...document.querySelectorAll(".modal-backdrop.show")]
+                        .filter(visible).map(describe)
+                };
+            }"""
+        )
+        if not last_state["modals"] and not last_state["backdrops"]:
+            print(f"UI_GWT_MODAL_STACK_CLEARED={label}")
+            print("UI_GWT_MODAL_STACK_NO_POINTER_BLOCKERS=true")
+            return
+        page.wait_for_timeout(100)
+
+    visible_snapshot(page, "UI_GWT_MODAL_STACK_NOT_CLEARED")
+    raise RuntimeError(
+        f"La secuencia de modales GWT ({label}) no terminó dentro de {timeout_seconds}s; "
+        "no se intentará hacer clic debajo de un overlay. Diagnóstico: "
+        + json.dumps(last_state, ensure_ascii=False)
+    )
+
+
+
 def activate_open_form_tab(page: Any, label: str) -> None:
     """Select one visible FormsController tab using FlexTabBar's native input contract."""
     marker = label.upper().replace(" ", "_")
@@ -3625,6 +3677,21 @@ def verify_cash_expense_workflow(
     blocked_message = dismiss_ls_fusion_message(
         page, "Hay gastos de caja en borrador"
     )
+    cash_count_blocked_message = dismiss_ls_fusion_message(
+        page,
+        "Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo",
+    )
+    if (
+        "Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"
+        not in cash_count_blocked_message
+    ):
+        raise RuntimeError(
+            "El segundo hook beforeClose no explicó que falta confirmar el conteo: "
+            + cash_count_blocked_message
+        )
+    wait_for_no_visible_gwt_modal(page, "gasto_pendiente_y_conteo_faltante")
+    print("UI_CASH_COUNT_CLOSE_BLOCKED_AFTER_EXPENSE=true")
+    print("UI_CASH_EXPENSE_AND_COUNT_CLOSE_MESSAGES_DISMISSED=true")
 
     close_state = fetch_sales_fixture_payload(
         context, url, "rubrovaTestSessionCloseApi", "blocked_close"
