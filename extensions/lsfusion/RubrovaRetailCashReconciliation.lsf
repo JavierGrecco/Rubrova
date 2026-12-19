@@ -183,6 +183,12 @@ WHEN (
 rubrovaCashCountLineAmount (RubrovaCashCountLine l) =
     rubrovaCashCountLineValue(l) * (OVERRIDE rubrovaCashCountLineQuantity(l), 0);
 
+/* NULL means "not counted"; explicit zero is a valid physical count. */
+rubrovaCashCountUncountedLineCount (RubrovaCashCount c) = (OVERRIDE
+    (GROUP SUM 1 IF RubrovaCashCountLine l
+        AND rubrovaCashCountLineCount(l) = c
+        AND NOT rubrovaCashCountLineQuantity(l)), 0);
+
 rubrovaCashCountTotal 'Efectivo contado' (RubrovaCashCount c) = (OVERRIDE
     (GROUP SUM rubrovaCashCountLineAmount(l) IF rubrovaCashCountLineCount(l) = c), 0.0);
 rubrovaCashCountDifference 'Diferencia' (RubrovaCashCount c) =
@@ -332,6 +338,8 @@ rubrovaMarkCashControlCountReviewed '{rubrova.cash_count.mark_reviewed}' (Rubrov
             IF canceled() THEN RETURN;
             MESSAGE 'Sólo un gerente o propietario distinto del operador puede revisar este conteo';
         }
+        ELSE IF rubrovaCashCountUncountedLineCount(c) > 0 THEN
+            MESSAGE 'Completá la cantidad de todas las denominaciones; usá cero cuando no haya efectivo de ese valor';
         ELSE {
             rubrovaCashCountReviewed(c) <- TRUE;
             rubrovaCashCountReviewedAt(c) <- currentDateTime();
@@ -375,6 +383,8 @@ rubrovaConfirmCashControlCount '{rubrova.cash_count.confirm}' (RubrovaCashCount 
         }
         ELSE IF currentUser() != rubrovaCashCountReviewedBy(c) THEN
             MESSAGE 'Sólo el gerente o propietario que revisó este conteo puede confirmarlo';
+        ELSE IF rubrovaCashCountUncountedLineCount(c) > 0 THEN
+            MESSAGE 'Completá la cantidad de todas las denominaciones; usá cero cuando no haya efectivo de ese valor';
         ELSE {
             rubrovaCashCountObservedLedger(c) <- (OVERRIDE Invoicing.balance(rubrovaCashCountAccount(c)), 0.0);
 
@@ -535,6 +545,10 @@ CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))
     AND rubrovaCashCountReviewed(c)
     AND NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
     MESSAGE 'Sólo un gerente o propietario distinto del operador puede marcar la revisión';
+CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))
+    AND rubrovaCashCountReviewed(c)
+    AND rubrovaCashCountUncountedLineCount(c) > 0
+    MESSAGE 'Completá la cantidad de todas las denominaciones; usá cero cuando no haya efectivo de ese valor';
 CONSTRAINT CHANGED(rubrovaCashCountReviewedBy(RubrovaCashCount c))
     AND PREV(rubrovaCashCountReviewed(c))
     MESSAGE 'La identidad histórica del revisor no se puede modificar';
@@ -557,6 +571,10 @@ CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
     AND (NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))
         OR currentUser() != rubrovaCashCountReviewedBy(c))
     MESSAGE 'Sólo el revisor gerente o propietario puede confirmar este conteo';
+CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
+    AND rubrovaCashCountStatus(c) = 'CONFIRMED'
+    AND rubrovaCashCountUncountedLineCount(c) > 0
+    MESSAGE 'Completá la cantidad de todas las denominaciones; usá cero cuando no haya efectivo de ese valor';
 CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))
     AND rubrovaCashCountStatus(c) = 'CANCELLED'
     AND ((NOT rubrovaCashCountReviewed(c)
@@ -583,6 +601,7 @@ rubrovaCashCountCloseControlState (Session s) =
     IF rubrovaPendingCashCountCount(s) > 0
         OR rubrovaCashCountActiveDraft(s) THEN 'PENDING'
     ELSE IF NOT rubrovaLastCashCount(s) THEN 'MISSING'
+    ELSE IF rubrovaCashCountUncountedLineCount(rubrovaLastCashCount(s)) > 0 THEN 'INCOMPLETE'
     ELSE IF rubrovaCashCountStatus(rubrovaLastCashCount(s)) != 'CONFIRMED' THEN 'UNCONFIRMED'
     ELSE IF rubrovaCashCountPos(rubrovaLastCashCount(s)) != pos(s)
         OR rubrovaCashCountAccount(rubrovaLastCashCount(s)) != cashAccount(pos(s)) THEN 'ACCOUNT_MISMATCH'
@@ -602,6 +621,10 @@ beforeClose(Session s) + {
     ELSE IF rubrovaCashCountCloseControlState(s) = 'UNCONFIRMED' THEN {
         breakSession() <- TRUE;
         MESSAGE 'El último conteo no está confirmado. Revisalo, documentá la diferencia y confirmalo antes de cerrar';
+    }
+    ELSE IF rubrovaCashCountCloseControlState(s) = 'INCOMPLETE' THEN {
+        breakSession() <- TRUE;
+        MESSAGE 'El último conteo tiene denominaciones sin cargar. Completá todas las cantidades y volvé a confirmarlo';
     }
     ELSE IF rubrovaCashCountCloseControlState(s) = 'ACCOUNT_MISMATCH' THEN {
         breakSession() <- TRUE;
