@@ -279,6 +279,12 @@ rubrovaCITestGrantCashCountScopesApi () {
                 rubrovaCITestEmployee(rubrovaCITestCashManager()), rubrovaCITestStore()
             ) <- TRUE;
             Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestBusinessAdministrator()), rubrovaCITestStore()
+            ) <- TRUE;
+            Retail.rubrovaEmployeeStoreAccess(
+                rubrovaCITestEmployee(rubrovaCITestMainRoleOnly()), rubrovaCITestStore()
+            ) <- TRUE;
+            Retail.rubrovaEmployeeStoreAccess(
                 rubrovaCITestEmployee(rubrovaCITestAccountant()), rubrovaCITestStore()
             ) <- TRUE;
             Retail.rubrovaEmployeeStoreAccess(
@@ -1101,11 +1107,17 @@ rubrovaTestCashExpenseReportAllowedRolesApi () {
         managerCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
             rubrovaCITestCashManager(), rubrovaCITestCashExpense()
         ) THEN 1 ELSE 0,
+        businessAdministratorCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestBusinessAdministrator(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0,
         accountantCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
             rubrovaCITestAccountant(), rubrovaCITestCashExpense()
         ) THEN 1 ELSE 0,
         auditorCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
             rubrovaCITestAuditor(), rubrovaCITestCashExpense()
+        ) THEN 1 ELSE 0,
+        mainRoleOnlyCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport(
+            rubrovaCITestMainRoleOnly(), rubrovaCITestCashExpense()
         ) THEN 1 ELSE 0;
 } @@api;
 

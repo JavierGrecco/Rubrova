@@ -5076,17 +5076,22 @@ test("FormInstance aplica Security nativo al presentar propiedades y eventos y a
 
 test("el informe de gastos de caja limita cada dataset por rol, empresa principal y sesión legible", () => {
   assert.ok(retailCashExpensesSource.includes("REQUIRE MyCompany, Numerator, RubrovaRetailRoles;"));
+  const roleCountStart = retailCashExpensesSource.indexOf("rubrovaFinancialCashExpenseRoleCount(User u) =");
   const helperStart = retailCashExpensesSource.indexOf("rubrovaCanReadCashExpenseReport(User u, Invoicing.OutgoingPayment op) =");
   const helperEnd = retailCashExpensesSource.indexOf("rubrovaNewCashExpense", helperStart);
-  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Falta el predicado de autorización del informe de caja.");
+  assert.ok(roleCountStart >= 0 && helperStart > roleCountStart && helperEnd > helperStart, "Falta el predicado de autorización agregado del informe de caja.");
+  const roleCount = retailCashExpensesSource.slice(roleCountStart, helperStart);
   const helper = retailCashExpensesSource.slice(helperStart, helperEnd);
-  for (const role of [
-    "rubrovaIsManager(u)",
-    "rubrovaIsBusinessAdministrator(u)",
-    "rubrovaIsAccountant(u)",
-    "rubrovaIsAuditor(u)",
-    "rubrovaIsOwner(u)",
-  ]) assert.ok(helper.includes(role), "Falta el perfil financiero autorizado: " + role);
+  assert.ok(roleCount.includes("GROUP SUM 1 IF has(u, UserRole ur)"));
+  for (const roleSid of [
+    "rubrova_gerente",
+    "rubrova_administrador",
+    "rubrova_contador",
+    "rubrova_auditor",
+    "rubrova_propietario",
+  ]) assert.ok(roleCount.includes("sid(ur) = '" + roleSid + "'"), "Falta el SID financiero autorizado: " + roleSid);
+  assert.ok(helper.includes("rubrovaFinancialCashExpenseRoleCount(u) > 0"));
+  assert.doesNotMatch(helper, /rubrovaIs(?:Manager|BusinessAdministrator|Accountant|Auditor|Owner)\(u\)/, "El filtro debe reutilizar una única agregación nativa sobre has().");
   assert.ok(helper.includes("rubrovaEmployeePrimaryCompanyMatches(u, Invoicing.company(op))"));
   assert.ok(helper.includes("Invoicing.company(op) = company(pos(session(op)))"));
   assert.ok(helper.includes("rubrovaCanReadSession(u, session(op))"));
@@ -5102,6 +5107,16 @@ test("el informe de gastos de caja limita cada dataset por rol, empresa principa
     );
   }
   assert.equal((report.match(/rubrovaCanReadCashExpenseReport\(currentUser\(\),/g) || []).length, 3);
+});
+
+test("la fixture del informe cubre administrador de negocio y membresía mainRole", () => {
+  assert.ok(nativeSalesFixtureSource.includes("businessAdministratorCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport("));
+  assert.ok(nativeSalesFixtureSource.includes("mainRoleOnlyCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport("));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestMainRoleOnly(), rubrovaCITestCashExpense()"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestEmployee(rubrovaCITestBusinessAdministrator()), rubrovaCITestStore()"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestEmployee(rubrovaCITestMainRoleOnly()), rubrovaCITestStore()"));
+  assert.ok(uiSmokeSource.includes('"businessAdministratorCanReadReport": 1'));
+  assert.ok(uiSmokeSource.includes('"mainRoleOnlyCanReadReport": 1'));
 });
 
 test("el inventario identifica la lista nativa de egresos como superficie financiera global pendiente", () => {

@@ -16,16 +16,26 @@ rubrovaRetailExpenseCleaning() = GROUP MAX Invoicing.AnalyticAccount a IF Invoic
 rubrovaRetailExpenseConsumables() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-INS';
 rubrovaRetailExpenseOther() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-OTR';
 
+// A single aggregate over the native, materialized Security.has relation
+// avoids five independent has(User, UserRole) predicates in every report dataset.
+// has() includes both in(CustomUser, UserRole) and mainRole(User) through overIn.
+rubrovaFinancialCashExpenseRoleCount(User u) =
+    GROUP SUM 1 IF has(u, UserRole ur)
+        AND (
+            sid(ur) = 'rubrova_gerente'
+            OR sid(ur) = 'rubrova_administrador'
+            OR sid(ur) = 'rubrova_contador'
+            OR sid(ur) = 'rubrova_auditor'
+            OR sid(ur) = 'rubrova_propietario'
+        );
+
 // Cash expense reports contain financial amounts. Require a finance-capable
 // business role, the employee's primary company and a readable POS session.
-// A company access grant alone does not create manager/accountant authority.
+// A secondary-company grant alone does not create financial authority.
 rubrovaCanReadCashExpenseReport(User u, Invoicing.OutgoingPayment op) =
     session(op)
     AND Invoicing.company(op) = company(pos(session(op)))
-    AND (
-        rubrovaIsManager(u) OR rubrovaIsBusinessAdministrator(u) OR
-        rubrovaIsAccountant(u) OR rubrovaIsAuditor(u) OR rubrovaIsOwner(u)
-    )
+    AND rubrovaFinancialCashExpenseRoleCount(u) > 0
     AND rubrovaEmployeePrimaryCompanyMatches(u, Invoicing.company(op))
     AND rubrovaCanReadSession(u, session(op));
 
