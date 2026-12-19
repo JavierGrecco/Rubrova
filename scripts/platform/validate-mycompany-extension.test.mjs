@@ -2320,7 +2320,7 @@ test("el cierre de Session exige un conteo físico confirmado y vigente", () => 
     .split("rubrovaCashCountCloseControlState (Session s) =")[1]
     ?.split("\nFORM rubrovaCashDenominations", 1)[0] ?? "";
   assert.ok(closeGuard.length > 0, "Falta la política de cierre de caja.");
-  for (const state of ["PENDING", "MISSING", "UNCONFIRMED", "ACCOUNT_MISMATCH", "BALANCE_CHANGED", "READY"]) {
+  for (const state of ["PENDING", "MISSING", "INCOMPLETE", "UNCONFIRMED", "ACCOUNT_MISMATCH", "BALANCE_CHANGED", "READY"]) {
     assert.ok(closeGuard.includes("'" + state + "'"), "Falta el estado de cierre " + state);
   }
   assert.ok(closeGuard.includes("rubrovaCashCountObservedLedger(rubrovaLastCashCount(s))"));
@@ -2335,6 +2335,35 @@ test("el cierre de Session exige un conteo físico confirmado y vigente", () => 
     "El control de cierre no debe crear pagos ni alterar el ledger.");
   assert.ok(nativeSalesFixtureSource.includes(
     "cashCountCloseControlState = Retail.rubrovaCashCountCloseControlState(rubrovaCITestSession())"
+  ));
+});
+
+test("el conteo distingue cantidades vacías de ceros explícitos", () => {
+  const uncounted = retailCashReconciliationSource
+    .split("rubrovaCashCountUncountedLineCount (RubrovaCashCount c) =")[1]
+    ?.split("\n", 1)[0] ?? "";
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND NOT rubrovaCashCountLineQuantity(l)"
+  ), "El contador debe detectar NULL sin confundirlo con cero.");
+  assert.ok(retailCashReconciliationSource.includes(
+    "rubrovaCashCountUncountedLineCount (RubrovaCashCount c) = (OVERRIDE"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "ELSE IF rubrovaCashCountUncountedLineCount(c) > 0 THEN"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND rubrovaCashCountReviewed(c)\n    AND rubrovaCashCountUncountedLineCount(c) > 0"
+  ), "El servidor debe bloquear la revisión directa del conteo incompleto.");
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND rubrovaCashCountStatus(c) = 'CONFIRMED'\n    AND rubrovaCashCountUncountedLineCount(c) > 0"
+  ), "El servidor debe bloquear CONFIRMED cuando falten cantidades.");
+  assert.ok(nativeSalesFixtureSource.includes(
+    "uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount())"
+  ));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_INCOMPLETE_DENOMINATIONS_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_EMPTY_IS_NOT_ZERO=true"));
+  assert.ok(uiSmokeSource.includes(
+    'incomplete_state, "uncountedLineCount", "incomplete denomination guard"'
   ));
 });
 
