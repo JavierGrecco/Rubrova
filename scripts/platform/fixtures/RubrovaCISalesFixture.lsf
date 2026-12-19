@@ -1339,6 +1339,48 @@ rubrovaTestCashCountStateApi () {
 } @@api;
  
 
+// Prepare the final pre-close count against the completed synthetic cash transfers.
+// 31xARS100 + 1xARS50 + 2xARS20 = ARS3190; the ARS9 difference is documented
+// and accepted by the manager, proving that closing approval is explicit.
+rubrovaSetCITestCashClosingCountLinesApi () {
+    rubrovaCICashCountLineSetupCompleted() <- NULL;
+    rubrovaCICashCountLineSetupApplyMessage() <- NULL;
+    IF NOT rubrovaCITestCashCount() THEN
+        MESSAGE 'Primero creá el conteo final desde la interfaz POS';
+    ELSE IF Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()) != 'DRAFT' THEN
+        MESSAGE 'La fixture sólo puede cargar cantidades en un conteo DRAFT';
+    ELSE {
+        NEWSESSION {
+            FOR Retail.RubrovaCashCountLine l
+                AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO {
+                IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-company-cash-100' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- 31;
+                ELSE IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-company-cash-50' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- 1;
+                ELSE IF Retail.rubrovaCashCountLineKey(l) = 'rubrova-ci-company-cash-20' THEN
+                    Retail.rubrovaCashCountLineQuantity(l) <- 2;
+            }
+            APPLY SERIALIZABLE;
+            IF canceled() THEN
+                rubrovaCICashCountLineSetupApplyMessage() <- applyMessage();
+            ELSE
+                rubrovaCICashCountLineSetupCompleted() <- TRUE;
+        }
+    }
+
+    EXPORT JSON FROM
+        lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0,
+        lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage(),
+        countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
+        status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
+        lineCount = rubrovaCITestCashCountLineCount(),
+        ledgerSnapshot = Retail.rubrovaCashCountLedgerSnapshot(rubrovaCITestCashCount()),
+        countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
+        difference = Retail.rubrovaCashCountDifference(rubrovaCITestCashCount()),
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
+} @@api;
+
 // Keep the successful record addressable after the later stale-count regression.
 rubrovaCITestConfirmedCashCount() = GROUP MAX Retail.RubrovaCashCount c
     IF Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()
