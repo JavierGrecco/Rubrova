@@ -795,7 +795,8 @@ rubrovaTestSessionCloseApi () {
         returnsAmount = Retail.totalAmountBill(rubrovaCITestSession()),
         netAmount = Retail.amount(rubrovaCITestSession()),
         cashPaid = Retail.paid(rubrovaCITestSession(), Retail.cashPaymentMethod()),
-        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci'));
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        cashCountCloseControlState = Retail.rubrovaCashCountCloseControlState(rubrovaCITestSession());
 } @@api;
 
 
