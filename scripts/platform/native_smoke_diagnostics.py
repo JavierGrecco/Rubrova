@@ -29,6 +29,22 @@ CATEGORY_ORDER = (
 
 SQL_TIMEOUT_MARKER = "SQLTimeoutException"
 SQL_STATEMENT_MARKER = "TIMEOUT TIMEOUT"
+CASH_EXPENSE_FIXTURE_MARKER = "gasto de prueba rubrova ci - limpieza"
+CASH_EXPENSE_FIXTURE_IDENTITY_PREFIX = "rubrova-ci-"
+
+
+def is_cash_expense_permission_fixture(statement: str) -> bool:
+    """Identify synthetic cash-expense permission probes without retaining user values."""
+    folded = statement.casefold()
+    return (
+        CASH_EXPENSE_FIXTURE_MARKER in folded
+        or CASH_EXPENSE_FIXTURE_IDENTITY_PREFIX in folded
+    )
+
+
+def security_has_user_role_reference_count(statement: str) -> int:
+    """Count the full SQL, not only the shortened template shown in the report."""
+    return statement.casefold().count("security_has_user_userrole")
 
 
 def normalize_sql_template(statement: str) -> str:
@@ -74,6 +90,7 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
     timeouts: list[str] = []
     signatures: Counter[tuple[str, str, str]] = Counter()
     categories: Counter[str] = Counter()
+    outgoing_payment_contexts: Counter[str] = Counter()
 
     for line in lines:
         statement = _sql_statement_from_line(line)
@@ -85,6 +102,13 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
         fingerprint = hashlib.sha256(template.encode("utf-8")).hexdigest()
         signatures[(category, fingerprint, template[:320])] += 1
         categories[category] += 1
+        if category == "outgoing_payment":
+            context = (
+                "cash_expense_permission_fixture"
+                if is_cash_expense_permission_fixture(statement)
+                else "other_outgoing_payment"
+            )
+            outgoing_payment_contexts[context] += 1
 
     update_conflicts = sum("UPDATE_CONFLICT" in line for line in lines)
     serialization_conflicts = sum(
@@ -108,6 +132,8 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
             "count": count,
             "sha256": fingerprint,
             "normalizedSqlTemplate": template,
+            "securityHasUserRoleReferences": security_has_user_role_reference_count(template),
+            "cashExpensePermissionFixture": is_cash_expense_permission_fixture(template),
         }
         for (category, fingerprint, template), count in sorted(
             signatures.items(), key=lambda item: (-item[1], item[0][0], item[0][1])
@@ -131,6 +157,14 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
             category: categories.get(category, 0) for category in CATEGORY_ORDER
         },
         "uniqueSqlSignatures": len(signatures),
+        "outgoingPaymentTimeoutsByContext": {
+            "cash_expense_permission_fixture": outgoing_payment_contexts.get(
+                "cash_expense_permission_fixture", 0
+            ),
+            "other_outgoing_payment": outgoing_payment_contexts.get(
+                "other_outgoing_payment", 0
+            ),
+        },
         "topSqlSignatures": top_signatures,
         "notes": [
             "Las categorías SQL son excluyentes: cada timeout se cuenta una sola vez.",
