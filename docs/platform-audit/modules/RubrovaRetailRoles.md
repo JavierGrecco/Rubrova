@@ -167,6 +167,18 @@ La pantalla sólo ofrece lectura; este filtro limita sus resultados, pero no con
 
 `RubrovaCustom.lsf` requiere `RubrovaRetailRoles` directamente. `RubrovaPOSLocalization.lsf` compone `RubrovaRetailCashReconciliation` junto con POS y gastos. Las demás políticas de negocio deben integrarse siguiendo el CLI por nombre exacto y los módulos/consumidores reales antes de añadir una alternativa.
 
+
+## Configuración de impresión automática del ticket
+
+`rubrovaAutoPrintTicket(Pos)` es propiedad de configuración por caja definida por `RubrovaCustomerTicket`. La visibilidad del control en el formulario POS se delega a este módulo mediante `rubrovaCanManageCustomerTicketPrinting(User, Pos)`, que exige dos condiciones simultáneas:
+
+1. Acceso efectivo del usuario a la caja, incluidas empresa, sucursal y asignaciones POS.
+2. Rol de gerente, administrador de negocio o propietario, validado contra la empresa principal del POS mediante `rubrovaCanManageCreditPolicy(User, Company)`.
+
+La misma regla se aplica a las escrituras mediante `CONSTRAINT CHANGED`; ocultar el control no es la barrera de autorización. El trigger `WHEN CHANGED` registra `CUSTOMER_TICKET_AUTO_PRINT_CHANGED` con caja, empresa, sucursal y valor nuevo. Se reutilizan `Employee`, `UserRole`, el POS nativo y `RubrovaAuditTrail`; no se crean permisos ni tablas paralelas.
+
+**Evidencia pendiente:** fuente y regresión estática incorporadas. El smoke nativo todavía debe probar denegación de cajero/vendedor, autorización administrativa con POS asignado, aislamiento de otra empresa y persistencia del evento tras reinicio. Esto no cierra la brecha general de `securityPolicy`/`dataPermission` ni el gobierno productivo de membresías `in`/`mainRole`.
+
 ## Evidencia runtime — workflow #1279
 
 Run [#1279 / `49685303647`](https://github.com/JavierGrecco/Rubrova/actions/runs/49685303647), HEAD `337c5f486759aeb82e8ae15b139fda5fe1578376`, terminó `success`. La prevalidación, Windows, compilación/empaquetado lsFusion 6.2/GWT/MyCompany 6.2 y el smoke nativo Linux finalizaron correctamente.

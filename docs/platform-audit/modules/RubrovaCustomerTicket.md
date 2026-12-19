@@ -70,9 +70,11 @@ El precio/importe tiene que mostrar dos decimales monetarios y hasta tres decima
 - Los snapshots por renglón no se pueden eliminar ni modificar desde la lógica comercial. Una corrección posterior debe quedar vinculada a la venta original, no reescribir el ticket histórico.
 - Reimprimir no altera ventas, stock, pagos, turno ni deuda.
 - La acción conserva contador de copias y última solicitud de impresión, con fecha/hora y usuario.
-- La configuración de impresora y de impresión automática debe quedar restringida a roles de administración.
+- La opción de impresión automática por caja sólo se muestra a gerente, administrador de negocio o propietario con acceso efectivo al POS y autoridad en la empresa principal. `RubrovaRetailRoles` la protege además con `CONSTRAINT CHANGED` en servidor y registra `CUSTOMER_TICKET_AUTO_PRINT_CHANGED`. Esto gobierna el toggle de impresión automática; no equivale a un RBAC general de todos los ajustes de impresoras.
 - No se almacena ningún dato completo de tarjeta, CVV, PIN o credenciales del adquirente.
 
+
+La restricción se incorporó en la rama de integración. Su fuente y regresión estática están presentes; todavía falta probar en runtime tanto los intentos denegados de cajero/vendedor como los cambios válidos de gerente/administrador de negocio/propietario, además de la persistencia del evento tras reinicio. No declarar este control validado hasta completar esos casos.
 Las restricciones de la aplicación no protegen contra un administrador con acceso SQL directo a PostgreSQL. La bitácora del pedido de impresión y la evidencia final de impresora deben probarse por separado.
 
 ## 7. Criterios de aceptación

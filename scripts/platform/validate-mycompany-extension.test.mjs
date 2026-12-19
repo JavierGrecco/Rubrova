@@ -5280,13 +5280,23 @@ test("el smoke nativo publica un resumen SQL estructurado y probado", () => {
 });
 
 test("la impresión automática del ticket exige rol administrativo y alcance de la caja", () => {
-  const posExtension = customerTicketSource.match(/EXTEND FORM pos\\s+([\\s\\S]*?)\\n;/)?.[1] ?? "";
-  assert.match(posExtension, /PROPERTIES\\(p\\) nameRubrovaStore, rubrovaStore/);
-  assert.doesNotMatch(posExtension, /rubrovaAutoPrintTicket/,
+  const posExtension = customerTicketSource.split("EXTEND FORM pos")[1]?.split("\n;")[0] ?? "";
+  assert.ok(posExtension.includes("PROPERTIES(p) nameRubrovaStore, rubrovaStore"));
+  assert.equal(posExtension.includes("rubrovaAutoPrintTicket"), false,
     "CustomerTicket no debe exponer la configuración antes de aplicar la política comercial.");
 
-  assert.match(retailRolesSource, /rubrovaCanManageCustomerTicketPrinting\\(User u, Pos p\\) =\\s+rubrovaCanAccessPos\\(u, p\\)\\s+AND rubrovaCanManageCreditPolicy\\(u, company\\(p\\)\\)/);
-  assert.match(retailRolesSource, /CONSTRAINT CHANGED\\(rubrovaAutoPrintTicket\\(Pos p\\)\\)[\\s\\S]*?NOT rubrovaCanManageCustomerTicketPrinting\\(currentUser\\(\\), p\\)/);
-  assert.match(retailRolesSource, /PROPERTIES\\(p\\) rubrovaAutoPrintTicket\\s+SHOWIF rubrovaCanManageCustomerTicketPrinting\\(currentUser\\(\\), p\\)/);
-  assert.match(retailRolesSource, /CUSTOMER_TICKET_AUTO_PRINT_CHANGED/);
+  assert.ok(retailRolesSource.includes(
+    "rubrovaCanManageCustomerTicketPrinting(User u, Pos p) =\n" +
+    "    rubrovaCanAccessPos(u, p)\n" +
+    "    AND rubrovaCanManageCreditPolicy(u, company(p));"
+  ));
+  assert.ok(retailRolesSource.includes(
+    "CONSTRAINT CHANGED(rubrovaAutoPrintTicket(Pos p))\n" +
+    "    AND NOT rubrovaCanManageCustomerTicketPrinting(currentUser(), p)"
+  ));
+  assert.ok(retailRolesSource.includes(
+    "PROPERTIES(p) rubrovaAutoPrintTicket\n" +
+    "        SHOWIF rubrovaCanManageCustomerTicketPrinting(currentUser(), p)"
+  ));
+  assert.ok(retailRolesSource.includes("CUSTOMER_TICKET_AUTO_PRINT_CHANGED"));
 });
