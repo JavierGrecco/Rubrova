@@ -4,7 +4,7 @@
 **Fuentes propias:** [RubrovaCustomerTicket.lsf](../../../extensions/lsfusion/RubrovaCustomerTicket.lsf) y [Retail_printRubrovaCustomerTicket.jrxml](../../../extensions/lsfusion/Retail_printRubrovaCustomerTicket.jrxml)  
 **Dependencias:** `MyCompany`, `RubrovaAuditTrail`  
 **Autoridad comercial:** MyCompany `Invoice` / `InvoiceLine`; no crea un segundo documento de venta ni un ledger alternativo.  
-**Estado:** fuente, composición, lock y despliegues incorporados; compilación/runtime y aceptación de impresora pendientes.
+**Estado:** fuente, composición, lock y despliegues incorporados. El smoke ya valida la captura y conciliación del snapshot de venta; la rama actual agrega una prueba UI de impresión y reimpresión desde Ventas del turno, con contador, marca COPIA, auditoría y ausencia de efectos en ventas/pagos/stock. Build y runtime de esa ampliación pendientes; la impresora térmica física también requiere aceptación en equipo real.
 
 ## 1. Problema que resuelve
 
@@ -87,7 +87,7 @@ Las restricciones de la aplicación no protegen contra un administrador con acce
 | TKT-06 | Venta en dos cajas/sucursales distintas | Cada ticket identifica correctamente local y caja |
 | TKT-13 | Local con código y artículos con EAN/impuesto | El código del local, EAN e impuesto por renglón aparecen cuando existen, sin truncar el ticket de 80 mm |
 | TKT-07 | Cambio posterior de nombre/precio del producto, sucursal, caja u operador | La reimpresión conserva los valores originales |
-| TKT-08 | Dos o más reimpresiones | Se marca COPIA, aumenta contador y no se duplican documentos ni movimientos |
+| TKT-08 | Dos o más reimpresiones | Se marca COPIA, aumenta contador y no se duplican documentos ni movimientos | La prueba UI/fixture de esta rama lo ejecuta dos veces sobre la venta POS del smoke y compara los documentos y ledgers antes/después; falta runtime pass en el HEAD actual.
 | TKT-09 | Impresora desconectada o sin papel | La venta sigue confirmada; operador recibe aviso y puede reintentar |
 | TKT-10 | Impresión automática deshabilitada/habilitada por caja | Deshabilitada: no imprime automáticamente pero permite manual; habilitada: intenta imprimir tras el commit |
 | TKT-11 | Factura sin sucursal asignada | Bloquea la confirmación del POS hasta asignar el local |
