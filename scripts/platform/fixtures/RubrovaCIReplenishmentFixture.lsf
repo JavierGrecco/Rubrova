@@ -123,13 +123,15 @@ rubrovaPrepareRetailPurchaseStockApi 'Recibir compra para abastecer el POS' () {
             RETURN;
         }
 
-        // Baseline independiente antes de que ReceiptDone produzca InvLedger.
-        rubrovaCIPosStockOnHandBefore() <- (OVERRIDE
-            Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0);
-        APPLY;
-        IF canceled() THEN RETURN;
-
         IF NOT Inventory.done(rubrovaCIPosStockReceipt()) THEN {
+            // Capturar el baseline sólo mientras la Receipt todavía no produjo
+            // InvLedger. Si la petición se reintenta después de validar ReceiptDone,
+            // no pisar el saldo inicial (0) con el stock ya recibido (10).
+            rubrovaCIPosStockOnHandBefore() <- (OVERRIDE
+                Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0);
+            APPLY;
+            IF canceled() THEN RETURN;
+
             Inventory.done(rubrovaCIPosStockReceiptLine()) <-
                 Purchase.quantity(rubrovaCIPosStockOrderLine());
             APPLY;
