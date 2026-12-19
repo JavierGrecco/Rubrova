@@ -1259,6 +1259,35 @@ rubrovaSetCITestCashCountZeroLinesApi () {
 rubrovaCICashCountQuantityMutationCompleted = DATA LOCAL NESTED BOOLEAN ();
 rubrovaCICashCountQuantityMutationApplyMessage = DATA LOCAL NESTED STRING[1000] ();
 
+// Adversarial server-side regression: attempt to mark an incomplete DRAFT reviewed
+// through a direct property write, bypassing the normal review action.
+rubrovaAttemptIncompleteCashCountReviewApi () {
+    rubrovaCICashCountQuantityMutationCompleted() <- NULL;
+    rubrovaCICashCountQuantityMutationApplyMessage() <- NULL;
+    IF NOT rubrovaCITestCashCount() THEN
+        MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
+    ELSE IF Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()) != 'DRAFT'
+        OR Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount()) = 0 THEN
+        MESSAGE 'La prueba requiere un conteo DRAFT con denominaciones vacías';
+    ELSE {
+        NEWSESSION {
+            Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) <- TRUE;
+            Retail.rubrovaCashCountReviewedAt(rubrovaCITestCashCount()) <- currentDateTime();
+            Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount()) <- currentUser();
+            APPLY SERIALIZABLE;
+            IF canceled() THEN
+                rubrovaCICashCountQuantityMutationApplyMessage() <- applyMessage();
+            ELSE
+                rubrovaCICashCountQuantityMutationCompleted() <- TRUE;
+        }
+    }
+    EXPORT JSON FROM
+        mutationAttemptCompleted = CASE WHEN rubrovaCICashCountQuantityMutationCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCICashCountQuantityMutationApplyMessage(),
+        reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) THEN 1 ELSE 0,
+        uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount());
+} @@api;
+
 // Adversarial server-side regression: change a non-NULL denomination after review.
 // Production never ships these fixture-only endpoints.
 rubrovaAttemptReviewedCashCountQuantityMutationApi () {
