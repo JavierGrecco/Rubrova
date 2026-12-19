@@ -4856,8 +4856,9 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(uiSmokeSource.includes("page.expect_response("));
   assert.ok(uiSmokeSource.includes('"/file/temp/" in response.url'));
   assert.ok(uiSmokeSource.includes('pdf_bytes.startswith(b"%PDF-")'));
-  assert.ok(uiSmokeSource.includes("UI_CUSTOMER_TICKET_ORIGINAL_PDF_DELIVERED=true"));
-  assert.ok(uiSmokeSource.includes("UI_CUSTOMER_TICKET_REPRINT_PDF_DELIVERED=true"));
+  assert.ok(uiSmokeSource.includes('request_ticket_pdf("Imprimir ticket comercial original", "ORIGINAL")'));
+  assert.ok(uiSmokeSource.includes('request_ticket_pdf("Reimprimir ticket comercial", "REPRINT")'));
+  assert.ok(uiSmokeSource.includes('print(f"UI_CUSTOMER_TICKET_{stage}_PDF_DELIVERED=true")'));
   assert.ok(nativeSmokeSource.includes("UI_CUSTOMER_TICKET_ORIGINAL_PDF_DELIVERED=true"));
   assert.ok(nativeSmokeSource.includes("UI_CUSTOMER_TICKET_REPRINT_PDF_DELIVERED=true"));
   assert.ok(customerTicketSource.includes("number(session(i))"));
