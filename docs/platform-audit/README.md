@@ -6,13 +6,13 @@
 
 **Estado del catálogo documental del repositorio:** el árbol recursivo de esta revisión registra **1.154 archivos Markdown** en total (corte del HEAD documentado, árbol sin truncar):
 
-El directorio `docs/` contiene **120 recursos versionados**: 112 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
-- **116 documentos mantenidos por Rubrova fuera de `vendor/`**: los **112 documentos Markdown en `docs/`** (59 generales + 53 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
+El directorio `docs/` contiene **121 recursos versionados**: 113 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
+- **117 documentos mantenidos por Rubrova fuera de `vendor/`**: los **113 documentos Markdown en `docs/`** (60 generales + 53 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
 - **1.038 archivos Markdown dentro de `vendor/`**: 1.031 páginas de documentación upstream incluidas en las cinco raíces que indexa `audit-source-docs.mjs` (347 MyCompany + 684 lsFusion), más 7 README/CHANGELOG/guías de soporte del snapshot.
 
 El catálogo de documentos mantenidos por Rubrova está enlazado en este archivo; las 1.031 páginas upstream se enumeran por ruta, idioma, título y encabezados en el registro generado `rubrova-source-document-catalog`. Los siete Markdown adicionales del snapshot se enumeran expresamente en la sección 9. Los archivos binarios/imagenes upstream también quedan listados en el catálogo generado, pero ni el índice ni el registro afirman que cada página o imagen haya sido leída funcionalmente.
 
-El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **116 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
+El test `scripts/platform/test-platform-map-entry.mjs` comprueba que los **117 Markdown mantenidos por Rubrova fuera de vendor/** estén incluidos en el índice y que los siete documentos auxiliares del snapshot no queden omitidos. `audit-source-docs.mjs` vuelve a generar el índice completo de páginas upstream desde los cinco directorios fijados. Si se incorpora un documento, fuente, idioma o recurso nuevo, debe clasificarse y enlazarse antes de pasar la prevalidación.
 
 **Persistencia de los registros generados:** GitHub Actions publica `rubrova-lsf-source-catalog` y `rubrova-source-document-catalog` como artefactos con retención de 30 días. No son archivos permanentes de Git ni reemplazan este índice. Para conservar una copia consultable de los registros en el equipo de trabajo, ejecutar desde la raíz:
 
@@ -420,6 +420,7 @@ Este catálogo complementa los 14 dossiers anteriores. Incluye **todos** los doc
 | [RETAIL CREDIT, CONSIGNMENT AND WHOLESALE](../RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md) · `docs/RETAIL_CREDIT_CONSIGNMENT_WHOLESALE.md` | Investigación de módulos nativos y diseño Rubrova de fiado con precio al pagar, consignación y venta mayorista; incluye permisos, conciliación y pruebas de aceptación. |
 | [PRODUCT VISION](../PRODUCT_VISION.md) · `docs/PRODUCT_VISION.md` | Visión y principios de producto. |
 | [PRODUCT CAPABILITY MAP](../PRODUCT_CAPABILITY_MAP.md) · `docs/PRODUCT_CAPABILITY_MAP.md` | Mapa de capacidades objetivo de Rubrova por área y etapa. |
+| [RETAIL MVP END TO END](../RETAIL_MVP_END_TO_END.md) · `docs/RETAIL_MVP_END_TO_END.md` | Gates de salida y escenario de aceptación de la primera versión Retail desde configuración/turno hasta cierre y recuperación. |
 | [FUNCTIONAL SCOPE](../FUNCTIONAL_SCOPE.md) · `docs/FUNCTIONAL_SCOPE.md` | Alcance funcional general y documentación detallada vinculada. |
 | [DOMAIN MODEL](../DOMAIN_MODEL.md) · `docs/DOMAIN_MODEL.md` | Entidades, estados, relaciones y límites conceptuales del dominio. |
 | [POS REQUIREMENTS](../POS_REQUIREMENTS.md) · `docs/POS_REQUIREMENTS.md` | Requisitos del punto de venta; especifica comportamiento esperado, no aceptación de MyCompany. |
@@ -450,7 +451,7 @@ Este catálogo complementa los 14 dossiers anteriores. Incluye **todos** los doc
 
 ### 7.1 Recursos de soporte y fixtures bajo `docs/`
 
-Además de los 103 Markdown, el directorio `docs/` contiene siete JSON y un SVG. El inventario actual suma **112 archivos**. Estos recursos no son texto auxiliar descartable: forman parte de los experimentos reproducibles, los contratos y la presentación del proyecto.
+Además de los 113 Markdown, el directorio `docs/` contiene siete JSON y un SVG. El inventario actual suma **121 recursos**. Estos recursos no son texto auxiliar descartable: forman parte de los experimentos reproducibles, los contratos y la presentación del proyecto.
 
 | Archivo | Qué contiene / para qué sirve | Leer junto con |
 |---|---|---|
@@ -500,7 +501,7 @@ No hay que leer el manual de cientos de kilobytes linealmente para cada tarea. C
 | `scripts/platform/audit-source-docs.test.mjs` | Pruebas del índice documental | Al cambiar el indexador |
 | `scripts/platform/local-preflight.sh` | Ejecuta tests de auditoría y de plataforma antes del build | Obligatorio antes de validar una entrega |
 | `.github/workflows/documentation-map.yml` | Valida catálogo, rutas por módulo, plantilla, generadores upstream y recursos de `docs/` ante cambios documentales | Gate CI documental obligatorio |
-| `.github/workflows/documentation-map.yml` | Ejecuta el test de cobertura de los 112 recursos de `docs/`, prueba ambos generadores y publica los catálogos de 30 días | Se activa cuando cambia documentación, instrucciones, plantilla, parches o auditorías |
+| `.github/workflows/documentation-map.yml` | Ejecuta el test de cobertura de los 121 recursos de `docs/`, prueba ambos generadores y publica los catálogos de 30 días | Se activa cuando cambia documentación, instrucciones, plantilla, parches o auditorías |
 | `.github/pull_request_template.md` | Solicita documentar el caso, los módulos nativos revisados, la decisión reuse-first, los contratos y la evidencia | Completar en cada PR; en commits directos a `main`, dejar el mismo registro en la documentación/commit |
 | `scripts/platform/validate-vendored-sources.sh` | Comprueba integridad y cantidades mínimas de fuentes vendorizadas | Al incorporar o actualizar snapshots |
 | `patches/lsfusion/README.md` | Política para parches directos al motor: cuándo usar extensión, procedencia, archivos upstream afectados, versión y pruebas | Antes de modificar directamente `vendor/platform` |
