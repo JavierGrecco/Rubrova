@@ -5278,3 +5278,15 @@ test("el smoke nativo publica un resumen SQL estructurado y probado", () => {
   assert.ok(runtimeWorkflowSource.includes("Resumir diagnósticos SQL del smoke nativo"));
   assert.ok(runtimeWorkflowSource.includes("native-diagnostics-summary.json"));
 });
+
+test("la impresión automática del ticket exige rol administrativo y alcance de la caja", () => {
+  const posExtension = customerTicketSource.match(/EXTEND FORM pos\\s+([\\s\\S]*?)\\n;/)?.[1] ?? "";
+  assert.match(posExtension, /PROPERTIES\\(p\\) nameRubrovaStore, rubrovaStore/);
+  assert.doesNotMatch(posExtension, /rubrovaAutoPrintTicket/,
+    "CustomerTicket no debe exponer la configuración antes de aplicar la política comercial.");
+
+  assert.match(retailRolesSource, /rubrovaCanManageCustomerTicketPrinting\\(User u, Pos p\\) =\\s+rubrovaCanAccessPos\\(u, p\\)\\s+AND rubrovaCanManageCreditPolicy\\(u, company\\(p\\)\\)/);
+  assert.match(retailRolesSource, /CONSTRAINT CHANGED\\(rubrovaAutoPrintTicket\\(Pos p\\)\\)[\\s\\S]*?NOT rubrovaCanManageCustomerTicketPrinting\\(currentUser\\(\\), p\\)/);
+  assert.match(retailRolesSource, /PROPERTIES\\(p\\) rubrovaAutoPrintTicket\\s+SHOWIF rubrovaCanManageCustomerTicketPrinting\\(currentUser\\(\\), p\\)/);
+  assert.match(retailRolesSource, /CUSTOMER_TICKET_AUTO_PRINT_CHANGED/);
+});
