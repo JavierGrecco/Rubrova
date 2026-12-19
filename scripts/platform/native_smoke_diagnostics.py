@@ -203,6 +203,10 @@ def analyze_diagnostic_file(input_path: Path) -> dict:
             },
             "sqlTimeoutsByCategory": {category: 0 for category in CATEGORY_ORDER},
             "uniqueSqlSignatures": 0,
+            "outgoingPaymentTimeoutsByContext": {
+                "cash_expense_permission_fixture": 0,
+                "other_outgoing_payment": 0,
+            },
             "topSqlSignatures": [],
             "notes": ["No se encontró el log de diagnóstico; el resumen se conserva como no disponible."],
         }
