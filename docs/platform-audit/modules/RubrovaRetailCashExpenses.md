@@ -367,12 +367,13 @@ Se compararon los artefactos nativos de [#1403 / HEAD `5465ef2`](https://github.
 
 La señal específica buscada sí aparece en el SQL: las firmas `OutgoingPayment` de #1403 incluían cinco referencias separadas a `Security_has_User_UserRole` (el OR entre cinco predicados de rol); en las tres firmas `OutgoingPayment` que aparecen entre las principales del artefacto #1404, esa referencia ya no aparece. Los timeouts de esa categoría bajaron 29,7 %. Esto es coherente con la agregación introducida en `a61b3bd` y con el test estático que exige que el agregado siga siendo el guard común de los tres datasets.
 
-**Límite de la conclusión:** el total de timeouts sólo bajó de 80 a 79; en paralelo aumentaron las categorías de seguridad/sesión y Reflection, y los conflictos de serialización pasaron de uno a dos. Por tanto, la mejora localizada de `OutgoingPayment` está observada, pero no se debe afirmar que el runtime completo sea más rápido ni atribuir causalidad definitiva sin repetir corridas comparables y asociar las nuevas firmas a sus acciones/formularios. No se modifica el alcance de permisos para reducir cifras.
+**Límite de la conclusión (revisado tras #1406):** la categoría `outgoing_payment` agrupa SQL que contiene nombres de esa entidad; no identifica por sí sola un endpoint ni un recorrido productivo. La caída de 37 a 26 eventos no es un benchmark comparable: las cantidades de consultas emitidas por las APIs de fixture cambiaron entre revisiones y explican la mayoría de los eventos clasificados. La evidencia sólida de esta iteración es estructural —menos referencias duplicadas a la membresía de roles en el predicado—, no una reducción demostrada del tiempo de respuesta del informe. No se modifica el alcance de permisos para reducir cifras.
 
 ### Estado de aceptación
 
-- **Aceptado para esta iteración:** la compilación; el contrato del predicado en runtime para perfiles permitidos/denegados; la vía `mainRole`; la denegación multiempresa; la aplicación del filtro a evolución, categorías y detalle; y la reducción de referencias repetidas a `has(User, UserRole)` en las consultas lentas clasificadas como `OutgoingPayment`.
-- **Todavía pendiente:** explicar y reducir los timeouts de `authentication_session_security` y `reflection_metadata`; repetir la comparación SQL con varias corridas controladas; analizar por separado la lista genérica `Invoicing.outgoingPayments`, que pertenece al módulo upstream y no queda protegida por este filtro del informe; y completar la matriz general de mínimo privilegio de `Security.securityPolicy`.
+- **Aceptado para esta iteración:** la compilación; el contrato del predicado en runtime para perfiles permitidos/denegados; la vía `mainRole`; la denegación multiempresa; la aplicación del filtro a evolución, categorías y detalle; y la consolidación estructural de los cinco roles financieros en un agregado.
+- **No aceptado como rendimiento productivo:** la variación 37 → 26 de `OutgoingPayment`; la cantidad está contaminada por llamadas de fixture y por cambios en la propia matriz de prueba. No equivale a 29,7 % menos latencia ni menos consultas para un comercio en operación.
+- **Todavía pendiente:** capturar planes de ejecución del informe durante su sesión real (las consultas lsFusion usan relaciones temporales `dumb`/`t_N`, por lo que no alcanza con copiar el SQL del log y ejecutarlo después en otra conexión); separar el recorrido visual del informe de las APIs de prueba multiusuario; repetir con el mismo workload y revisar por separado Reflection, seguridad/sesiones e inventario; analizar la lista genérica `Invoicing.outgoingPayments`; y completar la matriz general de mínimo privilegio de `Security.securityPolicy`.
 - **Integridad:** no se fusiona PR #23; `main` permanece sin cambios y el PR sigue en borrador.
 
 ## Revalidación posterior — #1405 (19 de diciembre de 2026)
@@ -386,3 +387,24 @@ La revisión documental `2cd6323` no cambió el código de la aplicación respec
 - La lectura de las sentencias confirma la separación de responsabilidades: el filtro financiero agregado sigue evitando el OR de cinco `has()` independientes; se conserva el chequeo de membresía usado por la excepción de propietario al alcance de sucursal. Las comprobaciones multirol que siguen apareciendo en otros SQL pertenecen a consumidores diferentes —por ejemplo, solicitud/alcance del arqueo— y no deben quitarse por esta tarea.
 
 **Decisión de rendimiento:** se mantiene aceptada la mejora localizada ya medida entre #1403 y #1404 (37 → 26 timeouts `OutgoingPayment`, −29,7 %), pero no se declara una mejora total del runtime: #1404 y #1405 repiten 79 timeouts. No agregar índices ni simplificar más permisos sólo a partir de estos logs; el siguiente paso correcto para las 26 sentencias restantes es obtener `EXPLAIN (ANALYZE, BUFFERS)` con datos representativos y vincular cada plan con la acción/formulario que lo dispara. El artefacto actual registra la sentencia y timeout, pero no contiene esos planes.
+
+
+## 15. Relectura forense de SQL — #1403 a #1406 (19 de diciembre de 2026)
+
+La comparación anterior necesita una precisión adicional después de revisar las sentencias completas de los cuatro artefactos, no sólo los contadores agregados.
+
+| Run | Timeouts totales | Categoría `outgoing_payment` | Consultas de esa categoría con identidad/registro de fixture |
+|---|---:|---:|---:|
+| #1403 | 80 | 37 | 35 |
+| #1404 | 79 | 26 | 25 |
+| #1405 | 79 | 26 | 25 |
+| #1406 | 80 | 26 | 25 |
+
+El clasificador detecta el nombre `Invoicing_OutgoingPayment`; por eso la categoría también contiene comprobaciones de permisos de los endpoints sintéticos. En #1404–#1406, 25 de 26 consultas de esa clase están vinculadas a los usuarios o al documento de la fixture de gastos; una restante corresponde a otro recorrido financiero del smoke. En #1403, 35 de 37 llevan marcadores de fixture y dos no tienen una identidad de fixture identificable en la sentencia. Los contadores 37 → 26 mezclan cambios en el número y composición de esas llamadas de prueba: **no son comparables como benchmark de producción**.
+
+La forma SQL sí permite comprobar la consolidación del predicado. En las consultas representativas de #1403 aparecen seis referencias a `Security_has_User_UserRole`: cinco membresías separadas para los roles financieros y una adicional, necesaria, para la excepción de propietario en el alcance de sucursal. En los equivalentes de #1404–#1406 aparecen dos: una para esa misma excepción de sucursal y otra para el agregado financiero. No se eliminó la verificación de propietario ni la restricción de empresa/sucursal. Ésta es una mejora estructural verificable; no prueba por sí sola una reducción de latencia.
+
+También se corrigió una limitación del reporte: `normalizedSqlTemplate` muestra sólo los primeros 320 caracteres de cada firma. Contar referencias de roles en ese fragmento podía ocultar las referencias posteriores. Desde la siguiente ejecución, `native_smoke_diagnostics.py` incluirá `securityHasUserRoleReferences` calculado sobre la sentencia completa, además de `outgoingPaymentTimeoutsByContext` para separar la fixture de permisos de las demás consultas OutgoingPayment. Los valores literales y las identidades no se publican en el resumen.
+
+**Criterio para la próxima medición:** ejecutar el informe como usuario autenticado normal y medir por separado Evolución, Categorías y Detalle; ejecutar las APIs de autorización multiusuario en una fase etiquetada distinta; capturar planes mientras las relaciones temporales de lsFusion siguen disponibles; y comparar varias repeticiones del mismo workload. Hasta entonces se acepta el cambio de forma SQL y de autorización, no una mejora de rendimiento productivo.
+
