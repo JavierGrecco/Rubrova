@@ -107,11 +107,11 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
             signature_key,
             {
                 "securityHasUserRoleReferences": security_has_user_role_reference_count(template),
-                "cashExpensePermissionFixture": False,
+                "observedInCashExpensePermissionFixture": False,
             },
         )
-        metadata["cashExpensePermissionFixture"] = bool(
-            metadata["cashExpensePermissionFixture"]
+        metadata["observedInCashExpensePermissionFixture"] = bool(
+            metadata["observedInCashExpensePermissionFixture"]
             or is_cash_expense_permission_fixture(statement)
         )
         categories[category] += 1
