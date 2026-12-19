@@ -36,7 +36,74 @@ Cada paso debe tener evidencia desde la UI nativa y una lectura independiente de
 | G7 — control y reportes | Historial por usuario/turno, consulta autorizada de ventas/caja/gastos/stock, conciliación de totales y alertas operativas | Hay módulos y reportes parciales. No hay todavía auditoría universal ni matriz general de mínimo privilegio aceptada. |
 | G8 — continuidad | Reinicio, backup/restore, instalación documentada y operación con lector de barras/impresora real | Hay pruebas de persistencia y backup/restore en escenarios. Falta una instalación limpia y validación física de periféricos en un entorno representativo. |
 
-## 3. Qué debe contener la aceptación integrada
+## 3. Mapa de reutilización e integración del Retail Core
+
+La primera versión debe usar MyCompany/lsFusion como núcleo transaccional integrado. Rubrova agrega las reglas, controles y experiencia que faltan para el comercio minorista; no reemplaza los documentos ni crea ledgers paralelos.
+
+### 3.1 Capacidades y propietarios
+
+| Capacidad Retail | Base MyCompany/lsFusion que se reutiliza | Integración propia de Rubrova | Situación y brecha |
+|---|---|---|---|
+| Empresa, empleados, socios y catálogo | MasterData, Company, Employee, Partner, Product, SKU, unidades y relaciones comerciales | Roles y alcances comerciales, sucursal Retail y auditoría de cambios de acceso | Base compuesta. Falta aceptar la configuración inicial completa, asignaciones y matriz integral de permisos. |
+| Precios, descuentos y checkout | Sales, SalesPricelist, SalesPriceType, Retail POS, búsqueda, teclado/atajos y descuentos nativos | Localización POS y futuras reglas promocionales propias | La venta básica existe y tiene smoke; falta cerrar combinaciones de precios, impuestos, descuentos, pagos mixtos y experiencia limpia de alta. |
+| Caja y turno | Pos, PosPaymentMethod, Session, SessionInvoice, SessionPayment y hooks de apertura/cierre | Contexto local/caja/turno, roles, controles de cierre y trazabilidad | Apertura y venta se recorren. El cierre debe aceptar en runtime el conteo completo, vigente y revisado antes de cerrar. |
+| Compras y recepción | PurchaseOrder, PurchaseOrderReceipt, Receipt y ciclo ReceiptReady/Done/Inv/Res/Cost/PutAway | Escenarios y reglas de aceptación del comercio; conexión con los reportes Retail | Hay pruebas de documentos, parciales, put-away y costos. Falta el recorrido de UI continuo proveedor→recepción→stock→venta. |
+| Factura de proveedor y pagos | Bill, BillReceipt, Debt, OutgoingPayment y Payment, agrupados en SupplierBillLifecycle | Reglas de conexión con recepción, egresos y costos; controles y auditoría cuando corresponda | La ruta nativa está investigada y compuesta. La aceptación debe comprobar que la factura no duplica la recepción ni registra dos veces un costo. |
+| Venta y cobro | PosDashboard, Invoice/InvoiceLine, InvoiceReady, IncomingPayment, IncomingPaymentDebt, Payment y SessionPayment | Snapshot del ticket comercial, datos de sucursal/caja/operador y controles propios | La venta de CI concilia documento, pago y stock. Los pagos mixtos y todos los escenarios de precio/impuesto requieren ampliar aceptación. |
+| Ticket comercial | InvoicePrint, Jasper y el contexto nativo de Invoice/Session/POS | RubrovaCustomerTicket: snapshot histórico, detalle, impresión/reimpresión, marca COPIA y auditoría | Snapshot implementado. La impresión/reimpresión UI todavía requiere un smoke completo aprobado y validación física de la impresora de 80 mm. |
+| Inventario y costo | Receipt, Shipment, Adjustment, Scrap, InvLedger, ResLedger, CostLedger, InventoryReport, InventoryValuation y CostLedgerReport | Guardas de presentación/conciliación y exportación de datos para reposición | Hay escenarios de inventario y costos aceptados por partes. Falta cerrar una jornada desde compra hasta venta, devolución y margen sin mezclar stock físico, reservado y disponible. |
+| Devolución y reintegro | PosDashboardReturn*, CreditNote, OutgoingPaymentDebt, Receipt y ledgers nativos | RubrovaRetailReturns y RubrovaRetailRefundLimits limitan cantidades por línea y reintegros acumulados por medio | El flujo UI de devolución y reintegro se ha ejecutado y conciliado en escenarios sintéticos; límites y concurrencia tienen pruebas. Falta aprobación independiente gerencial antes de confirmar el reintegro y aceptación ampliada. |
+| Gastos y movimientos de efectivo | OutgoingPayment, IncomingPayment, Payment, PosDashboardCash y Session | RubrovaRetailCashExpenses separa gastos de transferencias; RubrovaRetailCashReconciliation conserva el conteo físico, diferencia, revisión y estado vigente | Gastos y transferencias tienen aceptación acotada; el conteo tiene escenarios previos. El smoke actual debe superar ambos bloqueos secuenciales de cierre y completar el pago del gasto antes de aceptar el circuito total. |
+| Reportes e historial | SalesSummary, SalesLedgerReport, SessionPayment, InventoryReport, InventoryValuation y reportes de costos/pagos | Informe de gastos Retail, filtros por empresa/turno, auditoría y snapshots | Hay vistas y pruebas parciales. Falta el tablero Retail conciliado, la auditoría universal y la matriz de lectura por rol/alcance. |
+| Continuidad y periféricos | Runtime local, persistencia nativa, configuración de POS y mecanismos de exportación/backup | Scripts de runtime/backup/restore, control de listeners y evidencia de instalación | Hay pruebas automatizadas de runtime y recuperación en escenarios aislados. Falta instalación limpia documentada y aceptación con lector e impresora físicos. |
+
+Esta tabla describe qué reutilizar y qué falta probar; no convierte una función upstream en una función Rubrova aceptada sólo porque esté presente en el snapshot o en el grafo de dependencias.
+
+### 3.2 Cómo está conectada la composición actual
+
+La raíz `RubrovaCustom` declara MyCompany y las extensiones principales de Rubrova. El cierre transitivo incluye además:
+
+- `RubrovaPOSLocalization` requiere `RubrovaRetailCashExpenses`, `RubrovaRetailCashReconciliation` y `RubrovaRetailRefundLimits`.
+- `RubrovaRetailCashExpenses` usa `RubrovaRetailRoles`; el conteo de efectivo usa roles y `RubrovaAuditTrail`.
+- `RubrovaRetailRefundLimits` extiende la ruta de `RubrovaRetailReturns`, que depende de `CreditNote` y `OutgoingPaymentDebt`.
+- `RubrovaCustomerTicket` conserva el documento de venta nativo y agrega snapshots; `RubrovaRetailRoles` y los controles de caja reutilizan esa base junto con auditoría.
+
+Por eso no hace falta crear otro POS ni un segundo circuito de caja, stock, venta o pago. La composición debe evolucionar mediante dependencias explícitas, contratos y pruebas sobre los mismos objetos de negocio.
+
+### 3.3 Qué significa que una capacidad esté realmente conectada
+
+Usaremos cinco niveles para evitar confundir presencia de código con disponibilidad:
+
+| Nivel | Definición | Evidencia mínima |
+|---|---|---|
+| C0 — identificada | Se conoce la función upstream y sus límites. | Fuente exacta, versión y ficha de integración. |
+| C1 — compuesta | Está dentro del cierre efectivo de módulos de Rubrova. | Grafo `REQUIRE`, lock y despliegue la incluyen. |
+| C2 — integrada | El flujo Retail consume sus acciones, documentos, estados y ledgers nativos; las extensiones Rubrova usan puntos de extensión soportados. | Escenario funcional, contexto empresa/local/POS/turno y ausencia de segunda fuente de verdad. |
+| C3 — validada | El flujo se ejecuta y concilia en runtime. | Prueba de UI más lectura independiente de documentos, importes, cantidades, permisos y ledgers; incluye errores, reversos y concurrencia aplicables. |
+| C4 — operable | Un comercio puede configurarla y usarla con continuidad. | Instalación limpia, perfiles/roles, manual operativo, backup/restore y periféricos físicos cuando correspondan. |
+
+La salida de Retail Core exige C4 para sus capacidades críticas. Una capacidad opcional puede permanecer fuera de la primera entrega, pero debe mostrarse deshabilitada o como no disponible; no se debe presentar como lista sólo porque alcance C1.
+
+### 3.4 Reglas para integrar sin reinventar la rueda
+
+1. **Un dueño por dato y ledger.** MyCompany conserva ventas, facturas, pagos, sesiones, stock físico, reservas y costos. Rubrova agrega controles o vistas, no copias editables.
+2. **Integración nativa dentro del ERP.** Para módulos que comparten runtime y base, usar `REQUIRE`, `EXTEND FORM`, acciones, eventos, `WHEN`, `CONSTRAINT`, hooks y transacciones nativas. No añadir HTTP interno entre módulos de la misma aplicación.
+3. **Adaptadores sólo en fronteras reales.** Hardware, ARCA, adquirentes, marketplaces y mensajería usan contratos/adaptadores separados cuando se aborden; no se simula que están conectados si no hay proveedor y conciliación real.
+4. **Mismo contexto comercial.** Cada flujo crítico debe conservar empresa, sucursal, POS, turno, empleado, depósito/ubicación, moneda y documento de origen que le correspondan.
+5. **Los perfiles componen; no duplican.** Kiosco, minimercado y autoservicio comparten Retail Core. Rotisería/panadería agregará producción y trazabilidad usando el mismo producto, stock, costos y caja; no se habilita por el mero hecho de que MyCompany tenga BOM o Manufacturing.
+6. **No activar todo por disponibilidad.** El snapshot contiene muchos módulos. Se integra cada capacidad que el escenario Retail necesita; las demás permanecen fuera de la experiencia y de la composición de producto hasta tener propósito, permisos y aceptación.
+7. **Pruebas por recorrido, no sólo por módulo.** Cada cambio transaccional debe probar un escenario de UI, su lectura independiente, permisos positivos y negativos, cancelación/reintento y persistencia. Un test estático o una fixture API no reemplaza la operación visible.
+
+### 3.5 Secuencia estratégica
+
+1. **Cerrar Retail Core conectado:** configuración, catálogo/precios, POS, pagos, ticket, compras/recepción, inventario/costo, devolución, gastos/transferencias, conteo/cierre y reportes básicos.
+2. **Completar seguridad y operación:** permisos por rol y alcance, autorizaciones independientes, auditoría consultable, instalación limpia, backup/restore y lector/impresora reales.
+3. **Activar perfiles sobre el mismo núcleo:** supermercado; después rotisería/panadería con recetas, producción, consumo real, rendimiento, merma y costo.
+4. **Añadir canales externos cuando el núcleo ya concilie:** fiado/mayorista/consignación, promociones/fidelización y luego WhatsApp/marketplaces/adquirentes/fiscalidad, cada uno con su contrato y gate.
+
+La prioridad no es que todos los menús de MyCompany queden visibles. Es que una persona pueda completar la jornada comercial desde una única solución y que cada paso actualice el documento y el ledger correctos.
+
+## 4. Qué debe contener la aceptación integrada
 
 La aceptación no se divide solamente por módulo. Debe tener un escenario de jornada con identificadores y saldos que puedan seguirse de extremo a extremo.
 
@@ -64,7 +131,7 @@ La aceptación no se divide solamente por módulo. Debe tener un escenario de jo
 - Las acciones sensibles registran actor, motivo y contexto; la autorización se valida en servidor, no sólo ocultando botones.
 - Los números y resultados de CI con datos sintéticos no se presentan como aceptación de un comercio real.
 
-## 4. Alcance por perfil comercial
+## 5. Alcance por perfil comercial
 
 ### Retail Core — primera salida
 
@@ -78,11 +145,11 @@ Sobre el mismo núcleo: recetas/BOM, producción por tanda, consumo de ingredien
 
 Fiado/cuenta corriente con autorización y precio vigente al momento del cobro, mayoristas, consignación y promociones. Deben integrarse sobre cliente, precios, pagos y stock nativos, con pasaportes y aceptación propios. No se deben mezclar con la primera aceptación básica del checkout.
 
-## 5. Fuera de la primera salida
+## 6. Fuera de la primera salida
 
 No bloquear el Retail Core por funcionalidades que necesitan proveedores o marcos separados: emisión fiscal/ARCA, adquirentes bancarios homologados, marketplaces, WhatsApp, operación offline multi-caja y terminales inteligentes. Deben quedar explícitamente deshabilitadas o marcadas como no disponibles hasta contar con integración y pruebas propias.
 
-## 6. Condiciones de liberación
+## 7. Condiciones de liberación
 
 Rubrova Retail no se declara utilizable para un comercio hasta que:
 
