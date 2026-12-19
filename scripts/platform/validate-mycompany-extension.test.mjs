@@ -2361,6 +2361,11 @@ test("el conteo distingue cantidades vacías de ceros explícitos", () => {
   ));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashCountZeroLinesApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("zeroQuantityLineCount = (OVERRIDE (GROUP SUM 1"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaAttemptIncompleteCashCountReviewApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes(
+    "Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) <- TRUE;"
+  ));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_INCOMPLETE_DIRECT_REVIEW_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_INCOMPLETE_DENOMINATIONS_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_EMPTY_IS_NOT_ZERO=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_EXPLICIT_ZERO_IS_VALID=true"));
