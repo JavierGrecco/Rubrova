@@ -87,13 +87,13 @@ class NativeSmokeDiagnosticsTests(unittest.TestCase):
         )
         fixture_signature = next(
             item for item in summary["topSqlSignatures"]
-            if item["cashExpensePermissionFixture"]
+            if item["observedInCashExpensePermissionFixture"]
         )
         self.assertEqual(fixture_signature["securityHasUserRoleReferences"], 7)
         self.assertNotIn("Gasto de prueba Rubrova CI", fixture_signature["normalizedSqlTemplate"])
         other_signature = next(
             item for item in summary["topSqlSignatures"]
-            if not item["cashExpensePermissionFixture"]
+            if not item["observedInCashExpensePermissionFixture"]
         )
         self.assertEqual(other_signature["securityHasUserRoleReferences"], 1)
 
