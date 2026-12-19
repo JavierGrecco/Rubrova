@@ -189,7 +189,7 @@ rubrovaPrepareRetailPurchaseStockApi 'Recibir compra para abastecer el POS' () {
         stockOnHandAfter = rubrovaCIPosStockOnHandAfter(),
         receiptCostAmount = rubrovaCIPosStockReceiptCost(),
         incomingQuantity = Inventory.inQuantity(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()),
-        outgoingQuantity = Inventory.outQuantity(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()),
+        outgoingQuantity = (OVERRIDE Inventory.outQuantity(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0),
         onHand = Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct());
 } @@api;
 

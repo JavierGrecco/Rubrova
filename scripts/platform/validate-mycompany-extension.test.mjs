@@ -667,6 +667,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "El baseline del depósito debe capturarse sólo mientras la Receipt no está Done; un reintento posterior no puede sobrescribirlo."
   );
   assert.match(nativeReplenishmentFixtureSource, /Inventory[.]validate\(rubrovaCIPosStockReceipt\(\)\)/);
+  assert.match(nativeReplenishmentFixtureSource, /outgoingQuantity = \(OVERRIDE Inventory[.]outQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\), 0\)/);
   assert.match(nativeReplenishmentFixtureSource, /Inventory[.]inQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
   assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url\)/);
   assert.match(uiSmokeSource, /UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true/);
