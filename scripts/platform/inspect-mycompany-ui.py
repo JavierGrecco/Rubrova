@@ -10840,15 +10840,39 @@ def inspect_page(url: str) -> int:
                 sales_before_ticket_print = fetch_sales_fixture_payload(
                     context, url, "rubrovaTestSalesReconciliationApi", "sales_before_ticket_print"
                 )
-                if not click_lsfusion_property_action(
-                    page,
-                    "rubrovaPrintCustomerTicket(si)",
-                    "Imprimir ticket comercial original",
-                ):
-                    visible_snapshot(page, "UI_CUSTOMER_TICKET_PRINT_ACTION_MISSING")
-                    raise RuntimeError(
-                        "La venta seleccionada no expuso la acción nativa Imprimir ticket comercial."
-                    )
+
+                def request_ticket_pdf(action_label: str, stage: str) -> None:
+                    with page.expect_response(
+                        lambda response: (
+                            "/file/temp/" in response.url
+                            and ".pdf" in response.url.lower().split("?", 1)[0]
+                        ),
+                        timeout=20_000,
+                    ) as pdf_response:
+                        if not click_lsfusion_property_action(
+                            page, "rubrovaPrintCustomerTicket(si)", action_label
+                        ):
+                            marker = "UI_CUSTOMER_TICKET_" + stage + "_ACTION_MISSING"
+                            visible_snapshot(page, marker)
+                            raise RuntimeError(
+                                f"No se pudo ejecutar la acción de impresión: {action_label}."
+                            )
+
+                    response = pdf_response.value
+                    if response.status != 200:
+                        raise RuntimeError(
+                            f"La generación del PDF {stage} devolvió HTTP {response.status}: {response.url}"
+                        )
+                    pdf_bytes = response.body()
+                    if not pdf_bytes.startswith(b"%PDF-"):
+                        raise RuntimeError(
+                            f"La respuesta de impresión {stage} no contiene un PDF válido."
+                        )
+                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_HTTP_STATUS={response.status}")
+                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_BYTES={len(pdf_bytes)}")
+                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_DELIVERED=true")
+
+                request_ticket_pdf("Imprimir ticket comercial original", "ORIGINAL")
 
                 def wait_for_ticket_print_count(expected_count: int, stage: str) -> dict[str, Any]:
                     deadline = time.monotonic() + 20
@@ -10885,13 +10909,7 @@ def inspect_page(url: str) -> int:
                     )
                 print("UI_CUSTOMER_TICKET_PRINT_ORIGINAL_REQUESTED=true")
 
-                if not click_lsfusion_property_action(
-                    page,
-                    "rubrovaPrintCustomerTicket(si)",
-                    "Reimprimir ticket comercial",
-                ):
-                    visible_snapshot(page, "UI_CUSTOMER_TICKET_REPRINT_ACTION_MISSING")
-                    raise RuntimeError("No se pudo solicitar la reimpresión desde Ventas del turno.")
+                request_ticket_pdf("Reimprimir ticket comercial", "REPRINT")
                 reprinted = wait_for_ticket_print_count(2, "ticket_reprinted")
                 if (
                     reprinted.get("ticketCopyLabel") != "COPIA"

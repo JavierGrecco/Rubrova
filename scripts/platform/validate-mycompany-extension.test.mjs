@@ -4830,6 +4830,36 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     customerTicketSource.indexOf("loadDefaultData () +"),
     "La relación caja/sucursal debe declararse antes de usarse en loadDefaultData."
   );
+  const printActionSource = customerTicketSource.slice(
+    customerTicketSource.indexOf("rubrovaPrintCustomerTicket '{rubrova.ticket.print}'"),
+    customerTicketSource.indexOf("rubrovaAutoPrintTicket '{rubrova.ticket.auto_print}'")
+  );
+  const printCopyLabelIndex = printActionSource.indexOf("rubrovaTicketPrintCopyLabel(i) <-");
+  const printCountIndex = printActionSource.indexOf("rubrovaTicketPrintCount(i) <-");
+  const printAuditIndex = printActionSource.indexOf("Rubrova.rubrovaAppendAuditEvent(");
+  const printApplyIndex = printActionSource.indexOf("APPLY;");
+  const printDispatchIndex = printActionSource.indexOf("PRINT printRubrovaCustomerTicket OBJECTS i = i NOPREVIEW;");
+  assert.ok(
+    printCopyLabelIndex >= 0 &&
+    printCopyLabelIndex < printCountIndex &&
+    printCountIndex < printAuditIndex &&
+    printAuditIndex < printApplyIndex &&
+    printApplyIndex < printDispatchIndex,
+    "La solicitud y la auditoría deben confirmarse antes de generar el PDF, conservando ORIGINAL en el primer ejemplar."
+  );
+  assert.ok(customerTicketSource.includes(
+    "rubrovaTicketPrintCopyLabel 'Tipo de copia al imprimir' = DATA ISTRING[10] (Invoicing.Invoice);"
+  ));
+  assert.ok(customerTicketSource.includes("PROPERTIES(i) READONLY rubrovaTicketPrintCopyLabel, rubrovaTicketCompanyName,"));
+  assert.ok(customerTicketJrxmlSource.includes('<field name="rubrovaTicketPrintCopyLabel(i)" class="java.lang.String"/>'));
+  assert.ok(customerTicketJrxmlSource.includes('$F{rubrovaTicketPrintCopyLabel(i)} + " | Caja: "'));
+  assert.ok(uiSmokeSource.includes("page.expect_response("));
+  assert.ok(uiSmokeSource.includes('"/file/temp/" in response.url'));
+  assert.ok(uiSmokeSource.includes('pdf_bytes.startswith(b"%PDF-")'));
+  assert.ok(uiSmokeSource.includes("UI_CUSTOMER_TICKET_ORIGINAL_PDF_DELIVERED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CUSTOMER_TICKET_REPRINT_PDF_DELIVERED=true"));
+  assert.ok(nativeSmokeSource.includes("UI_CUSTOMER_TICKET_ORIGINAL_PDF_DELIVERED=true"));
+  assert.ok(nativeSmokeSource.includes("UI_CUSTOMER_TICKET_REPRINT_PDF_DELIVERED=true"));
   assert.ok(customerTicketSource.includes("number(session(i))"));
   assert.ok(customerTicketSource.includes("Invoicing.fullNameCompany(i)"));
   assert.ok(customerTicketSource.includes("Invoicing.emailCompany(i)"));

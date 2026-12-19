@@ -145,6 +145,7 @@ rubrovaTicketTotal 'Total de la compra' = DATA NUMERIC[14,2] (Invoicing.Invoice)
 rubrovaTicketPaidAtSale 'Pagado al emitir el ticket' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketBalanceAtSale 'Saldo pendiente al emitir el ticket' = DATA NUMERIC[14,2] (Invoicing.Invoice);
 rubrovaTicketPrintCount 'Solicitudes de impresión' = DATA INTEGER (Invoicing.Invoice);
+rubrovaTicketPrintCopyLabel 'Tipo de copia al imprimir' = DATA ISTRING[10] (Invoicing.Invoice);
 rubrovaTicketLastPrintedAt 'Última solicitud de impresión' = DATA DATETIME (Invoicing.Invoice);
 rubrovaTicketLastPrintedBy 'Última impresión solicitada por' = DATA ISTRING[150] (Invoicing.Invoice);
 
@@ -229,7 +230,7 @@ WHEN SETCHANGED(Invoicing.ready(Invoicing.Invoice i))
 
 FORM printRubrovaCustomerTicket 'Ticket comercial interno'
     OBJECTS i = Invoicing.Invoice PANEL
-    PROPERTIES(i) READONLY rubrovaTicketCopyLabel, rubrovaTicketCompanyName,
+    PROPERTIES(i) READONLY rubrovaTicketPrintCopyLabel, rubrovaTicketCompanyName,
         rubrovaTicketCompanyAddress, rubrovaTicketCompanyPhone, rubrovaTicketCompanyEmail,
         rubrovaTicketBranchName, rubrovaTicketBranchAddress, rubrovaTicketBranchPhone, rubrovaTicketBranchEmail,
         rubrovaTicketBranchCode,
@@ -258,26 +259,35 @@ rubrovaPrintCustomerTicket '{rubrova.ticket.print}' (Invoicing.Invoice i) {
     IF NOT rubrovaTicketCapturedAt(i) OR NOT rubrovaTicketBranchName(i) THEN
         MESSAGE 'No se puede imprimir el ticket: falta la captura de la venta o la asignación de local/sucursal a esta caja.';
     ELSE TRY {
-        PRINT printRubrovaCustomerTicket OBJECTS i = i NOPREVIEW;
+        // Persist the request and audit before PRINT hands the PDF to the browser.
+        // PRINT can finish the client-side action after generating the file, so
+        // writes placed after it are not a reliable record of the request.
+        // Keep the intended label separate: the first PDF must remain ORIGINAL
+        // even though its request counter is committed before report generation.
+        rubrovaTicketPrintCopyLabel(i) <- IF (OVERRIDE rubrovaTicketPrintCount(i), 0) > 0
+            THEN 'COPIA' ELSE 'ORIGINAL';
         rubrovaTicketPrintCount(i) <- (OVERRIDE rubrovaTicketPrintCount(i), 0) + 1;
         rubrovaTicketLastPrintedAt(i) <- currentDateTime();
         rubrovaTicketLastPrintedBy(i) <- name(currentUser());
+        Rubrova.rubrovaAppendAuditEvent(
+            'CUSTOMER_TICKET_PRINT', 'RETAIL', 'INFO', 'REQUESTED',
+            'RubrovaCustomerTicket', 'rubrovaPrintCustomerTicket',
+            i, 'Invoice', rubrovaTicketNumber(i), rubrovaTicketNumber(i),
+            rubrovaTicketPrintCopyLabel(i) + ' del ticket comercial interno solicitado.',
+            NULL, NULL, NULL, NULL, rubrovaTicketNumber(i),
+            rubrovaTicketCompanyName(i), rubrovaTicketBranchName(i),
+            rubrovaTicketPosName(i), rubrovaTicketSessionNumber(i)
+        );
+        APPLY;
+        IF canceled() THEN RETURN;
+
         TRY {
-            Rubrova.rubrovaAppendAuditEvent(
-                'CUSTOMER_TICKET_PRINT', 'RETAIL', 'INFO', 'REQUESTED',
-                'RubrovaCustomerTicket', 'rubrovaPrintCustomerTicket',
-                i, 'Invoice', rubrovaTicketNumber(i), rubrovaTicketNumber(i),
-                (IF rubrovaTicketPrintCount(i) > 1 THEN 'COPIA' ELSE 'ORIGINAL') + ' del ticket comercial interno solicitado.',
-                NULL, NULL, NULL, NULL, rubrovaTicketNumber(i),
-                rubrovaTicketCompanyName(i), rubrovaTicketBranchName(i),
-                rubrovaTicketPosName(i), rubrovaTicketSessionNumber(i)
-            );
+            PRINT printRubrovaCustomerTicket OBJECTS i = i NOPREVIEW;
         } CATCH {
-            logToFile('rubrova-ticket-audit-emergency',
-                'No se pudo registrar la solicitud de impresión: ' + rubrovaTicketNumber(i));
+            MESSAGE 'La solicitud quedó registrada, pero no se pudo generar o entregar el ticket. Revisá la impresora y reintentá desde el historial del turno.';
         }
     } CATCH {
-        MESSAGE 'La venta quedó confirmada, pero no se pudo solicitar la impresión. Revisá la impresora y reintentá desde el historial del turno.';
+        MESSAGE 'No se pudo registrar la solicitud de impresión. La venta sigue confirmada; revisá el historial y volvé a intentarlo.';
     }
 }
 
