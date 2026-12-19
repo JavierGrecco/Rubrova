@@ -2325,6 +2325,10 @@ test("el cierre de Session exige un conteo físico confirmado y vigente", () => 
   }
   assert.ok(closeGuard.includes("rubrovaCashCountObservedLedger(rubrovaLastCashCount(s))"));
   assert.ok(closeGuard.includes("Invoicing.balance(cashAccount(pos(s)))"));
+  assert.ok(closeGuard.includes("rubrovaCashCountCompany(rubrovaLastCashCount(s))"));
+  assert.ok(closeGuard.includes("company(pos(s))"));
+  assert.ok(closeGuard.includes("rubrovaCashCountCurrency(rubrovaLastCashCount(s))"));
+  assert.ok(closeGuard.includes("Invoicing.currency(cashAccount(pos(s)))"));
   assert.ok(closeGuard.includes("beforeClose(Session s) + {"));
   assert.ok(closeGuard.includes("breakSession() <- TRUE;"));
   assert.ok(closeGuard.includes("Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"));
