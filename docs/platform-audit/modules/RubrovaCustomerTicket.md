@@ -4,7 +4,7 @@
 **Fuentes propias:** [RubrovaCustomerTicket.lsf](../../../extensions/lsfusion/RubrovaCustomerTicket.lsf) y [Retail_printRubrovaCustomerTicket.jrxml](../../../extensions/lsfusion/Retail_printRubrovaCustomerTicket.jrxml)  
 **Dependencias:** `MyCompany`, `RubrovaAuditTrail`  
 **Autoridad comercial:** MyCompany `Invoice` / `InvoiceLine`; no crea un segundo documento de venta ni un ledger alternativo.  
-**Estado:** fuente, composición, lock y despliegues incorporados. El smoke ya valida la captura y conciliación del snapshot de venta; la rama actual agrega una prueba UI de impresión y reimpresión desde Ventas del turno, con contador, marca COPIA, auditoría y ausencia de efectos en ventas/pagos/stock. Build y runtime de esa ampliación pendientes; la impresora térmica física también requiere aceptación en equipo real.
+**Estado:** fuente, composición, lock y despliegues incorporados. El smoke ya valida la captura y conciliación del snapshot de venta; la rama agrega una prueba UI de impresión y reimpresión desde Ventas del turno, con contador, marca COPIA, auditoría y ausencia de efectos en ventas/pagos/stock. El primer intento actualizado (#50510252832) llegó a la respuesta PDF, pero falló al leer el cuerpo después de una navegación de pestaña; el smoke nativo fue cancelado mientras ejecutaba el flujo de cierre, sin reportar una excepción funcional. La lectura ahora se captura dentro del evento `response` (`ab16104`) y una regresión fija el orden (`4de2d39`); la nueva ejecución debe aceptar ambos recorridos. La impresora térmica física también requiere aceptación en equipo real.
 
 ## 1. Problema que resuelve
 
@@ -139,3 +139,12 @@ El workflow [#1069](https://github.com/JavierGrecco/Rubrova/actions/runs/4833560
 La captura histórica ahora normaliza explícitamente a cero descuento, subtotal neto, impuesto, pagado y saldo cuando la propiedad nativa correspondiente viene vacía. La prueba exige que cada campo numérico esté presente y no sea `null` antes de convertirlo. Esto es especialmente importante para ventas saldadas y, más adelante, para tickets de fiado con saldo positivo.
 
 **Pendiente:** repetir el smoke, comprobar que el JSON incluya `ticketBalanceAtSale=0` para una venta saldada y un saldo positivo para una factura pendiente, además de reimpresión, persistencia tras reinicio y TKT-01…TKT-14. No declarar aceptado el ticket ni su impresión física todavía.
+
+
+## 12. Captura del cuerpo PDF antes de navegar — 19 de diciembre de 2026
+
+- En el diagnóstico Docker/Linux del run de plataforma [#1487](https://github.com/JavierGrecco/Rubrova/actions/runs/50510252832), la acción nativa entregó una URL temporal bajo `/file/temp/`, pero el inspector recibió `Response.body: Protocol error (Network.getResponseBody): No resource with given identifier found`. Playwright indicó que el cuerpo ya no estaba disponible para una respuesta cuya página había navegado.
+- El problema estaba en el inspector: esperaba el evento de contexto y sólo después llamaba a `response.body()`. No es evidencia de un error en el PDF Jasper ni en la persistencia de la auditoría de impresión.
+- Commit `ab16104`: el listener del contexto captura estado y bytes dentro del callback `response`, espera `response.finished()` y retira el listener en `finally`. Así no se depende de leer el cuerpo después de que `PRINT` abra/navegue otra pestaña.
+- Commit `4de2d39`: regresión estática para exigir captura del cuerpo dentro del evento, el límite de espera, la eliminación del listener y la firma PDF. La validación runtime de ORIGINAL y REPRINT permanece pendiente hasta que el smoke del nuevo HEAD emita ambos marcadores `PDF_DELIVERED=true`.
+- El job nativo del mismo run llegó a la revisión del motivo de diferencia del conteo y fue cancelado por GitHub en ese paso; no se debe contarlo como aprobado ni como fallo funcional. El siguiente smoke debe completar esa etapa y los gates posteriores.
