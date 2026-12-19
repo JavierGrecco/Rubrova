@@ -4865,6 +4865,20 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.match(nativeSalesFixtureSource, /ticketTotal = Retail[.]rubrovaTicketTotal/);
   assert.match(nativeSalesFixtureSource, /ticketPaidAtSale = Retail[.]rubrovaTicketPaidAtSale/);
   assert.match(nativeSalesFixtureSource, /ticketBalanceAtSale = Retail[.]rubrovaTicketBalanceAtSale/);
+  assert.match(nativeSalesFixtureSource, /ticketPrintCount = [(]OVERRIDE Retail[.]rubrovaTicketPrintCount/);
+  assert.match(nativeSalesFixtureSource, /ticketCopyLabel = Retail[.]rubrovaTicketCopyLabel/);
+  assert.match(nativeSalesFixtureSource, /ticketPrintAuditCount = rubrovaCITestTicketPrintAuditCount/);
+  assert.match(uiSmokeSource, /rubrovaPrintCustomerTicket\(si\)/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_PRINT_ORIGINAL_REQUESTED=true/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_REPRINT_REQUESTED=true/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_REPRINT_MARKED_COPY=true/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_PRINT_AUDITED=true/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_PRINT_NO_LEDGER_EFFECT=true/);
+  assert.match(uiSmokeSource, /ticketPrintAuditCount/);
+  assert.match(uiSmokeSource, /sales_after_ticket_print/);
+  assert.match(uiSmokeSource, /salesLedgerQuantity/);
+  assert.match(uiSmokeSource, /salesLedgerCostAmount/);
+  assert.match(uiSmokeSource, /rubrovaTestCustomerTicketSnapshotApi/);
   assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_CAPTURED=true/);
   assert.match(uiSmokeSource, /rubrovaTestCustomerTicketSnapshotApi/);
   assert.match(uiSmokeSource, /ticket_net \+ ticket_tax - ticket_total/);
@@ -4874,6 +4888,11 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     "UI_CUSTOMER_TICKET_TOTAL_RECONCILED=true",
     "UI_CUSTOMER_TICKET_PAID_BALANCE_RECONCILED=true",
     "UI_CUSTOMER_TICKET_CONTEXT_COMPLETE=true",
+    "UI_CUSTOMER_TICKET_PRINT_ORIGINAL_REQUESTED=true",
+    "UI_CUSTOMER_TICKET_REPRINT_REQUESTED=true",
+    "UI_CUSTOMER_TICKET_REPRINT_MARKED_COPY=true",
+    "UI_CUSTOMER_TICKET_PRINT_AUDITED=true",
+    "UI_CUSTOMER_TICKET_PRINT_NO_LEDGER_EFFECT=true",
   ]) assert.ok(nativeSmoke.includes(marker), "El smoke nativo debe exigir " + marker);
   assert.ok(routeCli.includes("RubrovaCustomerTicket"));
 });
