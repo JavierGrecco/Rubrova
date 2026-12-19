@@ -1216,6 +1216,45 @@ rubrovaSetCITestCashCountLinesApi () {
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
 
+// Explicit zero is a valid physical count. This fixture writes zero to every
+// denomination first, verifies that none remain uncounted, then the normal
+// setup endpoint replaces the temporary zeroes with its ordinary test values.
+rubrovaSetCITestCashCountZeroLinesApi () {
+    rubrovaCICashCountLineSetupCompleted() <- NULL;
+    rubrovaCICashCountLineSetupApplyMessage() <- NULL;
+    IF NOT rubrovaCITestCashCount() THEN
+        MESSAGE 'Primero creá el conteo físico desde la interfaz POS';
+    ELSE IF Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()) != 'DRAFT' THEN
+        MESSAGE 'La fixture de cero sólo puede ejecutarse sobre un conteo DRAFT';
+    ELSE {
+        NEWSESSION {
+            FOR Retail.RubrovaCashCountLine l
+                AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount() DO
+                Retail.rubrovaCashCountLineQuantity(l) <- 0;
+            APPLY SERIALIZABLE;
+            IF canceled() THEN
+                rubrovaCICashCountLineSetupApplyMessage() <- applyMessage();
+            ELSE
+                rubrovaCICashCountLineSetupCompleted() <- TRUE;
+        }
+    }
+
+    EXPORT JSON FROM
+        lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0,
+        lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage(),
+        countFound = CASE WHEN rubrovaCITestCashCount() THEN 1 ELSE 0,
+        status = Retail.rubrovaCashCountStatus(rubrovaCITestCashCount()),
+        lineCount = rubrovaCITestCashCountLineCount(),
+        uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount()),
+        zeroQuantityLineCount = (OVERRIDE (GROUP SUM 1
+            IF Retail.RubrovaCashCountLine l
+                AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestCashCount()
+                AND Retail.rubrovaCashCountLineQuantity(l) = 0), 0),
+        countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestCashCount()),
+        cashBalance = Retail.cashBalance(Retail.pos('rubrova-ci')),
+        ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
+} @@api;
+
 // Local nested results survive a canceled APPLY so CI can verify the exact constraint message.
 rubrovaCICashCountQuantityMutationCompleted = DATA LOCAL NESTED BOOLEAN ();
 rubrovaCICashCountQuantityMutationApplyMessage = DATA LOCAL NESTED STRING[1000] ();
