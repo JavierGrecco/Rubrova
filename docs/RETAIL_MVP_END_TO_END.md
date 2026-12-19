@@ -94,6 +94,66 @@ La salida de Retail Core exige C4 para sus capacidades críticas. Una capacidad 
 6. **No activar todo por disponibilidad.** El snapshot contiene muchos módulos. Se integra cada capacidad que el escenario Retail necesita; las demás permanecen fuera de la experiencia y de la composición de producto hasta tener propósito, permisos y aceptación.
 7. **Pruebas por recorrido, no sólo por módulo.** Cada cambio transaccional debe probar un escenario de UI, su lectura independiente, permisos positivos y negativos, cancelación/reintento y persistencia. Un test estático o una fixture API no reemplaza la operación visible.
 
+### 3.5 Ruta de conocimiento obligatoria antes de integrar o modificar
+
+No se vuelve a investigar desde cero lo que ya está relevado. El punto de entrada obligatorio es el [directorio de integración por módulo](platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md) y su CLI:
+
+```bash
+node scripts/platform/module-integration-route.mjs --module Pos
+node scripts/platform/module-integration-route.mjs --module Session
+node scripts/platform/module-integration-route.mjs --module Receipt
+node scripts/platform/module-integration-route.mjs --module PurchaseOrderBillReceipt
+node scripts/platform/module-integration-route.mjs --module Invoice
+node scripts/platform/module-integration-route.mjs --module CreditNote
+node scripts/platform/module-integration-route.mjs --module InvLedger
+node scripts/platform/module-integration-route.mjs --module ResLedger
+node scripts/platform/module-integration-route.mjs --module CostLedger
+node scripts/platform/module-integration-route.mjs --module RubrovaRetailCashReconciliation
+node scripts/platform/module-integration-route.mjs --module RubrovaCustomerTicket
+node scripts/platform/module-integration-route.mjs --module RubrovaRetailRoles
+```
+
+El CLI acepta también el nombre del archivo `.lsf`, la ruta exacta y `--json`. Consulta el catálogo generado desde los locks de MyCompany 6.2, lsFusion 6.2 y las extensiones de Rubrova. Para el módulo solicitado devuelve fuente y commit, namespace/dominio, estado dentro o fuera del cierre de `RubrovaCustom`, `REQUIRE` directos, consumidores directos, dependencias y consumidores transitivos con nivel, referencias no resueltas/ambiguas, declaraciones detectadas, pasaporte, dossier principal y lecturas cruzadas.
+
+**Límite que no se debe ignorar:** `audit-lsf-source.mjs` y el router son analizadores estructurales. Detectan declaraciones LSF de nivel superior; las acciones sin palabra clave se reconocen por heurística y no se expanden las macros `META`. No determinan por sí solos la semántica del evento, precedencia de `ABSTRACT CASE`, transacción real, permiso efectivo, visibilidad del formulario ni resultado de runtime. El router lo declara expresamente y sus pruebas cubren ciclos, referencias ambiguas/no resueltas y recorridos directos/transitivos. Por eso cada cambio exige la lectura de la fuente real y del pasaporte/dossier, más las pruebas de runtime adecuadas.
+
+### 3.6 Investigación y contratos upstream ya disponibles
+
+Estas son las fuentes de verdad existentes que se deben reutilizar; no se debe reemplazar su análisis por resúmenes nuevos:
+
+| Tema | Documento de investigación / contrato existente | Qué aporta al Retail |
+|---|---|---|
+| Composición y propiedad de módulos | [Directorio de integración](platform-audit/MYCOMPANY_6_2_MODULE_INTEGRATION_DIRECTORY.md), [composición](MODULE_COMPOSITION.md) y [arquitectura modular](DISTRIBUTED_MODULAR_ARCHITECTURE.md) | Root, dependencias, consumidores, ownership y frontera entre módulos internos y servicios externos. |
+| Catálogo global de capacidades | [Mapa funcional MyCompany 6.2](platform-audit/MYCOMPANY_6_2_FUNCTIONAL_MAP.md) y [mapa de capacidades lsFusion 6.2](platform-audit/LSFUSION_6_2_CAPABILITY_MAP.md) | Inventario por dominio y semántica del lenguaje, formularios, eventos, transacciones, APIs, seguridad y despliegue. La puerta de relevamiento global sigue abierta. |
+| Retail/POS | [Mapa Retail, POS, sesiones y devoluciones](platform-audit/MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md) | Los 30 módulos LSF de POS, medios de pago, sesiones, devoluciones, controlador y dashboard; contratos nativos y brechas. |
+| Compras y reposición | [Mapa de compras](platform-audit/MYCOMPANY_6_2_PURCHASE_REPLENISHMENT_MAP.md) y [pasaporte ReceiptLifecycle](platform-audit/modules/ReceiptLifecycle.md) | Pedido, confirmación, recepciones parciales, Ready/Done, reservas, put-away, costos, cancelación y relación con factura. |
+| Factura y pago a proveedores | [Pasaporte SupplierBillLifecycle](platform-audit/modules/SupplierBillLifecycle.md) y [mapa de facturación/ledgers](platform-audit/MYCOMPANY_6_2_INVOICING_LEDGER_MAP.md) | Ordered vs. delivered, Bill/Receipt, Debt, OutgoingPayment, estados Ready/Done, imputación, saldo y riesgos de cancelación/reemisión. |
+| Venta y precios | [Mapa de ventas, precios y ledger](platform-audit/MYCOMPANY_6_2_SALES_PRICING_LEDGER_MAP.md) | Pedido, listas, vigencia, descuentos, cálculo de precios, despacho, factura, ledger y APIs identificadas. |
+| Inventario y costos | [Mapa de inventario y ledgers](platform-audit/MYCOMPANY_6_2_INVENTORY_LEDGER_MAP.md) y pasaportes de `InvLedger`, `ResLedger`, `CostLedger`, `Receipt` | Diferencia entre físico, reservas/esperados y costo; recepción, despacho, ajuste, Scrap, ubicaciones y valoración. |
+| Datos maestros | [Relaciones de datos maestros](platform-audit/MYCOMPANY_6_2_MASTERDATA_RELATIONSHIPS_MAP.md) y pasaportes de `Product`, `Partner`, `Pos` | Producto/SKU, variantes, barcode, unidad/pack, empresa, empleado, socio, moneda y ubicación. |
+| Pagos, impuestos y cuentas | [Mapa de facturación, deuda, pagos y cuentas](platform-audit/MYCOMPANY_6_2_INVOICING_LEDGER_MAP.md) | Invoice/Bill, Debt, Incoming/OutgoingPayment, Payment, moneda, cuentas e impuestos. Fiscalidad argentina requiere validación separada. |
+| Caja y reportes | [Mapa de reportes Retail](platform-audit/MYCOMPANY_6_2_RETAIL_REPORTING_MAP.md), [ficha PosDashboardCash](platform-audit/modules/PosDashboardCash.md) y [ficha Session](platform-audit/modules/Session.md) | Ventas netas, pagos por medio, saldo de cuenta, depósitos/retiros, gastos, inventario y límites de rentabilidad. |
+| Seguridad y separación de funciones | [Seguridad y auditoría](SECURITY_AND_AUDIT.md), [inventario de superficies Retail](RETAIL_SECURITY_SURFACE_INVENTORY.md) y ficha `RubrovaRetailRoles` | Identidad nativa, membresías, precedencia multirol, alcance empresa/sucursal/POS/turno y autorizaciones sensibles. |
+| Extensiones propias | [Catálogo de autoría y procedencia](OWNERSHIP_AND_PRODUCT_CATALOG.md) más los pasaportes de gastos, conteo, ticket y roles | Responsabilidad exacta de Rubrova, dependencias y nivel de evidencia de cada extensión. |
+
+**Cobertura real — sin exagerar:**
+
+- El directorio contiene 86 rutas manuales y el catálogo automatizado resuelve 861 declaraciones de módulos: 800 MyCompany, 49 lsFusion y 12 declaraciones Rubrova (root más extensiones). Las 86 rutas manuales no son 86 pasaportes completos; el directorio contabiliza 25 fichas upstream individuales y además dos pasaportes integrados de ciclos.
+- El dossier Retail declara lectura de las 30 fuentes LSF del dominio. Eso no significa que hardware, fiscalidad argentina, todos los permisos o cada excepción de caja estén aceptados en runtime.
+- Compras (49 módulos), ventas (92), inventario (112), facturación (134), datos maestros (84) y utilidades (21) tienen mapas por dominio con distinta profundidad. Sus propios estados mantienen pendientes de lectura individual, permisos, excepciones o runtime/conciliación según el área.
+- El relevamiento global de MyCompany/lsFusion sigue abierto. El objetivo de Retail no exige comprender ni activar los 861 módulos: exige conocer con suficiente profundidad cada módulo del cierre transaccional Retail y cada dependencia que ese flujo realmente consume, y no incorporar otros hasta justificarlo.
+
+### 3.7 Contrato de trabajo por cambio
+
+Antes de editar una fuente transaccional:
+
+1. Ejecutar el CLI por cada `MODULE` afectado y por sus módulos upstream dueños del dato/ledger; guardar la ruta, el SHA de fuente y la salida pertinente como evidencia de investigación.
+2. Leer el pasaporte individual o integrado existente. Si no existe y el cambio afecta estado, API, permiso, transacción, documento, ledger o evento, completar la plantilla [MODULE_INTEGRATION_PASSPORT_TEMPLATE](platform-audit/MODULE_INTEGRATION_PASSPORT_TEMPLATE.md) antes de dar por terminado el cambio.
+3. Revisar `REQUIRE` y consumidores por separado de las relaciones de negocio. Un consumidor puede usar una propiedad sin aparecer como dependencia comercial obvia, y una relación entre documentos no implica un `REQUIRE` directo.
+4. Seguir el dato desde la UI/acción hasta su documento y ledger propietario; documentar precondiciones, transiciones válidas, quién autoriza, efectos colaterales, cancelación/reversión, concurrencia y persistencia.
+5. Reutilizar primero el punto de extensión nativo. Dentro del mismo ERP no introducir HTTP ni microservicios internos; mantener adaptadores externos sólo en las fronteras reales.
+6. Verificar el comportamiento con prueba negativa/positiva en servidor y UI, lectura independiente de documentos/ledgers y persistencia tras reinicio. Las pruebas estáticas y el grafo no reemplazan esa aceptación.
+
 ### 3.5 Secuencia estratégica
 
 1. **Cerrar Retail Core conectado:** configuración, catálogo/precios, POS, pagos, ticket, compras/recepción, inventario/costo, devolución, gastos/transferencias, conteo/cierre y reportes básicos.
