@@ -2329,6 +2329,8 @@ test("el cierre de Session exige un conteo físico confirmado y vigente", () => 
   assert.ok(closeGuard.includes("breakSession() <- TRUE;"));
   assert.ok(closeGuard.includes("Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"));
   assert.ok(closeGuard.includes("Realizá un nuevo conteo antes de cerrar"));
+  assert.ok(closeGuard.includes("INCOMPLETE"));
+  assert.ok(closeGuard.includes("El último conteo tiene denominaciones sin cargar"));
   assert.ok(!closeGuard.includes("Invoicing.IncomingPayment"));
   assert.ok(!closeGuard.includes("Invoicing.OutgoingPayment"));
   assert.ok(!closeGuard.includes("Invoicing.done("),
@@ -2339,9 +2341,6 @@ test("el cierre de Session exige un conteo físico confirmado y vigente", () => 
 });
 
 test("el conteo distingue cantidades vacías de ceros explícitos", () => {
-  const uncounted = retailCashReconciliationSource
-    .split("rubrovaCashCountUncountedLineCount (RubrovaCashCount c) =")[1]
-    ?.split("\n", 1)[0] ?? "";
   assert.ok(retailCashReconciliationSource.includes(
     "AND NOT rubrovaCashCountLineQuantity(l)"
   ), "El contador debe detectar NULL sin confundirlo con cero.");
@@ -2360,8 +2359,12 @@ test("el conteo distingue cantidades vacías de ceros explícitos", () => {
   assert.ok(nativeSalesFixtureSource.includes(
     "uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount())"
   ));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashCountZeroLinesApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes("zeroQuantityLineCount = (OVERRIDE (GROUP SUM 1"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_INCOMPLETE_DENOMINATIONS_REJECTED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_EMPTY_IS_NOT_ZERO=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_EXPLICIT_ZERO_IS_VALID=true"));
+  assert.ok(uiSmokeSource.includes('"uncountedLineCount": 0'));
   assert.ok(uiSmokeSource.includes(
     'incomplete_state, "uncountedLineCount", "incomplete denomination guard"'
   ));
