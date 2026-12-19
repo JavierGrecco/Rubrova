@@ -2318,7 +2318,7 @@ test("el timeout HTTP también se propaga y se aplica en el navegador GWT", () =
 test("el cierre de Session exige un conteo físico confirmado y vigente", () => {
   const closeGuard = retailCashReconciliationSource
     .split("rubrovaCashCountCloseControlState (Session s) =")[1]
-    ?.split("\\nFORM rubrovaCashDenominations", 1)[0] ?? "";
+    ?.split("\nFORM rubrovaCashDenominations", 1)[0] ?? "";
   assert.ok(closeGuard.length > 0, "Falta la política de cierre de caja.");
   for (const state of ["PENDING", "MISSING", "UNCONFIRMED", "ACCOUNT_MISMATCH", "BALANCE_CHANGED", "READY"]) {
     assert.ok(closeGuard.includes("'" + state + "'"), "Falta el estado de cierre " + state);
