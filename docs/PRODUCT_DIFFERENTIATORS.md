@@ -30,7 +30,7 @@ Una prueba sintética no demuestra el comportamiento de un comercio real. Una in
 | Exportación de inventario y reposición | API autenticada de sólo lectura que expone existencias, reservas, compromisos y recepciones; separa hechos de políticas de compra | **Validación con fixtures y runtime CI**; conciliación real pendiente |
 | Historial transversal Rubrova | Registro propio de actor, roles, equipo, operación, snapshots saneados, motivo y contexto | **Módulo en composición y compilación CI; aceptación funcional incompleta**. Falta instrumentación de productores, permisos por alcance, consulta y restore |
 | Control de pérdidas | Aprobaciones separadas, conteos ciegos, reconteos y seguimiento de cortesías/mermas/diferencias | **Diseño y primeras bases**; no es todavía un sistema preventivo completo |
-| Conteo de efectivo | Conteo físico por denominación, snapshot de saldo, diferencia, motivo, revisión por otra identidad, reconfirmación y estado `STALE`, sin alterar el ledger | **Aceptado en runtime con fixtures sintéticos** (#1279 y #1399); build y smoke nativo del HEAD #1420 también aprobados. PR #23 sigue draft y no está en `main`. Es un control durante el turno, no arqueo formal de apertura/cierre |
+| Conteo de efectivo | Conteo físico por denominación, snapshot, diferencia, revisión independiente, reconfirmación y estado `STALE`, sin alterar el ledger | **Escenarios base aceptados** (#1279/#1399). La rama del PR #23 agrega cantidades completas obligatorias (`NULL` no contado; cero explícito válido) y un bloqueo no interactivo antes del cierre. #1442: prevalidación y Windows success; build/smoke de esta ampliación pendientes. Sigue siendo control durante el turno, no arqueo formal de apertura/cierre |
 | Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son funciones comerciales desplegadas |
 | Roles operativos Rubrova | Roles comerciales separados del administrador técnico, con predicados y controles de alcance para operaciones específicas | **Base en fuente y escenarios específicos probados**; falta matriz general de mínimo privilegio y gobierno integral de membresías/alcances por empresa, sucursal, caja y turno |
 | Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son capacidades comerciales ya desplegadas |
@@ -146,13 +146,13 @@ Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de 
 
 **Base original.** MyCompany aporta cuentas, pagos, saldo de efectivo y sesiones POS.
 
-**Aporte propio.** `RubrovaRetailCashReconciliation` registra una foto versionada de denominaciones y cantidades, compara el total contado con el saldo esperado, exige motivo ante diferencias y vuelve a verificar el saldo antes de confirmar. La revisión se realiza con una acción del servidor que conserva usuario y hora; la columna de estado no se edita directamente. No crea pagos ni ajustes.
+**Aporte propio.** `RubrovaRetailCashReconciliation` registra una foto versionada de denominaciones y cantidades, compara el total contado con el saldo esperado, exige motivo ante diferencias y vuelve a verificar el saldo antes de confirmar. La revisión se realiza con una acción del servidor que conserva usuario y hora; la columna de estado no se edita directamente. Todas las denominaciones deben tener una cantidad explícita: `NULL` es pendiente y `0` es una cantidad válida. La rama PR #23 suma un guard `beforeClose(Session)` que exige un conteo completo y vigente antes de cerrar, sin crear pagos ni ajustes.
 
 **Beneficio previsto.** Permitir un control de efectivo repetible sin falsear los movimientos de dinero.
 
-**Estado.** Fuente y despliegue incorporados; compilación y aceptación funcional de esta extensión siguen pendientes según su ficha.
+**Estado.** El conteo base tiene evidencia runtime con fixtures. El nuevo guard de cierre y la validación de cantidades completas están en la rama del PR #23; prevalidación y Windows #1442 pasaron, pero falta build y smoke nativo sobre ese HEAD.
 
-**Límites.** Es un conteo durante el turno, no el arqueo formal de apertura/cierre. No modifica la caja, no aprueba la diferencia y no sustituye el arqueo de mercadería.
+**Límites.** Es un conteo durante el turno, no el arqueo formal de apertura/cierre. El guard exige que un gerente/propietario revise y confirme antes del cierre; no realiza el cierre, no modifica la caja y no sustituye el arqueo de mercadería.
 
 Ver [Ficha de arqueo de efectivo](platform-audit/modules/RubrovaRetailCashReconciliation.md).
 
