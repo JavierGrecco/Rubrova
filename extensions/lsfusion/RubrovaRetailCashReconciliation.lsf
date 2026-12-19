@@ -576,6 +576,43 @@ CONSTRAINT CHANGED(rubrovaCashCountConfirmedAt(RubrovaCashCount c))
     AND PREV(rubrovaCashCountStatus(c)) = 'CONFIRMED'
     MESSAGE 'La fecha histórica de confirmación no se puede modificar';
 
+// A session can close only when its latest non-cancelled count is confirmed
+// and the cash ledger has not changed since that confirmation. The count is a
+// control record: this guard never posts a payment or adjusts the account.
+rubrovaCashCountCloseControlState (Session s) =
+    IF rubrovaPendingCashCountCount(s) > 0
+        OR rubrovaCashCountActiveDraft(s) THEN 'PENDING'
+    ELSE IF NOT rubrovaLastCashCount(s) THEN 'MISSING'
+    ELSE IF rubrovaCashCountStatus(rubrovaLastCashCount(s)) != 'CONFIRMED' THEN 'UNCONFIRMED'
+    ELSE IF rubrovaCashCountPos(rubrovaLastCashCount(s)) != pos(s)
+        OR rubrovaCashCountAccount(rubrovaLastCashCount(s)) != cashAccount(pos(s)) THEN 'ACCOUNT_MISMATCH'
+    ELSE IF rubrovaCashCountObservedLedger(rubrovaLastCashCount(s))
+        != (OVERRIDE Invoicing.balance(cashAccount(pos(s))), 0.0) THEN 'BALANCE_CHANGED'
+    ELSE 'READY';
+
+beforeClose(Session s) + {
+    IF rubrovaCashCountCloseControlState(s) = 'PENDING' THEN {
+        breakSession() <- TRUE;
+        MESSAGE 'Hay un conteo físico pendiente. Terminá o anulá el borrador antes de cerrar el turno';
+    }
+    ELSE IF rubrovaCashCountCloseControlState(s) = 'MISSING' THEN {
+        breakSession() <- TRUE;
+        MESSAGE 'Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo';
+    }
+    ELSE IF rubrovaCashCountCloseControlState(s) = 'UNCONFIRMED' THEN {
+        breakSession() <- TRUE;
+        MESSAGE 'El último conteo no está confirmado. Revisalo, documentá la diferencia y confirmalo antes de cerrar';
+    }
+    ELSE IF rubrovaCashCountCloseControlState(s) = 'ACCOUNT_MISMATCH' THEN {
+        breakSession() <- TRUE;
+        MESSAGE 'La caja o la cuenta de efectivo cambió después del conteo. Realizá un nuevo conteo antes de cerrar';
+    }
+    ELSE IF rubrovaCashCountCloseControlState(s) = 'BALANCE_CHANGED' THEN {
+        breakSession() <- TRUE;
+        MESSAGE 'El saldo de efectivo cambió después del conteo. Realizá un nuevo conteo antes de cerrar';
+    }
+}
+
 FORM rubrovaCashDenominations '{rubrova.cash_count.denominations}'
     OBJECTS d = RubrovaCashDenomination
     PROPERTIES(d) READONLY rubrovaCashDenominationCompany
