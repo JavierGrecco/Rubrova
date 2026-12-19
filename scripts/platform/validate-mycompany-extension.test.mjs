@@ -644,12 +644,25 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   const posStockApiStart = nativeReplenishmentFixtureSource.indexOf("rubrovaPrepareRetailPurchaseStockApi 'Recibir compra para abastecer el POS'");
   const posStockApiEnd = nativeReplenishmentFixtureSource.indexOf("// Confirmada la orden, el trigger nativo crea un Shipment waiting", posStockApiStart);
   const posStockApi = nativeReplenishmentFixtureSource.slice(posStockApiStart, posStockApiEnd);
-  const posStockReceiptGuard = posStockApi.indexOf("IF NOT Inventory.done(rubrovaCIPosStockReceipt()) THEN {");
+  const posStockReceiptCapture = posStockApi.indexOf(
+    "rubrovaCIPosStockReceiptReference() <- Purchase.reserveReceipt(rubrovaCIPosStockOrder());"
+  );
+  const posStockReceiptGuard = posStockApi.indexOf("IF NOT rubrovaCIPosStockReceipt()");
+  const posStockDoneGuard = posStockApi.indexOf("IF NOT Inventory.done(rubrovaCIPosStockReceipt()) THEN {");
   const posStockBaseline = posStockApi.indexOf("rubrovaCIPosStockOnHandBefore() <-");
   const posStockReceivedQuantity = posStockApi.indexOf("Inventory.done(rubrovaCIPosStockReceiptLine()) <-");
   assert.ok(
-    posStockReceiptGuard >= 0 &&
-    posStockReceiptGuard < posStockBaseline &&
+    posStockReceiptCapture >= 0 && posStockReceiptCapture < posStockReceiptGuard &&
+    posStockReceiptGuard < posStockDoneGuard && posStockDoneGuard < posStockBaseline,
+    "La fixture debe conservar la Receipt antes de ReceiptDone y validar referencias antes de escribir cantidades."
+  );
+  assert.match(
+    nativeReplenishmentFixtureSource,
+    /IF rubrovaCIPosStockReceipt\(\) AND Inventory[.]receipt\(l\) = rubrovaCIPosStockReceipt\(\)/
+  );
+  assert.ok(
+    posStockDoneGuard >= 0 &&
+    posStockDoneGuard < posStockBaseline &&
     posStockBaseline < posStockReceivedQuantity,
     "El baseline del depósito debe capturarse sólo mientras la Receipt no está Done; un reintento posterior no puede sobrescribirlo."
   );

@@ -103,9 +103,13 @@ rubrovaCIPosStockOrder() = GROUP MAX Purchase.Order o
     IF Purchase.vendorReference(o) = 'rubrova-ci-pos-stock';
 rubrovaCIPosStockOrderLine() = GROUP MAX Purchase.OrderLine l
     IF Purchase.order(l) = rubrovaCIPosStockOrder();
-rubrovaCIPosStockReceipt() = Purchase.reserveReceipt(rubrovaCIPosStockOrder());
+// PurchaseOrderReceipt libera reserveReceipt(order) cuando ReceiptDone cambia
+// el documento desde Ready. La fixture conserva su identidad antes de validar,
+// para poder conciliar después la recepción ya completada sin cambiar MyCompany.
+rubrovaCIPosStockReceiptReference = DATA Inventory.Receipt ();
+rubrovaCIPosStockReceipt() = rubrovaCIPosStockReceiptReference();
 rubrovaCIPosStockReceiptLine() = GROUP MAX Inventory.ReceiptLine l
-    IF Inventory.receipt(l) = rubrovaCIPosStockReceipt();
+    IF rubrovaCIPosStockReceipt() AND Inventory.receipt(l) = rubrovaCIPosStockReceipt();
 
 rubrovaCIPosStockReceiptProcessed = DATA BOOLEAN ();
 rubrovaCIPosStockOnHandBefore = DATA NUMERIC[16,3] ();
@@ -115,11 +119,28 @@ rubrovaCIPosStockReceiptCost = DATA NUMERIC[14,2] ();
 rubrovaPrepareRetailPurchaseStockApi 'Recibir compra para abastecer el POS' () {
     IF NOT rubrovaCIPosStockReceiptProcessed() THEN {
         IF NOT rubrovaCIPosStockOrder()
-            OR NOT rubrovaCIPosStockOrderLine()
-            OR NOT rubrovaCIPosStockReceipt()
+            OR NOT rubrovaCIPosStockOrderLine() THEN {
+            MESSAGE 'No se encontró la orden de compra o su línea para el POS.';
+            RETURN;
+        }
+
+        // Capturar la Receipt nativa mientras reserveReceipt(order) todavía apunta
+        // al documento Ready. ReceiptDone cambia su estado y el evento nativo
+        // libera esa referencia al recalcular toReceive(order).
+        IF NOT rubrovaCIPosStockReceiptReference() THEN {
+            IF NOT Purchase.reserveReceipt(rubrovaCIPosStockOrder()) THEN {
+                MESSAGE 'El pedido confirmado no generó su recepción Ready nativa.';
+                RETURN;
+            }
+            rubrovaCIPosStockReceiptReference() <- Purchase.reserveReceipt(rubrovaCIPosStockOrder());
+            APPLY;
+            IF canceled() THEN RETURN;
+        }
+
+        IF NOT rubrovaCIPosStockReceipt()
             OR NOT rubrovaCIPosStockReceiptLine()
             OR Inventory.canceled(rubrovaCIPosStockReceipt()) THEN {
-            MESSAGE 'No se encontró la compra o la recepción nativa preparada para el POS.';
+            MESSAGE 'No se encontró la recepción vinculada a la compra del POS.';
             RETURN;
         }
 
