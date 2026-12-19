@@ -89,6 +89,7 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
     lines = text.splitlines()
     timeouts: list[str] = []
     signatures: Counter[tuple[str, str, str]] = Counter()
+    signature_metadata: dict[tuple[str, str, str], dict[str, int | bool]] = {}
     categories: Counter[str] = Counter()
     outgoing_payment_contexts: Counter[str] = Counter()
 
@@ -100,7 +101,19 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
         category = classify_sql_statement(statement)
         template = normalize_sql_template(statement)
         fingerprint = hashlib.sha256(template.encode("utf-8")).hexdigest()
-        signatures[(category, fingerprint, template[:320])] += 1
+        signature_key = (category, fingerprint, template[:320])
+        signatures[signature_key] += 1
+        metadata = signature_metadata.setdefault(
+            signature_key,
+            {
+                "securityHasUserRoleReferences": security_has_user_role_reference_count(template),
+                "cashExpensePermissionFixture": False,
+            },
+        )
+        metadata["cashExpensePermissionFixture"] = bool(
+            metadata["cashExpensePermissionFixture"]
+            or is_cash_expense_permission_fixture(statement)
+        )
         categories[category] += 1
         if category == "outgoing_payment":
             context = (
@@ -132,8 +145,7 @@ def summarize_diagnostic_text(text: str, source_name: str = "native-diagnostics.
             "count": count,
             "sha256": fingerprint,
             "normalizedSqlTemplate": template,
-            "securityHasUserRoleReferences": security_has_user_role_reference_count(template),
-            "cashExpensePermissionFixture": is_cash_expense_permission_fixture(template),
+            **signature_metadata[(category, fingerprint, template)],
         }
         for (category, fingerprint, template), count in sorted(
             signatures.items(), key=lambda item: (-item[1], item[0][0], item[0][1])
