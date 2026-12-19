@@ -59,6 +59,44 @@ class NativeSmokeDiagnosticsTests(unittest.TestCase):
         )
         self.assertEqual(classify_sql_statement(statement), "outgoing_payment")
 
+
+    def test_outgoing_payment_fixture_timeouts_are_separated_and_role_refs_count_full_sql(self) -> None:
+        fixture_sql = (
+            "SELECT * FROM _auto_Invoicing_OutgoingPayment "
+            "WHERE note='Gasto de prueba Rubrova CI - limpieza' "
+            + " AND " + " AND ".join(
+                f"Security_has_User_UserRole IS NOT NULL /* {index} */"
+                for index in range(7)
+            )
+        )
+        other_sql = (
+            "SELECT * FROM _auto_Invoicing_OutgoingPayment "
+            + " AND " * 180
+            + "Security_has_User_UserRole IS NOT NULL"
+        )
+        summary = summarize_diagnostic_text("\\n".join([
+            f"SQLTimeoutException: TIMEOUT TIMEOUT{fixture_sql}",
+            f"SQLTimeoutException: TIMEOUT TIMEOUT{other_sql}",
+        ]))
+        self.assertEqual(
+            summary["outgoingPaymentTimeoutsByContext"],
+            {
+                "cash_expense_permission_fixture": 1,
+                "other_outgoing_payment": 1,
+            },
+        )
+        fixture_signature = next(
+            item for item in summary["topSqlSignatures"]
+            if item["cashExpensePermissionFixture"]
+        )
+        self.assertEqual(fixture_signature["securityHasUserRoleReferences"], 7)
+        self.assertNotIn("Gasto de prueba Rubrova CI", fixture_signature["normalizedSqlTemplate"])
+        other_signature = next(
+            item for item in summary["topSqlSignatures"]
+            if not item["cashExpensePermissionFixture"]
+        )
+        self.assertEqual(other_signature["securityHasUserRoleReferences"], 1)
+
     def test_runtime_conflicts_and_startup_diagnostics_are_counted(self) -> None:
         content = "\n".join(
             [
