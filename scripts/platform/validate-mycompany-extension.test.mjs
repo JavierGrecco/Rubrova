@@ -2356,11 +2356,14 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
       < uiSmokeSource.indexOf("verify_cash_count_final_close(admin_context, url, screenshot_path)"),
     "El conteo final debe ocurrir después de los últimos depósitos/retiros, no antes."
   );
-  assert.ok(
-    uiSmokeSource.indexOf("verify_cash_count_final_close(admin_context, url, screenshot_path)")
-      < uiSmokeSource.indexOf('click_exact_action(page, "Cerrar turno")'),
-    "El smoke debe habilitar el cierre mediante conteo confirmado antes de pulsar Cerrar turno."
+  const finalCashCountCall = uiSmokeSource.lastIndexOf(
+    "verify_cash_count_final_close(admin_context, url, screenshot_path)"
   );
+  const finalSessionCloseCall = uiSmokeSource.lastIndexOf(
+    'if not click_exact_action(page, "Cerrar turno")'
+  );
+  assert.ok(finalCashCountCall >= 0 && finalCashCountCall < finalSessionCloseCall,
+    "El conteo final debe completarse antes del cierre principal del turno.");
   assert.ok(uiSmokeSource.includes('"Cerrar turno": "PROPERTY(close(s))"'));
   assert.ok(uiSmokeSource.includes("STABLE_SELECTOR_HIDDEN=true"));
   assert.ok(uiSmokeSource.includes('page.get_by_role("button", name=candidate_label, exact=True)'));
