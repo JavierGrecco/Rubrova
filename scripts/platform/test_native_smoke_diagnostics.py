@@ -81,21 +81,43 @@ class NativeSmokeDiagnosticsTests(unittest.TestCase):
         self.assertEqual(
             summary["outgoingPaymentTimeoutsByContext"],
             {
-                "cash_expense_permission_fixture": 1,
-                "other_outgoing_payment": 1,
+                "native_smoke_fixture": 1,
+                "unattributed_outgoing_payment": 1,
             },
         )
         fixture_signature = next(
             item for item in summary["topSqlSignatures"]
-            if item["observedInCashExpensePermissionFixture"]
+            if item["observedInNativeSmokeFixture"]
         )
         self.assertEqual(fixture_signature["securityHasUserRoleReferences"], 7)
         self.assertNotIn("Gasto de prueba Rubrova CI", fixture_signature["normalizedSqlTemplate"])
         other_signature = next(
             item for item in summary["topSqlSignatures"]
-            if not item["observedInCashExpensePermissionFixture"]
+            if not item["observedInNativeSmokeFixture"]
         )
         self.assertEqual(other_signature["securityHasUserRoleReferences"], 1)
+
+    def test_ci_login_context_classifies_unmarked_sql_as_native_smoke_fixture(self) -> None:
+        sql = (
+            "SELECT * FROM _auto_Invoicing_OutgoingPayment "
+            "WHERE key0 = 5149 AND Security_has_User_UserRole IS NOT NULL"
+        )
+        ci_line = (
+            "19 Dec 2026 08:00:14,042 CI Owner - 127.0.0.1 - 127.0.0.1 "
+            "INFO SQLHandLogger - SQLTimeoutException: TIMEOUT TIMEOUT" + sql
+        )
+        summary = summarize_diagnostic_text(ci_line)
+        self.assertEqual(
+            summary["outgoingPaymentTimeoutsByContext"],
+            {
+                "native_smoke_fixture": 1,
+                "unattributed_outgoing_payment": 0,
+            },
+        )
+        signature = summary["topSqlSignatures"][0]
+        self.assertTrue(signature["observedInNativeSmokeFixture"])
+        self.assertEqual(signature["securityHasUserRoleReferences"], 1)
+        self.assertNotIn("5149", signature["normalizedSqlTemplate"])
 
     def test_runtime_conflicts_and_startup_diagnostics_are_counted(self) -> None:
         content = "\n".join(
@@ -125,8 +147,8 @@ class NativeSmokeDiagnosticsTests(unittest.TestCase):
         self.assertEqual(
             result["outgoingPaymentTimeoutsByContext"],
             {
-                "cash_expense_permission_fixture": 0,
-                "other_outgoing_payment": 0,
+                "native_smoke_fixture": 0,
+                "unattributed_outgoing_payment": 0,
             },
         )
 
