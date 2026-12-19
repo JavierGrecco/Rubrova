@@ -4955,6 +4955,54 @@ def verify_cash_count_workflow(
     print("UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true")
     concurrent_cashier_context.close()
     cashier_context.close()
+
+    # Every denomination line starts NULL. A manager must not be able to review
+    # an incomplete count; explicit zero remains a valid entered quantity.
+    incomplete_manager_context, incomplete_manager_page = open_cash_count_test_pos_context(
+        admin_context, url,
+        "rubrova-ci-cash-manager", "RubrovaCIboss26!",
+        "UI_CASH_COUNT_INCOMPLETE_MANAGER",
+    )
+    select_cash_count_header_on_pos(
+        incomplete_manager_page, "UI_CASH_COUNT_INCOMPLETE_MANAGER"
+    )
+    if not click_lsfusion_property_action(
+        incomplete_manager_page, "rubrovaMarkCashControlCountReviewed(rcc)",
+        "Revisar conteo incompleto"
+    ):
+        visible_snapshot(incomplete_manager_page, "UI_CASH_COUNT_INCOMPLETE_REVIEW_ACTION_MISSING")
+        raise RuntimeError("No apareció la acción de revisión para probar las denominaciones vacías.")
+    incomplete_message = dismiss_ls_fusion_message(
+        incomplete_manager_page, "Completá la cantidad de todas las denominaciones"
+    )
+    if (
+        "Completá la cantidad de todas las denominaciones" not in incomplete_message
+        or "usá cero cuando no haya efectivo" not in incomplete_message
+    ):
+        raise RuntimeError(
+            "El servidor no rechazó la revisión de denominaciones vacías: " + incomplete_message
+        )
+    incomplete_state = fetch_sales_fixture_payload(
+        incomplete_manager_context, url, "rubrovaTestCashCountStateApi",
+        "incomplete_denomination_review_rejected"
+    )
+    if (
+        incomplete_state.get("status") != "DRAFT"
+        or _cash_expense_number(
+            incomplete_state, "reviewed", "incomplete denomination guard"
+        ) != 0
+        or _cash_expense_number(
+            incomplete_state, "uncountedLineCount", "incomplete denomination guard"
+        ) != 3
+    ):
+        raise RuntimeError(
+            "La revisión de un conteo incompleto modificó su estado o no detectó las tres cantidades vacías: "
+            + json.dumps(incomplete_state, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_INCOMPLETE_DENOMINATIONS_REJECTED=true")
+    print("UI_CASH_COUNT_EMPTY_IS_NOT_ZERO=true")
+    incomplete_manager_context.close()
+
     cashier_context, cashier_page = open_cash_count_test_pos_context(
         admin_context, url,
         "rubrova-ci-cashier", "RubrovaCIcash26!",
