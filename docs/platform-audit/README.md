@@ -4,7 +4,7 @@
 
 **Este es el punto de entrada obligatorio para cualquier integrante, desarrollador o agente que trabaje en Rubrova.** Su propósito es localizar toda la investigación existente, indicar el orden de lectura según la tarea y conectar los mapas de dominio con los documentos de arquitectura, producto, seguridad, runtime y reutilización. No alcanza con abrir un único mapa y asumir que la funcionalidad está aislada.
 
-**Estado del catálogo documental del repositorio:** el árbol recursivo de esta revisión registra **1.154 archivos Markdown** en total (corte del HEAD documentado, árbol sin truncar):
+**Estado del catálogo documental del repositorio:** el árbol recursivo de esta revisión registra **1.155 archivos Markdown** en total (corte del HEAD documentado, árbol sin truncar):
 
 El directorio `docs/` contiene **121 recursos versionados**: 113 documentos Markdown y 8 recursos complementarios (fixtures, imágenes y otros archivos no Markdown). El inventario se valida con `scripts/platform/test-platform-map-entry.mjs`.
 - **117 documentos mantenidos por Rubrova fuera de `vendor/`**: los **113 documentos Markdown en `docs/`** (60 generales + 53 de `platform-audit/`), más `README.md`, `AGENTS.md`, `.github/pull_request_template.md` y `patches/lsfusion/README.md`.
