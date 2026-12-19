@@ -1,3 +1,17 @@
+### 2026-12-19 — REP-254 — corte Retail y cierre de validación del HEAD #1420
+
+- **HEAD validado:** `9b62a99f432e6653f3d8d1a0a3c5d5af03c51fea`, rama `work/cash-count-review-lock-integration`. `main` permanece en `0e2ae20fa0a9608a892e45e64a2328e71a0f5b01`.
+- **Plataforma #1420:** [run 50465314241](https://github.com/JavierGrecco/Rubrova/actions/runs/50465314241) terminó `success`: prevalidación compartida, validación Windows, compilación/empaquetado lsFusion 6.2 + GWT + MyCompany 6.2, diagnóstico POS Docker/Linux y smoke nativo Linux x86_64 sin Docker ni salida a Internet. macOS ARM64 quedó `skipped`.
+- **Validaciones auxiliares:** [mapa documental #818](https://github.com/JavierGrecco/Rubrova/actions/runs/50465314238) y [planificador #198](https://github.com/JavierGrecco/Rubrova/actions/runs/50465314267) terminaron `success` en el mismo HEAD.
+- **Retail ya presente en la composición:** POS, sesiones, venta/cobro, inventario/compras, pagos y ledgers nativos de MyCompany; extensiones Rubrova para gastos POS, límites de devoluciones/reintegros, roles y alcance comercial, snapshots/ticket, auditoría, resiliencia, terminales (modelo, no adquirente real), exportación de datos para reposición y conteo de efectivo.
+- **Alcance de aceptación:** el smoke nativo previo #1399 y el ciclo específico #1279 cubren venta/cobro, devolución/reintegro en escenarios probados, gastos/movimientos de caja, conteo físico de control, revisión por identidad distinta, concurrencia de creación de un único borrador, revalidación `STALE`, revocaciones POS/turno, inventario y persistencia tras reinicio. Son fixtures/datos sintéticos, no aceptación comercial con datos de un comercio.
+- **Límites que no se deben ocultar:** el conteo de efectivo es durante el turno, no arqueo formal de apertura/cierre; el ticket está compilado pero no aceptado en impresora física; devoluciones carecen de aprobación gerencial integral y su recorrido UI completo no está aceptado; promociones/loyalty aún no tienen módulo LSF; fiado, consignación y mayorista requieren integración/aceptación propia; no hay ARCA, adquirente bancario real ni sincronización offline multi-caja aceptada.
+- **Seguridad:** roles y controles de negocio específicos existen, pero no hay matriz general de mínimo privilegio configurada y probada para navegación/acciones/propiedades/datos ni gobierno integral de membresías `UserRole`. No asignar perfiles de operador como si RBAC estuviera terminado.
+- **Corrección de interpretación SQL:** #1403–#1406 fueron workloads del smoke con prefijo de sesión sintética `CI Owner` (37/37 y 26/26 eventos `OutgoingPayment` respectivamente). No son sesiones de producción ni un benchmark. La comparación representativa del predicado financiero pasa de seis a dos referencias `Security_has_User_UserRole`; es un cambio estructural, no una mejora de latencia demostrada. Los timeouts globales 80/79/79/80 no muestran mejora global.
+- **Estado de revisión:** PR [#23](https://github.com/JavierGrecco/Rubrova/pull/23) abierto y draft; no fusionar. `main` sin modificaciones.
+
+---
+
 ### 2026-12-18 — REP-252 — separar aceptación funcional de deuda SQL del smoke nativo
 
 - **Ejecución:** plataforma [#1399 / run `50324620419`](https://github.com/JavierGrecco/Rubrova/actions/runs/50324620419), HEAD `e07b59b`: el smoke nativo Linux x86_64 terminó `success` sin Docker y con salida a Internet bloqueada. El diagnóstico complementario POS sobre runtime Docker/Linux también terminó `success`; Windows, prevalidación y build/empaquetado pasaron. macOS ARM64 quedó `skipped`.
