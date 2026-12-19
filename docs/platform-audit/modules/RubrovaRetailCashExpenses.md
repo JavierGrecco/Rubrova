@@ -2,7 +2,7 @@
 
 **Identificador real:** `MODULE RubrovaRetailCashExpenses` · **Namespace:** `Retail`  
 **Fuente propia:** [RubrovaRetailCashExpenses.lsf](../../../extensions/lsfusion/RubrovaRetailCashExpenses.lsf)  
-**Dependencias:** `MyCompany`, `Numerator`  
+**Dependencias:** `MyCompany`, `Numerator`, `RubrovaRetailRoles`  
 **Composición:** `RubrovaCustom` incorpora `RubrovaPOSLocalization`, que requiere esta extensión.  
 **Autoridad de movimientos:** MyCompany `OutgoingPayment` + `Payment`; no crea una entidad ni un ledger paralelo.  
 **Evidencia de runtime:** aceptación funcional RCE-01 completada en [workflow #717](https://github.com/JavierGrecco/Rubrova/actions/runs/46561796058), commit `363ac9a`, con compilación completa lsFusion/MyCompany 6.2 y smoke en macOS ARM64. Se verificaron alta UI, borrador sin efecto de caja, bloqueo de cierre, pago, cierre normal del turno y persistencia del gasto después de reiniciar el servidor.
@@ -27,7 +27,7 @@ La extensión registra egresos operativos pagados desde el efectivo del POS. El 
 - **Módulo:** `RubrovaRetailCashExpenses`.
 - **Namespace:** `Retail`.
 - **Ruta:** `extensions/lsfusion/RubrovaRetailCashExpenses.lsf`.
-- **REQUIRE:** `MyCompany, Numerator`.
+- **REQUIRE:** `MyCompany, Numerator, RubrovaRetailRoles`.
 - **Módulo raíz:** `RubrovaCustom` incorpora `RubrovaPOSLocalization`, que a su vez requiere este módulo.
 - **Fuente upstream:** MyCompany 6.2 fijado en `platform/source-lock.json`, commit `d21ca6978717b98b6300d90267f9767db7414008`.
 - **Dependencia de sesión:** `PosDashboardCash` ya declara `Retail.session(OutgoingPayment)`; no se vuelve a declarar.
@@ -101,7 +101,7 @@ Los textos es_AR se definen en `RubrovaPOSLocalization`. La extensión utiliza f
 
 ### Informe de gastos operativos
 
-El informe es una vista de sólo lectura del mismo `OutgoingPayment`; no introduce otra clase ni otro ledger. Presenta tres cortes sincronizados por fecha: evolución semanal, total por `AnalyticAccount` y detalle con fecha/número, turno, caja, categoría, nota, estado e importe. Las tres vistas filtran por el tipo `rubrova-cash`, `Done` y no cancelado. Por diseño excluye borradores, Ready, depósitos/retiros internos y pagos de otros tipos. No representa por sí solo el resultado operativo completo ni sustituye los informes de ventas y costo de inventario.
+El informe es una vista de sólo lectura del mismo `OutgoingPayment`; no introduce otra clase ni otro ledger. Presenta tres cortes sincronizados por fecha: evolución semanal, total por `AnalyticAccount` y detalle con fecha/número, turno, caja, categoría, nota, estado e importe. Las tres vistas filtran por el tipo `rubrova-cash`, `Done`, no cancelado y el predicado server-side `rubrovaCanReadCashExpenseReport(currentUser(), documento)`. Ese predicado combina un único agregado de roles financieros sobre `Security.has(User, UserRole)`, empresa principal del empleado y sesión POS legible cuya empresa coincide con el egreso. Por diseño excluye borradores, Ready, depósitos/retiros internos y pagos de otros tipos. No representa por sí solo el resultado operativo completo ni sustituye los informes de ventas y costo de inventario.
 
 ## 6. Contratos de integración y comunicación
 
@@ -138,7 +138,11 @@ Referencias de contrato: [Interactive view v6 — lifecycle actions](https://doc
 
 Las validaciones de negocio se ejecutan en el servidor: sesión válida, misma empresa, cuenta de efectivo del POS, importe positivo, nota y categoría obligatorios, turno abierto al pagar, ausencia de espejo y protección frente a eliminación/cancelación de un egreso pagado.
 
-La extensión no define roles propios. Está pendiente verificar permisos negativos por rol, sucursal y empresa, visibilidad de las acciones y auditoría de actor/fecha/origen. Ocultar un botón en la UI no sustituye una autorización de servidor.
+**Autorización del informe de gastos — runtime #1404:** la lectura financiera se limita con `rubrovaCanReadCashExpenseReport`, aplicada por separado a Evolución (`ew`), Categorías (`ec`) y Detalle (`e`). El agregado `rubrovaFinancialCashExpenseRoleCount(User)` cuenta la relación nativa `has(User, UserRole)` una vez, con los SID gerente, administrador de negocio, contador, auditor y propietario. `has()` conserva la semántica nativa: contempla tanto membresías directas como `mainRole(User)` a través de `overIn`; no se crea un catálogo RBAC paralelo.
+
+El smoke #1404 comprobó desde el servidor: propietario, gerente, administrador de negocio, contador, auditor y un gerente cuyo permiso procede sólo de `mainRole` pueden leer el documento de su empresa/sesión; cajero y administrador técnico no pueden; una persona cuyo empleado pertenece principalmente a otra empresa tampoco puede leerlo, aunque tenga acceso comercial adicional a esa segunda empresa. La API de fixture devuelve `UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true`. El formulario también abrió y llegó a estado `ready`, con las tres vistas inspeccionadas. Estos resultados prueban el predicado y la consulta del informe, no una matriz general de `Security.securityPolicy` ni la lista genérica upstream `Invoicing.outgoingPayments`.
+
+La extensión no define roles propios ni reemplaza el RBAC nativo. Las pruebas de permisos de este informe no configuran por sí solas mínimos privilegios en navegación, acciones, propiedades o en otras pantallas financieras. Ocultar un botón en la UI no sustituye una autorización de servidor.
 
 ## 9. Configuración y prerrequisitos de runtime
 
@@ -326,3 +330,47 @@ Próximos pasos: completar la aceptación integrada del informe después de volv
 - #760 terminó antes del build con 46/47 pruebas Node. La única aserción obsoleta esperaba el selector CSS literal de Devolver, eliminado al mover la resolución a `find_unique_visible_native_action`. Los tests Python de parches upstream (16) y `py_compile` pasaron.
 - Se actualiza la regresión para proteger el contrato actual del resolver (container, caption exacto, visible único, habilitado y no readonly), sin acoplar la prueba al selector CSS interno.
 - No hubo ejecución de runtime en #760. La evidencia de cierre normal y persistencia sigue pendiente.
+
+
+## 14. Validación de autorización y comparación SQL — #1404 (19 de diciembre de 2026)
+
+**Revisión vigente:** rama `work/cash-count-review-lock-integration`, HEAD `a61b3bd90d179a8666cf87df8c2c49474056debc`; PR [#23](https://github.com/JavierGrecco/Rubrova/pull/23) abierto en borrador. `main` permanece en `0e2ae20fa0a9608a892e45e64a2328e71a0f5b01`. La compilación de lsFusion 6.2, GWT y MyCompany 6.2, el empaquetado del runtime, diagnóstico Docker/Linux y smoke nativo Linux sin Docker terminaron en `success` en [platform run #1404](https://github.com/JavierGrecco/Rubrova/actions/runs/50453148411). El mapa documental también pasó en [run #802](https://github.com/JavierGrecco/Rubrova/actions/runs/50453148431).
+
+### Aceptación de permisos en runtime
+
+El smoke ejecutó las APIs temporales de la fixture con HTTP 200 y obtuvo:
+
+| Escenario | Resultado |
+|---|---:|
+| Propietario, gerente, administrador de negocio, contador y auditor en su empresa/turno | Permitido |
+| Gerente con rol únicamente en `mainRole(User)`, sin membresía directa `in` | Permitido |
+| Cajero y administrador técnico | Denegado |
+| Propietario de empresa distinta / empleado con empresa principal no coincidente | Denegado |
+| Empresa del egreso distinta de la empresa del POS de la sesión | Denegado por el contrato del predicado |
+
+La fixture confirma que el egreso de prueba existe y que su empresa coincide con la empresa de la sesión. El marker final fue `UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true`. Las tres tablas/gráficos del informe se aplican al mismo predicado, y el smoke abrió el formulario y confirmó el estado `ready`. Las pruebas evalúan el predicado servidor con usuarios de fixture; no implican que se haya realizado una sesión visual separada de cada perfil.
+
+### Comparación de los diagnósticos SQL
+
+Se compararon los artefactos nativos de [#1403 / HEAD `5465ef2`](https://github.com/JavierGrecco/Rubrova/actions/runs/50330572057) y [#1404 / HEAD `a61b3bd`](https://github.com/JavierGrecco/Rubrova/actions/runs/50453148411). Cada run es una ejecución individual del smoke, no un benchmark controlado.
+
+| Métrica | #1403 | #1404 | Variación |
+|---|---:|---:|---:|
+| `SQLTimeoutException` total | 80 | 79 | −1 (−1,25 %) |
+| Timeouts clasificados como `OutgoingPayment` | 37 | 26 | −11 (−29,7 %) |
+| Firmas SQL normalizadas únicas | 54 | 52 | −2 |
+| Seguridad/autenticación/sesión | 15 | 20 | +5 |
+| Metadata Reflection | 8 | 14 | +6 |
+| Búsqueda de iconos | 9 | 8 | −1 |
+| Costos/inventario | 8 | 8 | Sin cambio |
+| Conflictos de serialización | 1 | 2 | +1 |
+
+La señal específica buscada sí aparece en el SQL: las firmas `OutgoingPayment` de #1403 incluían cinco referencias separadas a `Security_has_User_UserRole` (el OR entre cinco predicados de rol); en las tres firmas `OutgoingPayment` que aparecen entre las principales del artefacto #1404, esa referencia ya no aparece. Los timeouts de esa categoría bajaron 29,7 %. Esto es coherente con la agregación introducida en `a61b3bd` y con el test estático que exige que el agregado siga siendo el guard común de los tres datasets.
+
+**Límite de la conclusión:** el total de timeouts sólo bajó de 80 a 79; en paralelo aumentaron las categorías de seguridad/sesión y Reflection, y los conflictos de serialización pasaron de uno a dos. Por tanto, la mejora localizada de `OutgoingPayment` está observada, pero no se debe afirmar que el runtime completo sea más rápido ni atribuir causalidad definitiva sin repetir corridas comparables y asociar las nuevas firmas a sus acciones/formularios. No se modifica el alcance de permisos para reducir cifras.
+
+### Estado de aceptación
+
+- **Aceptado para esta iteración:** la compilación; el contrato del predicado en runtime para perfiles permitidos/denegados; la vía `mainRole`; la denegación multiempresa; la aplicación del filtro a evolución, categorías y detalle; y la reducción de referencias repetidas a `has(User, UserRole)` en las consultas lentas clasificadas como `OutgoingPayment`.
+- **Todavía pendiente:** explicar y reducir los timeouts de `authentication_session_security` y `reflection_metadata`; repetir la comparación SQL con varias corridas controladas; analizar por separado la lista genérica `Invoicing.outgoingPayments`, que pertenece al módulo upstream y no queda protegida por este filtro del informe; y completar la matriz general de mínimo privilegio de `Security.securityPolicy`.
+- **Integridad:** no se fusiona PR #23; `main` permanece sin cambios y el PR sigue en borrador.
