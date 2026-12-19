@@ -4897,12 +4897,27 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(customerTicketSource.includes("PROPERTIES(i) READONLY rubrovaTicketPrintCopyLabel, rubrovaTicketCompanyName,"));
   assert.ok(customerTicketJrxmlSource.includes('<field name="rubrovaTicketPrintCopyLabel(i)" class="java.lang.String"/>'));
   assert.ok(customerTicketJrxmlSource.includes('$F{rubrovaTicketPrintCopyLabel(i)} + " | Caja: "'));
-  assert.ok(uiSmokeSource.includes('context.expect_event(\n                        "response"'));
-  assert.ok(uiSmokeSource.includes('"/file/temp/" in response.url'));
-  assert.ok(uiSmokeSource.includes("timeout=60_000"));
-  assert.ok(uiSmokeSource.includes("response.status != 200"));
-  assert.ok(uiSmokeSource.includes('pdf_bytes.startswith(b"%PDF-")'));
-  assert.ok(uiSmokeSource.includes('pdf_bytes.startswith(b"%PDF-")'));
+  const ticketPdfCaptureSource = uiSmokeSource.slice(
+    uiSmokeSource.indexOf("def request_ticket_pdf("),
+    uiSmokeSource.indexOf("def wait_for_ticket_print_count(")
+  );
+  assert.ok(ticketPdfCaptureSource.includes('context.on("response", capture_pdf_response)'));
+  assert.ok(ticketPdfCaptureSource.includes('context.remove_listener("response", capture_pdf_response)'));
+  assert.ok(ticketPdfCaptureSource.includes('finish_error = response.finished()'));
+  assert.ok(ticketPdfCaptureSource.includes('captured_pdf["body"] = response.body()'));
+  assert.ok(ticketPdfCaptureSource.includes("deadline = time.monotonic() + 60"));
+  assert.ok(ticketPdfCaptureSource.includes('"/file/temp/" in response.url'));
+  assert.ok(ticketPdfCaptureSource.includes('captured_pdf["status"] = response.status'));
+  assert.ok(ticketPdfCaptureSource.includes('pdf_bytes.startswith(b"%PDF-")'));
+  assert.ok(
+    ticketPdfCaptureSource.indexOf('context.on("response", capture_pdf_response)') <
+      ticketPdfCaptureSource.indexOf('captured_pdf["body"] = response.body()') &&
+    ticketPdfCaptureSource.indexOf('captured_pdf["body"] = response.body()') <
+      ticketPdfCaptureSource.indexOf('context.remove_listener("response", capture_pdf_response)'),
+    "El cuerpo del PDF debe capturarse dentro del callback de respuesta antes de retirar el listener."
+  );
+  assert.doesNotMatch(ticketPdfCaptureSource, /pdf_response[.]value|response[.]body\(\)\s*$/m);
+  assert.ok(ticketPdfCaptureSource.includes("PDF_BODY_CAPTURED_DURING_RESPONSE_EVENT=true"));
   assert.ok(uiSmokeSource.includes('request_ticket_pdf("Imprimir ticket comercial original", "ORIGINAL")'));
   assert.ok(uiSmokeSource.includes('request_ticket_pdf("Reimprimir ticket comercial", "REPRINT")'));
   assert.ok(uiSmokeSource.includes('print(f"UI_CUSTOMER_TICKET_{stage}_PDF_DELIVERED=true")'));
