@@ -74,7 +74,7 @@ class NativeSmokeDiagnosticsTests(unittest.TestCase):
             + " AND " * 180
             + "Security_has_User_UserRole IS NOT NULL"
         )
-        summary = summarize_diagnostic_text("\\n".join([
+        summary = summarize_diagnostic_text("\n".join([
             f"SQLTimeoutException: TIMEOUT TIMEOUT{fixture_sql}",
             f"SQLTimeoutException: TIMEOUT TIMEOUT{other_sql}",
         ]))
