@@ -122,6 +122,13 @@ class NativeSmokeDiagnosticsTests(unittest.TestCase):
             result = analyze_diagnostic_file(Path(temporary) / "missing.log")
         self.assertFalse(result["available"])
         self.assertEqual(result["counts"]["sqlTimeoutExceptions"], 0)
+        self.assertEqual(
+            result["outgoingPaymentTimeoutsByContext"],
+            {
+                "cash_expense_permission_fixture": 0,
+                "other_outgoing_payment": 0,
+            },
+        )
 
     def test_cli_writes_a_machine_readable_summary(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
