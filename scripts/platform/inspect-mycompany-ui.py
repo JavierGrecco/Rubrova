@@ -5676,6 +5676,235 @@ def verify_cash_count_stale_balance(
     verify_cash_count_scope_revocation(parent_context, url)
 
 
+def verify_cash_count_final_close(parent_context: Any, url: str, screenshot_path: Path) -> None:
+    """Require a fresh, independently reviewed cash count before the native Session close."""
+    operator_context: Any | None = None
+    manager_context: Any | None = None
+    try:
+        operator_context, operator_page = open_cash_count_test_pos_context(
+            parent_context, url,
+            "rubrova-ci-owner", "RubrovaCIown26!",
+            "UI_CASH_COUNT_CLOSE_OPERATOR",
+        )
+        session_tabs = visible_tab_bar_items(operator_page, "Turno")
+        if len(session_tabs) != 1:
+            visible_snapshot(operator_page, "UI_CASH_COUNT_CLOSE_SESSION_TAB_NOT_UNIQUE")
+            raise RuntimeError("No se encontró una única pestaña Turno para validar el cierre.")
+        session_tabs[0].click(no_wait_after=True)
+
+        before = fetch_sales_fixture_payload(
+            operator_context, url, "rubrovaTestSessionCloseApi", "cash_close_before_final_count"
+        )
+        if (
+            before.get("sessionStatus") != "OPEN"
+            or before.get("cashCountCloseControlState") != "UNCONFIRMED"
+        ):
+            raise RuntimeError(
+                "El conteo STALE anterior no dejó el cierre bloqueado como se esperaba: "
+                + json.dumps(before, ensure_ascii=False)
+            )
+
+        if not click_exact_action(operator_page, "Cerrar turno"):
+            visible_snapshot(operator_page, "UI_CASH_COUNT_CLOSE_GUARD_ACTION_MISSING")
+            raise RuntimeError("No se encontró Cerrar turno para probar el bloqueo por conteo STALE.")
+        close_confirmation = accept_ls_fusion_confirmation(operator_page, "Cerrar turno sin conteo vigente")
+        if not close_confirmation.startswith("¿Confirma que desea ejecutar la acción"):
+            raise RuntimeError("La confirmación nativa del cierre no apareció en el escenario STALE.")
+        blocked_message = dismiss_ls_fusion_message(
+            operator_page, "El último conteo no está confirmado"
+        )
+        if "El último conteo no está confirmado" not in blocked_message:
+            raise RuntimeError(
+                "El servidor no bloqueó el cierre con el último conteo STALE: " + blocked_message
+            )
+
+        blocked = fetch_sales_fixture_payload(
+            operator_context, url, "rubrovaTestSessionCloseApi", "cash_close_blocked"
+        )
+        if (
+            blocked.get("sessionStatus") != "OPEN"
+            or blocked.get("closingDateTime")
+            or blocked.get("cashCountCloseControlState") != "UNCONFIRMED"
+        ):
+            raise RuntimeError(
+                "El intento rechazado modificó el estado del turno: "
+                + json.dumps(blocked, ensure_ascii=False)
+            )
+        print("UI_CASH_COUNT_CLOSE_GUARD_REJECTED_STALE=true")
+
+        if not click_exact_action(operator_page, "Nuevo conteo físico"):
+            visible_snapshot(operator_page, "UI_CASH_COUNT_CLOSE_NEW_COUNT_ACTION_MISSING")
+            raise RuntimeError("No se pudo iniciar el recuento final desde el POS.")
+        draft = wait_for_cash_count_state(
+            operator_context, url, operator_page, "close_final_draft", "status", "DRAFT",
+            timeout_seconds=10.0,
+        )
+        if (
+            _cash_expense_number(draft, "lineCount", "close final draft") != 3
+            or _cash_expense_number(draft, "ledgerSnapshot", "close final draft") != 3199
+            or draft.get("sessionStatus") != "OPEN"
+        ):
+            raise RuntimeError(
+                "El conteo final no tomó el saldo actual del turno: "
+                + json.dumps(draft, ensure_ascii=False)
+            )
+
+        prepared = fetch_sales_fixture_payload(
+            operator_context, url,
+            "rubrovaSetCITestCashClosingCountLinesApi",
+            "cash_close_final_denominations",
+        )
+        for field, expected in {
+            "lineSetupCompleted": 1,
+            "lineCount": 3,
+            "ledgerSnapshot": 3199,
+            "countedTotal": 3190,
+            "difference": -9,
+            "cashBalance": 3199,
+            "ledgerBalance": 3199,
+        }.items():
+            actual = _cash_expense_number(prepared, field, "final closing count setup")
+            if abs(actual - expected) > 0.001:
+                raise RuntimeError(
+                    f"El conteo final no concilió {field}: esperado {expected}, recibido {actual}. "
+                    + json.dumps(prepared, ensure_ascii=False)
+                )
+        print("UI_CASH_COUNT_FINAL_DENOMINATIONS_RECONCILED=true")
+
+        operator_context.close()
+        operator_context = None
+        manager_context, manager_page = open_cash_count_test_pos_context(
+            parent_context, url,
+            "rubrova-ci-cash-manager", "RubrovaCIboss26!",
+            "UI_CASH_COUNT_CLOSE_MANAGER",
+        )
+        select_cash_count_header_on_pos(manager_page, "UI_CASH_COUNT_CLOSE_MANAGER")
+        if not click_lsfusion_property_action(
+            manager_page, "rubrovaMarkCashControlCountReviewed(rcc)", "Revisar conteo final"
+        ):
+            visible_snapshot(manager_page, "UI_CASH_COUNT_CLOSE_REVIEW_ACTION_MISSING")
+            raise RuntimeError("El gerente no pudo revisar el conteo final.")
+        review_message = dismiss_ls_fusion_message(manager_page, "Conteo marcado como revisado")
+        if "Conteo marcado como revisado" not in review_message:
+            raise RuntimeError("No se confirmó la revisión del conteo final: " + review_message)
+
+        reviewed = wait_for_cash_count_state(
+            manager_context, url, manager_page, "close_final_reviewed", "reviewed", 1
+        )
+        if (
+            reviewed.get("status") != "DRAFT"
+            or _cash_expense_number(reviewed, "difference", "final count review") != -9
+            or _cash_expense_number(reviewed, "operatorIsReviewer", "final count review") != 0
+            or _cash_expense_number(reviewed, "reviewedByFound", "final count review") != 1
+        ):
+            raise RuntimeError(
+                "El conteo final no quedó revisado por una identidad distinta: "
+                + json.dumps(reviewed, ensure_ascii=False)
+            )
+
+        reason_value = "Diferencia de cierre CI"
+        if not click_lsfusion_property_action(
+            manager_page, "rubrovaSetCashControlCountReason(rcc)", "Registrar diferencia de cierre"
+        ):
+            visible_snapshot(manager_page, "UI_CASH_COUNT_CLOSE_REASON_ACTION_MISSING")
+            raise RuntimeError("No se pudo abrir el diálogo para documentar la diferencia final.")
+        reason_input = lsfusion_property_editor(
+            manager_page, "VALUE(motivo)", dialog_title="Motivo de la diferencia"
+        )
+        reason_input.click()
+        reason_input.fill("")
+        reason_input.press_sequentially(reason_value, delay=60)
+        reason_input.press("Tab")
+        manager_page.wait_for_timeout(350)
+        if reason_input.input_value() != reason_value:
+            raise RuntimeError("El diálogo no conservó el motivo de la diferencia de cierre.")
+        if not click_lsfusion_property_action(
+            manager_page, "formOk()", "Guardar motivo de cierre"
+        ):
+            visible_snapshot(manager_page, "UI_CASH_COUNT_CLOSE_REASON_SAVE_FAILED")
+            raise RuntimeError("No se pudo guardar el motivo de la diferencia final.")
+        reason_dialog_ok = manager_page.locator('[lsfusion-container="PROPERTY(formOk())"]')
+        reason_deadline = time.monotonic() + 15
+        while time.monotonic() < reason_deadline:
+            visible_ok = [
+                reason_dialog_ok.nth(index)
+                for index in range(reason_dialog_ok.count())
+                if reason_dialog_ok.nth(index).is_visible()
+            ]
+            if not visible_ok:
+                break
+            manager_page.wait_for_timeout(250)
+        else:
+            raise RuntimeError("El diálogo del motivo de cierre no se cerró.")
+        reason_message = dismiss_ls_fusion_message(
+            manager_page, "Motivo de la diferencia guardado"
+        )
+        if "Motivo de la diferencia guardado" not in reason_message:
+            raise RuntimeError("No se guardó el motivo de cierre: " + reason_message)
+
+        if not click_lsfusion_property_action(
+            manager_page, "rubrovaConfirmCashControlCount(rcc)", "Confirmar conteo final"
+        ):
+            visible_snapshot(manager_page, "UI_CASH_COUNT_CLOSE_CONFIRM_ACTION_MISSING")
+            raise RuntimeError("El gerente no pudo confirmar el conteo final.")
+        confirmed_message = dismiss_ls_fusion_message(
+            manager_page, "Conteo físico confirmado"
+        )
+        if "Conteo físico confirmado" not in confirmed_message:
+            raise RuntimeError("No se confirmó el último conteo de efectivo: " + confirmed_message)
+
+        confirmed = fetch_sales_fixture_payload(
+            manager_context, url, "rubrovaTestCashCountStateApi", "cash_close_final_confirmed"
+        )
+        expected_confirmed = {
+            "lineCount": 3,
+            "ledgerSnapshot": 3199,
+            "observedLedger": 3199,
+            "countedTotal": 3190,
+            "difference": -9,
+            "reviewed": 1,
+            "reviewedByFound": 1,
+            "activeDraftLockFound": 0,
+            "cashBalance": 3199,
+            "ledgerBalance": 3199,
+        }
+        for field, expected in expected_confirmed.items():
+            actual = _cash_expense_number(confirmed, field, "final closing count confirmed")
+            if abs(actual - expected) > 0.001:
+                raise RuntimeError(
+                    f"El conteo final no quedó confirmado en {field}: esperado {expected}, "
+                    f"recibido {actual}. {json.dumps(confirmed, ensure_ascii=False)}"
+                )
+        if confirmed.get("status") != "CONFIRMED" or confirmed.get("reason") != reason_value:
+            raise RuntimeError(
+                "El conteo final no conserva el estado o el motivo autorizado: "
+                + json.dumps(confirmed, ensure_ascii=False)
+            )
+
+        ready = fetch_sales_fixture_payload(
+            manager_context, url, "rubrovaTestSessionCloseApi", "cash_close_ready"
+        )
+        if ready.get("sessionStatus") != "OPEN" or ready.get("cashCountCloseControlState") != "READY":
+            raise RuntimeError(
+                "La política no habilitó el cierre después del conteo confirmado y vigente: "
+                + json.dumps(ready, ensure_ascii=False)
+            )
+        print("UI_CASH_COUNT_CLOSE_DIFFERENCE_APPROVED=true")
+        print("UI_CASH_COUNT_CLOSE_GATE_READY=true")
+        print("UI_CASH_COUNT_CLOSE_NO_LEDGER_ADJUSTMENT=true")
+        close_screenshot = screenshot_path.with_name(
+            screenshot_path.stem + "-cash-count-ready-to-close" + screenshot_path.suffix
+        )
+        visible_snapshot(manager_page, "UI_CASH_COUNT_READY_TO_CLOSE")
+        manager_page.screenshot(path=str(close_screenshot), full_page=True)
+        print(f"UI_CASH_COUNT_READY_TO_CLOSE_SCREENSHOT={close_screenshot}")
+    finally:
+        if manager_context is not None:
+            manager_context.close()
+        if operator_context is not None:
+            operator_context.close()
+
+
 def verify_cash_count_scope_revocation(parent_context: Any, url: str) -> None:
     """Revoke a cashier's shift and POS grants separately under the business owner."""
     owner_context: Any | None = None
@@ -10207,6 +10436,7 @@ def inspect_page(url: str) -> int:
                 )
                 verify_cash_expense_report_scope(context, url)
                 verify_cash_transfer_workflow(context, url, page, screenshot_path)
+                verify_cash_count_final_close(admin_context, url, screenshot_path)
 
                 sale_screenshot = screenshot_path.with_name(
                     screenshot_path.stem + "-sale" + screenshot_path.suffix
