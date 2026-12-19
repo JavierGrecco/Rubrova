@@ -2315,6 +2315,27 @@ test("el timeout HTTP también se propaga y se aplica en el navegador GWT", () =
   assert.match(gwtDispatcherSource, /xhr[.]getStatus\(\) == 0 \? null/);
 });
 
+test("el cierre de Session exige un conteo físico confirmado y vigente", () => {
+  const closeGuard = retailCashReconciliationSource
+    .split("rubrovaCashCountCloseControlState (Session s) =")[1]
+    ?.split("\\nFORM rubrovaCashDenominations", 1)[0] ?? "";
+  assert.ok(closeGuard.length > 0, "Falta la política de cierre de caja.");
+  for (const state of ["PENDING", "MISSING", "UNCONFIRMED", "ACCOUNT_MISMATCH", "BALANCE_CHANGED", "READY"]) {
+    assert.ok(closeGuard.includes("'" + state + "'"), "Falta el estado de cierre " + state);
+  }
+  assert.ok(closeGuard.includes("rubrovaCashCountObservedLedger(rubrovaLastCashCount(s))"));
+  assert.ok(closeGuard.includes("Invoicing.balance(cashAccount(pos(s)))"));
+  assert.ok(closeGuard.includes("beforeClose(Session s) + {"));
+  assert.ok(closeGuard.includes("breakSession() <- TRUE;"));
+  assert.ok(closeGuard.includes("Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"));
+  assert.ok(closeGuard.includes("Realizá un nuevo conteo antes de cerrar"));
+  assert.doesNotMatch(closeGuard, /Invoicing\\.(IncomingPayment|OutgoingPayment)|Invoicing\\.done\\(/,
+    "El control de cierre no debe crear pagos ni alterar el ledger.");
+  assert.ok(nativeSalesFixtureSource.includes(
+    "cashCountCloseControlState = Retail.rubrovaCashCountCloseControlState(rubrovaCITestSession())"
+  ));
+});
+
 test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión", () => {
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestSession() = GROUP MAX Retail.Session"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestSessionCloseApi"));
