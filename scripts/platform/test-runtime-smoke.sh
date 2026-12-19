@@ -985,6 +985,7 @@ if [[ -n "${RUBROVA_PLAYWRIGHT_PYTHON:-}" ]]; then
   }
   echo "8/10 Inspeccionando el login y la pantalla autenticada con Chromium"
   echo "RUBROVA_DOCKER_PHASE=POS_ACCEPTANCE_START"
+  RUBROVA_NATIVE_SMOKE_DIR="${RUBROVA_NATIVE_SMOKE_DIR:-$WORK_DIR/security-smoke}" \
   RUBROVA_UI_SCREENSHOT="${RUBROVA_UI_SCREENSHOT:-$WORK_DIR/mycompany-ui.png}" \
     RUBROVA_UI_TEST_LOGIN="${RUBROVA_UI_TEST_LOGIN:-false}" \
     RUBROVA_UI_TEST_USERNAME="${RUBROVA_UI_TEST_USERNAME:-admin}" \

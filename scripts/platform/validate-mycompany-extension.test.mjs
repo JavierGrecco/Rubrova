@@ -1150,6 +1150,15 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeWorkflowSource, /after-login[.]png/);
   assert.match(runtimeWorkflowSource, /rubrova-mycompany-ui-retail[.]png/);
   assert.match(runtimeWorkflowSource, /rubrova-mycompany-ui-pos[.]png/);
+  assert.ok(runtimeWorkflowSource.includes(
+    "RUBROVA_NATIVE_SMOKE_DIR: ${{ runner.temp }}/rubrova-mycompany-ui-security"
+  ), "El diagnóstico Docker debe proporcionar un destino persistente para el catálogo Security.");
+  assert.ok(runtimeWorkflowSource.includes(
+    "${{ runner.temp }}/rubrova-mycompany-ui-security/security-policy-runtime-catalog.json"
+  ), "El catálogo Security generado por el diagnóstico Docker debe conservarse como artefacto.");
+  assert.ok(runtimeSmokeSource.includes(
+    'RUBROVA_NATIVE_SMOKE_DIR="${RUBROVA_NATIVE_SMOKE_DIR:-$WORK_DIR/security-smoke}"'
+  ), "La inspección local debe tener un destino por defecto para el catálogo Security.");
   assert.match(runtimeSmokeSource, /EXTENSION_OVERRIDE_FILE/);
   assert.match(runtimeSmokeSource, /IMAGE_OVERRIDE_FILE/);
   assert.match(dockerOverrideSource, /JAVA_OPTS:/);

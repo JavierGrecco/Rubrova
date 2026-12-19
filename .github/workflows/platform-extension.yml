@@ -424,6 +424,7 @@ jobs:
           RUBROVA_PLAYWRIGHT_PYTHON: ${{ runner.temp }}/rubrova-playwright/bin/python
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/rubrova-playwright-browsers
           PYTHONUNBUFFERED: "1"
+          RUBROVA_NATIVE_SMOKE_DIR: ${{ runner.temp }}/rubrova-mycompany-ui-security
           RUBROVA_UI_SCREENSHOT: ${{ runner.temp }}/rubrova-mycompany-ui.png
           RUBROVA_UI_TEST_LOGIN: "true"
           RUBROVA_UI_TEST_USERNAME: "admin"
@@ -467,6 +468,7 @@ jobs:
             ${{ runner.temp }}/rubrova-mycompany-ui-inventory-report-pivot-current.png
             ${{ runner.temp }}/rubrova-mycompany-ui-after-restart.png
             ${{ runner.temp }}/rubrova-mycompany-ui-after-restart-after-login.png
+            ${{ runner.temp }}/rubrova-mycompany-ui-security/security-policy-runtime-catalog.json
           if-no-files-found: warn
 
   validate-windows:
