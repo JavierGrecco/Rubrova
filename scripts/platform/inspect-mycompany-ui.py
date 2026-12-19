@@ -4683,6 +4683,56 @@ def select_cash_count_header_on_pos(page: Any, label: str) -> None:
     print(f"{label}_COUNT_SELECTED=true")
 
 
+def verify_cash_count_missing_close_guard(context: Any, url: str, page: Any) -> None:
+    """A POS shift without any cash count must remain open when the operator tries to close it."""
+    session_tabs = visible_tab_bar_items(page, "Turno")
+    if len(session_tabs) != 1:
+        visible_snapshot(page, "UI_CASH_COUNT_MISSING_CLOSE_SESSION_TAB_NOT_UNIQUE")
+        raise RuntimeError("No se encontró una única pestaña Turno antes del primer conteo.")
+    session_tabs[0].click(no_wait_after=True)
+
+    before = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSessionCloseApi", "cash_close_missing_before"
+    )
+    if (
+        before.get("sessionStatus") != "OPEN"
+        or before.get("cashCountCloseControlState") != "MISSING"
+        or before.get("closingDateTime")
+    ):
+        raise RuntimeError(
+            "La fixture previa al primer conteo no está en el estado MISSING esperado: "
+            + json.dumps(before, ensure_ascii=False)
+        )
+
+    if not click_exact_action(page, "Cerrar turno"):
+        visible_snapshot(page, "UI_CASH_COUNT_MISSING_CLOSE_ACTION_MISSING")
+        raise RuntimeError("No se encontró Cerrar turno para probar el bloqueo sin conteo.")
+    confirmation = accept_ls_fusion_confirmation(page, "Cerrar turno sin conteo físico")
+    if not confirmation.startswith("¿Confirma que desea ejecutar la acción"):
+        raise RuntimeError(
+            "La confirmación nativa no apareció al probar el cierre sin conteo: " + confirmation
+        )
+    message = dismiss_ls_fusion_message(
+        page, "Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"
+    )
+    if "Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo" not in message:
+        raise RuntimeError("El servidor no bloqueó el cierre sin conteo físico: " + message)
+
+    after = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSessionCloseApi", "cash_close_missing_blocked"
+    )
+    if (
+        after.get("sessionStatus") != "OPEN"
+        or after.get("cashCountCloseControlState") != "MISSING"
+        or after.get("closingDateTime")
+    ):
+        raise RuntimeError(
+            "El intento sin conteo modificó el turno: " + json.dumps(after, ensure_ascii=False)
+        )
+    print("UI_CASH_COUNT_MISSING_CLOSE_REJECTED=true")
+    print("UI_CASH_COUNT_MISSING_CLOSE_SESSION_REMAINS_OPEN=true")
+
+
 def verify_cash_count_workflow(
     context: Any,
     url: str,
@@ -10523,6 +10573,7 @@ def inspect_page(url: str) -> int:
                 if os.environ.get("RUBROVA_UI_VERIFY_FIFO_COST", "false").lower() == "true":
                     verify_no_shipment_cost_fallback(context, url)
                 verify_cash_expense_workflow(context, url, page, screenshot_path)
+                verify_cash_count_missing_close_guard(context, url, page)
                 verify_cash_count_workflow(
                     context,
                     url,
