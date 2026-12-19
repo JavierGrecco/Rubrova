@@ -7830,6 +7830,69 @@ def verify_supplier_bill_delivered_cancellation(
         print("UI_SUPPLIER_BILL_DELIVERED_CREATE_ACTION_EXECUTED=true")
     print("UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true")
 
+def verify_retail_purchase_receipt_stock(context: Any, url: str) -> None:
+    """Receive the POS opening stock through a native purchase receipt, not an Adjustment."""
+    endpoint = application_endpoint_url(url, "exec/Rubrova.")
+    response = context.request.get(
+        endpoint + "rubrovaPrepareRetailPurchaseStockApi",
+        timeout=45_000,
+    )
+    if response.status != 200:
+        raise RuntimeError(
+            "La recepción de compra que abastece el POS respondió HTTP "
+            f"{response.status}: {response.text()[:1200]}"
+        )
+    payload = response.json()
+    if isinstance(payload, list):
+        payload = payload[0] if payload else {}
+    if not isinstance(payload, dict):
+        raise RuntimeError("La recepción POS no devolvió un objeto JSON.")
+    print("UI_RETAIL_PURCHASE_RECEIPT_STOCK=" + json.dumps(payload, ensure_ascii=False))
+
+    expected = {
+        "prepared": True,
+        "orderFound": 1,
+        "orderQuantity": 10,
+        "receiptFound": 1,
+        "receiptDone": 1,
+        "receiptCanceled": 0,
+        "receivedQuantity": 10,
+        "receiptLedgerDoneQuantity": 0,
+        "orderPendingQuantity": 0,
+        "stockOnHandBefore": 0,
+        "stockOnHandAfter": 10,
+        "receiptCostAmount": 4000,
+        "incomingQuantity": 10,
+        "outgoingQuantity": 0,
+        "onHand": 10,
+    }
+    for field, wanted in expected.items():
+        actual = payload.get(field)
+        if isinstance(wanted, bool):
+            valid = actual is wanted
+        else:
+            try:
+                valid = abs(float(actual) - wanted) <= 0.001
+            except (TypeError, ValueError):
+                valid = False
+        if not valid:
+            raise RuntimeError(
+                "La compra no abasteció el depósito que consume el POS en "
+                f"{field}: esperado {wanted!r}, recibido {actual!r}. "
+                + json.dumps(payload, ensure_ascii=False)
+            )
+
+    if not str(payload.get("orderNumber") or "").strip() or not str(
+        payload.get("receiptNumber") or ""
+    ).strip():
+        raise RuntimeError(
+            "La compra/recepción del stock POS no recibió numeración documental: "
+            + json.dumps(payload, ensure_ascii=False)
+        )
+    print("UI_RETAIL_PURCHASE_RECEIPT_STOCK_PREPARED=true")
+    print("UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true")
+
+
 def verify_replenishment_source_export(context: Any, url: str) -> None:
     """Validate the native MyCompany export without mutating the ERP."""
     prepare_ci_outgoing_reservation(context, url)
@@ -9985,6 +10048,8 @@ def inspect_page(url: str) -> int:
                     print("UI_RESTART_PERSISTENCE_VERIFIED=true")
                     return 0
 
+                if os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() != "true":
+                    verify_retail_purchase_receipt_stock(context, url)
                 verify_replenishment_source_export(context, url)
                 if os.environ.get("RUBROVA_UI_VERIFY_FIFO_COST", "false").lower() == "true":
                     verify_fifo_cost_ledger_fixture(context, url)

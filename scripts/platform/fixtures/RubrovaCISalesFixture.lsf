@@ -475,14 +475,13 @@ rubrovaTestCashCountAuthorizationApi () {
         ownerCannotApproveSelf = CASE WHEN NOT Retail.rubrovaCanApproveCashCount(rubrovaCITestOwner(), rubrovaCITestOwner()) THEN 1 ELSE 0;
 } @@api;
 
-// Identidades y stock sintéticos del depósito de CI.
+// Identidades, depósito y hoja de conteo del fixture CI; la existencia inicial llega por compra.
 rubrovaCITestLocation() = GROUP MAX Inventory.Location l
     IF Inventory.id(l) = 'rubrova-ci-location';
 rubrovaCITestProduct() = GROUP MAX MasterData.Product p
     IF MasterData.id(p) = 'rubrova-ci-product';
 
 rubrovaCINoShipmentInvoice = DATA Invoicing.Invoice ();
-rubrovaCITestStockSeeded = DATA BOOLEAN ();
 
 // Conteo descartable para probar el contrato real de captura por barcode.
 // Se mantiene en progreso y nunca se valida: no genera movimientos de inventario.
@@ -532,25 +531,8 @@ loadDefaultData () + {
     // Separar deliberadamente costo planificado (ItemCost) y costo físico FIFO.
     MasterData.dataCost(rubrovaCITestProduct(), currentDate()) <- 70;
 
-    IF NOT rubrovaCITestStockSeeded() THEN {
-        NEW adjustmentCI = Inventory.Adjustment {
-            Inventory.type(adjustmentCI) <- Inventory.AdjustmentType.all;
-            Inventory.location(adjustmentCI) <- rubrovaCITestLocation();
-            Inventory.showPrice(adjustmentCI) <- TRUE;
-            Inventory.inProgress(adjustmentCI) <- TRUE;
-
-            NEW adjustmentLineCI = Inventory.AdjustmentLine {
-                Inventory.adjustment(adjustmentLineCI) <- adjustmentCI;
-                Inventory.product(adjustmentLineCI) <- rubrovaCITestProduct();
-                Inventory.location(adjustmentLineCI) <- rubrovaCITestLocation();
-                Inventory.realQuantity(adjustmentLineCI) <- 10;
-                Inventory.price(adjustmentLineCI) <- 400;
-            }
-
-            Inventory.done(adjustmentCI) <- TRUE;
-        }
-        rubrovaCITestStockSeeded() <- TRUE;
-    }
+    // La existencia inicial del POS se recibe desde una compra en el fixture
+    // RubrovaCIReplenishmentFixture; este módulo no crea stock físico sintético.
 
     // MyCompany ya incorpora SessionShipment: ambas cajas de prueba usan el depósito CI.
     Retail.location(Retail.pos('rubrova-ci')) <- rubrovaCITestLocation();

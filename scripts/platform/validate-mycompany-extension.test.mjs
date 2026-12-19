@@ -634,9 +634,18 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeRetailFixtureSource, /7790000000013/);
   assert.match(nativeRetailFixtureSource, /salesPrice\(productCI\) <- 1250/);
   assert.match(nativeSalesFixtureSource, /rubrova-ci-location/);
-  assert.match(nativeSalesFixtureSource, /rubrovaCITestStockSeeded/);
-  assert.match(nativeSalesFixtureSource, /AdjustmentType[.]all/);
-  assert.match(nativeSalesFixtureSource, /realQuantity\(adjustmentLineCI\) <- 10/);
+  assert.doesNotMatch(nativeSalesFixtureSource, /rubrovaCITestStockSeeded/);
+  assert.doesNotMatch(nativeSalesFixtureSource, /realQuantity\(adjustmentLineCI\) <- 10/,
+    "El stock inicial que consume el POS no debe sembrarse mediante Adjustment.");
+  assert.match(nativeReplenishmentFixtureSource, /vendorReference\(posStockOrderCI\) <- 'rubrova-ci-pos-stock'/);
+  assert.match(nativeReplenishmentFixtureSource, /Purchase[.]quantity\(posStockOrderLineCI\) <- 10/);
+  assert.match(nativeReplenishmentFixtureSource, /Purchase[.]price\(posStockOrderLineCI\) <- 400/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaPrepareRetailPurchaseStockApi/);
+  assert.match(nativeReplenishmentFixtureSource, /Inventory[.]validate\(rubrovaCIPosStockReceipt\(\)\)/);
+  assert.match(nativeReplenishmentFixtureSource, /Inventory[.]inQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
+  assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url\)/);
+  assert.match(uiSmokeSource, /UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true/);
+  assert.match(nativeSmokeSource, /UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true/);
   assert.match(nativeSalesFixtureSource, /Retail[.]location\(Retail[.]pos\('rubrova-ci'\)\) <- rubrovaCITestLocation\(\)/);
   assert.match(nativeSalesFixtureSource, /rubrovaTestSalesReconciliationApi/);
   assert.match(nativeSalesFixtureSource, /rubrovaTestInventoryApi/);
