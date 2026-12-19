@@ -1,3 +1,14 @@
+### 2026-12-19 — REP-258 — integración de capacidades base y Retail Core conectado
+
+- **Decisión estratégica:** Rubrova Retail se construye como una solución integrada sobre MyCompany 6.2/lsFusion 6.2. Se reutilizan documentos, formularios, acciones, estados y ledgers nativos; Rubrova adapta flujos y agrega sólo controles/experiencia que falten. No se activa todo el snapshot ni se crean POS, ventas, pagos, stock o caja paralelos.
+- **Composición verificada:** `RubrovaCustom` incorpora MyCompany y las extensiones Rubrova; el cierre transitivo de `RubrovaPOSLocalization` incorpora `RubrovaRetailCashExpenses`, `RubrovaRetailCashReconciliation` y `RubrovaRetailRefundLimits`. Gastos, conteos, devoluciones, ticket, roles y auditoría consumen entidades/operaciones de MyCompany mediante dependencias LSF, no por HTTP interno.
+- **Nuevo contrato de integración:** [Retail MVP punta a punta](RETAIL_MVP_END_TO_END.md) contiene la matriz por capacidad (base reutilizada, extensión propia, estado y brecha), y cinco niveles C0–C4: identificada, compuesta, integrada, validada y operable. Estar en `REQUIRE` no equivale a aceptación de runtime; cada capacidad crítica debe llegar a C4 antes de declarar Retail listo.
+- **Experiencia objetivo:** empresa/local/POS/turno/empleado/depósito/moneda y documentos origen deben conservarse a lo largo de compras, recepción, venta, pagos, ticket, devoluciones, caja, reportes y recuperación. Los perfiles sectoriales componen capacidades sobre los mismos ledgers; Rotisería/Panadería se suma después sin duplicar catálogo, stock, pagos ni caja.
+- **Secuencia:** cerrar Retail Core de punta a punta; completar permisos, autorizaciones, auditoría y continuidad; luego activar perfiles sectoriales; finalmente canales externos y proveedores con adaptadores y pruebas específicas. Las funciones sin proveedor, hardware o aceptación permanecen deshabilitadas/no disponibles.
+- **Integridad:** trabajo en `work/cash-count-review-lock-integration`, PR #23 draft; `main` sin cambios.
+
+---
+
 ### 2026-12-19 — REP-257 — criterio de salida Retail E2E y prueba de impresión/reimpresión
 
 - **Objetivo de producto:** el usuario solicita una versión Retail utilizable de punta a punta. Se establece Retail Core para kiosco/minimercado/autoservicio y un perfil Rotisería/Panadería posterior, para no confundir composición de módulos con una jornada operativa aceptada.
