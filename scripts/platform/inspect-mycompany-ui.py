@@ -4934,6 +4934,7 @@ def verify_cash_count_workflow(
         _cash_expense_number(created, "countFound", "cash count created") != 1
         or created.get("status") != "DRAFT"
         or _cash_expense_number(created, "lineCount", "cash count created") != 3
+        or _cash_expense_number(created, "uncountedLineCount", "cash count created") != 3
         or _cash_expense_number(created, "ledgerSnapshot", "cash count created") != 200
         or _cash_expense_number(created, "allCashCountCount", "cash count created")
             != baseline_counts["allCashCountCount"] + 1
@@ -5015,6 +5016,27 @@ def verify_cash_count_workflow(
         raise RuntimeError("La sesión de caja no recuperó la pestaña Turno después de la carrera.")
     refreshed_session_tabs[0].click(no_wait_after=True)
 
+    zero_setup = fetch_sales_fixture_payload(
+        context, url, "rubrovaSetCITestCashCountZeroLinesApi", "explicit_zero_denominations"
+    )
+    for field, expected in {
+        "lineSetupCompleted": 1,
+        "lineCount": 3,
+        "uncountedLineCount": 0,
+        "zeroQuantityLineCount": 3,
+        "countedTotal": 0,
+        "cashBalance": 200,
+        "ledgerBalance": 200,
+    }.items():
+        actual = _cash_expense_number(zero_setup, field, "explicit zero denomination setup")
+        if abs(actual - expected) > 0.001:
+            raise RuntimeError(
+                f"El cero explícito no se conservó como cantidad contada en {field}: "
+                f"esperado {expected}, recibido {actual}. "
+                + json.dumps(zero_setup, ensure_ascii=False)
+            )
+    print("UI_CASH_COUNT_EXPLICIT_ZERO_IS_VALID=true")
+
     prepared = fetch_sales_fixture_payload(
         context, url, "rubrovaSetCITestCashCountLinesApi", "denominations"
     )
@@ -5027,8 +5049,8 @@ def verify_cash_count_workflow(
     print("UI_CASH_COUNT_LINE_SETUP_APPLIED=true")
 
     for field, expected in {
-        "countFound": 1, "lineSetupCompleted": 1, "lineCount": 3, "ledgerSnapshot": 200,
-        "countedTotal": 190, "difference": -10, "reviewed": 0,
+        "countFound": 1, "lineSetupCompleted": 1, "lineCount": 3, "uncountedLineCount": 0,
+        "ledgerSnapshot": 200, "countedTotal": 190, "difference": -10, "reviewed": 0,
         "cashBalance": 200, "ledgerBalance": 200,
     }.items():
         actual = _cash_expense_number(prepared, field, "cash count denominations")
