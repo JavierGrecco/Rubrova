@@ -284,7 +284,7 @@ rubrovaPrintCustomerTicket '{rubrova.ticket.print}' (Invoicing.Invoice i) {
 rubrovaAutoPrintTicket '{rubrova.ticket.auto_print}' = DATA BOOLEAN (Pos);
 
 EXTEND FORM pos
-    PROPERTIES(p) nameRubrovaStore, rubrovaStore, rubrovaAutoPrintTicket
+    PROPERTIES(p) nameRubrovaStore, rubrovaStore
 ;
 
 afterPosPayment(Invoicing.Invoice i) + {
