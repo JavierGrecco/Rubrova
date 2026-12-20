@@ -10923,12 +10923,13 @@ def inspect_page(url: str) -> int:
                         captured_pdf["url"] = response.url
                         captured_pdf["status"] = response.status
                         try:
-                            finish_error = response.finished()
-                            if finish_error:
-                                raise RuntimeError(str(finish_error))
+                            # Response.body() waits for the response body to finish. Do not
+                            # call response.finished() from this event callback: a finished
+                            # error can abort the callback before it records a recoverable
+                            # body_error, leaving only the URL and causing a KeyError later.
                             captured_pdf["body"] = response.body()
-                            captured_pdf["body_captured_during_event"] = True
-                        except PlaywrightError as error:
+                            captured_pdf["body_source"] = "response_event"
+                        except Exception as error:
                             captured_pdf["body_error"] = str(error)[:1200]
 
                     context.on("response", capture_pdf_response)
@@ -10957,22 +10958,46 @@ def inspect_page(url: str) -> int:
                             f"La acción {stage} no entregó una respuesta PDF en 60 segundos."
                         )
                     print(f"UI_CUSTOMER_TICKET_{stage}_PDF_URL={captured_pdf['url']}")
-                    if "body_error" in captured_pdf:
-                        raise RuntimeError(
-                            f"No se pudo capturar el cuerpo del PDF {stage} durante el evento "
-                            f"de respuesta: {captured_pdf['body_error']}"
-                        )
                     if captured_pdf["status"] != 200:
                         raise RuntimeError(
                             f"La generación del PDF {stage} devolvió HTTP "
                             f"{captured_pdf['status']}: {captured_pdf['url']}"
+                        )
+
+                    # If Chromium discarded the response body during the PRINT
+                    # navigation, retrieve the same temporary URL with the browser
+                    # context's authenticated API client (same cookie jar).
+                    if "body" not in captured_pdf:
+                        try:
+                            fallback_response = context.request.get(
+                                captured_pdf["url"], timeout=60_000
+                            )
+                            captured_pdf["fallback_status"] = fallback_response.status
+                            if fallback_response.status == 200:
+                                captured_pdf["body"] = fallback_response.body()
+                                captured_pdf["body_source"] = "context_request"
+                            else:
+                                captured_pdf["fallback_error"] = (
+                                    f"HTTP {fallback_response.status}"
+                                )
+                        except Exception as error:
+                            captured_pdf["fallback_error"] = str(error)[:1200]
+
+                    if "body" not in captured_pdf:
+                        raise RuntimeError(
+                            f"No se pudo leer el PDF {stage}. "
+                            f"Evento: {captured_pdf.get('body_error', 'sin cuerpo capturado')}; "
+                            f"recuperación autenticada: {captured_pdf.get('fallback_error', 'sin intento')}"
                         )
                     pdf_bytes = captured_pdf["body"]
                     if not pdf_bytes.startswith(b"%PDF-"):
                         raise RuntimeError(
                             f"La respuesta de impresión {stage} no contiene un PDF válido."
                         )
-                    print(f"UI_CUSTOMER_TICKET_{stage}_PDF_BODY_CAPTURED_DURING_RESPONSE_EVENT=true")
+                    print(
+                        f"UI_CUSTOMER_TICKET_{stage}_PDF_BODY_SOURCE="
+                        f"{captured_pdf['body_source']}"
+                    )
                     print(f"UI_CUSTOMER_TICKET_{stage}_PDF_HTTP_STATUS={captured_pdf['status']}")
                     print(f"UI_CUSTOMER_TICKET_{stage}_PDF_BYTES={len(pdf_bytes)}")
                     print(f"UI_CUSTOMER_TICKET_{stage}_PDF_DELIVERED=true")
