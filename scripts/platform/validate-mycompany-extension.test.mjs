@@ -4931,10 +4931,11 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   );
   assert.doesNotMatch(ticketPdfCaptureSource, /pdf_response[.]value/);
   assert.equal(
-    ticketPdfCaptureSource.split("response.body()").length - 1,
+    ticketPdfCaptureSource.split('captured_pdf["body"] = response.body()').length - 1,
     1,
-    "La respuesta de Chromium se lee sólo dentro del callback; la recuperación usa APIRequestContext."
+    "La respuesta de Chromium se lee una vez dentro del callback; la recuperación usa APIRequestContext."
   );
+  assert.ok(ticketPdfCaptureSource.includes("captured_pdf[\"body\"] = fallback_response.body()"));
   assert.ok(ticketPdfCaptureSource.includes('f"UI_CUSTOMER_TICKET_{stage}_PDF_BODY_SOURCE="'));
   assert.ok(uiSmokeSource.includes('request_ticket_pdf("Imprimir ticket comercial original", "ORIGINAL")'));
   assert.ok(uiSmokeSource.includes('request_ticket_pdf("Reimprimir ticket comercial", "REPRINT")'));
