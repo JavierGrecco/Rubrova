@@ -4913,7 +4913,7 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.ok(ticketPdfCaptureSource.includes('"/file/temp/" in response.url'));
   assert.ok(ticketPdfCaptureSource.includes('captured_pdf["status"] = response.status'));
   assert.ok(ticketPdfCaptureSource.includes('pdf_bytes.startswith(b"%PDF-")'));
-  assert.doesNotMatch(ticketPdfCaptureSource, /^\\s*finish_error\\s*=\\s*response[.]finished\\(\\)/m);
+  assert.doesNotMatch(ticketPdfCaptureSource, /^\s*finish_error\s*=\s*response[.]finished\(\)/m);
   const pdfHandlerIndex = ticketPdfCaptureSource.indexOf("def capture_pdf_response(");
   const pdfBodyCaptureIndex = ticketPdfCaptureSource.indexOf('captured_pdf["body"] = response.body()');
   const pdfListenerAttachIndex = ticketPdfCaptureSource.indexOf('context.on("response", capture_pdf_response)');
