@@ -4903,32 +4903,39 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   );
   assert.ok(ticketPdfCaptureSource.includes('context.on("response", capture_pdf_response)'));
   assert.ok(ticketPdfCaptureSource.includes('context.remove_listener("response", capture_pdf_response)'));
-  assert.ok(ticketPdfCaptureSource.includes('finish_error = response.finished()'));
   assert.ok(ticketPdfCaptureSource.includes('captured_pdf["body"] = response.body()'));
+  assert.ok(ticketPdfCaptureSource.includes('captured_pdf["body_source"] = "response_event"'));
+  assert.ok(ticketPdfCaptureSource.includes("except Exception as error:"));
+  assert.ok(ticketPdfCaptureSource.includes("context.request.get("));
+  assert.ok(ticketPdfCaptureSource.includes("fallback_response.body()"));
+  assert.ok(ticketPdfCaptureSource.includes('captured_pdf["body_source"] = "context_request"'));
   assert.ok(ticketPdfCaptureSource.includes("deadline = time.monotonic() + 60"));
   assert.ok(ticketPdfCaptureSource.includes('"/file/temp/" in response.url'));
   assert.ok(ticketPdfCaptureSource.includes('captured_pdf["status"] = response.status'));
   assert.ok(ticketPdfCaptureSource.includes('pdf_bytes.startswith(b"%PDF-")'));
+  assert.doesNotMatch(ticketPdfCaptureSource, /response[.]finished\(\)/);
   const pdfHandlerIndex = ticketPdfCaptureSource.indexOf("def capture_pdf_response(");
   const pdfBodyCaptureIndex = ticketPdfCaptureSource.indexOf('captured_pdf["body"] = response.body()');
   const pdfListenerAttachIndex = ticketPdfCaptureSource.indexOf('context.on("response", capture_pdf_response)');
   const pdfActionClickIndex = ticketPdfCaptureSource.indexOf("if not click_lsfusion_property_action(");
   const pdfListenerRemoveIndex = ticketPdfCaptureSource.indexOf('context.remove_listener("response", capture_pdf_response)');
+  const pdfFallbackIndex = ticketPdfCaptureSource.indexOf("fallback_response = context.request.get(");
   assert.ok(
     pdfHandlerIndex >= 0 &&
     pdfHandlerIndex < pdfBodyCaptureIndex &&
     pdfBodyCaptureIndex < pdfListenerAttachIndex &&
     pdfListenerAttachIndex < pdfActionClickIndex &&
-    pdfActionClickIndex < pdfListenerRemoveIndex,
-    "El callback debe capturar el cuerpo antes de registrar/disparar la acción y retirar el listener al finalizar."
+    pdfActionClickIndex < pdfListenerRemoveIndex &&
+    pdfListenerRemoveIndex < pdfFallbackIndex,
+    "El callback debe intentar leer el cuerpo antes del clic; si no puede, se recupera después por el cliente autenticado del contexto."
   );
   assert.doesNotMatch(ticketPdfCaptureSource, /pdf_response[.]value/);
   assert.equal(
     ticketPdfCaptureSource.split("response.body()").length - 1,
     1,
-    "El cuerpo del PDF se debe leer una sola vez, dentro del callback de respuesta."
+    "La respuesta de Chromium se lee sólo dentro del callback; la recuperación usa APIRequestContext."
   );
-  assert.ok(ticketPdfCaptureSource.includes("PDF_BODY_CAPTURED_DURING_RESPONSE_EVENT=true"));
+  assert.ok(ticketPdfCaptureSource.includes('f"UI_CUSTOMER_TICKET_{stage}_PDF_BODY_SOURCE="'));
   assert.ok(uiSmokeSource.includes('request_ticket_pdf("Imprimir ticket comercial original", "ORIGINAL")'));
   assert.ok(uiSmokeSource.includes('request_ticket_pdf("Reimprimir ticket comercial", "REPRINT")'));
   assert.ok(uiSmokeSource.includes('print(f"UI_CUSTOMER_TICKET_{stage}_PDF_DELIVERED=true")'));
