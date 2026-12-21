@@ -671,6 +671,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "Los radios estilizados deben resolverse por su etiqueta HTML asociada.");
   assert.match(purchaseOrderEditor, /visible_labels\[0\]\.click\(no_wait_after=True\)/,
     "La automatización debe activar la etiqueta visible como lo haría un operador.");
+  assert.match(purchaseOrderEditor, /editor = selected_radio/,
+    "La lectura final debe verificar la opción elegida y no el primer radio del grupo.");
   assert.match(purchaseOrderEditor, /UI_PURCHASE_ORDER_RADIO_GROUP_CLICK_TARGET_/,
     "El smoke debe registrar si usó la etiqueta visible o el input visible.");
   assert.match(purchaseOrderEditor, /if not selected_radio\.is_visible\(\):[\s\S]*?selected_radio\.check\(\)/,
