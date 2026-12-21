@@ -8000,7 +8000,27 @@ def verify_retail_purchase_receipt_stock(
                 f"se encontraron {receipt_rows.count()}."
             )
         receipt_rows.first.scroll_into_view_if_needed()
-        receipt_rows.first.dblclick(no_wait_after=True)
+        receipt_row = receipt_rows.first
+        receipt_cells = receipt_row.locator("td")
+        if receipt_cells.count() < 1:
+            raise RuntimeError(
+                f"La fila de Receipt {receipt_number} no expone ninguna celda seleccionable."
+            )
+        receipt_cells.first.click(no_wait_after=True)
+        print("UI_PURCHASE_RECEIPT_ROW_SELECTED=true")
+
+        # PurchaseOrderReceipt exposes the related Receipt through the native EDIT
+        # operation on OBJECTS rc. Select the unique row, then invoke edit(rc) through
+        # its exact lsFusion property container; a generic row double-click is not
+        # guaranteed to dispatch NEWSESSION EDIT for this embedded GRID.
+        if not click_lsfusion_property_action(
+            purchase_page, "edit(rc)", "EDITAR_RECEPCION_DESDE_PEDIDO"
+        ):
+            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_EDIT_ACTION_NOT_FOUND")
+            raise RuntimeError(
+                "La grilla nativa de Receipts no expuso una única acción EDIT(rc) visible."
+            )
+        print("UI_PURCHASE_RECEIPT_EDIT_ACTION_CLICKED=true")
         print("UI_PURCHASE_RECEIPT_OPENED_FROM_ORDER=true")
 
         validate_action = purchase_page.locator(
