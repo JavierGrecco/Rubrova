@@ -684,6 +684,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /def verify_retail_purchase_receipt_stock\(\s*context: Any, url: str, page: Any/);
   assert.match(uiSmokeSource, /rubrovaCaptureRetailPurchaseReceiptForUISmokeApi/);
   assert.match(uiSmokeSource, /rubrovaTestRetailPurchaseStockStateApi/);
+  assert.match(uiSmokeSource, /purchase_context[.]request[.]get\(\s*endpoint \+ "rubrovaTestRetailPurchaseStockStateApi"/,
+    "La conciliación posterior a Fill done debe usar la misma sesión autenticada que edita la Receipt.");
   assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url, page\)/);
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "setDone\(r\)"/);
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "validate\(r\)"/);
