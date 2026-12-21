@@ -7985,6 +7985,25 @@ def set_native_purchase_order_editor(
         )
 
 
+def select_native_purchase_order_tab(page: Any, label: str) -> None:
+    """Select one visible native PurchaseOrder tab by its exact caption."""
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        tabs = visible_tab_bar_items(page, label)
+        if len(tabs) > 1:
+            raise RuntimeError(
+                f"La orden muestra varias pestañas visibles {label!r}; no se elegirá por posición."
+            )
+        if len(tabs) == 1:
+            tabs[0].click(no_wait_after=True)
+            page.wait_for_timeout(350)
+            print(f"UI_PURCHASE_ORDER_TAB_SELECTED={label}")
+            return
+        page.wait_for_timeout(200)
+    visible_snapshot(page, f"UI_PURCHASE_ORDER_TAB_{label.upper().replace(' ', '_')}_NOT_AVAILABLE")
+    raise RuntimeError(f"No se encontró la pestaña nativa {label!r} del pedido.")
+
+
 def create_retail_purchase_order_from_ui(page: Any) -> None:
     """Create and confirm the POS replenishment order with native MyCompany forms."""
     if not click_exact_link(page, "Compras", submenu_label="Órdenes de compra"):
@@ -7999,24 +8018,26 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_ACTION_NOT_AVAILABLE")
         raise RuntimeError("El listado nativo no expuso el control Agregar del formulario orders.")
     try:
-        # MyCompany 6.2 renders confirmDraft as a form action, not as an editor.
-        # Detect the opened PurchaseOrder through its editable vendor reference field.
-        vendor_reference_editor = lsfusion_property_editor(page, "vendorReference(o)")
-        if not vendor_reference_editor.is_visible():
-            raise RuntimeError("El campo vendorReference(o) no quedó visible.")
+        # nameVendor is part of the always-visible header. vendorReference lives
+        # under the separate "Other information" tab in MyCompany 6.2.
+        vendor_editor = lsfusion_property_editor(page, "nameVendor(o)")
+        if not vendor_editor.is_visible():
+            raise RuntimeError("El editor nameVendor(o) no quedó visible.")
     except (PlaywrightError, RuntimeError) as error:
         visible_snapshot(page, "UI_PURCHASE_ORDER_FORM_NOT_OPENED")
         raise RuntimeError(
             "La acción Agregar no abrió el editor nativo PurchaseOrder "
-            "con el campo vendorReference(o) visible."
+            "con el proveedor visible en el encabezado."
         ) from error
     print("UI_PURCHASE_ORDER_FORM_OPENED=true")
-    print("UI_PURCHASE_ORDER_FORM_DETECTED_BY=PROPERTY(vendorReference(o))")
+    print("UI_PURCHASE_ORDER_FORM_DETECTED_BY=PROPERTY(nameVendor(o))")
 
     set_native_purchase_order_editor(page, "nameVendor(o)", "de prueba Rubrova Proveedor", reference=True)
     set_native_purchase_order_editor(page, "nameLocation(o)", "Depósito de prueba Rubrova", reference=True)
     set_native_purchase_order_editor(page, "nameCurrency(o)", "Peso argentino", reference=True)
+    select_native_purchase_order_tab(page, "Other information")
     set_native_purchase_order_editor(page, "vendorReference(o)", "rubrova-ci-pos-stock")
+    select_native_purchase_order_tab(page, "Lines")
 
     if not click_exact_action(page, "Agregar"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_LINE_ACTION_NOT_AVAILABLE")
