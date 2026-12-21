@@ -159,3 +159,17 @@ La captura histórica ahora normaliza explícitamente a cero descuento, subtotal
 - Si Chromium no permite recuperar esos bytes, el inspector repite el GET de la URL temporal mediante context.request, cliente API autenticado que comparte las cookies del mismo BrowserContext. La respuesta alternativa también debe ser HTTP 200 y comenzar con %PDF-; si ninguna vía entrega bytes, el error ahora incluye ambos diagnósticos y nunca se convierte en un KeyError.
 - Commit 31e65f5: la regresión estática verifica el orden del listener, el intento de lectura temprana, la captura general de errores y la recuperación por context.request.
 - Estado de aceptación: fuente y pruebas estáticas actualizadas; la compilación y smoke del nuevo HEAD todavía deben confirmar ORIGINAL y REPRINT con PDF válido. La aceptación de impresora física sigue siendo una prueba separada.
+
+## ORIGINAL y COPIA aceptados en runtime Linux — workflow #50782639107, 21 de diciembre de 2026
+
+El smoke [#50782639107](https://github.com/JavierGrecco/Rubrova/actions/runs/50782639107), SHA `97276545f261addb8bde3cbcce111b530959bce3`, completó impresión y reimpresión desde la UI autenticada del POS:
+
+- **ORIGINAL:** el PDF se recuperó por `context.request` autenticado; HTTP 200, 40.025 bytes y firma `%PDF-`.
+- **REIMPRESIÓN:** HTTP 200, 39.896 bytes y firma PDF válida.
+- La segunda salida se marcó `COPIA`; quedó registro de auditoría de impresión.
+- La conciliación posterior mantuvo una venta, un pago y un movimiento de stock; la reimpresión no agregó pagos, ventas ni movimientos de inventario.
+- La prueba continuó después de ambos PDF y completó devolución, caja y reinicio.
+
+**Estado:** generación, recuperación de bytes, reimpresión COPIA, auditoría y ausencia de efecto contable aceptados en runtime Linux nativo. El mecanismo alternativo es un GET a la URL temporal del documento usando las cookies del mismo BrowserContext cuando Chromium no conserva el cuerpo de la respuesta PRINT.
+
+**Pendiente separado:** impresora térmica física de 80 mm (ancho útil, escala, márgenes, corte, avance, caracteres, desconexión/reintento y configuración por caja). El PDF validado no acredita todavía papel impreso ni autoimpresión de todos los perfiles.
