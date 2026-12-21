@@ -659,6 +659,20 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /select_native_purchase_order_tab\(page, "Lines"\)/,
     "La carga de artículos se realiza en la pestaña Lines de MyCompany.");
   assert.match(uiSmokeSource, /click_lsfusion_action_by_caption\(page, "Agregar", "AGREGAR_LINEA_PEDIDO"\)/);
+  assert.match(uiSmokeSource, /activate_native_grid_cell_editor\(\s*page, "GRID\(l\)", "Artículo", "nameItem\(l\)", "EDITAR_ARTICULO_LINEA"\s*\)/);
+  const lineGridEditorStart = uiSmokeSource.indexOf("def activate_native_grid_cell_editor(");
+  const lineGridEditorEnd = uiSmokeSource.indexOf("def create_retail_purchase_order_from_ui(", lineGridEditorStart);
+  const lineGridEditor = uiSmokeSource.slice(lineGridEditorStart, lineGridEditorEnd);
+  assert.ok(lineGridEditorStart >= 0 && lineGridEditorEnd > lineGridEditorStart,
+    "Falta el editor de celdas nativo para la nueva línea de compra.");
+  assert.match(lineGridEditor, /tr\\.data-grid-column-row/,
+    "El editor debe resolver la columna por su encabezado real de grilla.");
+  assert.match(lineGridEditor, /column_caption/,
+    "La selección de celda debe realizarse mediante el rótulo de columna exacto.");
+  assert.match(lineGridEditor, /cell\\.dblclick\\(no_wait_after=True\\)/,
+    "El artículo debe entrar en edición con la interacción nativa de doble clic.");
+  assert.match(lineGridEditor, /lsfusion_property_editor\\(page, property_expression\\)/,
+    "Tras el doble clic debe aparecer el editor PROPERTY del artículo.");
   const addLineHelperStart = uiSmokeSource.indexOf("def click_lsfusion_action_by_caption(");
   const addLineHelperEnd = uiSmokeSource.indexOf("def fetch_sales_fixture_payload(", addLineHelperStart);
   const addLineHelper = uiSmokeSource.slice(addLineHelperStart, addLineHelperEnd);
