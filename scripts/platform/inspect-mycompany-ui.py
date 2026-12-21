@@ -8006,72 +8006,27 @@ def verify_retail_purchase_receipt_stock(
             raise RuntimeError(
                 f"La fila de Receipt {receipt_number} no expone ninguna celda seleccionable."
             )
-        receipt_cells.first.click(no_wait_after=True)
-        print("UI_PURCHASE_RECEIPT_ROW_SELECTED=true")
-
-        # MyCompany 6.2 renders the native EDIT operation of this embedded GRID
-        # with the visible caption "Editar". It is not an lsFusion PROPERTY(edit(rc))
-        # container, so resolve the unique visible caption and click its rendered
-        # control instead of synthesizing a nonexistent property action.
-        edit_label = purchase_page.get_by_text("Editar", exact=True)
-        edit_visible: list[Any] = []
-        edit_diagnostics: list[dict[str, Any]] = []
-        edit_deadline = time.monotonic() + 10
-        while time.monotonic() < edit_deadline:
-            edit_visible = []
-            edit_diagnostics = []
-            for edit_index in range(edit_label.count()):
-                candidate = edit_label.nth(edit_index)
-                try:
-                    is_visible = candidate.is_visible()
-                    edit_diagnostics.append(candidate.evaluate(
-                        """element => ({
-                            tag: element.tagName.toLowerCase(),
-                            text: (element.innerText || element.textContent || "").trim(),
-                            className: typeof element.className === "string" ? element.className : "",
-                            container: element.getAttribute("lsfusion-container") || "",
-                            outerHTML: element.outerHTML.slice(0, 700),
-                            ancestors: Array.from((function* () {
-                                let node = element.parentElement;
-                                let depth = 0;
-                                while (node && depth < 4) {
-                                    yield node;
-                                    node = node.parentElement;
-                                    depth += 1;
-                                }
-                            })()).map(node => ({
-                                tag: node.tagName.toLowerCase(),
-                                role: node.getAttribute("role") || "",
-                                tabIndex: node.getAttribute("tabindex") || "",
-                                container: node.getAttribute("lsfusion-container") || "",
-                                className: typeof node.className === "string" ? node.className : "",
-                                text: (node.innerText || node.textContent || "").trim().slice(0, 160),
-                                outerHTML: node.outerHTML.slice(0, 700)
-                            }))
-                        })"""
-                    ))
-                    if is_visible:
-                        edit_visible.append(candidate)
-                except PlaywrightError:
-                    continue
-            if edit_visible:
-                break
-            purchase_page.wait_for_timeout(250)
-
-        print(f"UI_PURCHASE_RECEIPT_EDIT_LABEL_MATCHES={len(edit_visible)}")
-        print(
-            "UI_PURCHASE_RECEIPT_EDIT_LABEL_DIAGNOSTIC="
-            + json.dumps(edit_diagnostics, ensure_ascii=False)
+        receipt_cell = receipt_cells.first
+        cell_diagnostic = receipt_cell.evaluate(
+            """element => ({
+                tag: element.tagName.toLowerCase(),
+                text: (element.innerText || element.textContent || "").trim(),
+                className: typeof element.className === "string" ? element.className : "",
+                outerHTML: element.outerHTML.slice(0, 900),
+                rowText: (element.closest("tr")?.innerText || "").trim()
+            })"""
         )
-        if len(edit_visible) != 1:
-            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_EDIT_LABEL_NOT_UNIQUE")
-            raise RuntimeError(
-                "La grilla nativa de Recepciones debe mostrar un único control Editar visible; "
-                f"se encontraron {len(edit_visible)}."
-            )
-        edit_visible[0].scroll_into_view_if_needed()
-        edit_visible[0].click(no_wait_after=True)
-        print("UI_PURCHASE_RECEIPT_EDIT_ACTION_LABEL_CLICKED=true")
+        print(
+            "UI_PURCHASE_RECEIPT_NUMBER_CELL="
+            + json.dumps(cell_diagnostic, ensure_ascii=False)
+        )
+        receipt_cell.scroll_into_view_if_needed()
+        # Receipt is declared with PROPERTIES(rc) NEWSESSION EDIT GRID and its
+        # toolbar system is deliberately removed from the embedded Order design.
+        # The native EDIT contract is therefore the grid's row-cell double-click,
+        # not an independent PROPERTY(edit(rc)) or the parent Order's "Editar" button.
+        receipt_cell.dblclick(no_wait_after=True)
+        print("UI_PURCHASE_RECEIPT_EDIT_ACTION_CELL_DOUBLE_CLICKED=true")
         print("UI_PURCHASE_RECEIPT_OPENED_FROM_ORDER=true")
 
         validate_action = purchase_page.locator(
@@ -8080,9 +8035,21 @@ def verify_retail_purchase_receipt_stock(
         try:
             validate_action.wait_for(state="visible", timeout=20_000)
         except PlaywrightTimeoutError as error:
+            print(
+                "UI_PURCHASE_RECEIPT_GRID_ROW_AFTER_EDIT="
+                + json.dumps(
+                    {
+                        "rowText": receipt_row.inner_text(timeout=3_000),
+                        "rowHtml": receipt_row.evaluate("element => element.outerHTML.slice(0, 2400)"),
+                        "gridHtml": receipt_grid.evaluate("element => element.outerHTML.slice(0, 6000)"),
+                    },
+                    ensure_ascii=False,
+                )
+            )
             visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_FORM_NOT_OPENED")
             raise RuntimeError(
-                "No se abrió el formulario Receipt con la acción nativa validate(r)."
+                "El doble clic en la celda de número no abrió el formulario Receipt; "
+                "no se acepta continuar sin ejecutar la acción nativa EDIT del grid."
             ) from error
         print("UI_PURCHASE_RECEIPT_FORM_OPENED=true")
 
