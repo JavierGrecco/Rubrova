@@ -1137,6 +1137,89 @@ def click_lsfusion_property_action(
     return False
 
 
+
+def click_lsfusion_action_by_caption(
+    page: Any, caption: str, label: str
+) -> bool:
+    """Resolve a visible native action by exact caption, then click its PROPERTY container."""
+    candidates = page.evaluate(
+        """caption => {
+            const normalize = value => String(value || "").replace(/\\s+/g, " ").trim();
+            const isVisible = element => {
+                const style = getComputedStyle(element);
+                const rect = element.getBoundingClientRect();
+                return style.display !== "none" && style.visibility !== "hidden" &&
+                    style.opacity !== "0" && rect.width > 0 && rect.height > 0;
+            };
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const matches = [];
+            while (walker.nextNode()) {
+                const textNode = walker.currentNode;
+                if (normalize(textNode.nodeValue) !== caption) continue;
+                const owner = textNode.parentElement;
+                if (!owner || !isVisible(owner)) continue;
+                const propertyAncestors = [];
+                for (let node = owner, depth = 0; node && node !== document.body && depth < 10;
+                     node = node.parentElement, depth++) {
+                    const property = node.getAttribute("lsfusion-container") || "";
+                    if (!property.startsWith("PROPERTY(") || !property.endsWith(")")) continue;
+                    propertyAncestors.push({
+                        property,
+                        tag: node.tagName.toLowerCase(),
+                        className: typeof node.className === "string" ? node.className : "",
+                        role: node.getAttribute("role") || "",
+                        tabIndex: node.getAttribute("tabindex") || "",
+                        text: normalize(node.innerText || node.textContent || "").slice(0, 180),
+                        visible: isVisible(node),
+                        outerHTML: node.outerHTML.slice(0, 1000)
+                    });
+                }
+                matches.push({
+                    ownerTag: owner.tagName.toLowerCase(),
+                    ownerClass: typeof owner.className === "string" ? owner.className : "",
+                    ownerText: normalize(owner.innerText || owner.textContent || "").slice(0, 120),
+                    propertyAncestors
+                });
+            }
+            return matches;
+        }""",
+        caption,
+    )
+    property_candidates: dict[str, dict[str, Any]] = {}
+    for match in candidates:
+        for ancestor in match.get("propertyAncestors", []):
+            if ancestor.get("visible"):
+                property_candidates[str(ancestor.get("property") or "")] = ancestor
+
+    print(
+        f"UI_ACTION_{label.upper().replace(' ', '_')}_CAPTION_MATCHES="
+        + json.dumps(candidates, ensure_ascii=False)
+    )
+    if len(property_candidates) != 1:
+        print(
+            f"UI_ACTION_{label.upper().replace(' ', '_')}_PROPERTY_CANDIDATE_COUNT="
+            f"{len(property_candidates)}"
+        )
+        raise RuntimeError(
+            f"La etiqueta visible {caption!r} no identificó una única acción nativa "
+            "PROPERTY de lsFusion: "
+            + json.dumps(list(property_candidates.values()), ensure_ascii=False)
+        )
+
+    property_container = next(iter(property_candidates.values()))
+    property_id = str(property_container["property"])
+    property_expression = property_id[len("PROPERTY("):-1]
+    print(
+        f"UI_ACTION_{label.upper().replace(' ', '_')}_PROPERTY_RESOLVED="
+        + json.dumps(property_container, ensure_ascii=False)
+    )
+    if not click_lsfusion_property_action(page, property_expression, label):
+        raise RuntimeError(
+            f"La acción nativa asociada a {caption!r} ({property_expression}) "
+            "no pudo recibir un clic físico verificable."
+        )
+    return True
+
 def fetch_sales_fixture_payload(
     context: Any,
     url: str,
@@ -8209,9 +8292,9 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
     set_native_purchase_order_editor(page, "vendorReference(o)", "rubrova-ci-pos-stock")
     select_native_purchase_order_tab(page, "Lines")
 
-    if not click_exact_action(page, "Agregar"):
+    if not click_lsfusion_action_by_caption(page, "Agregar", "AGREGAR_LINEA_PEDIDO"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_LINE_ACTION_NOT_AVAILABLE")
-        raise RuntimeError("El formulario PurchaseOrder no expuso el botón nativo Agregar para crear su línea.")
+        raise RuntimeError("El formulario PurchaseOrder no expuso la acción nativa Agregar para crear su línea.")
     set_native_purchase_order_editor(page, "nameItem(l)", "Producto de prueba Rubrova", reference=True)
     set_native_purchase_order_editor(page, "quantity(l)", "10")
     set_native_purchase_order_editor(page, "price(l)", "400")
