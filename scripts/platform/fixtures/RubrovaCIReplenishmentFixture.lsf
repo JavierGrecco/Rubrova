@@ -70,24 +70,8 @@ loadDefaultData () + {
             Purchase.confirmed(purchaseOrderCI) <- TRUE;
         }
 
-        // Existencia inicial que después consumirá el POS: compra real del fixture,
-        // Receipt Ready nativa y confirmación posterior mediante ReceiptDone.
-        NEW posStockOrderCI = Purchase.Order {
-            Purchase.type(posStockOrderCI) <- Purchase.orderType('order');
-            Purchase.vendor(posStockOrderCI) <- rubrovaCIReplenishmentPartner();
-            Purchase.company(posStockOrderCI) <- MasterData.defaultCompany();
-            Purchase.location(posStockOrderCI) <- Sales.rubrovaCITestLocation();
-            Purchase.currency(posStockOrderCI) <- MasterData.defaultCurrency();
-            Purchase.scheduledDateTime(posStockOrderCI) <- currentDateTime();
-            Purchase.vendorReference(posStockOrderCI) <- 'rubrova-ci-pos-stock';
-            NEW posStockOrderLineCI = Purchase.OrderLine {
-                Purchase.order(posStockOrderLineCI) <- posStockOrderCI;
-                Purchase.item(posStockOrderLineCI) <- Sales.rubrovaCITestProduct();
-                Purchase.quantity(posStockOrderLineCI) <- 10;
-                Purchase.price(posStockOrderLineCI) <- 400;
-            }
-            Purchase.confirmed(posStockOrderCI) <- TRUE;
-        }
+        // La orden que abastece el POS no se siembra en loadDefaultData:
+        // la crea y confirma el propietario desde Compras / Órdenes de compra durante el smoke UI.
 
         rubrovaCIHistoricalFixturePrepared() <- NULL;
         rubrovaCIHistoricalPrecheckPrepared() <- NULL;
@@ -96,11 +80,9 @@ loadDefaultData () + {
     }
 }
 
-// La orden sintética queda creada/confirmada durante loadDefaultData, lo que hace
-// que PurchaseOrderReceipt genere la Receipt Ready nativa. La transición Ready -> Done
-// ya no se ejecuta por API: el operador autenticado la completa desde los formularios
-// MyCompany (setDone + validate). Esta referencia sólo conserva identidad entre pantallas
-// porque ReceiptDone limpia reserveReceipt(order) al completar la recepción.
+// La orden POS se crea y confirma en la interfaz nativa MyCompany durante el smoke.
+// El identificador se resuelve por la referencia ingresada por el propietario y se conserva
+// la Receipt Ready antes de validar Done, porque ReceiptDone limpia reserveReceipt(order).
 rubrovaCIPosStockOrder() = GROUP MAX Purchase.Order o
     IF Purchase.vendorReference(o) = 'rubrova-ci-pos-stock';
 rubrovaCIPosStockOrderLine() = GROUP MAX Purchase.OrderLine l

@@ -7830,65 +7830,208 @@ def verify_supplier_bill_delivered_cancellation(
         print("UI_SUPPLIER_BILL_DELIVERED_CREATE_ACTION_EXECUTED=true")
     print("UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true")
 
+
+
+def set_native_purchase_order_editor(
+    page: Any,
+    property_expression: str,
+    value: str,
+    *,
+    reference: bool = False,
+) -> None:
+    """Set one native PurchaseOrder/OrderLine editor and commit its GWT change."""
+    editor = lsfusion_property_editor(page, property_expression)
+    before = editor.evaluate(
+        """element => ({
+            tag: element.tagName.toLowerCase(),
+            type: element.type || "",
+            value: element.value || "",
+            selectedText: element.tagName.toLowerCase() === "select"
+                ? (element.selectedOptions[0]?.textContent || "").trim() : "",
+            options: element.tagName.toLowerCase() === "select"
+                ? Array.from(element.options).map(option => ({
+                    label: (option.textContent || "").trim(),
+                    value: option.value,
+                    disabled: option.disabled
+                })) : []
+        })"""
+    )
+    print(
+        f"UI_PURCHASE_ORDER_EDITOR_{property_expression.replace('(', '_').replace(')', '').upper()}_BEFORE="
+        + json.dumps(before, ensure_ascii=False)
+    )
+    if before["tag"] == "select":
+        wanted = " ".join(value.split()).casefold()
+        choices = [
+            option for option in before["options"]
+            if " ".join(str(option["label"]).split()).casefold() == wanted
+            and not option["disabled"]
+        ]
+        if len(choices) != 1:
+            raise RuntimeError(
+                f"PROPERTY({property_expression}) debe ofrecer una única opción {value!r}; "
+                + json.dumps(before["options"], ensure_ascii=False)
+            )
+        editor.select_option(label=choices[0]["label"])
+        editor.press("Tab")
+    else:
+        editor.click()
+        editor.fill(value)
+        if reference:
+            page.wait_for_timeout(650)
+            exact_matches = page.get_by_text(value, exact=True)
+            visible_matches = [
+                exact_matches.nth(index)
+                for index in range(exact_matches.count())
+                if exact_matches.nth(index).is_visible()
+            ]
+            preferred: list[Any] = []
+            match_details: list[dict[str, Any]] = []
+            for candidate in visible_matches:
+                detail = candidate.evaluate(
+                    """element => {
+                        const ancestors = [];
+                        let node = element;
+                        for (let depth = 0; node && depth < 5; depth++, node = node.parentElement) {
+                            ancestors.push({
+                                tag: node.tagName.toLowerCase(),
+                                role: node.getAttribute("role") || "",
+                                className: typeof node.className === "string" ? node.className : "",
+                                container: node.getAttribute("lsfusion-container") || ""
+                            });
+                        }
+                        return {
+                            tag: element.tagName.toLowerCase(),
+                            role: element.getAttribute("role") || "",
+                            className: typeof element.className === "string" ? element.className : "",
+                            text: (element.innerText || element.textContent || "").trim(),
+                            ancestors
+                        };
+                    }"""
+                )
+                match_details.append(detail)
+                class_and_role = " ".join(
+                    [str(detail.get("role") or ""), str(detail.get("className") or "")]
+                    + [
+                        str(ancestor.get("role") or "") + " " + str(ancestor.get("className") or "")
+                        for ancestor in detail["ancestors"]
+                    ]
+                ).casefold()
+                if (
+                    detail["tag"] in {"li", "option"}
+                    or detail.get("role") == "option"
+                    or any(token in class_and_role for token in ("suggest", "autocomplete", "dropdown", "listbox"))
+                ):
+                    preferred.append(candidate)
+            if len(preferred) == 1:
+                preferred[0].click(no_wait_after=True)
+            elif len(visible_matches) == 1:
+                visible_matches[0].click(no_wait_after=True)
+            elif not visible_matches:
+                # Native lsFusion SuggestBox accepts the filtered first result with ArrowDown + Enter.
+                editor.press("ArrowDown")
+                editor.press("Enter")
+            else:
+                raise RuntimeError(
+                    f"PROPERTY({property_expression}) mostró una selección ambigua para {value!r}: "
+                    + json.dumps(match_details, ensure_ascii=False)
+                )
+        editor.press("Tab")
+    page.wait_for_timeout(350)
+    after = editor.evaluate(
+        """element => ({
+            tag: element.tagName.toLowerCase(),
+            type: element.type || "",
+            value: element.value || "",
+            selectedText: element.tagName.toLowerCase() === "select"
+                ? (element.selectedOptions[0]?.textContent || "").trim() : "",
+            ariaInvalid: element.getAttribute("aria-invalid")
+        })"""
+    )
+    print(
+        f"UI_PURCHASE_ORDER_EDITOR_{property_expression.replace('(', '_').replace(')', '').upper()}_AFTER="
+        + json.dumps(after, ensure_ascii=False)
+    )
+    if after.get("ariaInvalid") == "true":
+        raise RuntimeError(f"PROPERTY({property_expression}) quedó inválida: {after!r}")
+    if after["tag"] == "select":
+        actual = " ".join(str(after.get("selectedText") or "").split()).casefold()
+    else:
+        actual = " ".join(str(after.get("value") or "").split()).casefold()
+    wanted = " ".join(value.split()).casefold()
+    if not actual or (not reference and actual != wanted):
+        raise RuntimeError(
+            f"PROPERTY({property_expression}) no conservó el valor solicitado {value!r}: "
+            + json.dumps(after, ensure_ascii=False)
+        )
+
+
+def create_retail_purchase_order_from_ui(page: Any) -> None:
+    """Create and confirm the POS replenishment order with native MyCompany forms."""
+    if not click_exact_link(page, "Compras", submenu_label="Órdenes de compra"):
+        visible_snapshot(page, "UI_PURCHASE_ORDER_CREATE_NAVIGATION_FAILED")
+        raise RuntimeError("No se encontró la navegación nativa Compras / Órdenes de compra.")
+    if not click_exact_link(page, "Órdenes de compra"):
+        visible_snapshot(page, "UI_PURCHASE_ORDER_LIST_NOT_OPENED")
+        raise RuntimeError("No se pudo abrir el listado nativo de Órdenes de compra.")
+    print("UI_PURCHASE_ORDER_LIST_OPENED=true")
+
+    if not click_lsfusion_property_action(page, "new(o)", "NUEVO_PEDIDO_COMPRA"):
+        visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("El listado nativo no expuso NEW para crear un pedido de compra.")
+    confirm_draft = page.locator('[lsfusion-container="PROPERTY(confirmDraft(o))"]')
+    try:
+        confirm_draft.wait_for(state="visible", timeout=20_000)
+    except PlaywrightTimeoutError as error:
+        visible_snapshot(page, "UI_PURCHASE_ORDER_FORM_NOT_OPENED")
+        raise RuntimeError(
+            "La acción NEW del listado no abrió el formulario nativo PurchaseOrder."
+        ) from error
+    print("UI_PURCHASE_ORDER_FORM_OPENED=true")
+
+    set_native_purchase_order_editor(page, "nameVendor(o)", "de prueba Rubrova Proveedor", reference=True)
+    set_native_purchase_order_editor(page, "nameLocation(o)", "Depósito de prueba Rubrova", reference=True)
+    set_native_purchase_order_editor(page, "nameCurrency(o)", "Peso argentino", reference=True)
+    set_native_purchase_order_editor(page, "vendorReference(o)", "rubrova-ci-pos-stock")
+
+    if not click_lsfusion_property_action(page, "new(l)", "AGREGAR_LINEA_PEDIDO_COMPRA"):
+        visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_LINE_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("El formulario PurchaseOrder no expuso NEW para agregar su línea.")
+    set_native_purchase_order_editor(page, "nameItem(l)", "Producto de prueba Rubrova", reference=True)
+    set_native_purchase_order_editor(page, "quantity(l)", "10")
+    set_native_purchase_order_editor(page, "price(l)", "400")
+    filled_snapshot = visible_snapshot(page, "UI_PURCHASE_ORDER_NATIVE_FORM_FILLED")
+    if (
+        "rubrova-ci-pos-stock" not in filled_snapshot
+        or "Producto de prueba Rubrova" not in filled_snapshot
+    ):
+        raise RuntimeError(
+            "El formulario no muestra la referencia de proveedor y el producto de la orden."
+        )
+    print("UI_PURCHASE_ORDER_NATIVE_LINE_FILLED=true")
+
+    if not click_lsfusion_property_action(page, "confirmDraft(o)", "CONFIRMAR_PEDIDO_COMPRA_UI"):
+        visible_snapshot(page, "UI_PURCHASE_ORDER_CONFIRM_ACTION_NOT_AVAILABLE")
+        raise RuntimeError("No se pudo confirmar el pedido con confirmDraft(o) de MyCompany.")
+    print("UI_PURCHASE_ORDER_NATIVE_CONFIRM_CLICKED=true")
+    page.wait_for_timeout(900)
+    print("UI_PURCHASE_ORDER_CREATED_FROM_NATIVE_UI=true")
+
+    if not click_exact_link(page, "Órdenes de compra"):
+        visible_snapshot(page, "UI_PURCHASE_ORDER_RETURN_TO_LIST_FAILED")
+        raise RuntimeError("No se pudo volver al listado tras confirmar el pedido nativo.")
+    print("UI_PURCHASE_ORDER_RETURNED_TO_LIST=true")
+
+
 def verify_retail_purchase_receipt_stock(
     context: Any, url: str, page: Any
 ) -> None:
-    """Receive the POS stock through MyCompany's native receipt UI and reconcile its ledgers."""
+    """Create the purchase order, receive it through MyCompany UI, and reconcile its ledgers."""
     endpoint = application_endpoint_url(url, "exec/Rubrova.")
-
-    capture = context.request.get(
-        endpoint + "rubrovaCaptureRetailPurchaseReceiptForUISmokeApi",
-        timeout=30_000,
-    )
-    print(f"UI_RETAIL_PURCHASE_RECEIPT_CAPTURE_HTTP={capture.status}")
-    if capture.status != 200:
-        raise RuntimeError(
-            "La identificación de la recepción Ready para el POS respondió "
-            f"HTTP {capture.status}: {capture.text()[:1600]}"
-        )
-    try:
-        capture_payload = capture.json()
-    except ValueError as error:
-        raise RuntimeError("La identificación de Receipt no devolvió JSON válido.") from error
-    if isinstance(capture_payload, list):
-        capture_payload = capture_payload[0] if len(capture_payload) == 1 else {}
-    if not isinstance(capture_payload, dict):
-        raise RuntimeError("La identificación de Receipt no devolvió un objeto JSON.")
-    print("UI_RETAIL_PURCHASE_RECEIPT_CAPTURE=" + json.dumps(capture_payload, ensure_ascii=False))
-
-    def numeric(payload: dict[str, Any], field: str, stage: str) -> float:
-        value = payload.get(field)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
-            raise RuntimeError(f"{stage}: valor numérico inválido en {field}: {value!r}")
-        return float(value)
-
-    for field, expected in {
-        "orderFound": 1, "orderQuantity": 10, "receiptFound": 1,
-        "receiptReady": 1, "receiptDone": 0, "receiptCanceled": 0,
-        "lineCount": 1, "initialDemand": 10, "receivedQuantity": 0,
-        "stockOnHandBefore": 0, "onHand": 0,
-    }.items():
-        actual = numeric(capture_payload, field, "recepción Ready previa a UI")
-        if abs(actual - expected) > 0.001:
-            raise RuntimeError(
-                f"La recepción POS no estaba preparada en {field}: esperado {expected}, "
-                f"recibido {actual}. {json.dumps(capture_payload, ensure_ascii=False)}"
-            )
     order_reference = "rubrova-ci-pos-stock"
-    order_number = str(capture_payload.get("orderNumber") or "").strip()
-    receipt_number = str(capture_payload.get("receiptNumber") or "").strip()
-    if not order_number or not receipt_number:
-        raise RuntimeError(
-            "La orden/recepción Ready no tiene numeración persistida: "
-            + json.dumps(capture_payload, ensure_ascii=False)
-        )
-    print("UI_RETAIL_PURCHASE_ORDER_READY_TO_RECEIVE=true")
-    print(f"UI_RETAIL_PURCHASE_ORDER_NUMBER={order_number}")
-    print(f"UI_RETAIL_PURCHASE_RECEIPT_NUMBER={receipt_number}")
-
     purchase_context: Any | None = None
     try:
-        # Use a real business identity for the native purchase/receipt actions.
+        # Use a real business identity for both order creation and native Receipt actions.
         purchase_context, purchase_page = open_cash_count_test_pos_context(
             context,
             url,
@@ -7901,15 +8044,81 @@ def verify_retail_purchase_receipt_stock(
             ),
         )
         print("UI_PURCHASE_RECEIPT_AUTHENTICATED_AS_BUSINESS_OWNER=true")
+        create_retail_purchase_order_from_ui(purchase_page)
 
-        if not click_exact_link(
-            purchase_page, "Compras", submenu_label="Órdenes de compra"
-        ):
-            visible_snapshot(purchase_page, "UI_PURCHASE_ORDER_NAVIGATION_FAILED")
-            raise RuntimeError("El operador no pudo abrir Compras / Órdenes de compra.")
+        # Read the generated Ready Receipt only after the owner created and confirmed
+        # the order through the visible MyCompany form. Retain its identity before
+        # ReceiptDone clears reserveReceipt(order).
+        capture_payload: dict[str, Any] = {}
+        capture_deadline = time.monotonic() + 20
+        last_capture_error = ""
+        while time.monotonic() < capture_deadline:
+            capture = purchase_context.request.get(
+                endpoint + "rubrovaCaptureRetailPurchaseReceiptForUISmokeApi",
+                timeout=30_000,
+            )
+            print(f"UI_RETAIL_PURCHASE_RECEIPT_CAPTURE_HTTP={capture.status}")
+            if capture.status != 200:
+                last_capture_error = f"HTTP {capture.status}: {capture.text()[:1200]}"
+            else:
+                try:
+                    candidate_payload = capture.json()
+                    if isinstance(candidate_payload, list):
+                        candidate_payload = candidate_payload[0] if len(candidate_payload) == 1 else {}
+                    if isinstance(candidate_payload, dict):
+                        capture_payload = candidate_payload
+                        if (
+                            capture_payload.get("orderFound") == 1
+                            and capture_payload.get("receiptFound") == 1
+                            and capture_payload.get("receiptReady") == 1
+                        ):
+                            break
+                        last_capture_error = json.dumps(capture_payload, ensure_ascii=False)
+                    else:
+                        last_capture_error = f"tipo JSON inesperado: {type(candidate_payload).__name__}"
+                except ValueError:
+                    last_capture_error = capture.text()[:1200]
+            purchase_page.wait_for_timeout(500)
+        print("UI_RETAIL_PURCHASE_RECEIPT_CAPTURE=" + json.dumps(capture_payload, ensure_ascii=False))
+        if not capture_payload.get("orderFound") or not capture_payload.get("receiptFound"):
+            visible_snapshot(purchase_page, "UI_RETAIL_PURCHASE_RECEIPT_NOT_GENERATED_FROM_UI_ORDER")
+            raise RuntimeError(
+                "La confirmación UI del pedido no generó una Receipt Ready vinculada: "
+                + (last_capture_error or json.dumps(capture_payload, ensure_ascii=False))
+            )
+
+        def numeric(payload: dict[str, Any], field: str, stage: str) -> float:
+            value = payload.get(field)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                raise RuntimeError(f"{stage}: valor numérico inválido en {field}: {value!r}")
+            return float(value)
+
+        for field, expected in {
+            "orderFound": 1, "orderQuantity": 10, "receiptFound": 1,
+            "receiptReady": 1, "receiptDone": 0, "receiptCanceled": 0,
+            "lineCount": 1, "initialDemand": 10, "receivedQuantity": 0,
+            "stockOnHandBefore": 0, "onHand": 0,
+        }.items():
+            actual = numeric(capture_payload, field, "recepción Ready previa a UI")
+            if abs(actual - expected) > 0.001:
+                raise RuntimeError(
+                    f"La recepción POS no estaba preparada en {field}: esperado {expected}, "
+                    f"recibido {actual}. {json.dumps(capture_payload, ensure_ascii=False)}"
+                )
+        order_number = str(capture_payload.get("orderNumber") or "").strip()
+        receipt_number = str(capture_payload.get("receiptNumber") or "").strip()
+        if not order_number or not receipt_number:
+            raise RuntimeError(
+                "La orden/recepción Ready no tiene numeración persistida: "
+                + json.dumps(capture_payload, ensure_ascii=False)
+            )
+        print("UI_RETAIL_PURCHASE_ORDER_READY_TO_RECEIVE=true")
+        print(f"UI_RETAIL_PURCHASE_ORDER_NUMBER={order_number}")
+        print(f"UI_RETAIL_PURCHASE_RECEIPT_NUMBER={receipt_number}")
+
         if not click_exact_link(purchase_page, "Órdenes de compra"):
-            visible_snapshot(purchase_page, "UI_PURCHASE_ORDERS_LIST_FAILED")
-            raise RuntimeError("El operador no pudo abrir el listado de órdenes de compra.")
+            visible_snapshot(purchase_page, "UI_PURCHASE_ORDERS_LIST_FAILED_AFTER_CONFIRM")
+            raise RuntimeError("No se pudo volver al listado de órdenes de compra tras confirmar.")
 
         reference = purchase_page.get_by_text(order_reference, exact=True)
         reference_deadline = time.monotonic() + 25

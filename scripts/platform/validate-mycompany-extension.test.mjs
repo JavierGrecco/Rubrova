@@ -639,10 +639,26 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.doesNotMatch(nativeSalesFixtureSource, /rubrovaCITestStockSeeded/);
   assert.doesNotMatch(nativeSalesFixtureSource, /realQuantity\(adjustmentLineCI\) <- 10/,
     "El stock inicial que consume el POS no debe sembrarse mediante Adjustment.");
-  assert.match(nativeReplenishmentFixtureSource, /vendorReference\(posStockOrderCI\) <- 'rubrova-ci-pos-stock'/);
-  assert.match(nativeReplenishmentFixtureSource, /Purchase[.]quantity\(posStockOrderLineCI\) <- 10/);
-  assert.match(nativeReplenishmentFixtureSource, /Purchase[.]price\(posStockOrderLineCI\) <- 400/);
-  assert.match(nativeReplenishmentFixtureSource, /Purchase[.]confirmed\(posStockOrderCI\) <- TRUE/);
+  assert.doesNotMatch(nativeReplenishmentFixtureSource,
+    /NEW posStockOrderCI = Purchase[.]Order|vendorReference\(posStockOrderCI\) <- 'rubrova-ci-pos-stock'/,
+    "El pedido que abastece el POS debe nacer del formulario, no de loadDefaultData.");
+  assert.match(nativeRetailFixtureSource,
+    /MasterData[.]canBePurchased\(item\('rubrova-ci-product'\)\) <- TRUE/,
+    "El artículo de CI debe estar habilitado para compra antes de que el operador lo seleccione.");
+  assert.match(uiSmokeSource, /def create_retail_purchase_order_from_ui\(page: Any\)/);
+  assert.match(uiSmokeSource, /click_lsfusion_property_action\(page, "new\(o\)", "NUEVO_PEDIDO_COMPRA"\)/);
+  assert.match(uiSmokeSource, /click_lsfusion_property_action\(page, "new\(l\)", "AGREGAR_LINEA_PEDIDO_COMPRA"\)/);
+  assert.match(uiSmokeSource, /set_native_purchase_order_editor\(page, "vendorReference\(o\)", "rubrova-ci-pos-stock"\)/);
+  assert.match(uiSmokeSource, /click_lsfusion_property_action\(page, "confirmDraft\(o\)", "CONFIRMAR_PEDIDO_COMPRA_UI"\)/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_CREATED_FROM_NATIVE_UI=true/);
+  const createOrderFlowStart = uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock(");
+  const createOrderFlowEnd = uiSmokeSource.indexOf("def verify_replenishment_source_export(", createOrderFlowStart);
+  const createOrderFlow = uiSmokeSource.slice(createOrderFlowStart, createOrderFlowEnd);
+  assert.ok(
+    createOrderFlow.indexOf("create_retail_purchase_order_from_ui(purchase_page)")
+      < createOrderFlow.indexOf("rubrovaCaptureRetailPurchaseReceiptForUISmokeApi"),
+    "El pedido debe crearse/confirmarse en UI antes de identificar su Receipt Ready."
+  );
   assert.match(nativeReplenishmentFixtureSource, /rubrovaCaptureRetailPurchaseReceiptForUISmokeApi/);
   const posStockCaptureStart = nativeReplenishmentFixtureSource.indexOf(
     "rubrovaCaptureRetailPurchaseReceiptForUISmokeApi 'Identificar recepción Ready del pedido POS'"
