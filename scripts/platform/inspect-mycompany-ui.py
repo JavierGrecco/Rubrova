@@ -7998,15 +7998,20 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
     if not click_lsfusion_property_action(page, "_ADDFORMNEWSESSION_Purchase_orders_o_Purchase_Order()", "NUEVO_PEDIDO_COMPRA"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_ACTION_NOT_AVAILABLE")
         raise RuntimeError("El listado nativo no expuso el control Agregar del formulario orders.")
-    confirm_draft = page.locator('[lsfusion-container="PROPERTY(confirmDraft(o))"]')
     try:
-        confirm_draft.wait_for(state="visible", timeout=20_000)
-    except PlaywrightTimeoutError as error:
+        # MyCompany 6.2 renders confirmDraft as a form action, not as an editor.
+        # Detect the opened PurchaseOrder through its editable vendor reference field.
+        vendor_reference_editor = lsfusion_property_editor(page, "vendorReference(o)")
+        if not vendor_reference_editor.is_visible():
+            raise RuntimeError("El campo vendorReference(o) no quedó visible.")
+    except (PlaywrightError, RuntimeError) as error:
         visible_snapshot(page, "UI_PURCHASE_ORDER_FORM_NOT_OPENED")
         raise RuntimeError(
-            "La acción NEW del listado no abrió el formulario nativo PurchaseOrder."
+            "La acción Agregar no abrió el editor nativo PurchaseOrder "
+            "con el campo vendorReference(o) visible."
         ) from error
     print("UI_PURCHASE_ORDER_FORM_OPENED=true")
+    print("UI_PURCHASE_ORDER_FORM_DETECTED_BY=PROPERTY(vendorReference(o))")
 
     set_native_purchase_order_editor(page, "nameVendor(o)", "de prueba Rubrova Proveedor", reference=True)
     set_native_purchase_order_editor(page, "nameLocation(o)", "Depósito de prueba Rubrova", reference=True)
@@ -8029,9 +8034,13 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
         )
     print("UI_PURCHASE_ORDER_NATIVE_LINE_FILLED=true")
 
-    if not click_lsfusion_property_action(page, "confirmDraft(o)", "CONFIRMAR_PEDIDO_COMPRA_UI"):
+    # confirmDraft is MyCompany's native action alias, displayed as Confirmar.
+    # Resolve the actual translated button by its exact visible label.
+    if not click_exact_action(page, "Confirmar"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_CONFIRM_ACTION_NOT_AVAILABLE")
-        raise RuntimeError("No se pudo confirmar el pedido con confirmDraft(o) de MyCompany.")
+        raise RuntimeError(
+            "No se pudo ejecutar la acción nativa Confirmar del pedido de compra."
+        )
     print("UI_PURCHASE_ORDER_NATIVE_CONFIRM_CLICKED=true")
     page.wait_for_timeout(900)
     print("UI_PURCHASE_ORDER_CREATED_FROM_NATIVE_UI=true")
