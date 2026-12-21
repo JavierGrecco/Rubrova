@@ -6224,7 +6224,7 @@ def verify_cash_count_stale_persistence(context: Any, url: str) -> None:
     """Read the STALE cash-count and linked audit event after server restart."""
     base = application_endpoint_url(url, "exec/Sales.")
     state = fetch_restart_api_payload(
-        context, base + "rubrovaTestCashCountStateApi", "cash_count_stale"
+        context, base + "rubrovaTestStaleCashCountStateApi", "cash_count_stale"
     )
     expected = {
         "countFound": 1,
