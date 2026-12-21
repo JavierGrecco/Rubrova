@@ -160,7 +160,7 @@ rubrovaTestRetailPurchaseStockStateApi () {
     EXPORT JSON FROM
         prepared = CASE WHEN rubrovaCIPosStockReceipt()
             AND Inventory.done(rubrovaCIPosStockReceipt())
-            AND NOT Inventory.canceled(rubrovaCIPosStockReceipt()) THEN TRUE ELSE FALSE,
+            AND NOT Inventory.canceled(rubrovaCIPosStockReceipt()) THEN TRUE ELSE NULL,
         orderFound = CASE WHEN rubrovaCIPosStockOrder() THEN 1 ELSE 0,
         orderNumber = Purchase.number(rubrovaCIPosStockOrder()),
         orderQuantity = (OVERRIDE Purchase.quantity(rubrovaCIPosStockOrderLine()), 0),
