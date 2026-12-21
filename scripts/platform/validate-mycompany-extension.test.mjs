@@ -652,8 +652,12 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "La interfaz debe reutilizar la acción Confirm nativa de MyCompany para pedidos Draft."
   );
   assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(page, "_ADDFORMNEWSESSION_Purchase_orders_o_Purchase_Order()", "NUEVO_PEDIDO_COMPRA")'));
-  assert.match(uiSmokeSource, /lsfusion_property_editor\(page, "vendorReference\(o\)"\)/,
-    "La apertura del pedido se detecta por un editor nativo visible, no por una acción interna.");
+  assert.match(uiSmokeSource, /lsfusion_property_editor\(page, "nameVendor\(o\)"\)/,
+    "La apertura del pedido se detecta por el proveedor visible en el encabezado nativo.");
+  assert.match(uiSmokeSource, /select_native_purchase_order_tab\(page, "Other information"\)/,
+    "La referencia del proveedor se completa en la pestaña nativa donde MyCompany la declara.");
+  assert.match(uiSmokeSource, /select_native_purchase_order_tab\(page, "Lines"\)/,
+    "La carga de artículos se realiza en la pestaña Lines de MyCompany.");
   assert.match(uiSmokeSource, /click_exact_action\(page, "Agregar"\)/);
   assert.match(uiSmokeSource, /set_native_purchase_order_editor\(page, "vendorReference\(o\)", "rubrova-ci-pos-stock"\)/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Confirmar"\)/,
