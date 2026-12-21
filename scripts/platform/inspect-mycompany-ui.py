@@ -835,6 +835,28 @@ def lsfusion_property_editor(
         visible_count = len(editors)
         if visible_count == 1:
             return editors[0]
+        if visible_count > 1:
+            radio_details = [
+                editor.evaluate(
+                    """element => ({
+                        type: (element.type || "").toLowerCase(),
+                        name: element.name || "",
+                        checked: !!element.checked
+                    })"""
+                )
+                for editor in editors
+            ]
+            radio_names = {detail["name"] for detail in radio_details}
+            if (
+                all(detail["type"] == "radio" for detail in radio_details)
+                and len(radio_names) == 1
+                and next(iter(radio_names), "")
+            ):
+                print(
+                    f"UI_LSFUSION_RADIO_GROUP_{property_expression.upper().replace('(', '_').replace(')', '')}_COUNT="
+                    f"{visible_count}"
+                )
+                return editors[0]
         page.wait_for_timeout(250)
 
     # A built-in value object inside a DIALOG may render as a native GWT editor
@@ -7865,6 +7887,8 @@ def set_native_purchase_order_editor(
             tag: element.tagName.toLowerCase(),
             type: element.type || "",
             value: element.value || "",
+            name: element.name || "",
+            checked: !!element.checked,
             selectedText: element.tagName.toLowerCase() === "select"
                 ? (element.selectedOptions[0]?.textContent || "").trim() : "",
             options: element.tagName.toLowerCase() === "select"
@@ -7893,6 +7917,67 @@ def set_native_purchase_order_editor(
             )
         editor.select_option(label=choices[0]["label"])
         editor.press("Tab")
+    elif before["tag"] == "input" and before["type"] == "radio":
+        group_name = str(before.get("name") or "")
+        if not group_name:
+            raise RuntimeError(
+                f"PROPERTY({property_expression}) renderizó un radio sin nombre de grupo."
+            )
+        property_container = page.locator(
+            f'[lsfusion-container="PROPERTY({property_expression})"]'
+        )
+        radio_group = property_container.locator(
+            f'input[type="radio"][name={json.dumps(group_name, ensure_ascii=False)}]'
+        )
+        radio_details = radio_group.evaluate_all(
+            """elements => elements.map(element => {
+                const explicitLabel = element.id
+                    ? document.querySelector('label[for="' + CSS.escape(element.id) + '"]')
+                    : null;
+                const closestLabel = element.closest("label");
+                const formCheck = element.closest(".form-check");
+                const parentText = element.parentElement
+                    ? (element.parentElement.innerText || element.parentElement.textContent || "").trim()
+                    : "";
+                const labelText = (
+                    explicitLabel?.innerText ||
+                    closestLabel?.innerText ||
+                    formCheck?.innerText ||
+                    parentText
+                ).trim();
+                return {
+                    id: element.id || "",
+                    name: element.name || "",
+                    checked: !!element.checked,
+                    label: labelText,
+                    disabled: !!element.disabled,
+                    visible: !!(element.offsetWidth || element.offsetHeight)
+                };
+            })"""
+        )
+        wanted = " ".join(value.split()).casefold()
+        matching_indexes = [
+            index for index, detail in enumerate(radio_details)
+            if " ".join(str(detail.get("label") or "").split()).casefold() == wanted
+            and detail.get("visible") and not detail.get("disabled")
+        ]
+        print(
+            f"UI_PURCHASE_ORDER_RADIO_GROUP_{property_expression.upper().replace('(', '_').replace(')', '')}="
+            + json.dumps(radio_details, ensure_ascii=False)
+        )
+        if len(matching_indexes) != 1:
+            raise RuntimeError(
+                f"PROPERTY({property_expression}) debe ofrecer un único radio con rótulo exacto "
+                f"{value!r}; se encontraron {len(matching_indexes)}. "
+                + json.dumps(radio_details, ensure_ascii=False)
+            )
+        editor = radio_group.nth(matching_indexes[0])
+        editor.check()
+        editor.press("Tab")
+        print(
+            f"UI_PURCHASE_ORDER_RADIO_GROUP_SELECTED_{property_expression.upper().replace('(', '_').replace(')', '')}="
+            + json.dumps(radio_details[matching_indexes[0]], ensure_ascii=False)
+        )
     else:
         editor.click()
         editor.fill(value)
@@ -7958,14 +8043,29 @@ def set_native_purchase_order_editor(
         editor.press("Tab")
     page.wait_for_timeout(350)
     after = editor.evaluate(
-        """element => ({
-            tag: element.tagName.toLowerCase(),
-            type: element.type || "",
-            value: element.value || "",
-            selectedText: element.tagName.toLowerCase() === "select"
-                ? (element.selectedOptions[0]?.textContent || "").trim() : "",
-            ariaInvalid: element.getAttribute("aria-invalid")
-        })"""
+        """element => {
+            const explicitLabel = element.id
+                ? document.querySelector('label[for="' + CSS.escape(element.id) + '"]')
+                : null;
+            const closestLabel = element.closest("label");
+            const formCheck = element.closest(".form-check");
+            return {
+                tag: element.tagName.toLowerCase(),
+                type: element.type || "",
+                value: element.value || "",
+                name: element.name || "",
+                checked: !!element.checked,
+                label: (
+                    explicitLabel?.innerText ||
+                    closestLabel?.innerText ||
+                    formCheck?.innerText ||
+                    (element.parentElement?.innerText || "")
+                ).trim(),
+                selectedText: element.tagName.toLowerCase() === "select"
+                    ? (element.selectedOptions[0]?.textContent || "").trim() : "",
+                ariaInvalid: element.getAttribute("aria-invalid")
+            };
+        }"""
     )
     print(
         f"UI_PURCHASE_ORDER_EDITOR_{property_expression.replace('(', '_').replace(')', '').upper()}_AFTER="
@@ -7975,6 +8075,13 @@ def set_native_purchase_order_editor(
         raise RuntimeError(f"PROPERTY({property_expression}) quedó inválida: {after!r}")
     if after["tag"] == "select":
         actual = " ".join(str(after.get("selectedText") or "").split()).casefold()
+    elif after["tag"] == "input" and after["type"] == "radio":
+        actual = " ".join(str(after.get("label") or "").split()).casefold()
+        if not after.get("checked"):
+            raise RuntimeError(
+                f"PROPERTY({property_expression}) no dejó seleccionado el radio solicitado: "
+                + json.dumps(after, ensure_ascii=False)
+            )
     else:
         actual = " ".join(str(after.get("value") or "").split()).casefold()
     wanted = " ".join(value.split()).casefold()
