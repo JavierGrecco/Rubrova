@@ -658,7 +658,20 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "La referencia del proveedor se completa en la pestaña nativa donde MyCompany la declara.");
   assert.match(uiSmokeSource, /select_native_purchase_order_tab\(page, "Lines"\)/,
     "La carga de artículos se realiza en la pestaña Lines de MyCompany.");
-  assert.match(uiSmokeSource, /click_exact_action\(page, "Agregar"\)/);
+  assert.match(uiSmokeSource, /click_lsfusion_action_by_caption\(page, "Agregar", "AGREGAR_LINEA_PEDIDO"\)/);
+  const addLineHelperStart = uiSmokeSource.indexOf("def click_lsfusion_action_by_caption(");
+  const addLineHelperEnd = uiSmokeSource.indexOf("def fetch_sales_fixture_payload(", addLineHelperStart);
+  const addLineHelper = uiSmokeSource.slice(addLineHelperStart, addLineHelperEnd);
+  assert.ok(addLineHelperStart >= 0 && addLineHelperEnd > addLineHelperStart,
+    "Falta el resolver de acciones nativas por rótulo visible exacto.");
+  assert.match(addLineHelper, /NodeFilter\.SHOW_TEXT/,
+    "El alta de línea debe localizar el texto visible real de la acción, no botones supuestos.");
+  assert.match(addLineHelper, /property\.startsWith\("PROPERTY\("/,
+    "El rótulo debe resolverse a su contenedor de propiedad lsFusion.");
+  assert.match(addLineHelper, /len\(property_candidates\) !== 1/,
+    "La acción debe fallar de forma cerrada cuando la resolución sea ambigua.");
+  assert.match(addLineHelper, /click_lsfusion_property_action\(page, property_expression, label\)/,
+    "La acción de alta debe ejecutarse por el selector nativo PROPERTY resuelto.");
   assert.match(uiSmokeSource, /set_native_purchase_order_editor\(page, "vendorReference\(o\)", "rubrova-ci-pos-stock"\)/);
   const purchaseOrderEditorStart = uiSmokeSource.indexOf("def set_native_purchase_order_editor(");
   const purchaseOrderEditorEnd = uiSmokeSource.indexOf("def select_native_purchase_order_tab(", purchaseOrderEditorStart);
