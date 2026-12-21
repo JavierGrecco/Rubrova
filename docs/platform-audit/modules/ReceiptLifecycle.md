@@ -306,3 +306,13 @@ La aceptación #613 se ejecutó con fixtures sintéticas sobre macOS ARM64 nativ
 - [Manual técnico](../../ENGINEERING_MASTER.md), [resiliencia](../../INTEGRATION_RESILIENCE_AND_ERROR_HANDLING.md) y [seguridad](../../SECURITY_POSTURE.md).
 
 **Definición de terminado:** una persona puede modificar una parte de este ciclo identificando el módulo dueño, la frontera documental, el ledger productor, la configuración que lo condiciona y la prueba que debe volver a pasar; ningún dato/ledger se duplica por desconocer la capacidad nativa.
+
+## Revalidación integrada de inventario y costo — smoke Linux #50782639107, 21 de diciembre de 2026
+
+El smoke [#50782639107](https://github.com/JavierGrecco/Rubrova/actions/runs/50782639107) aceptó de nuevo la compra/recepción que abastece el POS en la base nativa Linux: orden `ZKP/000002`, Receipt `PIC/000002` Done, cantidad 10, stock 0→10, costo recibido ARS 4.000, pendiente 0 e ingreso 10. La normalización de `Inventory.outQuantity` sin movimientos ahora devuelve cero y no bloquea la conciliación.
+
+También pasaron en la misma ejecución las pruebas sintéticas independientes de cancelación de recepciones Done/Ready, reposición de cantidades pendientes, put-away parcial y diagnóstico FIFO/AVCO. La venta UI posterior llevó el stock de 10 a 9; la devolución UI lo restableció a 10. El escenario no mezcló la reposición/cantidad pendiente con el stock físico.
+
+**Límite conservado:** `rubrovaPrepareRetailPurchaseStockApi` de la fixture temporal crea/prepara pedido y recepción ejecutando el ciclo de negocio nativo. No es una alta de pedido y recepción conducida enteramente por el usuario desde formularios. La factura de proveedor usa UI nativa de `Crear factura`, pero el pedido/recepción origen de esa prueba también fue preparado por fixture. El siguiente gate debe recorrer desde UI proveedor existente/alta, pedido, línea, confirmación, recepción parcial/completa, ubicación y costo, con lecturas independientes; las fixture APIs permanecerán sólo como soporte diagnóstico y no como supuesto de flujo comercial aceptado.
+
+**Estado:** los contratos de documentos, stock y costo alcanzan aceptación C3 para escenarios sintéticos de CI; la compra integrada de punta a punta por operador todavía no está aceptada.
