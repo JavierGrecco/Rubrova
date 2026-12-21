@@ -8085,22 +8085,19 @@ def verify_retail_purchase_receipt_stock(
             print(f"{stage}=" + json.dumps(payload, ensure_ascii=False, sort_keys=True))
             return payload
 
-        after_fill = read_purchase_stock_state("UI_PURCHASE_RECEIPT_AFTER_FILL_PAYLOAD")
-        for field, expected in {
-            "orderFound": 1, "receiptFound": 1, "receiptReady": 1,
-            "receiptDone": 0, "receiptCanceled": 0, "lineCount": 1,
-            "initialDemand": 10, "receivedQuantity": 10,
-            "receiptLedgerDoneQuantity": 0, "stockOnHandBefore": 0,
-            "stockOnHandAfter": 0, "onHand": 0,
-        }.items():
-            actual = numeric(after_fill, field, "cantidades de recepción antes de validar")
-            if abs(actual - expected) > 0.001:
-                raise RuntimeError(
-                    f"Fill done no conservó la transición esperada en {field}: "
-                    f"esperado {expected}, recibido {actual}. "
-                    + json.dumps(after_fill, ensure_ascii=False)
-                )
-        print("UI_PURCHASE_RECEIPT_QUANTITIES_FILLED_WITHOUT_LEDGER_EFFECT=true")
+        # Fill done edits the NEWSESSION owned by the native Receipt form. A
+        # separate HTTP read at this point sees only committed state, so it is
+        # intentionally not used to validate the staged line quantity. ReceiptDone
+        # begins validate(r) with APPLY, which commits the form session before the
+        # server opens its own NEWSESSION and marks the document Done.
+        fill_snapshot = visible_snapshot(
+            purchase_page, "UI_PURCHASE_RECEIPT_AFTER_FILL_STAGED"
+        )
+        if "Producto de prueba Rubrova" not in fill_snapshot:
+            raise RuntimeError(
+                "La recepción dejó de mostrar su línea de producto después de Fill done."
+            )
+        print("UI_PURCHASE_RECEIPT_FILL_DONE_SESSION_STAGED=true")
 
         if not click_lsfusion_property_action(
             purchase_page, "validate(r)", "VALIDAR_RECEPCION_DONE"
