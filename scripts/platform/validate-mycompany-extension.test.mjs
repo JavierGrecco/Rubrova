@@ -689,7 +689,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url, page\)/);
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "setDone\(r\)"/);
   assert.match(uiSmokeSource, /receipt_cells[.]first[.]click\(no_wait_after=True\)/);
-  assert.match(uiSmokeSource, /click_lsfusion_property_action\(\\s*purchase_page, "edit\\(rc\\)"/);
+  assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "edit\(rc\)"/);
   assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_EDIT_ACTION_CLICKED=true/);
   assert.doesNotMatch(uiSmokeSource.slice(
     uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock("),
