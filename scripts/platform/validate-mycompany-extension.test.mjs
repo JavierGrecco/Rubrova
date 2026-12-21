@@ -646,7 +646,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     /MasterData[.]canBePurchased\(item\('rubrova-ci-product'\)\) <- TRUE/,
     "El artículo de CI debe estar habilitado para compra antes de que el operador lo seleccione.");
   assert.match(uiSmokeSource, /def create_retail_purchase_order_from_ui\(page: Any\)/);
-  assert.match(uiSmokeSource, /click_lsfusion_property_action\(page, "_ADDFORMNEWSESSION_Purchase_orders_o_Purchase_Order\\(\\)", "NUEVO_PEDIDO_COMPRA"\)/);
+  assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(page, "_ADDFORMNEWSESSION_Purchase_orders_o_Purchase_Order()", "NUEVO_PEDIDO_COMPRA")'));
   assert.match(uiSmokeSource, /click_exact_action\(page, "Agregar"\)/);
   assert.match(uiSmokeSource, /set_native_purchase_order_editor\(page, "vendorReference\(o\)", "rubrova-ci-pos-stock"\)/);
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(page, "confirmDraft\(o\)", "CONFIRMAR_PEDIDO_COMPRA_UI"\)/);
