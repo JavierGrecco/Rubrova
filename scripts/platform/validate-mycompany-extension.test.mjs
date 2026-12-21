@@ -676,6 +676,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(posStockReadApi, /Inventory[.]costAmount\(rubrovaCIPosStockReceipt\(\)\)/);
   assert.match(posStockReadApi, /Inventory[.]inQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
   assert.match(posStockReadApi, /Inventory[.]outQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
+  assert.match(posStockReadApi, /NOT Inventory[.]canceled\(rubrovaCIPosStockReceipt\(\)\) THEN TRUE ELSE NULL/,
+    "lsFusion serializa FALSE como NULL; el probe no debe impedir inicializar el módulo.");
   assert.doesNotMatch(posStockReadApi,
     /Inventory[.]done\(rubrovaCIPosStockReceiptLine\(\)\) <-|Inventory[.]validate\(rubrovaCIPosStockReceipt\(\)\)/,
     "El endpoint posterior sólo debe leer documentos y ledgers.");
