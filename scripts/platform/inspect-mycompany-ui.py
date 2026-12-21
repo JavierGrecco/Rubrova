@@ -8025,7 +8025,9 @@ def verify_retail_purchase_receipt_stock(
         print("UI_PURCHASE_RECEIPT_SET_DONE_CLICKED=true")
 
         def read_purchase_stock_state(stage: str) -> dict[str, Any]:
-            response = context.request.get(
+            if purchase_context is None:
+                raise RuntimeError("La lectura de compra requiere el mismo contexto autenticado del operador.")
+            response = purchase_context.request.get(
                 endpoint + "rubrovaTestRetailPurchaseStockStateApi",
                 timeout=30_000,
             )
