@@ -7995,9 +7995,9 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
         raise RuntimeError("No se pudo abrir el listado nativo de Órdenes de compra.")
     print("UI_PURCHASE_ORDER_LIST_OPENED=true")
 
-    if not click_lsfusion_property_action(page, "NEW(o)", "NUEVO_PEDIDO_COMPRA"):
+    if not click_lsfusion_property_action(page, "_ADDFORMNEWSESSION_Purchase_orders_o_Purchase_Order()", "NUEVO_PEDIDO_COMPRA"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_ACTION_NOT_AVAILABLE")
-        raise RuntimeError("El listado nativo no expuso NEW para crear un pedido de compra.")
+        raise RuntimeError("El listado nativo no expuso el control Agregar del formulario orders.")
     confirm_draft = page.locator('[lsfusion-container="PROPERTY(confirmDraft(o))"]')
     try:
         confirm_draft.wait_for(state="visible", timeout=20_000)
@@ -8013,9 +8013,9 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
     set_native_purchase_order_editor(page, "nameCurrency(o)", "Peso argentino", reference=True)
     set_native_purchase_order_editor(page, "vendorReference(o)", "rubrova-ci-pos-stock")
 
-    if not click_lsfusion_property_action(page, "NEW(l)", "AGREGAR_LINEA_PEDIDO_COMPRA"):
+    if not click_exact_action(page, "Agregar"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_LINE_ACTION_NOT_AVAILABLE")
-        raise RuntimeError("El formulario PurchaseOrder no expuso NEW para agregar su línea.")
+        raise RuntimeError("El formulario PurchaseOrder no expuso el botón nativo Agregar para crear su línea.")
     set_native_purchase_order_editor(page, "nameItem(l)", "Producto de prueba Rubrova", reference=True)
     set_native_purchase_order_editor(page, "quantity(l)", "10")
     set_native_purchase_order_editor(page, "price(l)", "400")
