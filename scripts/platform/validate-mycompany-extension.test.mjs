@@ -675,6 +675,9 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(posStockReadApiStart >= 0 && posStockReadApiEnd > posStockReadApiStart,
     "La fixture debe exponer la conciliación independiente posterior a la recepción UI.");
   assert.match(posStockReadApi, /Inventory[.]ledgerDone\(rubrovaCIPosStockReceiptLine\(\)\)/);
+  assert.match(posStockReadApi, /Inventory[.]toDo\(rubrovaCIPosStockReceiptLine\(\)\)/,
+    "La conciliación distingue la cantidad recibida pendiente de put-away, ubicada en el depósito principal.");
+  assert.match(uiSmokeSource, /"receiptLedgerDoneQuantity": 0[\s\S]*"receiptMainLocationQuantity": 10/);
   assert.match(posStockReadApi, /Inventory[.]costAmount\(rubrovaCIPosStockReceipt\(\)\)/);
   assert.match(posStockReadApi, /Inventory[.]inQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
   assert.match(posStockReadApi, /Inventory[.]outQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);

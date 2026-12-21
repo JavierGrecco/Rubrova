@@ -173,7 +173,10 @@ rubrovaTestRetailPurchaseStockStateApi () {
             IF Inventory.ReceiptLine l AND Inventory.receipt(l) = rubrovaCIPosStockReceipt()), 0),
         initialDemand = (OVERRIDE Inventory.initialDemand(rubrovaCIPosStockReceiptLine()), 0),
         receivedQuantity = (OVERRIDE Inventory.done(rubrovaCIPosStockReceiptLine()), 0),
+        // In MyCompany, ledgerDone is the quantity put away to child locations, not the received quantity.
+        // With no put-away in this scenario, all ten received units remain in the receipt's main location.
         receiptLedgerDoneQuantity = (OVERRIDE Inventory.ledgerDone(rubrovaCIPosStockReceiptLine()), 0),
+        receiptMainLocationQuantity = (OVERRIDE Inventory.toDo(rubrovaCIPosStockReceiptLine()), 0),
         orderPendingQuantity = (OVERRIDE Purchase.toReceive(rubrovaCIPosStockOrderLine()), 0),
         stockOnHandBefore = rubrovaCIPosStockOnHandBefore(),
         stockOnHandAfter = (OVERRIDE Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0),
