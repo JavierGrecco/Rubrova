@@ -57,6 +57,8 @@ const incomingPaymentInitialSource = read("vendor/mycompany/src/main/lsfusion/in
 const outgoingPaymentInitialSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentInitial.lsf");
 const nativeIntegrationFixtureSource = read("scripts/platform/fixtures/RubrovaCIIntegrationFixture.lsf");
 const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/RubrovaCIReplenishmentFixture.lsf");
+const upstreamReceiptSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf");
+const upstreamPurchaseOrderReceiptSource = read("vendor/mycompany/src/main/lsfusion/purchase/inventory/receipts/orders/PurchaseOrderReceipt.lsf");
 const nativeCostLedgerFixtureSource = read("scripts/platform/fixtures/RubrovaCICostLedgerFixture.lsf");
 const sourcePatcherSource = read("scripts/platform/apply-rubrova-source-patches.py");
 const sourcePatcherTestsSource = read("scripts/platform/test_apply_rubrova_source_patches.py");
@@ -689,13 +691,16 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url, page\)/);
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "setDone\(r\)"/);
   assert.match(uiSmokeSource, /receipt_cells[.]first[.]click\(no_wait_after=True\)/);
-  assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "edit\(rc\)"/);
-  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_EDIT_ACTION_CLICKED=true/);
+  assert.match(uiSmokeSource, /purchase_page[.]get_by_text\("Editar", exact=True\)/);
+  assert.match(uiSmokeSource, /edit_visible\[0\][.]click\(no_wait_after=True\)/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_EDIT_ACTION_LABEL_CLICKED=true/);
+  assert.match(upstreamPurchaseOrderReceiptSource, /PROPERTIES\(rc\) NEWSESSION EDIT GRID/);
+  assert.match(upstreamReceiptSource, /PROPERTIES\(r\) NEWSESSION NEW, EDIT, DELETE/);
   assert.doesNotMatch(uiSmokeSource.slice(
     uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock("),
     uiSmokeSource.indexOf("def verify_replenishment_source_export(")
-  ), /receipt_rows[.]first[.]dblclick/,
-    "La recepción embebida debe abrirse con EDIT(rc), no con doble clic genérico.");
+  ), /receipt_rows[.]first[.]dblclick|"edit\(rc\)"/,
+    "La edición de Receipt debe usar el control nativo visible del grid, no una propiedad inventada.");
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "validate\(r\)"/);
   assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_VALIDATE_CLICKED=true/);
   assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_UI_COMPLETED=true/);
