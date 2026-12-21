@@ -640,36 +640,53 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeReplenishmentFixtureSource, /vendorReference\(posStockOrderCI\) <- 'rubrova-ci-pos-stock'/);
   assert.match(nativeReplenishmentFixtureSource, /Purchase[.]quantity\(posStockOrderLineCI\) <- 10/);
   assert.match(nativeReplenishmentFixtureSource, /Purchase[.]price\(posStockOrderLineCI\) <- 400/);
-  assert.match(nativeReplenishmentFixtureSource, /rubrovaPrepareRetailPurchaseStockApi/);
-  const posStockApiStart = nativeReplenishmentFixtureSource.indexOf("rubrovaPrepareRetailPurchaseStockApi 'Recibir compra para abastecer el POS'");
-  const posStockApiEnd = nativeReplenishmentFixtureSource.indexOf("// Confirmada la orden, el trigger nativo crea un Shipment waiting", posStockApiStart);
-  const posStockApi = nativeReplenishmentFixtureSource.slice(posStockApiStart, posStockApiEnd);
-  const posStockReceiptCapture = posStockApi.indexOf(
-    "rubrovaCIPosStockReceiptReference() <- Purchase.reserveReceipt(rubrovaCIPosStockOrder());"
+  assert.match(nativeReplenishmentFixtureSource, /Purchase[.]confirmed\(posStockOrderCI\) <- TRUE/);
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaCaptureRetailPurchaseReceiptForUISmokeApi/);
+  const posStockCaptureStart = nativeReplenishmentFixtureSource.indexOf(
+    "rubrovaCaptureRetailPurchaseReceiptForUISmokeApi 'Identificar recepción Ready del pedido POS'"
   );
-  const posStockReceiptGuard = posStockApi.indexOf("IF NOT rubrovaCIPosStockReceipt()");
-  const posStockDoneGuard = posStockApi.indexOf("IF NOT Inventory.done(rubrovaCIPosStockReceipt()) THEN {");
-  const posStockBaseline = posStockApi.indexOf("rubrovaCIPosStockOnHandBefore() <-");
-  const posStockReceivedQuantity = posStockApi.indexOf("Inventory.done(rubrovaCIPosStockReceiptLine()) <-");
-  assert.ok(
-    posStockReceiptCapture >= 0 && posStockReceiptCapture < posStockReceiptGuard &&
-    posStockReceiptGuard < posStockDoneGuard && posStockDoneGuard < posStockBaseline,
-    "La fixture debe conservar la Receipt antes de ReceiptDone y validar referencias antes de escribir cantidades."
+  const posStockCaptureEnd = nativeReplenishmentFixtureSource.indexOf(
+    "// Read-only reconciliation after the operator has filled quantities",
+    posStockCaptureStart
   );
-  assert.match(
-    nativeReplenishmentFixtureSource,
-    /IF rubrovaCIPosStockReceipt\(\) AND Inventory[.]receipt\(l\) = rubrovaCIPosStockReceipt\(\)/
+  const posStockCaptureApi = nativeReplenishmentFixtureSource.slice(
+    posStockCaptureStart, posStockCaptureEnd
   );
-  assert.ok(
-    posStockDoneGuard >= 0 &&
-    posStockDoneGuard < posStockBaseline &&
-    posStockBaseline < posStockReceivedQuantity,
-    "El baseline del depósito debe capturarse sólo mientras la Receipt no está Done; un reintento posterior no puede sobrescribirlo."
+  assert.ok(posStockCaptureStart >= 0 && posStockCaptureEnd > posStockCaptureStart,
+    "La fixture debe capturar la identidad de Receipt Ready antes del recorrido UI.");
+  assert.match(posStockCaptureApi,
+    /rubrovaCIPosStockReceiptReference\(\) <- Purchase[.]reserveReceipt\(rubrovaCIPosStockOrder\(\)\)/);
+  assert.match(posStockCaptureApi,
+    /rubrovaCIPosStockOnHandBefore\(\) <-/);
+  assert.doesNotMatch(posStockCaptureApi,
+    /Inventory[.]done\(rubrovaCIPosStockReceiptLine\(\)\) <-|Inventory[.]validate\(rubrovaCIPosStockReceipt\(\)\)/,
+    "La API de captura no debe completar ni validar la recepción; esas acciones pertenecen a la UI.");
+  const posStockReadApiStart = nativeReplenishmentFixtureSource.indexOf(
+    "rubrovaTestRetailPurchaseStockStateApi () {"
   );
-  assert.match(nativeReplenishmentFixtureSource, /Inventory[.]validate\(rubrovaCIPosStockReceipt\(\)\)/);
-  assert.match(nativeReplenishmentFixtureSource, /outgoingQuantity = \(OVERRIDE Inventory[.]outQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\), 0\)/);
-  assert.match(nativeReplenishmentFixtureSource, /Inventory[.]inQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
-  assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url\)/);
+  const posStockReadApiEnd = nativeReplenishmentFixtureSource.indexOf(
+    "} @@api;", posStockReadApiStart
+  );
+  const posStockReadApi = nativeReplenishmentFixtureSource.slice(
+    posStockReadApiStart, posStockReadApiEnd
+  );
+  assert.ok(posStockReadApiStart >= 0 && posStockReadApiEnd > posStockReadApiStart,
+    "La fixture debe exponer la conciliación independiente posterior a la recepción UI.");
+  assert.match(posStockReadApi, /Inventory[.]ledgerDone\(rubrovaCIPosStockReceiptLine\(\)\)/);
+  assert.match(posStockReadApi, /Inventory[.]costAmount\(rubrovaCIPosStockReceipt\(\)\)/);
+  assert.match(posStockReadApi, /Inventory[.]inQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
+  assert.match(posStockReadApi, /Inventory[.]outQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
+  assert.doesNotMatch(posStockReadApi,
+    /Inventory[.]done\(rubrovaCIPosStockReceiptLine\(\)\) <-|Inventory[.]validate\(rubrovaCIPosStockReceipt\(\)\)/,
+    "El endpoint posterior sólo debe leer documentos y ledgers.");
+  assert.match(uiSmokeSource, /def verify_retail_purchase_receipt_stock\(\s*context: Any, url: str, page: Any/);
+  assert.match(uiSmokeSource, /rubrovaCaptureRetailPurchaseReceiptForUISmokeApi/);
+  assert.match(uiSmokeSource, /rubrovaTestRetailPurchaseStockStateApi/);
+  assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url, page\)/);
+  assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "setDone\(r\)"/);
+  assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "validate\(r\)"/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_VALIDATE_CLICKED=true/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_UI_COMPLETED=true/);
   assert.match(uiSmokeSource, /UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true/);
   assert.match(nativeSmokeSource, /UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true/);
   assert.match(nativeSalesFixtureSource, /Retail[.]location\(Retail[.]pos\('rubrova-ci'\)\) <- rubrovaCITestLocation\(\)/);
