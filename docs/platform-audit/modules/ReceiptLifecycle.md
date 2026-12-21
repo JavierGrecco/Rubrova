@@ -94,14 +94,17 @@ No se sustituye por active(receipt): en la fuente active(Receipt) significa done
 
 El diagrama representa el contrato y la ruta revisada; los efectos aceptados por runtime se delimitan en §11.
 
-## 3.1 Compra recibida que abastece el POS — nueva prueba integrada CI
+## 3.1 Compra recibida que abastece el POS — pedido creado por operador
 
-La fixture efímera agrega el pedido `rubrova-ci-pos-stock` por 10 unidades a ARS 400 en el mismo depósito y producto que utiliza `Rubrova.pos('rubrova-ci')`. El inspector automatizado invoca una API de fixture que ejecuta la acción nativa `ReceiptDone.validate`; no simula la carga manual del pedido en el formulario ni inserta filas directamente en `InvLedger` o usa `Inventory.Adjustment` para crear el stock inicial del POS.
+La fixture efímera prepara los datos maestros y operativos que necesita el escenario: proveedor `de prueba Rubrova Proveedor`, producto `Producto de prueba Rubrova`, unidad, moneda ARS, depósito y puesto POS. El producto se marca explícitamente como comprable. **No se crea la orden de abastecimiento en `loadDefaultData`.**
 
-La aceptación concilia el número de pedido y recepción, cantidad recibida, cantidad pendiente del pedido, `ReceiptInvLedger`, `ReceiptCostLedger` y las magnitudes `inQuantity`, `outQuantity` y `onHand` en la misma ubicación que consume el POS. El valor de referencia es 10 unidades y ARS 4.000 de costo recibido; la venta posterior debe llevar `onHand` a 9 y la devolución lo debe restituir a 10.
+El smoke autentica un propietario y crea el pedido desde Compras / Órdenes de compra mediante el formulario nativo de MyCompany: NEW, proveedor, ubicación, moneda, referencia, línea, cantidad 10, precio ARS 400 y `confirmDraft(o)`. La acción upstream confirma el pedido y `PurchaseOrderReceipt` genera la recepción `Ready` relacionada. La API de fixture se usa sólo después de la confirmación UI para retener la identidad de esa recepción; no crea el pedido, no completa cantidades y no inserta movimientos en los ledgers.
 
-**Evidencia del smoke #1486:** la recepción ya quedó conciliada: orden `ZKP/000002`, Receipt `PIC/000002`, estado Done, 10 unidades recibidas, stock de 0 a 10 y costo de ARS 4.000. La fixture conserva la referencia propia a la Receipt antes de validarla, porque `PurchaseOrderReceipt` limpia `reserveReceipt(order)` al cambiar el documento de `Ready` a `Done`. El único bloqueo de esa ejecución fue que `Inventory.outQuantity` devolvió `NULL` al no existir movimientos de salida; la nueva versión exporta ese agregado con valor por defecto cero. Falta confirmar esta última normalización en un nuevo smoke y recorrer la compra desde los formularios operativos con un proveedor real. Los demás escenarios de recepción parcial, put-away, cancelación y factura de proveedor siguen aislados para no contaminar este recorrido.
+La recepción se completa desde la interfaz: doble clic sobre la celda del número abre `Receipt`, `Fill done` prepara las cantidades y `Mark as Done` ejecuta `validate(r)`. La lectura independiente posterior concilia número de pedido/recepción, cantidad recibida, pendiente del pedido, `ReceiptInvLedger`, `ReceiptCostLedger`, unidades ubicadas en hijas (`ledgerDone`), unidades que permanecen en la ubicación principal (`toDo`) y los agregados `inQuantity`, `outQuantity` y `onHand`.
 
+**Referencia funcional:** 10 unidades recibidas, 0 ubicadas en depósitos hijos, 10 en el depósito principal y ARS 4.000 de costo. La venta posterior debe reducir `onHand` a 9 y la devolución debe restituirlo a 10. No se acepta el circuito sólo porque compile o porque una API cree los documentos.
+
+**Evidencia runtime previa al cambio de creación del pedido:** ejecución nativa [#50823002299](https://github.com/JavierGrecco/Rubrova/actions/runs/50823002299), HEAD `cd191f0`. Confirmó la recepción `PIC/000001` en estado Done, 10 unidades recibidas, 0 unidades en hijas, 10 en ubicación principal, stock de 0 a 10 y ARS 4.000 de costo; en esa misma ejecución pasaron venta/cobro POS, devolución, PDF original/reimpresión y persistencia. En ese smoke el pedido todavía se originaba en la fixture. La revisión `5b22083` reemplaza esa parte por el flujo UI; su compilación y smoke propios siguen pendientes y no deben declararse aceptados hasta finalizar.
 ## 4. Modelo de datos, cardinalidades y semántica
 
 ### 4.1 Entidades y relaciones
