@@ -673,8 +673,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "La automatización debe activar la etiqueta visible como lo haría un operador.");
   assert.match(purchaseOrderEditor, /UI_PURCHASE_ORDER_RADIO_GROUP_CLICK_TARGET_/,
     "El smoke debe registrar si usó la etiqueta visible o el input visible.");
-  assert.doesNotMatch(purchaseOrderEditor, /selected_radio\.check\(\)/,
-    "No se debe intentar marcar directamente un input oculto cuando existe una etiqueta asociada.");
+  assert.match(purchaseOrderEditor, /if not selected_radio\.is_visible\(\):[\s\S]*?selected_radio\.check\(\)/,
+    "Sólo se debe marcar directamente el input cuando no hay etiqueta y el control es visible.");
   assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_RADIO_GROUP_CLICK_TARGET_/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Confirmar"\)/,
     "La confirmación debe ejecutarse desde el botón visible de MyCompany.");
