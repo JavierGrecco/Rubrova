@@ -660,6 +660,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "La carga de artículos se realiza en la pestaña Lines de MyCompany.");
   assert.match(uiSmokeSource, /click_exact_action\(page, "Agregar"\)/);
   assert.match(uiSmokeSource, /set_native_purchase_order_editor\(page, "vendorReference\(o\)", "rubrova-ci-pos-stock"\)/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_RADIO_GROUP_SELECTED_/,
+    "Los selectores de ubicación de MyCompany se resuelven por el rótulo del radio nativo y se verifican marcados.");
+  assert.match(uiSmokeSource, /radio_group\.evaluate_all\(/,
+    "La opción de ubicación se identifica dentro del grupo de PROPERTY correspondiente.");
   assert.match(uiSmokeSource, /click_exact_action\(page, "Confirmar"\)/,
     "La confirmación debe ejecutarse desde el botón visible de MyCompany.");
   assert.doesNotMatch(uiSmokeSource, /confirmDraft\(o\)/,
