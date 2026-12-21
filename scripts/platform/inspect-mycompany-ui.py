@@ -7979,6 +7979,7 @@ def set_native_purchase_order_editor(
                 + json.dumps(radio_details, ensure_ascii=False)
             )
         selected_radio = radio_group.nth(matching_indexes[0])
+        editor = selected_radio
         selected_detail = radio_details[matching_indexes[0]]
         radio_id = str(selected_detail.get("id") or "")
         click_target = ""
