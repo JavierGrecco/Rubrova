@@ -701,6 +701,23 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   ), /receipt_rows[.]first[.]dblclick|get_by_text\("Editar", exact=True\)|"edit\(rc\)"/,
     "La recepción debe abrirse con el doble clic nativo sobre su celda, no con el toolbar del pedido ni una propiedad inventada.");
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "validate\(r\)"/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_FILL_DONE_SESSION_STAGED=true/);
+  assert.match(uiSmokeSource, /ReceiptDone\s+# begins validate\(r\) with APPLY/);
+  const receiptUiFlowStart = uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock(");
+  const receiptUiFlowEnd = uiSmokeSource.indexOf("def verify_replenishment_source_export(", receiptUiFlowStart);
+  const receiptUiFlow = uiSmokeSource.slice(receiptUiFlowStart, receiptUiFlowEnd);
+  const stagedFill = receiptUiFlow.indexOf("UI_PURCHASE_RECEIPT_FILL_DONE_SESSION_STAGED=true");
+  const nativeValidate = receiptUiFlow.indexOf('"validate(r)", "VALIDAR_RECEPCION_DONE"');
+  const committedReadback = receiptUiFlow.indexOf('read_purchase_stock_state("UI_RETAIL_PURCHASE_RECEIPT_STOCK")');
+  assert.ok(
+    stagedFill >= 0 && nativeValidate > stagedFill && committedReadback > nativeValidate,
+    "La lectura independiente de Receipt/ledger debe ocurrir después de validate(r), que aplica la sesión del formulario."
+  );
+  assert.doesNotMatch(
+    receiptUiFlow.slice(stagedFill, nativeValidate),
+    /read_purchase_stock_state\(/,
+    "No consultar el estado persistido antes de que validate(r) aplique la sesión Receipt."
+  );
   assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_VALIDATE_CLICKED=true/);
   assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_UI_COMPLETED=true/);
   assert.match(uiSmokeSource, /UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true/);
