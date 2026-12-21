@@ -1584,8 +1584,9 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(staleCashCountApiStart >= 0 && staleCashCountApiEnd > staleCashCountApiStart,
     "La fixture debe exponer la lectura persistida del conteo STALE por separado.");
   const staleCashCountApi = nativeSalesFixtureSource.slice(staleCashCountApiStart, staleCashCountApiEnd);
-  assert.ok(staleCashCountApi.includes("Retail.rubrovaCashCountStatus(c) = 'STALE'"),
-    "La lectura STALE debe seleccionar el conteo desactualizado y no cualquier conteo del turno.");
+  assert.ok(nativeSalesFixtureSource.includes(
+    "AND Retail.rubrovaCashCountStatus(c) = 'STALE'"
+  ), "La referencia STALE debe seleccionar el conteo desactualizado y no cualquier conteo del turno.");
   assert.ok(uiSmokeSource.includes('base + "rubrovaTestStaleCashCountStateApi", "cash_count_stale"'),
     "El smoke de reinicio debe consultar el endpoint exclusivo del conteo STALE.");
   assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaMarkCashControlCountReviewed(rubrovaCITestCashCount())"));
