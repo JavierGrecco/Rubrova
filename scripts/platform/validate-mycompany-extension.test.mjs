@@ -668,7 +668,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "El alta de línea debe localizar el texto visible real de la acción, no botones supuestos.");
   assert.match(addLineHelper, /property\.startsWith\("PROPERTY\("/,
     "El rótulo debe resolverse a su contenedor de propiedad lsFusion.");
-  assert.match(addLineHelper, /len\(property_candidates\) !== 1/,
+  assert.match(addLineHelper, /len\(property_candidates\)\s*!=\s*1/,
     "La acción debe fallar de forma cerrada cuando la resolución sea ambigua.");
   assert.match(addLineHelper, /click_lsfusion_property_action\(page, property_expression, label\)/,
     "La acción de alta debe ejecutarse por el selector nativo PROPERTY resuelto.");
