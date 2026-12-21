@@ -7939,19 +7939,26 @@ def set_native_purchase_order_editor(
                 const parentText = element.parentElement
                     ? (element.parentElement.innerText || element.parentElement.textContent || "").trim()
                     : "";
+                const labelElement = explicitLabel || closestLabel;
                 const labelText = (
-                    explicitLabel?.innerText ||
-                    closestLabel?.innerText ||
+                    labelElement?.innerText ||
                     formCheck?.innerText ||
                     parentText
                 ).trim();
+                const labelStyle = labelElement ? getComputedStyle(labelElement) : null;
+                const labelRect = labelElement ? labelElement.getBoundingClientRect() : null;
                 return {
                     id: element.id || "",
                     name: element.name || "",
                     checked: !!element.checked,
                     label: labelText,
+                    labelVisible: !!labelElement && !!labelRect &&
+                        labelRect.width > 0 && labelRect.height > 0 &&
+                        labelStyle.display !== "none" && labelStyle.visibility !== "hidden" &&
+                        labelStyle.opacity !== "0",
                     disabled: !!element.disabled,
-                    visible: !!(element.offsetWidth || element.offsetHeight)
+                    visible: !!(element.offsetWidth || element.offsetHeight),
+                    radioClass: typeof element.className === "string" ? element.className : ""
                 };
             })"""
         )
@@ -7971,12 +7978,67 @@ def set_native_purchase_order_editor(
                 f"{value!r}; se encontraron {len(matching_indexes)}. "
                 + json.dumps(radio_details, ensure_ascii=False)
             )
-        editor = radio_group.nth(matching_indexes[0])
-        editor.check()
-        editor.press("Tab")
+        selected_radio = radio_group.nth(matching_indexes[0])
+        selected_detail = radio_details[matching_indexes[0]]
+        radio_id = str(selected_detail.get("id") or "")
+        click_target = ""
+        if radio_id:
+            associated_label = page.locator(
+                f'label[for={json.dumps(radio_id, ensure_ascii=False)}]'
+            )
+            visible_labels = [
+                associated_label.nth(label_index)
+                for label_index in range(associated_label.count())
+                if associated_label.nth(label_index).is_visible()
+            ]
+        else:
+            visible_labels = []
+
+        if len(visible_labels) == 1:
+            # MyCompany can render a radio as a visually hidden Bootstrap btn-check.
+            # Click its visible, explicitly associated label just as an operator would.
+            label_text = " ".join(visible_labels[0].inner_text().split()).casefold()
+            if label_text != wanted:
+                raise RuntimeError(
+                    f"PROPERTY({property_expression}) resolvió una etiqueta visible distinta "
+                    f"de {value!r}: {label_text!r}"
+                )
+            visible_labels[0].click(no_wait_after=True)
+            click_target = "associated-visible-label"
+        elif len(visible_labels) > 1:
+            raise RuntimeError(
+                f"PROPERTY({property_expression}) tiene varias etiquetas visibles para el radio "
+                f"{radio_id!r}."
+            )
+        else:
+            # Older MyCompany controls expose the radio itself as the visible target.
+            if not selected_radio.is_visible():
+                raise RuntimeError(
+                    f"PROPERTY({property_expression}) no expuso una etiqueta visible ni un "
+                    f"radio accionable para {value!r}: "
+                    + json.dumps(selected_detail, ensure_ascii=False)
+                )
+            selected_radio.check()
+            click_target = "visible-radio-input"
+
+        page.wait_for_timeout(150)
+        if not selected_radio.is_checked():
+            raise RuntimeError(
+                f"PROPERTY({property_expression}) no marcó el radio solicitado tras "
+                f"interactuar con {click_target}: "
+                + json.dumps(selected_detail, ensure_ascii=False)
+            )
+        page.keyboard.press("Tab")
+        print(
+            f"UI_PURCHASE_ORDER_RADIO_GROUP_CLICK_TARGET_{property_expression.upper().replace('(', '_').replace(')', '')}="
+            f"{click_target}"
+        )
+        selected_state = dict(selected_detail)
+        selected_state["checked"] = True
+        selected_state["clickTarget"] = click_target
         print(
             f"UI_PURCHASE_ORDER_RADIO_GROUP_SELECTED_{property_expression.upper().replace('(', '_').replace(')', '')}="
-            + json.dumps(radio_details[matching_indexes[0]], ensure_ascii=False)
+            + json.dumps(selected_state, ensure_ascii=False)
         )
     else:
         editor.click()
