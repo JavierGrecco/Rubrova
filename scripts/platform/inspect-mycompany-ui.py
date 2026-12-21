@@ -1093,6 +1093,25 @@ def click_lsfusion_property_action(
         f"UI_ACTION_{label.upper().replace(' ', '_')}_PROPERTY_DIAGNOSTIC="
         + json.dumps(diagnostics, ensure_ascii=False)
     )
+    visible_native_properties = page.locator('[lsfusion-container^="PROPERTY("]').evaluate_all(
+        """elements => elements.filter(element => {
+            const style = getComputedStyle(element);
+            return style.display !== "none" && style.visibility !== "hidden" &&
+                !!(element.offsetWidth || element.offsetHeight);
+        }).slice(0, 120).map(element => ({
+            property: element.getAttribute("lsfusion-container") || "",
+            tag: element.tagName.toLowerCase(),
+            className: typeof element.className === "string" ? element.className : "",
+            text: (element.innerText || element.value || element.textContent || "").trim().slice(0, 100),
+            title: element.getAttribute("title") || "",
+            ariaLabel: element.getAttribute("aria-label") || "",
+            outerHTML: element.outerHTML.slice(0, 500)
+        }))"""
+    )
+    print(
+        f"UI_ACTION_{label.upper().replace(' ', '_')}_VISIBLE_NATIVE_PROPERTIES="
+        + json.dumps(visible_native_properties, ensure_ascii=False)
+    )
     return False
 
 
@@ -7976,7 +7995,7 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
         raise RuntimeError("No se pudo abrir el listado nativo de Órdenes de compra.")
     print("UI_PURCHASE_ORDER_LIST_OPENED=true")
 
-    if not click_lsfusion_property_action(page, "new(o)", "NUEVO_PEDIDO_COMPRA"):
+    if not click_lsfusion_property_action(page, "NEW(o)", "NUEVO_PEDIDO_COMPRA"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_ACTION_NOT_AVAILABLE")
         raise RuntimeError("El listado nativo no expuso NEW para crear un pedido de compra.")
     confirm_draft = page.locator('[lsfusion-container="PROPERTY(confirmDraft(o))"]')
@@ -7994,7 +8013,7 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
     set_native_purchase_order_editor(page, "nameCurrency(o)", "Peso argentino", reference=True)
     set_native_purchase_order_editor(page, "vendorReference(o)", "rubrova-ci-pos-stock")
 
-    if not click_lsfusion_property_action(page, "new(l)", "AGREGAR_LINEA_PEDIDO_COMPRA"):
+    if not click_lsfusion_property_action(page, "NEW(l)", "AGREGAR_LINEA_PEDIDO_COMPRA"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_LINE_ACTION_NOT_AVAILABLE")
         raise RuntimeError("El formulario PurchaseOrder no expuso NEW para agregar su línea.")
     set_native_purchase_order_editor(page, "nameItem(l)", "Producto de prueba Rubrova", reference=True)
