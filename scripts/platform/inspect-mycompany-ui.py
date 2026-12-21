@@ -8009,18 +8009,69 @@ def verify_retail_purchase_receipt_stock(
         receipt_cells.first.click(no_wait_after=True)
         print("UI_PURCHASE_RECEIPT_ROW_SELECTED=true")
 
-        # PurchaseOrderReceipt exposes the related Receipt through the native EDIT
-        # operation on OBJECTS rc. Select the unique row, then invoke edit(rc) through
-        # its exact lsFusion property container; a generic row double-click is not
-        # guaranteed to dispatch NEWSESSION EDIT for this embedded GRID.
-        if not click_lsfusion_property_action(
-            purchase_page, "edit(rc)", "EDITAR_RECEPCION_DESDE_PEDIDO"
-        ):
-            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_EDIT_ACTION_NOT_FOUND")
+        # MyCompany 6.2 renders the native EDIT operation of this embedded GRID
+        # with the visible caption "Editar". It is not an lsFusion PROPERTY(edit(rc))
+        # container, so resolve the unique visible caption and click its rendered
+        # control instead of synthesizing a nonexistent property action.
+        edit_label = purchase_page.get_by_text("Editar", exact=True)
+        edit_visible: list[Any] = []
+        edit_diagnostics: list[dict[str, Any]] = []
+        edit_deadline = time.monotonic() + 10
+        while time.monotonic() < edit_deadline:
+            edit_visible = []
+            edit_diagnostics = []
+            for edit_index in range(edit_label.count()):
+                candidate = edit_label.nth(edit_index)
+                try:
+                    is_visible = candidate.is_visible()
+                    edit_diagnostics.append(candidate.evaluate(
+                        """element => ({
+                            tag: element.tagName.toLowerCase(),
+                            text: (element.innerText || element.textContent || "").trim(),
+                            className: typeof element.className === "string" ? element.className : "",
+                            container: element.getAttribute("lsfusion-container") || "",
+                            outerHTML: element.outerHTML.slice(0, 700),
+                            ancestors: Array.from((function* () {
+                                let node = element.parentElement;
+                                let depth = 0;
+                                while (node && depth < 4) {
+                                    yield node;
+                                    node = node.parentElement;
+                                    depth += 1;
+                                }
+                            })()).map(node => ({
+                                tag: node.tagName.toLowerCase(),
+                                role: node.getAttribute("role") || "",
+                                tabIndex: node.getAttribute("tabindex") || "",
+                                container: node.getAttribute("lsfusion-container") || "",
+                                className: typeof node.className === "string" ? node.className : "",
+                                text: (node.innerText || node.textContent || "").trim().slice(0, 160),
+                                outerHTML: node.outerHTML.slice(0, 700)
+                            }))
+                        })"""
+                    ))
+                    if is_visible:
+                        edit_visible.append(candidate)
+                except PlaywrightError:
+                    continue
+            if edit_visible:
+                break
+            purchase_page.wait_for_timeout(250)
+
+        print(f"UI_PURCHASE_RECEIPT_EDIT_LABEL_MATCHES={len(edit_visible)}")
+        print(
+            "UI_PURCHASE_RECEIPT_EDIT_LABEL_DIAGNOSTIC="
+            + json.dumps(edit_diagnostics, ensure_ascii=False)
+        )
+        if len(edit_visible) != 1:
+            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_EDIT_LABEL_NOT_UNIQUE")
             raise RuntimeError(
-                "La grilla nativa de Receipts no expuso una única acción EDIT(rc) visible."
+                "La grilla nativa de Recepciones debe mostrar un único control Editar visible; "
+                f"se encontraron {len(edit_visible)}."
             )
-        print("UI_PURCHASE_RECEIPT_EDIT_ACTION_CLICKED=true")
+        edit_visible[0].scroll_into_view_if_needed()
+        edit_visible[0].click(no_wait_after=True)
+        print("UI_PURCHASE_RECEIPT_EDIT_ACTION_LABEL_CLICKED=true")
         print("UI_PURCHASE_RECEIPT_OPENED_FROM_ORDER=true")
 
         validate_action = purchase_page.locator(
