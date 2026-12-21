@@ -690,17 +690,16 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "La conciliación posterior a Fill done debe usar la misma sesión autenticada que edita la Receipt.");
   assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url, page\)/);
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "setDone\(r\)"/);
-  assert.match(uiSmokeSource, /receipt_cells[.]first[.]click\(no_wait_after=True\)/);
-  assert.match(uiSmokeSource, /purchase_page[.]get_by_text\("Editar", exact=True\)/);
-  assert.match(uiSmokeSource, /edit_visible\[0\][.]click\(no_wait_after=True\)/);
-  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_EDIT_ACTION_LABEL_CLICKED=true/);
+  assert.match(uiSmokeSource, /receipt_cell[.]dblclick\(no_wait_after=True\)/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_EDIT_ACTION_CELL_DOUBLE_CLICKED=true/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NUMBER_CELL=/);
   assert.match(upstreamPurchaseOrderReceiptSource, /PROPERTIES\(rc\) NEWSESSION EDIT GRID/);
   assert.match(upstreamReceiptSource, /PROPERTIES\(r\) NEWSESSION NEW, EDIT, DELETE/);
   assert.doesNotMatch(uiSmokeSource.slice(
     uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock("),
     uiSmokeSource.indexOf("def verify_replenishment_source_export(")
-  ), /receipt_rows[.]first[.]dblclick|"edit\(rc\)"/,
-    "La edición de Receipt debe usar el control nativo visible del grid, no una propiedad inventada.");
+  ), /receipt_rows[.]first[.]dblclick|get_by_text\("Editar", exact=True\)|"edit\(rc\)"/,
+    "La recepción debe abrirse con el doble clic nativo sobre su celda, no con el toolbar del pedido ni una propiedad inventada.");
   assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "validate\(r\)"/);
   assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_VALIDATE_CLICKED=true/);
   assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_UI_COMPLETED=true/);
