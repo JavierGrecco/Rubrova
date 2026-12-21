@@ -1434,11 +1434,13 @@ rubrovaSetCITestCashClosingCountLinesApi () {
         ledgerBalance = (OVERRIDE Invoicing.balance(Retail.cashAccount(Retail.pos('rubrova-ci'))), 0.0);
 } @@api;
 
-// Keep the successful record addressable after the later stale-count regression.
+// Keep the first successful control count addressable after the final pre-close
+// count is confirmed later in the same session. The reason is the unique fixture identity.
 rubrovaCITestConfirmedCashCount() = GROUP MAX Retail.RubrovaCashCount c
     IF Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()
        AND Retail.rubrovaCashCountPos(c) = Retail.pos('rubrova-ci')
-       AND Retail.rubrovaCashCountStatus(c) = 'CONFIRMED';
+       AND Retail.rubrovaCashCountStatus(c) = 'CONFIRMED'
+       AND Retail.rubrovaCashCountReason(c) = 'Diferencia de prueba CI';
 
 rubrovaCITestConfirmedCashCountLineCount() = (OVERRIDE
     (GROUP SUM 1 IF Retail.RubrovaCashCountLine l
@@ -1461,6 +1463,41 @@ rubrovaTestConfirmedCashCountStateApi () {
         operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestConfirmedCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestConfirmedCashCount()) THEN 1 ELSE 0,
         reason = Retail.rubrovaCashCountReason(rubrovaCITestConfirmedCashCount()),
         activeDraftLockFound = CASE WHEN Retail.rubrovaCashCountActiveDraft(Retail.rubrovaCashCountSession(rubrovaCITestConfirmedCashCount())) THEN 1 ELSE 0;
+} @@api;
+
+// Keep the STALE record independently addressable after the pre-close count is created.
+rubrovaCITestStaleCashCount() = GROUP MAX Retail.RubrovaCashCount c
+    IF Retail.rubrovaCashCountSession(c) = rubrovaCITestSession()
+       AND Retail.rubrovaCashCountPos(c) = Retail.pos('rubrova-ci')
+       AND Retail.rubrovaCashCountStatus(c) = 'STALE';
+
+rubrovaCITestStaleCashCountLineCount() = (OVERRIDE
+    (GROUP SUM 1 IF Retail.RubrovaCashCountLine l
+        AND Retail.rubrovaCashCountLineCount(l) = rubrovaCITestStaleCashCount()), 0);
+
+rubrovaCITestStaleCashCountAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'CASH_COUNT_STALE'
+       AND Rubrova.subjectObject(e) = rubrovaCITestStaleCashCount()), 0);
+
+rubrovaTestStaleCashCountStateApi () {
+    EXPORT JSON FROM
+        countFound = CASE WHEN rubrovaCITestStaleCashCount() THEN 1 ELSE 0,
+        status = Retail.rubrovaCashCountStatus(rubrovaCITestStaleCashCount()),
+        lineCount = rubrovaCITestStaleCashCountLineCount(),
+        uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestStaleCashCount()),
+        ledgerSnapshot = Retail.rubrovaCashCountLedgerSnapshot(rubrovaCITestStaleCashCount()),
+        observedLedger = Retail.rubrovaCashCountObservedLedger(rubrovaCITestStaleCashCount()),
+        countedTotal = Retail.rubrovaCashCountTotal(rubrovaCITestStaleCashCount()),
+        difference = Retail.rubrovaCashCountDifference(rubrovaCITestStaleCashCount()),
+        reviewed = CASE WHEN Retail.rubrovaCashCountReviewed(rubrovaCITestStaleCashCount()) THEN 1 ELSE 0,
+        reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy(rubrovaCITestStaleCashCount()) THEN 1 ELSE 0,
+        staleAtFound = CASE WHEN Retail.rubrovaCashCountStaleAt(rubrovaCITestStaleCashCount()) THEN 1 ELSE 0,
+        staleByFound = CASE WHEN Retail.rubrovaCashCountStaleBy(rubrovaCITestStaleCashCount()) THEN 1 ELSE 0,
+        staleByName = name(Retail.rubrovaCashCountStaleBy(rubrovaCITestStaleCashCount())),
+        staleAuditEventCount = rubrovaCITestStaleCashCountAuditCount(),
+        reason = Retail.rubrovaCashCountReason(rubrovaCITestStaleCashCount()),
+        activeDraftLockFound = CASE WHEN Retail.rubrovaCashCountActiveDraft(Retail.rubrovaCashCountSession(rubrovaCITestStaleCashCount())) THEN 1 ELSE 0;
 } @@api;
 
 // Create a native outgoing-payment document, then pay it using the same native
