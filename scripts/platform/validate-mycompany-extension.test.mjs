@@ -59,6 +59,7 @@ const nativeIntegrationFixtureSource = read("scripts/platform/fixtures/RubrovaCI
 const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/RubrovaCIReplenishmentFixture.lsf");
 const upstreamReceiptSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf");
 const upstreamPurchaseOrderReceiptSource = read("vendor/mycompany/src/main/lsfusion/purchase/inventory/receipts/orders/PurchaseOrderReceipt.lsf");
+const upstreamPurchaseOrderConfirmedSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrderConfirmed.lsf");
 const nativeCostLedgerFixtureSource = read("scripts/platform/fixtures/RubrovaCICostLedgerFixture.lsf");
 const sourcePatcherSource = read("scripts/platform/apply-rubrova-source-patches.py");
 const sourcePatcherTestsSource = read("scripts/platform/test_apply_rubrova_source_patches.py");
@@ -646,10 +647,19 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     /MasterData[.]canBePurchased\(item\('rubrova-ci-product'\)\) <- TRUE/,
     "El artículo de CI debe estar habilitado para compra antes de que el operador lo seleccione.");
   assert.match(uiSmokeSource, /def create_retail_purchase_order_from_ui\(page: Any\)/);
+  assert.ok(
+    upstreamPurchaseOrderConfirmedSource.includes("confirmDraft = confirm SHOWIF (status(o) = OrderStatus.draft)"),
+    "La interfaz debe reutilizar la acción Confirm nativa de MyCompany para pedidos Draft."
+  );
   assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(page, "_ADDFORMNEWSESSION_Purchase_orders_o_Purchase_Order()", "NUEVO_PEDIDO_COMPRA")'));
+  assert.match(uiSmokeSource, /lsfusion_property_editor\(page, "vendorReference\(o\)"\)/,
+    "La apertura del pedido se detecta por un editor nativo visible, no por una acción interna.");
   assert.match(uiSmokeSource, /click_exact_action\(page, "Agregar"\)/);
   assert.match(uiSmokeSource, /set_native_purchase_order_editor\(page, "vendorReference\(o\)", "rubrova-ci-pos-stock"\)/);
-  assert.match(uiSmokeSource, /click_lsfusion_property_action\(page, "confirmDraft\(o\)", "CONFIRMAR_PEDIDO_COMPRA_UI"\)/);
+  assert.match(uiSmokeSource, /click_exact_action\(page, "Confirmar"\)/,
+    "La confirmación debe ejecutarse desde el botón visible de MyCompany.");
+  assert.doesNotMatch(uiSmokeSource, /confirmDraft\(o\)/,
+    "No se debe confundir el alias de acción del formulario con un editor PROPERTY.");
   assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_CREATED_FROM_NATIVE_UI=true/);
   const createOrderFlowStart = uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock(");
   const createOrderFlowEnd = uiSmokeSource.indexOf("def verify_replenishment_source_export(", createOrderFlowStart);
