@@ -660,10 +660,22 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "La carga de artículos se realiza en la pestaña Lines de MyCompany.");
   assert.match(uiSmokeSource, /click_exact_action\(page, "Agregar"\)/);
   assert.match(uiSmokeSource, /set_native_purchase_order_editor\(page, "vendorReference\(o\)", "rubrova-ci-pos-stock"\)/);
+  const purchaseOrderEditorStart = uiSmokeSource.indexOf("def set_native_purchase_order_editor(");
+  const purchaseOrderEditorEnd = uiSmokeSource.indexOf("def select_native_purchase_order_tab(", purchaseOrderEditorStart);
+  const purchaseOrderEditor = uiSmokeSource.slice(purchaseOrderEditorStart, purchaseOrderEditorEnd);
   assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_RADIO_GROUP_SELECTED_/,
-    "Los selectores de ubicación de MyCompany se resuelven por el rótulo del radio nativo y se verifican marcados.");
+    "Los radios de MyCompany se verifican marcados después de la interacción.");
   assert.match(uiSmokeSource, /radio_group\.evaluate_all\(/,
-    "La opción de ubicación se identifica dentro del grupo de PROPERTY correspondiente.");
+    "La opción de ubicación/moneda se identifica dentro del grupo de PROPERTY correspondiente.");
+  assert.match(purchaseOrderEditor, /label\[for=/,
+    "Los radios estilizados deben resolverse por su etiqueta HTML asociada.");
+  assert.match(purchaseOrderEditor, /visible_labels\[0\]\.click\(no_wait_after=True\)/,
+    "La automatización debe activar la etiqueta visible como lo haría un operador.");
+  assert.match(purchaseOrderEditor, /UI_PURCHASE_ORDER_RADIO_GROUP_CLICK_TARGET_/,
+    "El smoke debe registrar si usó la etiqueta visible o el input visible.");
+  assert.doesNotMatch(purchaseOrderEditor, /selected_radio\.check\(\)/,
+    "No se debe intentar marcar directamente un input oculto cuando existe una etiqueta asociada.");
+  assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_RADIO_GROUP_CLICK_TARGET_/);
   assert.match(uiSmokeSource, /click_exact_action\(page, "Confirmar"\)/,
     "La confirmación debe ejecutarse desde el botón visible de MyCompany.");
   assert.doesNotMatch(uiSmokeSource, /confirmDraft\(o\)/,
