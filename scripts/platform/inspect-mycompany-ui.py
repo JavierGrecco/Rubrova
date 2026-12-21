@@ -7830,67 +7830,308 @@ def verify_supplier_bill_delivered_cancellation(
         print("UI_SUPPLIER_BILL_DELIVERED_CREATE_ACTION_EXECUTED=true")
     print("UI_SUPPLIER_BILL_DELIVERED_CANCELLATION_DIAGNOSTICS_CAPTURED=true")
 
-def verify_retail_purchase_receipt_stock(context: Any, url: str) -> None:
-    """Receive the POS opening stock through a native purchase receipt, not an Adjustment."""
+def verify_retail_purchase_receipt_stock(
+    context: Any, url: str, page: Any
+) -> None:
+    """Receive the POS stock through MyCompany's native receipt UI and reconcile its ledgers."""
     endpoint = application_endpoint_url(url, "exec/Rubrova.")
-    response = context.request.get(
-        endpoint + "rubrovaPrepareRetailPurchaseStockApi",
-        timeout=45_000,
-    )
-    if response.status != 200:
-        raise RuntimeError(
-            "La recepción de compra que abastece el POS respondió HTTP "
-            f"{response.status}: {response.text()[:1200]}"
-        )
-    payload = response.json()
-    if isinstance(payload, list):
-        payload = payload[0] if payload else {}
-    if not isinstance(payload, dict):
-        raise RuntimeError("La recepción POS no devolvió un objeto JSON.")
-    print("UI_RETAIL_PURCHASE_RECEIPT_STOCK=" + json.dumps(payload, ensure_ascii=False))
 
-    expected = {
-        "prepared": True,
-        "orderFound": 1,
-        "orderQuantity": 10,
-        "receiptFound": 1,
-        "receiptDone": 1,
-        "receiptCanceled": 0,
-        "receivedQuantity": 10,
-        "receiptLedgerDoneQuantity": 0,
-        "orderPendingQuantity": 0,
-        "stockOnHandBefore": 0,
-        "stockOnHandAfter": 10,
-        "receiptCostAmount": 4000,
-        "incomingQuantity": 10,
-        "outgoingQuantity": 0,
-        "onHand": 10,
-    }
-    for field, wanted in expected.items():
-        actual = payload.get(field)
-        if isinstance(wanted, bool):
-            valid = actual is wanted
-        else:
-            try:
-                valid = abs(float(actual) - wanted) <= 0.001
-            except (TypeError, ValueError):
-                valid = False
-        if not valid:
+    capture = context.request.get(
+        endpoint + "rubrovaCaptureRetailPurchaseReceiptForUISmokeApi",
+        timeout=30_000,
+    )
+    print(f"UI_RETAIL_PURCHASE_RECEIPT_CAPTURE_HTTP={capture.status}")
+    if capture.status != 200:
+        raise RuntimeError(
+            "La identificación de la recepción Ready para el POS respondió "
+            f"HTTP {capture.status}: {capture.text()[:1600]}"
+        )
+    try:
+        capture_payload = capture.json()
+    except ValueError as error:
+        raise RuntimeError("La identificación de Receipt no devolvió JSON válido.") from error
+    if isinstance(capture_payload, list):
+        capture_payload = capture_payload[0] if len(capture_payload) == 1 else {}
+    if not isinstance(capture_payload, dict):
+        raise RuntimeError("La identificación de Receipt no devolvió un objeto JSON.")
+    print("UI_RETAIL_PURCHASE_RECEIPT_CAPTURE=" + json.dumps(capture_payload, ensure_ascii=False))
+
+    def numeric(payload: dict[str, Any], field: str, stage: str) -> float:
+        value = payload.get(field)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise RuntimeError(f"{stage}: valor numérico inválido en {field}: {value!r}")
+        return float(value)
+
+    for field, expected in {
+        "orderFound": 1, "orderQuantity": 10, "receiptFound": 1,
+        "receiptReady": 1, "receiptDone": 0, "receiptCanceled": 0,
+        "lineCount": 1, "initialDemand": 10, "receivedQuantity": 0,
+        "stockOnHandBefore": 0, "onHand": 0,
+    }.items():
+        actual = numeric(capture_payload, field, "recepción Ready previa a UI")
+        if abs(actual - expected) > 0.001:
             raise RuntimeError(
-                "La compra no abasteció el depósito que consume el POS en "
-                f"{field}: esperado {wanted!r}, recibido {actual!r}. "
-                + json.dumps(payload, ensure_ascii=False)
+                f"La recepción POS no estaba preparada en {field}: esperado {expected}, "
+                f"recibido {actual}. {json.dumps(capture_payload, ensure_ascii=False)}"
+            )
+    order_reference = "rubrova-ci-pos-stock"
+    order_number = str(capture_payload.get("orderNumber") or "").strip()
+    receipt_number = str(capture_payload.get("receiptNumber") or "").strip()
+    if not order_number or not receipt_number:
+        raise RuntimeError(
+            "La orden/recepción Ready no tiene numeración persistida: "
+            + json.dumps(capture_payload, ensure_ascii=False)
+        )
+    print("UI_RETAIL_PURCHASE_ORDER_READY_TO_RECEIVE=true")
+    print(f"UI_RETAIL_PURCHASE_ORDER_NUMBER={order_number}")
+    print(f"UI_RETAIL_PURCHASE_RECEIPT_NUMBER={receipt_number}")
+
+    purchase_context: Any | None = None
+    try:
+        # Use a real business identity for the native purchase/receipt actions.
+        purchase_context, purchase_page = open_cash_count_test_pos_context(
+            context,
+            url,
+            "rubrova-ci-owner",
+            "RubrovaCIown26!",
+            "UI_PURCHASE_RECEIPT_OPERATOR",
+            expect_open_session=False,
+            pos_register_name=os.environ.get(
+                "RUBROVA_UI_POS_REGISTER_NAME", "Caja de prueba Rubrova"
+            ),
+        )
+        print("UI_PURCHASE_RECEIPT_AUTHENTICATED_AS_BUSINESS_OWNER=true")
+
+        if not click_exact_link(
+            purchase_page, "Compras", submenu_label="Órdenes de compra"
+        ):
+            visible_snapshot(purchase_page, "UI_PURCHASE_ORDER_NAVIGATION_FAILED")
+            raise RuntimeError("El operador no pudo abrir Compras / Órdenes de compra.")
+        if not click_exact_link(purchase_page, "Órdenes de compra"):
+            visible_snapshot(purchase_page, "UI_PURCHASE_ORDERS_LIST_FAILED")
+            raise RuntimeError("El operador no pudo abrir el listado de órdenes de compra.")
+
+        reference = purchase_page.get_by_text(order_reference, exact=True)
+        reference_deadline = time.monotonic() + 25
+        visible_references: list[Any] = []
+        while time.monotonic() < reference_deadline:
+            visible_references = [
+                reference.nth(index)
+                for index in range(reference.count())
+                if reference.nth(index).is_visible()
+            ]
+            if visible_references:
+                break
+            purchase_page.wait_for_timeout(250)
+        if len(visible_references) != 1:
+            visible_snapshot(purchase_page, "UI_PURCHASE_ORDER_REFERENCE_NOT_UNIQUE")
+            raise RuntimeError(
+                f"La referencia {order_reference!r} debe identificar una orden visible; "
+                f"se encontraron {len(visible_references)}."
+            )
+        visible_references[0].scroll_into_view_if_needed()
+        visible_references[0].dblclick(no_wait_after=True)
+        print("UI_PURCHASE_ORDER_OPENED_FROM_LIST=true")
+
+        # PurchaseOrderReceipt extends the native Order form with a Receipts tab.
+        receipt_grid_candidates = purchase_page.locator('[lsfusion-container="GRID(rc)"]')
+        receipt_grid = None
+        grid_diagnostics: list[dict[str, Any]] = []
+        receipt_grid_deadline = time.monotonic() + 20
+        while time.monotonic() < receipt_grid_deadline:
+            tabs = (
+                visible_tab_bar_items(purchase_page, "Receipts")
+                or visible_tab_bar_items(purchase_page, "Recepciones")
+            )
+            if len(tabs) > 1:
+                raise RuntimeError(
+                    "La orden muestra más de una pestaña Receipts/Recepciones; "
+                    "no se elegirá una por posición."
+                )
+            if len(tabs) == 1:
+                tabs[0].click(no_wait_after=True)
+            visible_grids = []
+            grid_diagnostics = []
+            for index in range(receipt_grid_candidates.count()):
+                candidate = receipt_grid_candidates.nth(index)
+                is_visible = candidate.is_visible()
+                rows = (
+                    candidate.locator("tr.data-grid-row:not(.data-grid-column-row)")
+                    if is_visible else None
+                )
+                grid_diagnostics.append({
+                    "index": index,
+                    "visible": is_visible,
+                    "rows": rows.all_inner_texts() if rows is not None else [],
+                })
+                if is_visible:
+                    visible_grids.append(candidate)
+            if len(visible_grids) == 1:
+                receipt_grid = visible_grids[0]
+                rows = receipt_grid.locator(
+                    "tr.data-grid-row:not(.data-grid-column-row)"
+                ).filter(has_text=receipt_number)
+                if rows.count() == 1 and rows.first.is_visible():
+                    break
+                receipt_grid = None
+            elif len(visible_grids) > 1:
+                raise RuntimeError(
+                    "La orden muestra varias grillas GRID(rc) visibles: "
+                    + json.dumps(grid_diagnostics, ensure_ascii=False)
+                )
+            purchase_page.wait_for_timeout(250)
+
+        if receipt_grid is None:
+            print(
+                "UI_PURCHASE_RECEIPT_GRID_DIAGNOSTIC="
+                + json.dumps(grid_diagnostics, ensure_ascii=False)
+            )
+            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_GRID_NOT_AVAILABLE")
+            raise RuntimeError(
+                f"No se encontró una única recepción {receipt_number} en la pestaña "
+                "de recepciones de la orden."
+            )
+        receipt_rows = receipt_grid.locator(
+            "tr.data-grid-row:not(.data-grid-column-row)"
+        ).filter(has_text=receipt_number)
+        if receipt_rows.count() != 1:
+            raise RuntimeError(
+                f"Receipt {receipt_number} debe aparecer en una única fila; "
+                f"se encontraron {receipt_rows.count()}."
+            )
+        receipt_rows.first.scroll_into_view_if_needed()
+        receipt_rows.first.dblclick(no_wait_after=True)
+        print("UI_PURCHASE_RECEIPT_OPENED_FROM_ORDER=true")
+
+        validate_action = purchase_page.locator(
+            '[lsfusion-container="PROPERTY(validate(r))"]'
+        )
+        try:
+            validate_action.wait_for(state="visible", timeout=20_000)
+        except PlaywrightTimeoutError as error:
+            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_FORM_NOT_OPENED")
+            raise RuntimeError(
+                "No se abrió el formulario Receipt con la acción nativa validate(r)."
+            ) from error
+        print("UI_PURCHASE_RECEIPT_FORM_OPENED=true")
+
+        if not click_lsfusion_property_action(
+            purchase_page, "setDone(r)", "COMPLETAR_CANTIDADES_RECEPCION"
+        ):
+            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_SET_DONE_FAILED")
+            raise RuntimeError(
+                "No se pudo ejecutar Fill done sobre la recepción nativa."
+            )
+        print("UI_PURCHASE_RECEIPT_SET_DONE_CLICKED=true")
+
+        def read_purchase_stock_state(stage: str) -> dict[str, Any]:
+            response = context.request.get(
+                endpoint + "rubrovaTestRetailPurchaseStockStateApi",
+                timeout=30_000,
+            )
+            if response.status != 200:
+                raise RuntimeError(
+                    f"{stage}: la lectura independiente de compra/stock respondió "
+                    f"HTTP {response.status}: {response.text()[:1400]}"
+                )
+            try:
+                payload = response.json()
+            except ValueError as error:
+                raise RuntimeError(f"{stage}: la lectura de inventario no devolvió JSON válido.") from error
+            if isinstance(payload, list):
+                payload = payload[0] if len(payload) == 1 else {}
+            if not isinstance(payload, dict):
+                raise RuntimeError(f"{stage}: la lectura de inventario no devolvió un objeto JSON.")
+            print(f"{stage}=" + json.dumps(payload, ensure_ascii=False, sort_keys=True))
+            return payload
+
+        after_fill = read_purchase_stock_state("UI_PURCHASE_RECEIPT_AFTER_FILL_PAYLOAD")
+        for field, expected in {
+            "orderFound": 1, "receiptFound": 1, "receiptReady": 1,
+            "receiptDone": 0, "receiptCanceled": 0, "lineCount": 1,
+            "initialDemand": 10, "receivedQuantity": 10,
+            "receiptLedgerDoneQuantity": 0, "stockOnHandBefore": 0,
+            "stockOnHandAfter": 0, "onHand": 0,
+        }.items():
+            actual = numeric(after_fill, field, "cantidades de recepción antes de validar")
+            if abs(actual - expected) > 0.001:
+                raise RuntimeError(
+                    f"Fill done no conservó la transición esperada en {field}: "
+                    f"esperado {expected}, recibido {actual}. "
+                    + json.dumps(after_fill, ensure_ascii=False)
+                )
+        print("UI_PURCHASE_RECEIPT_QUANTITIES_FILLED_WITHOUT_LEDGER_EFFECT=true")
+
+        if not click_lsfusion_property_action(
+            purchase_page, "validate(r)", "VALIDAR_RECEPCION_DONE"
+        ):
+            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_VALIDATE_FAILED")
+            raise RuntimeError("No se pudo ejecutar la acción nativa Mark as Done.")
+
+        print("UI_PURCHASE_RECEIPT_NATIVE_VALIDATE_CLICKED=true")
+        final_state: dict[str, Any] = {}
+        done_deadline = time.monotonic() + 30
+        while time.monotonic() < done_deadline:
+            final_state = read_purchase_stock_state("UI_RETAIL_PURCHASE_RECEIPT_STOCK")
+            if numeric(final_state, "receiptDone", "recepción POS final") == 1:
+                break
+            purchase_page.wait_for_timeout(300)
+        if numeric(final_state, "receiptDone", "recepción POS final") != 1:
+            visible_snapshot(purchase_page, "UI_PURCHASE_RECEIPT_DONE_NOT_PERSISTED")
+            raise RuntimeError(
+                "La acción UI de recepción no dejó Receipt Done: "
+                + json.dumps(final_state, ensure_ascii=False)
             )
 
-    if not str(payload.get("orderNumber") or "").strip() or not str(
-        payload.get("receiptNumber") or ""
-    ).strip():
-        raise RuntimeError(
-            "La compra/recepción del stock POS no recibió numeración documental: "
-            + json.dumps(payload, ensure_ascii=False)
-        )
-    print("UI_RETAIL_PURCHASE_RECEIPT_STOCK_PREPARED=true")
-    print("UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true")
+        expected_final = {
+            "prepared": True,
+            "orderFound": 1,
+            "orderQuantity": 10,
+            "receiptFound": 1,
+            "receiptReady": 1,
+            "receiptDone": 1,
+            "receiptCanceled": 0,
+            "lineCount": 1,
+            "initialDemand": 10,
+            "receivedQuantity": 10,
+            "receiptLedgerDoneQuantity": 10,
+            "orderPendingQuantity": 0,
+            "stockOnHandBefore": 0,
+            "stockOnHandAfter": 10,
+            "receiptCostAmount": 4000,
+            "incomingQuantity": 10,
+            "outgoingQuantity": 0,
+            "onHand": 10,
+        }
+        for field, expected in expected_final.items():
+            actual = final_state.get(field)
+            if isinstance(expected, bool):
+                valid = actual is expected
+            else:
+                try:
+                    valid = abs(float(actual) - expected) <= 0.001
+                except (TypeError, ValueError):
+                    valid = False
+            if not valid:
+                raise RuntimeError(
+                    f"La recepción UI no quedó conciliada en {field}: esperado "
+                    f"{expected!r}, recibido {actual!r}. "
+                    + json.dumps(final_state, ensure_ascii=False)
+                )
+        if (
+            str(final_state.get("orderNumber") or "").strip() != order_number
+            or str(final_state.get("receiptNumber") or "").strip() != receipt_number
+        ):
+            raise RuntimeError(
+                "La identidad de orden/recepción cambió entre apertura y conciliación: "
+                + json.dumps(final_state, ensure_ascii=False)
+            )
+        print("UI_PURCHASE_RECEIPT_NATIVE_UI_COMPLETED=true")
+        print("UI_RETAIL_PURCHASE_RECEIPT_STOCK_PREPARED=true")
+        print("UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true")
+    finally:
+        if purchase_context is not None:
+            purchase_context.close()
 
 
 def verify_replenishment_source_export(context: Any, url: str) -> None:
@@ -10049,7 +10290,7 @@ def inspect_page(url: str) -> int:
                     return 0
 
                 if os.environ.get("RUBROVA_UI_DEMO_MODE", "false").lower() != "true":
-                    verify_retail_purchase_receipt_stock(context, url)
+                    verify_retail_purchase_receipt_stock(context, url, page)
                 verify_replenishment_source_export(context, url)
                 if os.environ.get("RUBROVA_UI_VERIFY_FIFO_COST", "false").lower() == "true":
                     verify_fifo_cost_ledger_fixture(context, url)
