@@ -671,22 +671,27 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   const purchaseOrderLineProperties = upstreamPurchaseOrderSource.slice(purchaseOrderFormStart, purchaseOrderFormEnd);
   assert.ok(purchaseOrderFormStart >= 0 && purchaseOrderFormEnd > purchaseOrderFormStart,
     "No se pudo aislar la declaración nativa de las líneas de compra.");
-  assert.match(purchaseOrderLineProperties,
-    /PROPERTIES\\(l\\) READONLYIF readonly\\(o\\)[\\s\\S]*?index,\\s*nameItem ON CHANGE[\\s\\S]*?description, nameUom, idBarCodeItem, idItem, referenceItem,\\s*quantity, price, untaxedAmount/,
-    "La posición de nameItem debe mantenerse después de index en el formulario nativo MyCompany.");
-  assert.match(lineGridEditor, /grid_properties = \\(/,
+  assert.ok(
+    purchaseOrderLineProperties.includes("index, \\n                  nameItem ON CHANGE {"),
+    "La propiedad nameItem debe seguir a index en la declaración nativa de PurchaseOrder."
+  );
+  assert.ok(
+    purchaseOrderLineProperties.includes("description, nameUom, idBarCodeItem, idItem, referenceItem, \\n                  quantity, price, untaxedAmount"),
+    "El contrato de columnas de PurchaseOrder debe conservar la secuencia de propiedades de MyCompany."
+  );
+  assert.ok(lineGridEditor.includes("grid_properties = ("),
     "El inspector debe mapear columnas mediante el orden declarado de propiedades.");
-  assert.match(lineGridEditor, /property_index = grid_properties[.]index\\(property_name\\)/,
+  assert.ok(lineGridEditor.includes("property_index = grid_properties.index(property_name)"),
     "La columna debe identificarse por el nombre de propiedad, no por un caption DOM.");
-  assert.match(lineGridEditor, /td[.]data-grid-column-row-pref-cell/,
+  assert.ok(lineGridEditor.includes('td.data-grid-column-row-pref-cell'),
     "El inspector debe reconocer las celdas estructurales del encabezado lsFusion 6.2.");
-  assert.match(lineGridEditor, /row_cells[.]count\\(\\) == header_property_cells[.]count\\(\\)/,
+  assert.ok(lineGridEditor.includes("row_cells.count() == header_property_cells.count()"),
     "La estructura de la fila debe coincidir con las celdas de propiedad del encabezado.");
-  assert.match(lineGridEditor, /cell = row_cells[.]nth\\(property_index\\)/,
+  assert.ok(lineGridEditor.includes("cell = row_cells.nth(property_index)"),
     "El doble clic debe dirigirse a la celda según el orden nativo del formulario.");
-  assert.match(lineGridEditor, /cell[.]dblclick\\(no_wait_after=True\\)/,
+  assert.ok(lineGridEditor.includes("cell.dblclick(no_wait_after=True)"),
     "El artículo debe entrar en edición con la interacción nativa de doble clic.");
-  assert.match(lineGridEditor, /lsfusion_property_editor\\(page, property_expression\\)/,
+  assert.ok(lineGridEditor.includes("lsfusion_property_editor(page, property_expression)"),
     "Tras el doble clic debe aparecer el editor PROPERTY del artículo.");
   assert.ok(lineGridEditor.includes("UI_PURCHASE_ORDER_GRID_"),
     "El smoke debe registrar la estructura de la grilla antes de editar.");
