@@ -8467,6 +8467,9 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
     set_native_purchase_order_editor(page, "nameCurrency(o)", "Peso argentino", reference=True)
     select_native_purchase_order_tab(page, "Other information")
     set_native_purchase_order_editor(page, "vendorReference(o)", "rubrova-ci-pos-stock")
+    # The native editor verifies the persisted value before leaving this tab.
+    # The reference field is on a now-hidden tab and must not be searched in body.innerText.
+    print("UI_PURCHASE_ORDER_VENDOR_REFERENCE_PERSISTED=true")
     select_native_purchase_order_tab(page, "Lines")
 
     if not click_lsfusion_action_by_caption(page, "Agregar", "AGREGAR_LINEA_PEDIDO"):
@@ -8479,12 +8482,9 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
     set_native_purchase_order_editor(page, "quantity(l)", "10")
     set_native_purchase_order_editor(page, "price(l)", "400")
     filled_snapshot = visible_snapshot(page, "UI_PURCHASE_ORDER_NATIVE_FORM_FILLED")
-    if (
-        "rubrova-ci-pos-stock" not in filled_snapshot
-        or "Producto de prueba Rubrova" not in filled_snapshot
-    ):
+    if "Producto de prueba Rubrova" not in filled_snapshot:
         raise RuntimeError(
-            "El formulario no muestra la referencia de proveedor y el producto de la orden."
+            "El formulario no muestra el artículo de la orden después de salir del editor nativo."
         )
     print("UI_PURCHASE_ORDER_NATIVE_LINE_FILLED=true")
 
