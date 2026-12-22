@@ -716,8 +716,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(purchaseOrderCreateFlow.includes("editor_override=item_editor")
     && purchaseOrderCreateFlow.includes("value_container=item_cell"),
     "El artículo debe escribirse mediante el input inline y verificarse contra la celda nativa.");
-  assert.ok(lineGridEditor.includes("editor.press(\"Tab\", timeout=1_500)")
-    && lineGridEditor.includes("editor.count() and editor.is_visible()"),
+  assert.ok(uiSmokeSource.includes("editor.press(\"Tab\", timeout=1_500)")
+    && uiSmokeSource.includes("editor.count() and editor.is_visible()"),
     "La selección no debe esperar sobre un input inline que MyCompany ya haya reemplazado.");
   const addLineHelperStart = uiSmokeSource.indexOf("def click_lsfusion_action_by_caption(");
   const addLineHelperEnd = uiSmokeSource.indexOf("def fetch_sales_fixture_payload(", addLineHelperStart);
