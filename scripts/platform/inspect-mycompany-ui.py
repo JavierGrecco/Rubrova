@@ -8265,14 +8265,37 @@ def activate_native_grid_cell_editor(
     property_expression: str,
     label: str,
 ) -> None:
-    """Enter native lsFusion GRID cell edit mode through its visible header/cell."""
-    grid_locator = page.locator(
+    """Edit one native lsFusion grid cell using the form's declared property order.
+
+    lsFusion 6.2 renders visible captions outside the structural header cells.
+    The upstream FORM declaration is therefore the stable mapping for a cell.
+    """
+    grid_properties = (
+        "index",
+        "nameItem",
+        "description",
+        "nameUom",
+        "idBarCodeItem",
+        "idItem",
+        "referenceItem",
+        "quantity",
+        "price",
+        "untaxedAmount",
+    )
+    property_name = property_expression.partition("(")[0]
+    try:
+        property_index = grid_properties.index(property_name)
+    except ValueError as error:
+        raise RuntimeError(
+            f"{label}: propiedad no declarada en {grid_id}: {property_name}"
+        ) from error
+
+    grids = page.locator(
         f'[lsfusion-container={json.dumps(grid_id, ensure_ascii=False)}]'
     )
     visible_grids = [
-        grid_locator.nth(index)
-        for index in range(grid_locator.count())
-        if grid_locator.nth(index).is_visible()
+        grids.nth(index) for index in range(grids.count())
+        if grids.nth(index).is_visible()
     ]
     if len(visible_grids) != 1:
         raise RuntimeError(
@@ -8280,104 +8303,125 @@ def activate_native_grid_cell_editor(
             f"se encontraron {len(visible_grids)}."
         )
     grid = visible_grids[0]
+
+    deadline = time.monotonic() + 10
     header_rows = grid.locator("tr.data-grid-column-row")
-    header_candidates: list[tuple[int, Any, dict[str, Any]]] = []
-    header_diagnostics: list[dict[str, Any]] = []
-    wanted_caption = " ".join(column_caption.split()).casefold()
+    header_property_cells = None
+    visible_rows: list[Any] = []
+    row_cells = None
+    while time.monotonic() < deadline:
+        header_rows = grid.locator("tr.data-grid-column-row")
+        data_rows = grid.locator("tr.data-grid-row:not(.data-grid-column-row)")
+        visible_rows = [
+            data_rows.nth(index) for index in range(data_rows.count())
+            if data_rows.nth(index).is_visible()
+        ]
+        if header_rows.count() == 1:
+            header_property_cells = header_rows.first.locator(
+                "td.data-grid-column-row-pref-cell"
+            )
+        if len(visible_rows) == 1:
+            row_cells = visible_rows[0].locator("td")
+        if (
+            header_rows.count() == 1
+            and header_property_cells is not None
+            and header_property_cells.count() >= len(grid_properties)
+            and len(visible_rows) == 1
+            and row_cells is not None
+            and row_cells.count() == header_property_cells.count()
+        ):
+            break
+        page.wait_for_timeout(250)
 
-    for header_row_index in range(header_rows.count()):
-        header_row = header_rows.nth(header_row_index)
-        if not header_row.is_visible():
-            continue
-        header_cells = header_row.locator("th, td")
-        for cell_index in range(header_cells.count()):
-            cell = header_cells.nth(cell_index)
-            text_value = " ".join(cell.inner_text(timeout=1_000).split())
-            detail = {
-                "row": header_row_index,
-                "column": cell_index,
-                "text": text_value,
-                "outerHTML": cell.evaluate("element => element.outerHTML.slice(0, 700)"),
-            }
-            header_diagnostics.append(detail)
-            if text_value.casefold() == wanted_caption:
-                header_candidates.append((cell_index, cell, detail))
-
+    diagnostics: dict[str, Any] = {
+        "grid": grid_id,
+        "displayCaption": column_caption,
+        "property": property_name,
+        "propertyIndex": property_index,
+        "declaredProperties": list(grid_properties),
+        "headerRows": header_rows.count(),
+        "headerPropertyCells": (
+            header_property_cells.count() if header_property_cells is not None else 0
+        ),
+        "visibleRows": len(visible_rows),
+        "rowCells": row_cells.count() if row_cells is not None else 0,
+    }
+    if header_rows.count() == 1:
+        diagnostics["headerHTML"] = header_rows.first.evaluate(
+            "element => element.outerHTML.slice(0, 12000)"
+        )
+    if len(visible_rows) == 1:
+        diagnostics["rowHTML"] = visible_rows[0].evaluate(
+            "element => element.outerHTML.slice(0, 16000)"
+        )
     print(
-        f"UI_PURCHASE_ORDER_GRID_{label.upper().replace(' ', '_')}_HEADERS="
-        + json.dumps(header_diagnostics, ensure_ascii=False)
+        f"UI_PURCHASE_ORDER_GRID_{label.upper().replace(' ', '_')}_PROPERTY_ORDER="
+        + json.dumps(diagnostics, ensure_ascii=False)
     )
-    if len(header_candidates) != 1:
+
+    if (
+        header_rows.count() != 1
+        or header_property_cells is None
+        or header_property_cells.count() < len(grid_properties)
+        or len(visible_rows) != 1
+        or row_cells is None
+        or row_cells.count() != header_property_cells.count()
+    ):
         raise RuntimeError(
-            f"{label}: la columna {column_caption!r} debe aparecer una sola vez "
-            f"en {grid_id}; encontrados={len(header_candidates)}."
+            f"{label}: la grilla {grid_id} no conserva una fila editable alineada "
+            "con las propiedades declaradas del formulario; "
+            + json.dumps(diagnostics, ensure_ascii=False)
         )
 
-    column_index, _, header_detail = header_candidates[0]
-    data_rows = grid.locator("tr.data-grid-row:not(.data-grid-column-row)")
-    visible_rows = [
-        data_rows.nth(index)
-        for index in range(data_rows.count())
-        if data_rows.nth(index).is_visible()
-    ]
-    if len(visible_rows) != 1:
-        raise RuntimeError(
-            f"{label}: la grilla {grid_id} debe exponer una única fila nueva editable; "
-            f"filas visibles={len(visible_rows)}."
-        )
-
-    row = visible_rows[0]
-    cells = row.locator("th, td")
-    cell_diagnostics = [
-        {
-            "column": index,
-            "text": " ".join(cells.nth(index).inner_text(timeout=1_000).split()),
-            "outerHTML": cells.nth(index).evaluate(
-                "element => element.outerHTML.slice(0, 900)"
-            ),
-        }
-        for index in range(cells.count())
-    ]
+    cell = row_cells.nth(property_index)
+    cell.scroll_into_view_if_needed()
+    cell_state = cell.evaluate(
+        """element => {
+            const rect = element.getBoundingClientRect();
+            return {
+                text: (element.innerText || element.textContent || "").trim(),
+                className: typeof element.className === "string" ? element.className : "",
+                visible: !!(element.offsetWidth || element.offsetHeight),
+                rect: {x: rect.x, y: rect.y, width: rect.width, height: rect.height},
+                outerHTML: element.outerHTML.slice(0, 4500)
+            };
+        }"""
+    )
     print(
-        f"UI_PURCHASE_ORDER_GRID_{label.upper().replace(' ', '_')}_ROW="
+        f"UI_PURCHASE_ORDER_GRID_{label.upper().replace(' ', '_')}_CELL_PROPERTY="
         + json.dumps(
             {
-                "rowText": " ".join(row.inner_text(timeout=2_000).split()),
-                "rowHTML": row.evaluate("element => element.outerHTML.slice(0, 5000)"),
-                "cells": cell_diagnostics,
-                "header": header_detail,
+                "property": property_name,
+                "propertyIndex": property_index,
+                "displayCaption": column_caption,
+                "cell": cell_state,
             },
             ensure_ascii=False,
         )
     )
-    if column_index >= cells.count():
+    if not cell.is_visible():
         raise RuntimeError(
-            f"{label}: la columna {column_caption!r} apunta a {column_index}, "
-            f"pero la fila sólo tiene {cells.count()} celdas."
+            f"{label}: celda de {property_name} no visible: "
+            + json.dumps(cell_state, ensure_ascii=False)
         )
 
-    cell = cells.nth(column_index)
-    cell.scroll_into_view_if_needed()
     cell.dblclick(no_wait_after=True)
-    print(
-        f"UI_PURCHASE_ORDER_GRID_CELL_DOUBLE_CLICKED={grid_id}/{column_caption}"
-    )
+    print(f"UI_PURCHASE_ORDER_GRID_CELL_DOUBLE_CLICKED={grid_id}/{property_name}")
 
     try:
         editor = lsfusion_property_editor(page, property_expression)
         editor.wait_for(state="visible", timeout=5_000)
     except (PlaywrightError, RuntimeError) as error:
         print(
-            f"UI_PURCHASE_ORDER_GRID_EDITOR_AFTER_DBLCLICK="
+            "UI_PURCHASE_ORDER_GRID_EDITOR_AFTER_DBLCLICK="
             + json.dumps(
                 {
                     "grid": grid_id,
-                    "column": column_caption,
                     "property": property_expression,
                     "editorCount": page.locator(
                         f'[lsfusion-container="PROPERTY({property_expression})"]'
                     ).count(),
-                    "rowHTML": row.evaluate(
+                    "rowHTML": visible_rows[0].evaluate(
                         "element => element.outerHTML.slice(0, 5000)"
                     ),
                 },
@@ -8385,12 +8429,10 @@ def activate_native_grid_cell_editor(
             )
         )
         raise RuntimeError(
-            f"{label}: el doble clic sobre {column_caption!r} no abrió "
-            f"PROPERTY({property_expression}) en modo edición."
+            f"{label}: el doble clic sobre la celda de {property_name!r} "
+            f"no abrió PROPERTY({property_expression}) en modo edición."
         ) from error
-    print(
-        f"UI_PURCHASE_ORDER_GRID_EDITOR_OPENED={property_expression}"
-    )
+    print(f"UI_PURCHASE_ORDER_GRID_EDITOR_OPENED={property_expression}")
 
 def create_retail_purchase_order_from_ui(page: Any) -> None:
     """Create and confirm the POS replenishment order with native MyCompany forms."""
