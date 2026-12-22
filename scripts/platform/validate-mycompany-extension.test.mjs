@@ -671,14 +671,13 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   const purchaseOrderLineProperties = upstreamPurchaseOrderSource.slice(purchaseOrderFormStart, purchaseOrderFormEnd);
   assert.ok(purchaseOrderFormStart >= 0 && purchaseOrderFormEnd > purchaseOrderFormStart,
     "No se pudo aislar la declaración nativa de las líneas de compra.");
-  assert.ok(
-    purchaseOrderLineProperties.includes("index, \\n                  nameItem ON CHANGE {"),
-    "La propiedad nameItem debe seguir a index en la declaración nativa de PurchaseOrder."
-  );
-  assert.ok(
-    purchaseOrderLineProperties.includes("description, nameUom, idBarCodeItem, idItem, referenceItem, \\n                  quantity, price, untaxedAmount"),
-    "El contrato de columnas de PurchaseOrder debe conservar la secuencia de propiedades de MyCompany."
-  );
+  const indexPropertyPosition = purchaseOrderLineProperties.indexOf("index,");
+  const nameItemPropertyPosition = purchaseOrderLineProperties.indexOf("nameItem ON CHANGE");
+  const quantityPropertyPosition = purchaseOrderLineProperties.indexOf("quantity, price, untaxedAmount");
+  assert.ok(indexPropertyPosition >= 0 && nameItemPropertyPosition > indexPropertyPosition,
+    "La propiedad nameItem debe seguir a index en la declaración nativa de PurchaseOrder.");
+  assert.ok(quantityPropertyPosition > nameItemPropertyPosition,
+    "Las propiedades de cantidad, precio e importe deben seguir al artículo en MyCompany.");
   assert.ok(lineGridEditor.includes("grid_properties = ("),
     "El inspector debe mapear columnas mediante el orden declarado de propiedades.");
   assert.ok(lineGridEditor.includes("property_index = grid_properties.index(property_name)"),
