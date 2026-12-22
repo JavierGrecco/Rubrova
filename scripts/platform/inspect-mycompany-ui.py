@@ -8197,11 +8197,16 @@ def set_native_purchase_order_editor(
                     f"PROPERTY({property_expression}) mostró una selección ambigua para {value!r}: "
                     + json.dumps(match_details, ensure_ascii=False)
                 )
-        try:
+        if value_container is None:
             editor.press("Tab")
-        except PlaywrightError:
-            if value_container is None:
-                raise
+        else:
+            # Choosing an INPUT/LIST suggestion may commit the item and detach
+            # the inline editor immediately. Do not wait on a stale locator.
+            try:
+                if editor.count() and editor.is_visible():
+                    editor.press("Tab", timeout=1_500)
+            except PlaywrightError:
+                pass
     page.wait_for_timeout(350)
     if value_container is None:
         after = editor.evaluate(
