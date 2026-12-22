@@ -60,6 +60,7 @@ const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/Rubrova
 const upstreamReceiptSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf");
 const upstreamPurchaseOrderReceiptSource = read("vendor/mycompany/src/main/lsfusion/purchase/inventory/receipts/orders/PurchaseOrderReceipt.lsf");
 const upstreamPurchaseOrderConfirmedSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrderConfirmed.lsf");
+const upstreamPurchaseOrderSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrder.lsf");
 const nativeCostLedgerFixtureSource = read("scripts/platform/fixtures/RubrovaCICostLedgerFixture.lsf");
 const sourcePatcherSource = read("scripts/platform/apply-rubrova-source-patches.py");
 const sourcePatcherTestsSource = read("scripts/platform/test_apply_rubrova_source_patches.py");
@@ -665,14 +666,30 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   const lineGridEditor = uiSmokeSource.slice(lineGridEditorStart, lineGridEditorEnd);
   assert.ok(lineGridEditorStart >= 0 && lineGridEditorEnd > lineGridEditorStart,
     "Falta el editor de celdas nativo para la nueva línea de compra.");
-  assert.match(lineGridEditor, /tr\.data-grid-column-row/,
-    "El editor debe resolver la columna por su encabezado real de grilla.");
-  assert.match(lineGridEditor, /column_caption/,
-    "La selección de celda debe realizarse mediante el rótulo de columna exacto.");
-  assert.match(lineGridEditor, /cell\.dblclick\(no_wait_after=True\)/,
+  const purchaseOrderFormStart = upstreamPurchaseOrderSource.indexOf("FORM order 'Purchase order'");
+  const purchaseOrderFormEnd = upstreamPurchaseOrderSource.indexOf("OBJECTS tg = TaxGroup", purchaseOrderFormStart);
+  const purchaseOrderLineProperties = upstreamPurchaseOrderSource.slice(purchaseOrderFormStart, purchaseOrderFormEnd);
+  assert.ok(purchaseOrderFormStart >= 0 && purchaseOrderFormEnd > purchaseOrderFormStart,
+    "No se pudo aislar la declaración nativa de las líneas de compra.");
+  assert.match(purchaseOrderLineProperties,
+    /PROPERTIES\\(l\\) READONLYIF readonly\\(o\\)[\\s\\S]*?index,\\s*nameItem ON CHANGE[\\s\\S]*?description, nameUom, idBarCodeItem, idItem, referenceItem,\\s*quantity, price, untaxedAmount/,
+    "La posición de nameItem debe mantenerse después de index en el formulario nativo MyCompany.");
+  assert.match(lineGridEditor, /grid_properties = \\(/,
+    "El inspector debe mapear columnas mediante el orden declarado de propiedades.");
+  assert.match(lineGridEditor, /property_index = grid_properties[.]index\\(property_name\\)/,
+    "La columna debe identificarse por el nombre de propiedad, no por un caption DOM.");
+  assert.match(lineGridEditor, /td[.]data-grid-column-row-pref-cell/,
+    "El inspector debe reconocer las celdas estructurales del encabezado lsFusion 6.2.");
+  assert.match(lineGridEditor, /row_cells[.]count\\(\\) == header_property_cells[.]count\\(\\)/,
+    "La estructura de la fila debe coincidir con las celdas de propiedad del encabezado.");
+  assert.match(lineGridEditor, /cell = row_cells[.]nth\\(property_index\\)/,
+    "El doble clic debe dirigirse a la celda según el orden nativo del formulario.");
+  assert.match(lineGridEditor, /cell[.]dblclick\\(no_wait_after=True\\)/,
     "El artículo debe entrar en edición con la interacción nativa de doble clic.");
-  assert.match(lineGridEditor, /lsfusion_property_editor\(page, property_expression\)/,
+  assert.match(lineGridEditor, /lsfusion_property_editor\\(page, property_expression\\)/,
     "Tras el doble clic debe aparecer el editor PROPERTY del artículo.");
+  assert.ok(lineGridEditor.includes("UI_PURCHASE_ORDER_GRID_"),
+    "El smoke debe registrar la estructura de la grilla antes de editar.");
   const addLineHelperStart = uiSmokeSource.indexOf("def click_lsfusion_action_by_caption(");
   const addLineHelperEnd = uiSmokeSource.indexOf("def fetch_sales_fixture_payload(", addLineHelperStart);
   const addLineHelper = uiSmokeSource.slice(addLineHelperStart, addLineHelperEnd);
