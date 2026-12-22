@@ -666,6 +666,17 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   const lineGridEditor = uiSmokeSource.slice(lineGridEditorStart, lineGridEditorEnd);
   assert.ok(lineGridEditorStart >= 0 && lineGridEditorEnd > lineGridEditorStart,
     "Falta el editor de celdas nativo para la nueva línea de compra.");
+  const purchaseOrderCreateStart = uiSmokeSource.indexOf("def create_retail_purchase_order_from_ui(");
+  const purchaseOrderCreateEnd = uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock(", purchaseOrderCreateStart);
+  const purchaseOrderCreateFlow = uiSmokeSource.slice(purchaseOrderCreateStart, purchaseOrderCreateEnd);
+  assert.ok(purchaseOrderCreateFlow.includes('set_native_purchase_order_editor(page, "vendorReference(o)", "rubrova-ci-pos-stock")'),
+    "La referencia del proveedor debe completarse desde la pestaña nativa Other information.");
+  assert.ok(purchaseOrderCreateFlow.includes('print("UI_PURCHASE_ORDER_VENDOR_REFERENCE_PERSISTED=true")'),
+    "La persistencia de la referencia debe verificarse al salir del editor, no por texto de otra pestaña.");
+  assert.ok(!purchaseOrderCreateFlow.includes('"rubrova-ci-pos-stock" not in filled_snapshot'),
+    "No se debe exigir que la referencia de una pestaña oculta aparezca en body.innerText.");
+  assert.ok(purchaseOrderCreateFlow.includes('"Producto de prueba Rubrova" not in filled_snapshot'),
+    "El artículo debe permanecer visible en la grilla después de cerrar su editor.");
   const purchaseOrderFormStart = upstreamPurchaseOrderSource.indexOf("FORM order 'Purchase order'");
   const purchaseOrderFormEnd = upstreamPurchaseOrderSource.indexOf("OBJECTS tg = TaxGroup", purchaseOrderFormStart);
   const purchaseOrderLineProperties = upstreamPurchaseOrderSource.slice(purchaseOrderFormStart, purchaseOrderFormEnd);
