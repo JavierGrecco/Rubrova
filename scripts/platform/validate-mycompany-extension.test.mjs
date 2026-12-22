@@ -689,6 +689,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "La propiedad nameItem debe seguir a index en la declaración nativa de PurchaseOrder.");
   assert.ok(quantityPropertyPosition > nameItemPropertyPosition,
     "Las propiedades de cantidad, precio e importe deben seguir al artículo en MyCompany.");
+  assert.ok(purchaseOrderLineProperties.includes("INPUT i = item(l) LIST name(i) ACTIONS"),
+    "El test debe conservar el mecanismo nativo INPUT/LIST de selección de artículos.");
+  assert.ok(purchaseOrderLineProperties.includes("DO item(l) <- i;"),
+    "El artículo debe asignarse mediante la acción ON CHANGE nativa de MyCompany.");
   assert.ok(lineGridEditor.includes("grid_properties = ("),
     "El inspector debe mapear columnas mediante el orden declarado de propiedades.");
   assert.ok(lineGridEditor.includes("property_index = grid_properties.index(property_name)"),
@@ -701,10 +705,17 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
     "El doble clic debe dirigirse a la celda según el orden nativo del formulario.");
   assert.ok(lineGridEditor.includes("cell.dblclick(no_wait_after=True)"),
     "El artículo debe entrar en edición con la interacción nativa de doble clic.");
-  assert.ok(lineGridEditor.includes("lsfusion_property_editor(page, property_expression)"),
-    "Tras el doble clic debe aparecer el editor PROPERTY del artículo.");
+  assert.match(lineGridEditor, /cell\.locator\(\s*"input\.is-editing, textarea\.is-editing/,
+    "MyCompany 6.2 expone nameItem ON CHANGE como editor inline dentro de la celda.");
+  assert.ok(lineGridEditor.includes("return editor, cell"),
+    "La carga del artículo debe reutilizar el editor y la celda inline realmente abiertos.");
+  assert.ok(!lineGridEditor.includes("lsfusion_property_editor(page, property_expression)"),
+    "No se debe exigir un PROPERTY independiente cuando MyCompany edita nameItem dentro de GRID(l).");
   assert.ok(lineGridEditor.includes("UI_PURCHASE_ORDER_GRID_"),
     "El smoke debe registrar la estructura de la grilla antes de editar.");
+  assert.ok(purchaseOrderCreateFlow.includes("editor_override=item_editor")
+    && purchaseOrderCreateFlow.includes("value_container=item_cell"),
+    "El artículo debe escribirse mediante el input inline y verificarse contra la celda nativa.");
   const addLineHelperStart = uiSmokeSource.indexOf("def click_lsfusion_action_by_caption(");
   const addLineHelperEnd = uiSmokeSource.indexOf("def fetch_sales_fixture_payload(", addLineHelperStart);
   const addLineHelper = uiSmokeSource.slice(addLineHelperStart, addLineHelperEnd);
