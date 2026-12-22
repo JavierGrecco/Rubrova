@@ -7962,9 +7962,20 @@ def set_native_purchase_order_editor(
     value: str,
     *,
     reference: bool = False,
+    editor_override: Any | None = None,
+    value_container: Any | None = None,
 ) -> None:
-    """Set one native PurchaseOrder/OrderLine editor and commit its GWT change."""
-    editor = lsfusion_property_editor(page, property_expression)
+    """Set one native PurchaseOrder editor and verify its committed GWT value.
+
+    Grid reference properties can expose their INPUT directly inside the edited
+    cell instead of rendering a standalone PROPERTY container. In that case the
+    caller supplies the active cell editor and its owning cell.
+    """
+    editor = (
+        editor_override
+        if editor_override is not None
+        else lsfusion_property_editor(page, property_expression)
+    )
     before = editor.evaluate(
         """element => ({
             tag: element.tagName.toLowerCase(),
@@ -8186,33 +8197,56 @@ def set_native_purchase_order_editor(
                     f"PROPERTY({property_expression}) mostró una selección ambigua para {value!r}: "
                     + json.dumps(match_details, ensure_ascii=False)
                 )
-        editor.press("Tab")
+        try:
+            editor.press("Tab")
+        except PlaywrightError:
+            if value_container is None:
+                raise
     page.wait_for_timeout(350)
-    after = editor.evaluate(
-        """element => {
-            const explicitLabel = element.id
-                ? document.querySelector('label[for="' + CSS.escape(element.id) + '"]')
-                : null;
-            const closestLabel = element.closest("label");
-            const formCheck = element.closest(".form-check");
-            return {
-                tag: element.tagName.toLowerCase(),
-                type: element.type || "",
-                value: element.value || "",
-                name: element.name || "",
-                checked: !!element.checked,
-                label: (
-                    explicitLabel?.innerText ||
-                    closestLabel?.innerText ||
-                    formCheck?.innerText ||
-                    (element.parentElement?.innerText || "")
-                ).trim(),
-                selectedText: element.tagName.toLowerCase() === "select"
-                    ? (element.selectedOptions[0]?.textContent || "").trim() : "",
-                ariaInvalid: element.getAttribute("aria-invalid")
-            };
-        }"""
-    )
+    if value_container is None:
+        after = editor.evaluate(
+            """element => {
+                const explicitLabel = element.id
+                    ? document.querySelector('label[for="' + CSS.escape(element.id) + '"]')
+                    : null;
+                const closestLabel = element.closest("label");
+                const formCheck = element.closest(".form-check");
+                return {
+                    tag: element.tagName.toLowerCase(),
+                    type: element.type || "",
+                    value: element.value || "",
+                    name: element.name || "",
+                    checked: !!element.checked,
+                    label: (
+                        explicitLabel?.innerText ||
+                        closestLabel?.innerText ||
+                        formCheck?.innerText ||
+                        (element.parentElement?.innerText || "")
+                    ).trim(),
+                    selectedText: element.tagName.toLowerCase() === "select"
+                        ? (element.selectedOptions[0]?.textContent || "").trim() : "",
+                    ariaInvalid: element.getAttribute("aria-invalid")
+                };
+            }"""
+        )
+    else:
+        after = value_container.evaluate(
+            """element => {
+                const activeEditor = element.querySelector(
+                    "input.is-editing, textarea.is-editing, [contenteditable='true'].is-editing"
+                );
+                const text = (element.innerText || element.textContent || "").trim();
+                return {
+                    tag: "grid-cell",
+                    type: activeEditor?.type || "",
+                    value: text || (element.getAttribute("title") || "").trim(),
+                    editorValue: activeEditor?.value || activeEditor?.innerText || "",
+                    className: typeof element.className === "string" ? element.className : "",
+                    title: element.getAttribute("title") || "",
+                    ariaInvalid: activeEditor?.getAttribute("aria-invalid") || null
+                };
+            }"""
+        )
     print(
         f"UI_PURCHASE_ORDER_EDITOR_{property_expression.replace('(', '_').replace(')', '').upper()}_AFTER="
         + json.dumps(after, ensure_ascii=False)
@@ -8231,7 +8265,9 @@ def set_native_purchase_order_editor(
     else:
         actual = " ".join(str(after.get("value") or "").split()).casefold()
     wanted = " ".join(value.split()).casefold()
-    if not actual or (not reference and actual != wanted):
+    if not actual or (not reference and actual != wanted) or (
+        value_container is not None and actual != wanted
+    ):
         raise RuntimeError(
             f"PROPERTY({property_expression}) no conservó el valor solicitado {value!r}: "
             + json.dumps(after, ensure_ascii=False)
@@ -8264,7 +8300,7 @@ def activate_native_grid_cell_editor(
     column_caption: str,
     property_expression: str,
     label: str,
-) -> None:
+) -> tuple[Any, Any]:
     """Edit one native lsFusion grid cell using the form's declared property order.
 
     lsFusion 6.2 renders visible captions outside the structural header cells.
@@ -8408,21 +8444,34 @@ def activate_native_grid_cell_editor(
     cell.dblclick(no_wait_after=True)
     print(f"UI_PURCHASE_ORDER_GRID_CELL_DOUBLE_CLICKED={grid_id}/{property_name}")
 
-    try:
-        editor = lsfusion_property_editor(page, property_expression)
-        editor.wait_for(state="visible", timeout=5_000)
-    except (PlaywrightError, RuntimeError) as error:
+    # MyCompany declares nameItem ON CHANGE with INPUT/LIST inside the grid.
+    # lsFusion 6.2 therefore edits the cell inline; it does not create a
+    # standalone PROPERTY(nameItem(l)) container.
+    editing_inputs = cell.locator(
+        "input.is-editing, textarea.is-editing, [contenteditable='true'].is-editing"
+    )
+    editor_deadline = time.monotonic() + 5
+    while time.monotonic() < editor_deadline and editing_inputs.count() == 0:
+        page.wait_for_timeout(100)
+    visible_editors = [
+        editing_inputs.nth(index)
+        for index in range(editing_inputs.count())
+        if editing_inputs.nth(index).is_visible()
+    ]
+    if len(visible_editors) != 1:
         print(
             "UI_PURCHASE_ORDER_GRID_EDITOR_AFTER_DBLCLICK="
             + json.dumps(
                 {
                     "grid": grid_id,
                     "property": property_expression,
-                    "editorCount": page.locator(
+                    "inlineEditorCount": editing_inputs.count(),
+                    "visibleInlineEditors": len(visible_editors),
+                    "standalonePropertyCount": page.locator(
                         f'[lsfusion-container="PROPERTY({property_expression})"]'
                     ).count(),
                     "rowHTML": visible_rows[0].evaluate(
-                        "element => element.outerHTML.slice(0, 5000)"
+                        "element => element.outerHTML.slice(0, 7000)"
                     ),
                 },
                 ensure_ascii=False,
@@ -8430,9 +8479,24 @@ def activate_native_grid_cell_editor(
         )
         raise RuntimeError(
             f"{label}: el doble clic sobre la celda de {property_name!r} "
-            f"no abrió PROPERTY({property_expression}) en modo edición."
-        ) from error
+            "no abrió un editor inline único en la propia celda."
+        )
+    editor = visible_editors[0]
+    editor_state = editor.evaluate(
+        """element => ({
+            tag: element.tagName.toLowerCase(),
+            type: element.type || "",
+            value: element.value || "",
+            className: typeof element.className === "string" ? element.className : "",
+            visible: !!(element.offsetWidth || element.offsetHeight)
+        })"""
+    )
+    print(
+        f"UI_PURCHASE_ORDER_GRID_INLINE_EDITOR_{property_name.upper()}="
+        + json.dumps(editor_state, ensure_ascii=False)
+    )
     print(f"UI_PURCHASE_ORDER_GRID_EDITOR_OPENED={property_expression}")
+    return editor, cell
 
 def create_retail_purchase_order_from_ui(page: Any) -> None:
     """Create and confirm the POS replenishment order with native MyCompany forms."""
@@ -8475,10 +8539,17 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
     if not click_lsfusion_action_by_caption(page, "Agregar", "AGREGAR_LINEA_PEDIDO"):
         visible_snapshot(page, "UI_PURCHASE_ORDER_NEW_LINE_ACTION_NOT_AVAILABLE")
         raise RuntimeError("El formulario PurchaseOrder no expuso la acción nativa Agregar para crear su línea.")
-    activate_native_grid_cell_editor(
+    item_editor, item_cell = activate_native_grid_cell_editor(
         page, "GRID(l)", "Artículo", "nameItem(l)", "EDITAR_ARTICULO_LINEA"
     )
-    set_native_purchase_order_editor(page, "nameItem(l)", "Producto de prueba Rubrova", reference=True)
+    set_native_purchase_order_editor(
+        page,
+        "nameItem(l)",
+        "Producto de prueba Rubrova",
+        reference=True,
+        editor_override=item_editor,
+        value_container=item_cell,
+    )
     set_native_purchase_order_editor(page, "quantity(l)", "10")
     set_native_purchase_order_editor(page, "price(l)", "400")
     filled_snapshot = visible_snapshot(page, "UI_PURCHASE_ORDER_NATIVE_FORM_FILLED")
