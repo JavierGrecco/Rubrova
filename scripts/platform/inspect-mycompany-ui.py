@@ -4047,6 +4047,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         context, url, "rubrovaTestSecurityActionRowsApi", "security_action_rows",
         timeout_ms=90_000,
     )
+    form_draw_rows_payload = fetch_sales_fixture_payload(
+        context, url, "rubrovaTestSecurityRetailFormDrawsApi", "security_retail_form_draws",
+        timeout_ms=90_000,
+    )
 
     def rows(source: dict[str, Any], field: str) -> list[str]:
         return [line for line in str(source.get(field) or "").splitlines() if line.strip()]
@@ -4062,6 +4066,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     )
     property_rows = rows(property_rows_payload, "nativeSecurityPropertyRows")
     action_rows = rows(action_rows_payload, "nativeSecurityActionRows")
+    form_draw_rows = rows(form_draw_rows_payload, "nativeSecurityRetailFormDrawRows")
     counts = {
         "navigatorElements": len(navigator_rows),
         "propertyGroups": len(property_group_rows),
@@ -4070,6 +4075,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "nativeRoleGroupPolicyRows": len(role_group_policy_rows),
         "nativeRoleNavigatorPolicyRows": len(role_navigator_policy_rows),
         "nativeRoleElementPolicyRows": len(role_element_policy_rows),
+        "retailFormPropertyDrawRows": len(form_draw_rows),
     }
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_COUNTS=" + json.dumps(counts, ensure_ascii=False))
 
@@ -4365,6 +4371,106 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     native_role_element_policy.sort(
         key=lambda item: (item["roleSid"], item["elementKind"], item["canonicalName"])
     )
+
+    # PropertyDraw is a form presentation instance. Its linked ActionOrProperty
+    # is what the native SecurityPolicy authorizes; per-user show/hide is only a
+    # presentation preference. Export this mapping for the Retail-critical forms.
+    expected_retail_form_names = {
+        "Authentication.customUser",
+        "Inventory.receipt",
+        "Inventory.receipts",
+        "MasterData.employee",
+        "Purchase.orders",
+        "Retail.posDashboard",
+        "Retail.printRubrovaCustomerTicket",
+        "Retail.rubrovaCashCounts",
+        "Retail.rubrovaCashDenominations",
+        "Retail.rubrovaRetailCashExpenseReport",
+        "Retail.rubrovaRetailStores",
+    }
+    required_retail_form_names = {
+        "Retail.posDashboard",
+        "Retail.rubrovaCashCounts",
+        "Retail.rubrovaRetailCashExpenseReport",
+    }
+    parsed_form_draws: list[dict[str, Any]] = []
+    seen_form_draws: set[tuple[str, str]] = set()
+    forms_with_draws: set[str] = set()
+    mapped_form_draws = 0
+    unmapped_form_draws = 0
+    for row in form_draw_rows:
+        parts = row.split("|", 4)
+        if len(parts) != 5 or not parts[0] or not parts[1]:
+            raise RuntimeError("Fila PropertyDraw Retail incompleta: " + row[:500])
+        form_name, draw_sid, draw_kind, canonical_name, parent_group_sid = parts
+        if form_name not in expected_retail_form_names:
+            raise RuntimeError(
+                f"El catálogo de PropertyDraw devolvió un formulario fuera del alcance: {form_name}"
+            )
+        if draw_kind not in {"property", "action", "unmapped"}:
+            raise RuntimeError(
+                f"Tipo de PropertyDraw desconocido para {form_name}/{draw_sid}: {draw_kind!r}"
+            )
+        key = (form_name, draw_sid)
+        if key in seen_form_draws:
+            raise RuntimeError(f"PropertyDraw duplicado para {form_name}/{draw_sid}")
+        seen_form_draws.add(key)
+        forms_with_draws.add(form_name)
+        if draw_kind == "unmapped":
+            if canonical_name or parent_group_sid:
+                raise RuntimeError(
+                    f"PropertyDraw sin ActionOrProperty contiene una referencia inesperada: {form_name}/{draw_sid}"
+                )
+            unmapped_form_draws += 1
+        else:
+            if not canonical_name:
+                raise RuntimeError(
+                    f"PropertyDraw sin canonicalName de ActionOrProperty: {form_name}/{draw_sid}"
+                )
+            concrete_names = properties if draw_kind == "property" else actions
+            if canonical_name not in concrete_names:
+                raise RuntimeError(
+                    f"PropertyDraw {form_name}/{draw_sid} referencia un {draw_kind} no exportado: {canonical_name}"
+                )
+            if parent_group_sid and parent_group_sid not in parsed_property_groups:
+                raise RuntimeError(
+                    f"PropertyDraw {form_name}/{draw_sid} referencia un PropertyGroup inexistente: {parent_group_sid}"
+                )
+            mapped_form_draws += 1
+        parsed_form_draws.append({
+            "formCanonicalName": form_name,
+            "drawSid": draw_sid,
+            "elementKind": draw_kind,
+            "actionOrPropertyCanonicalName": canonical_name or None,
+            "parentGroupSid": parent_group_sid or None,
+        })
+    missing_required_forms = sorted(required_retail_form_names - forms_with_draws)
+    if missing_required_forms:
+        raise RuntimeError(
+            "Reflection no devolvió PropertyDraw para formularios Retail críticos: "
+            + ", ".join(missing_required_forms)
+        )
+    parsed_form_draws.sort(
+        key=lambda item: (item["formCanonicalName"], item["drawSid"])
+    )
+    counts["retailFormPropertyDrawMappedRows"] = mapped_form_draws
+    counts["retailFormPropertyDrawUnmappedRows"] = unmapped_form_draws
+    counts["retailFormsWithPropertyDraws"] = len(forms_with_draws)
+    print(
+        "UI_SECURITY_POLICY_FORM_DRAW_MAPPING="
+        + json.dumps(
+            {
+                "rows": len(parsed_form_draws),
+                "mapped": mapped_form_draws,
+                "unmapped": unmapped_form_draws,
+                "forms": sorted(forms_with_draws),
+            },
+            ensure_ascii=False,
+        )
+    )
+    if mapped_form_draws <= 0:
+        raise RuntimeError("El mapeo Retail PropertyDraw → ActionOrProperty no devolvió elementos autorizables.")
+
     print(
         "UI_SECURITY_POLICY_ROLE_GROUP_BASELINE="
         + json.dumps(
@@ -4385,7 +4491,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 8,
+        "schemaVersion": 9,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
         "countSemantics": "unique Reflection canonicalName rows per concrete class; PropertyGroup and NavigatorElement parent graphs; complete role×group and role×navigation matrices; and direct ActionOrProperty overrides for the ten Rubrova roles. Duplicate rows, missing core groups, absent/unresolved parents, missing matrix pairs, or mismatched direct/effective permissions are rejected",
@@ -4404,7 +4510,9 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         ],
         "membershipProperties": membership_properties,
         "hierarchyIncluded": any(item["parentSid"] for item in property_groups),
-        "formPropertyDrawsIncluded": False,
+        "formPropertyDrawsIncluded": bool(parsed_form_draws),
+        "formPropertyDrawScope": sorted(expected_retail_form_names),
+        "formPropertyDraws": parsed_form_draws,
         "classAggregationsIsolated": True,
         "nativeRoleGroupPolicy": native_role_group_policy,
         "nativeRoleGroupPolicyExplicitRuleCount": explicit_role_group_rules,
@@ -4420,6 +4528,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     temporary_catalog.write_text(serialized_catalog, encoding="utf-8")
     temporary_catalog.replace(catalog_path)
     print("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT=" + str(catalog_path))
+    print("UI_SECURITY_POLICY_FORM_DRAWS_VERIFIED=true")
     print(
         "UI_SECURITY_POLICY_NAVIGATOR_CANONICAL_NAMES="
         + json.dumps(sorted(expected_navigators), ensure_ascii=False)
