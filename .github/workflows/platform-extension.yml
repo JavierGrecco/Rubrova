@@ -196,7 +196,8 @@ jobs:
     runs-on: ubuntu-24.04
     # Smoke funcional obligatorio sobre el runtime nativo, sin Docker.
     needs: [validate, build-fork]
-    timeout-minutes: 45
+    # Evitar que una orquestación detenida consuma los 45 minutos anteriores.
+    timeout-minutes: 30
     concurrency:
       group: rubrova-native-runtime-smoke-${{ github.ref }}
       cancel-in-progress: true
@@ -337,7 +338,10 @@ jobs:
           RUBROVA_BLOCK_EGRESS: "true"
           RUBROVA_KEEP_NATIVE_SMOKE_DATA: "true"
           RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS: 600
-        run: bash scripts/platform/test-runtime-native-smoke.sh
+        run: |
+          # El timeout de Playwright cubre cada sesión; este límite cubre también
+          # los arranques, reinicios y esperas de disponibilidad del servidor.
+          timeout --signal=TERM --kill-after=30s 24m bash scripts/platform/test-runtime-native-smoke.sh
       - name: Resumir diagnósticos SQL del smoke nativo
         if: always()
         run: |
