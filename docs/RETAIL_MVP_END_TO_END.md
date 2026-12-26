@@ -249,6 +249,42 @@ El workflow [#50782639107](https://github.com/JavierGrecco/Rubrova/actions/runs/
 
 El recorrido visible incluyó apertura de turno, venta y cobro, devolución con reintegro de efectivo, impresión/reimpresión PDF, gasto, consultas del informe de gastos, depósito/retiro, control de arqueo, rechazo del cierre prematuro y cierre definitivo del turno. Las pruebas posteriores al reinicio reconciliaron gastos, transferencias, arqueo confirmado, arqueo STALE y revocaciones de alcance.
 
-**Límite de la aceptación:** el pedido y la recepción que aportan las 10 unidades iniciales al POS se prepararon con la fixture temporal `rubrovaPrepareRetailPurchaseStockApi`; ésta ejecuta el ciclo documental nativo y concilia Receipt/stock/costo, pero no simula que el operador creó el pedido y recibió mercadería desde formularios. La factura de proveedor sí se crea/guarda desde la acción nativa `Crear factura`, pero el pedido/recepción origen también se preparan por fixture. El siguiente gate del producto será completar una compra desde la interfaz (alta de proveedor/pedido o selección de proveedor existente, líneas, confirmación, recepción parcial/completa y lectura de ledgers) sin insertar ni modificar documentos comerciales por API.
+**Límite de la aceptación (actualizado por #1555):** la limitación histórica de #50782639107 sobre compra/recepción preparadas por fixture quedó superada para el ciclo comercial principal. En #1555 el operador creó y confirmó la `PurchaseOrder` desde `Compras → Órdenes de compra`, y completó la `Receipt` nativa con `Fill done` y `Mark as Done` desde la interfaz; la lectura independiente confirmó 10 unidades, costo ARS 4.000, pendiente 0 y stock 0→10. Los datos maestros iniciales (proveedor, producto, depósito y configuración base) siguen siendo fixtures sintéticas; esto no equivale al onboarding limpio G0. Put-away, cancelaciones, recepción parcial y facturación/reemisión conservan sus escenarios y brechas específicas. No se debe describir la compra principal como “sólo fixture”, ni declarar cerrado el alta inicial del comercio.
 
 La corrida acepta un recorrido sintético integrado en runtime; no convierte todavía el producto en C4 operable. Siguen pendientes instalación limpia guiada, configuración inicial sin fixtures CI, impresora/lector físicos, resolución segura de reemisión de factura delivered y una jornada de compras íntegramente conducida por interfaz.
+
+## Evidencia de runtime y watchdog — 26 de diciembre de 2026 (HEAD `836c045`)
+
+El workflow [`51964921371`](https://github.com/JavierGrecco/Rubrova/actions/runs/51964921371) terminó en `success` sobre `836c04512be795f2a338d676c852d58197fab7ff`. Pasaron la prevalidación, validación Windows, compilación de lsFusion 6.2 + cliente GWT + MyCompany 6.2, smoke nativo Linux x86_64 sin Docker y diagnóstico POS Docker/Linux. La validación documental y el planificador de reposición también terminaron correctamente en los workflows asociados a ese SHA.
+
+El bloqueo de ejecuciones largas quedó cubierto por `scripts/platform/run_with_process_tree_timeout.py`: límite interno de 1.080 s, gracia de terminación de 20 s y heartbeat cada 30 s. La prueba unitaria detecta hijos lanzados en sesiones separadas y comprueba que el timeout termine tanto al proceso raíz como a sus descendientes; el log devolvió `PROCESS_TREE_TIMEOUT_TESTS=passed`. En el smoke de esta revisión el watchdog terminó normalmente en **699 s**, con `exit_code=0`; no agotó el límite ni dejó el job esperando un proceso separado.
+
+| Fase del smoke nativo | Resultado |
+|---|---|
+| Aceptación POS / caja | `RUBROVA_NATIVE_POS_ACCEPTANCE=passed`; watchdog UI completado en 288 s. |
+| Persistencia tras reinicio | `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed`; watchdog UI completado en 25 s. |
+| Demo local aislada | `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed`; watchdog UI completado en 17 s. |
+| Resultado del runtime | `RUBROVA_NATIVE_SMOKE=passed`; ejecución total del supervisor 699 s. |
+| Conectividad | Egress externo bloqueado para el smoke nativo. |
+| Evidencia | [Artefacto del smoke nativo #836c045](https://github.com/JavierGrecco/Rubrova/actions/runs/51964921371/artifacts/17920385048); [artefacto de capturas Docker/Linux](https://github.com/JavierGrecco/Rubrova/actions/runs/51964921371/artifacts/17919462030). |
+
+### Diagnóstico SQL comparado con #1555
+
+El resumen del runtime #836c045 encontró 65 `SQLTimeoutException`, 8 `UPDATE_CONFLICT`, 3 conflictos de serialización, 50 sentencias canceladas, 4 mensajes de base ya existente y 2 referencias a `dumb` inexistentes. Los 65 timeouts se clasificaron sin solapamiento:
+
+| Categoría | #1555 | #836c045 |
+|---|---:|---:|
+| Pagos salientes | 27 | 5 |
+| Búsqueda de iconos | 10 | 11 |
+| Inventario / costos | 12 | 10 |
+| Reflexión / metadatos | 9 | 14 |
+| Autenticación / sesión / seguridad | 18 | 19 |
+| Facturación restante | 1 | 2 |
+| Otros | 2 | 4 |
+| **Total** | **79** | **65** |
+
+Los cinco timeouts de pagos salientes de #836c045 quedaron atribuidos al contexto de fixtures CI; no hubo pagos salientes sin atribución. Esto es una clasificación del log, no una prueba de que todas las consultas sean inocuas. Se mantienen abiertas la investigación de las firmas de reflexión/metadatos y seguridad, y la revisión de conflictos de actualización/serialización. No se eleva el timeout global ni se descartan conflictos por el solo hecho de que el smoke haya terminado en `success`.
+
+La comparación entre el SHA de aceptación de compra #1555 (`af770bb`) y HEAD `836c045` muestra que los cambios posteriores se limitaron a documentación, workflow, watchdog y pruebas/diagnósticos; no cambiaron las fuentes LSF propias ni los fixtures del ciclo comercial. Por lo tanto, la prueba de compra/recepción conducida por UI de #1555 y esta nueva aceptación de runtime son evidencias compatibles, aunque fueron ejecuciones distintas y no deben presentarse como una única corrida.
+
+**Estado de salida:** Rubrova sigue en ingeniería. Esta evidencia cierra el problema de espera del smoke y refuerza la aceptación del runtime; no cierra instalación limpia/onboarding, matriz completa de permisos, todas las variantes de pago/precio, reemisión segura de factura, put-away/cancelaciones, hardware físico ni aceptación C4 de una jornada real.
