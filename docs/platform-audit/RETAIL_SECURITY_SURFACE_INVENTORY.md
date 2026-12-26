@@ -110,7 +110,13 @@ La lectura directa de `vendor/platform/server/src/main/lsfusion/system/Security.
 
 Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormDrawsApi` y en el inspector una validación adicional limitada a los formularios operativos de POS, compras/recepción, conteos, gastos, ticket, sucursales, `Employee` y `CustomUser`. El catálogo resultante enlaza `formCanonicalName + drawSid → ActionOrProperty canonicalName + PropertyGroup SID`, rechaza filas duplicadas o referencias sin resolver y exige que estén presentes los draws del POS, conteo y reporte de gastos.
 
-**Estado:** código incorporado en los commits de trabajo `15fb446`–`4815080`; la prevalidación y el smoke nativo de esta revisión deben confirmar la compilación de la expresión LSF y la presencia de los formularios antes de considerar aceptado el inventario. Esta ampliación sólo vincula draws a las reglas; no configura `Permit/Forbid`, no modifica `Security` upstream y no constituye una matriz de mínimo privilegio.
+**Incidencia detectada en runtime (run #51973234755, HEAD `7eedc72`):** la compilación y el diagnóstico Docker/Linux terminaron correctamente, pero el smoke nativo Linux llegó al endpoint de draws y encontró 732 filas de los 11 formularios con cero vínculos a `ActionOrProperty`. La inspección de `ui-smoke.log` confirma que el inspector rechazó el catálogo vacío (no se degradó la aserción). El servidor, el login y los endpoints de Reflection sí respondieron.
+
+**Causa identificada en la inicialización nativa:** `ReflectionManager.synchronizePropertyDraws()` obtiene `drawEntity.getReflectionActionOrProperty()` y carga la referencia mediante `actionOrPropertyCanonicalNameWithPostfix`. Sin embargo, el bean `syncPropertyDrawsTask` de `vendor/platform/server/src/main/resources/lsfusion.xml` dependía de `syncFormsTask` y `syncGroupObjectsTask`, pero no de `syncPropertyEntitiesTask`. En el log del run, la sincronización de draws comenzó y terminó antes de que acabaran las sincronizaciones de acciones y propiedades. El orden permitía que la clave de destino todavía no existiera al importar el vínculo.
+
+**Corrección incorporada en el nuevo HEAD:** `syncPropertyDrawsTask` ahora declara dependencia explícita de `syncPropertyEntitiesTask`. La regresión estática comprueba tanto esa dependencia como el uso del vínculo nativo en `ReflectionManager`. El smoke siguiente debe demostrar que el mismo endpoint resuelve los elementos, no sólo que el XML compila.
+
+**Estado de aceptación:** pendiente del nuevo build y smoke nativo. Esta corrección no configura `Permit/Forbid`, no modifica la semántica de `Security` ni constituye una matriz de mínimo privilegio.
 
 ## Lo que este inventario demuestra y lo que no
 

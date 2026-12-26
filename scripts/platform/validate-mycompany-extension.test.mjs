@@ -4434,6 +4434,14 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     '<bean id="syncNavigatorElementsTask"',
   )[1].split("</bean>", 1)[0];
   assert.ok(syncNavigatorElementsTask.includes('<ref bean="syncPropertyEntitiesTask"/>'));
+  const syncPropertyDrawsTask = reflectionStartupXmlSource.split(
+    '<bean id="syncPropertyDrawsTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(syncPropertyDrawsTask.includes('<ref bean="syncPropertyEntitiesTask"/>'),
+    "PropertyDraw synchronization must wait for ActionOrProperty entities used by its native mapping.");
+  const reflectionManagerSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/reflection/controller/manager/ReflectionManager.java");
+  assert.ok(reflectionManagerSource.includes("drawEntity.getReflectionActionOrProperty()"));
+  assert.ok(reflectionManagerSource.includes("reflectionLM.actionOrPropertyPropertyDraw.getMapping(keyPropertyDraw)"));
   const prereadSecurityPoliciesTask = reflectionStartupXmlSource.split(
     '<bean id="prereadSecurityPoliciesTask"',
   )[1].split("</bean>", 1)[0];
