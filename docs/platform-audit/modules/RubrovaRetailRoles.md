@@ -24,6 +24,36 @@ En el smoke [#1399 del 18/12/2026](https://github.com/JavierGrecco/Rubrova/actio
 
 El smoke terminó en `success`, pero el artefacto de logs conserva 82 `SQLTimeoutException`, siete conflictos `UPDATE_CONFLICT`, un conflicto de serialización, cuatro intentos de crear la base ya existente y dos referencias tempranas a `dumb`. Entre las firmas recurrentes destacan 30 consultas/proyecciones que cruzan `OutgoingPayment` con empresa/POS/sesión, nueve de iconos, ocho de inventario/costo y seis de metadata Reflection. No son una prueba de exposición ni una denegación incorrecta; requieren asociar SQL con formularios, propiedades, acciones y arranque antes de tocar rendimiento o autorización.
 
+## Revalidación integral del runtime — workflow #1555, 26 de diciembre de 2026
+
+La ejecución [#1555 / run `51952339887`](https://github.com/JavierGrecco/Rubrova/actions/runs/51952339887), sobre HEAD `af770bbc9ca99dddf41ecb66d780b0e167c4878c`, terminó en `success` en el segundo intento. La prevalidación, Windows, compilación lsFusion 6.2 + MyCompany 6.2 + GWT, diagnóstico Docker/Linux y smoke nativo Linux x86_64 finalizaron correctamente; macOS ARM64 quedó `skipped`. El job nativo se ejecutó sin Docker.
+
+**Aceptación funcional del segundo intento:**
+
+- `RUBROVA_NATIVE_POS_ACCEPTANCE=passed`, `RUBROVA_NATIVE_UI_SMOKE=passed`, `RUBROVA_NATIVE_POSTGRES_BACKUP_RESTORE=passed`, `RUBROVA_NATIVE_RESTART_PERSISTENCE=passed`, `RUBROVA_NATIVE_DEMO_ACCEPTANCE=passed` y `RUBROVA_NATIVE_SMOKE=passed`.
+- La orden `ZKP/000005` se llevó a recepción `PIC/000005`: 10 unidades recibidas, costo contabilizado ARS 4.000, orden pendiente 0 y stock final 10, desde stock inicial 0.
+- La sesión `SM/000001` quedó cerrada. La fixture conservó una venta y una devolución de ARS 1.250 cada una; saldo de caja conciliado ARS 3.199.
+- Se persistieron dos egresos pagados por ARS 301 y movimientos espejo de caja central: ingreso ARS 5.000 y retiro ARS 2.000. El backup/restore de PostgreSQL también fue aceptado.
+- El conteo confirmado conservó snapshot y ledger observado de ARS 200, total contado ARS 190 y diferencia -ARS 10, con revisor distinto del operador. El conteo desactualizado conservó snapshot ARS 200, saldo observado ARS 199, estado `STALE`, identidad/fecha del revisor y un evento de auditoría; no quedó bloqueo de borrador activo.
+- La revocación POS/turno quedó persistida: el cajero no tenía ninguno de los dos alcances, el gerente no podía aprobar el turno revocado y se mantuvo un evento de auditoría por ámbito.
+
+El artefacto [rubrova-native-runtime-smoke del intento 2](https://github.com/JavierGrecco/Rubrova/actions/runs/51952339887/artifacts/17915512473) incluye capturas, logs de interfaz, diagnóstico SQL y catálogo runtime de Security/Reflection.
+
+**Diagnóstico SQL del mismo runtime (no bloqueante en CI, pero pendiente de explicación antes de producción):**
+
+| Indicador | Resultado |
+|---|---:|
+| `SQLTimeoutException` | 79 |
+| `UPDATE_CONFLICT` | 7 |
+| Conflictos de serialización | 1 |
+| Sentencias canceladas por petición | 53 |
+| Base ya existente durante inicialización | 4 |
+| Referencias tempranas a `dumb` | 2 |
+
+Los 79 timeouts se clasificaron en 27 consultas `OutgoingPayment` (las 27 atribuidas a fixtures del smoke; cero sin atribución), 18 de autenticación/seguridad de sesión, 12 de inventario/costo, 10 de búsqueda de iconos, 9 de Reflection/metadatos, 1 de facturación y 2 de otras categorías. En el log de conflicto aparecen escrituras sobre la fecha del sistema, el numerador y el bloqueo del borrador de arqueo. El artefacto no correlaciona cada excepción con una interacción final de usuario ni demuestra por sí mismo una denegación incorrecta; tampoco permite marcar los timeouts como inocuos. Deben analizarse por firma, usuario, fase y formulario antes de cambiar índices, fórmulas, concurrencia o límites de espera. No se aumentan timeouts sólo para ocultar estas observaciones.
+
+**Alcance:** esta ejecución acepta los recorridos de fixture descritos y su persistencia después del reinicio. No acepta el gobierno productivo de membresías `in`/`mainRole`, el RBAC general de mínimo privilegio ni los consumidores reales de crédito/fiado, mayorista y consignación. Mantener esos gates abiertos; el smoke verde no convierte la instalación en una versión lista para producción.
+
 ## Responsabilidad y límites
 
 `RubrovaRetailRoles` separa dos preguntas:
