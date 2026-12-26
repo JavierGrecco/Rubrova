@@ -561,10 +561,9 @@ test("el paso de smoke offline nativo tiene límite total y heartbeat observable
   assert.match(nativeStep, /timeout-minutes: 20/);
   assert.match(nativeStep, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS: "600"/);
   assert.match(nativeStep, /RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS: "30"/);
-  assert.match(
-    nativeStep,
-    /python3 scripts[/]platform[/]run_with_process_tree_timeout[.]py[\\s\\S]*?--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30[\\s\\S]*?-- bash scripts[/]platform[/]test-runtime-native-smoke[.]sh/
-  );
+  assert.ok(nativeStep.includes("python3 scripts/platform/run_with_process_tree_timeout.py"));
+  assert.ok(nativeStep.includes("--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30"));
+  assert.ok(nativeStep.includes("-- bash scripts/platform/test-runtime-native-smoke.sh"));
   assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "600"/);
 });
 
@@ -3950,10 +3949,9 @@ test("el preflight rápido se comparte entre el equipo y los workflows CI", () =
   assert.doesNotMatch(linuxJobSource, /continue-on-error: true/,
     "El smoke nativo Linux debe bloquear si encuentra un fallo funcional.");
   assert.match(linuxJobSource, /RUBROVA_BLOCK_EGRESS: "true"/);
-  assert.match(
-    linuxJobSource,
-    /python3 scripts[/]platform[/]run_with_process_tree_timeout[.]py[\\s\\S]*?--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30[\\s\\S]*?-- bash scripts[/]platform[/]test-runtime-native-smoke[.]sh/
-  );
+  assert.ok(linuxJobSource.includes("python3 scripts/platform/run_with_process_tree_timeout.py"));
+  assert.ok(linuxJobSource.includes("--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30"));
+  assert.ok(linuxJobSource.includes("-- bash scripts/platform/test-runtime-native-smoke.sh"));
 });
 
 
