@@ -716,6 +716,17 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(purchaseOrderCreateFlow.includes("editor_override=item_editor")
     && purchaseOrderCreateFlow.includes("value_container=item_cell"),
     "El artículo debe escribirse mediante el input inline y verificarse contra la celda nativa.");
+  assert.ok(purchaseOrderCreateFlow.includes('page, "GRID(l)", "Cant.", "quantity(l)", "EDITAR_CANTIDAD_LINEA"')
+    && purchaseOrderCreateFlow.includes('page, "GRID(l)", "Precio", "price(l)", "EDITAR_PRECIO_LINEA"'),
+    "Cantidad y precio deben editarse en sus celdas nativas, no buscar PROPERTY(quantity/price).");
+  assert.ok(purchaseOrderCreateFlow.includes('editor_override=quantity_editor')
+    && purchaseOrderCreateFlow.includes('value_container=quantity_cell')
+    && purchaseOrderCreateFlow.includes('editor_override=price_editor')
+    && purchaseOrderCreateFlow.includes('value_container=price_cell'),
+    "Los valores numéricos deben escribirse y verificarse en el editor inline de cada celda.");
+  assert.ok(uiSmokeSource.includes("def parse_local_decimal(raw_value: str)")
+    && uiSmokeSource.includes("actual_decimal == wanted_decimal"),
+    "El formato numérico es_AR debe compararse por valor decimal y no por formato visual.");
   assert.ok(uiSmokeSource.includes("editor.press(\"Tab\", timeout=1_500)")
     && uiSmokeSource.includes("editor.count() and editor.is_visible()"),
     "La selección no debe esperar sobre un input inline que MyCompany ya haya reemplazado.");
