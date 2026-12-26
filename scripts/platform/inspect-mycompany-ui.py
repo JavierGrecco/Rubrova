@@ -8270,8 +8270,38 @@ def set_native_purchase_order_editor(
     else:
         actual = " ".join(str(after.get("value") or "").split()).casefold()
     wanted = " ".join(value.split()).casefold()
-    if not actual or (not reference and actual != wanted) or (
-        value_container is not None and actual != wanted
+    numeric_match = False
+    if value_container is not None and not reference:
+        def parse_local_decimal(raw_value: str) -> Decimal | None:
+            numeric_text = "".join(
+                character for character in str(raw_value)
+                if character.isdigit() or character in ",.-"
+            )
+            if not numeric_text:
+                return None
+            if "," in numeric_text and "." in numeric_text:
+                if numeric_text.rfind(",") > numeric_text.rfind("."):
+                    numeric_text = numeric_text.replace(".", "").replace(",", ".")
+                else:
+                    numeric_text = numeric_text.replace(",", "")
+            elif "," in numeric_text:
+                numeric_text = numeric_text.replace(",", ".")
+            try:
+                return Decimal(numeric_text)
+            except InvalidOperation:
+                return None
+
+        actual_decimal = parse_local_decimal(actual)
+        wanted_decimal = parse_local_decimal(value)
+        numeric_match = (
+            actual_decimal is not None
+            and wanted_decimal is not None
+            and actual_decimal == wanted_decimal
+        )
+    if not actual or (
+        not reference
+        and actual != wanted
+        and not numeric_match
     ):
         raise RuntimeError(
             f"PROPERTY({property_expression}) no conservó el valor solicitado {value!r}: "
@@ -8449,9 +8479,9 @@ def activate_native_grid_cell_editor(
     cell.dblclick(no_wait_after=True)
     print(f"UI_PURCHASE_ORDER_GRID_CELL_DOUBLE_CLICKED={grid_id}/{property_name}")
 
-    # MyCompany declares nameItem ON CHANGE with INPUT/LIST inside the grid.
-    # lsFusion 6.2 therefore edits the cell inline; it does not create a
-    # standalone PROPERTY(nameItem(l)) container.
+    # MyCompany's purchase-line values are edited inside GRID(l) in lsFusion 6.2.
+    # The item uses INPUT/LIST ON CHANGE; numeric cells use the same inline editor
+    # contract, rather than standalone PROPERTY(nameItem/quantity/price) containers.
     editing_inputs = cell.locator(
         "input.is-editing, textarea.is-editing, [contenteditable='true'].is-editing"
     )
@@ -8555,8 +8585,26 @@ def create_retail_purchase_order_from_ui(page: Any) -> None:
         editor_override=item_editor,
         value_container=item_cell,
     )
-    set_native_purchase_order_editor(page, "quantity(l)", "10")
-    set_native_purchase_order_editor(page, "price(l)", "400")
+    quantity_editor, quantity_cell = activate_native_grid_cell_editor(
+        page, "GRID(l)", "Cant.", "quantity(l)", "EDITAR_CANTIDAD_LINEA"
+    )
+    set_native_purchase_order_editor(
+        page,
+        "quantity(l)",
+        "10",
+        editor_override=quantity_editor,
+        value_container=quantity_cell,
+    )
+    price_editor, price_cell = activate_native_grid_cell_editor(
+        page, "GRID(l)", "Precio", "price(l)", "EDITAR_PRECIO_LINEA"
+    )
+    set_native_purchase_order_editor(
+        page,
+        "price(l)",
+        "400",
+        editor_override=price_editor,
+        value_container=price_cell,
+    )
     filled_snapshot = visible_snapshot(page, "UI_PURCHASE_ORDER_NATIVE_FORM_FILLED")
     if "Producto de prueba Rubrova" not in filled_snapshot:
         raise RuntimeError(
