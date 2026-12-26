@@ -26,7 +26,7 @@ test("el smoke nativo Linux es el gate funcional automático y bloqueante", () =
   assert.match(linux, /RUBROVA_BLOCK_EGRESS:\s*"true"/);
   assert.match(
     linux,
-    /timeout --signal=TERM --kill-after=30s 24m bash scripts\/platform\/test-runtime-native-smoke\.sh/
+    /python3 scripts[/]platform[/]run_with_process_tree_timeout[.]py[\\s\\S]*?--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30[\\s\\S]*?-- bash scripts[/]platform[/]test-runtime-native-smoke[.]sh/
   );
   assert.match(linux, /Conservar evidencia del runtime nativo/);
 });
