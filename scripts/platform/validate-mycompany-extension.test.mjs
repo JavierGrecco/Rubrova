@@ -558,7 +558,10 @@ test("el paso de smoke offline nativo tiene límite total y heartbeat observable
   assert.match(nativeStep, /timeout-minutes: 20/);
   assert.match(nativeStep, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS: "600"/);
   assert.match(nativeStep, /RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS: "30"/);
-  assert.match(nativeStep, /run: bash scripts\/platform\/test-runtime-native-smoke[.]sh/);
+  assert.match(
+    nativeStep,
+    /timeout --signal=TERM --kill-after=30s 24m bash scripts\/platform\/test-runtime-native-smoke[.]sh/
+  );
   assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "600"/);
 });
 
@@ -3925,13 +3928,16 @@ test("el preflight rápido se comparte entre el equipo y los workflows CI", () =
   const nextLinuxJobLine = workflowLines.findIndex((line, index) => index > linuxJobLine && /^  [a-z][a-z0-9-]*:$/.test(line));
   const linuxJobSource = workflowLines.slice(linuxJobLine, nextLinuxJobLine < 0 ? undefined : nextLinuxJobLine).join(String.fromCharCode(10));
   assert.match(linuxJobSource, /runs-on: ubuntu-24[.]04/);
-  assert.match(linuxJobSource, /timeout-minutes: 45/);
+  assert.match(linuxJobSource, /timeout-minutes: 30/);
   assert.doesNotMatch(linuxJobSource, /^    if:/m,
     "El smoke nativo Linux debe ejecutarse automáticamente.");
   assert.doesNotMatch(linuxJobSource, /continue-on-error: true/,
     "El smoke nativo Linux debe bloquear si encuentra un fallo funcional.");
   assert.match(linuxJobSource, /RUBROVA_BLOCK_EGRESS: "true"/);
-  assert.match(linuxJobSource, /run: bash scripts\/platform\/test-runtime-native-smoke[.]sh/);
+  assert.match(
+    linuxJobSource,
+    /timeout --signal=TERM --kill-after=30s 24m bash scripts\/platform\/test-runtime-native-smoke[.]sh/
+  );
 });
 
 
