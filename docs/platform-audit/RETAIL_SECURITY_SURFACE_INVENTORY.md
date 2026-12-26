@@ -100,6 +100,18 @@ La inspección exige que Purchase.orders y Sales.orders permanezcan diferenciado
 
 **Estado:** en el HEAD `f131ab6`, prevalidación, validación documental #762 y compilación/empaquetado #1364: success. El smoke nativo #1364 (`49948206818`) llegó a inicializar los 729 módulos y falló durante InitStoredTask con `ClassCastException: MeanClassWheres cannot be cast to ClassExprWhere`. La primera traza disponible apunta a un join de propiedad dentro de un agregado LSF; todavía no identifica una única expresión fuente. REP-234 reduce temporalmente la sonda: separa NavigatorAction/NavigatorFolder, usa el helper nativo canonicalNameActionOrProperty y deja vacíos los tres campos parent. La próxima ejecución debe determinar si la colisión provenía de esos joins abstractos; esta salida parcial no acepta la jerarquía. El resultado, incluso cuando arranque, seguirá siendo un catálogo estructural y no una matriz de permisos aplicada ni una prueba de denegación efectiva.
 
+## REP-260 — relación de formularios Retail con la política nativa (en validación)
+
+La lectura directa de `vendor/platform/server/src/main/lsfusion/system/Security.lsf`, `Authentication.lsf` y `Reflection.lsf` distingue las superficies:
+
+- `Security.securityPolicy` administra permisos sobre `NavigatorElement`, `PropertyGroup` y `ActionOrProperty`. Para las propiedades/acciones hay cuatro dimensiones independientes: `view`, `change`, `editObjects` y `groupChange`; la regla directa del elemento sustituye a la heredada del grupo padre más cercano.
+- `PropertyDraw` es la instancia de presentación de un elemento dentro de un formulario. `Reflection.actionOrProperty(PropertyDraw)` la vincula con el `ActionOrProperty` al que se aplica la autorización; `canonicalNameActionOrProperty(PropertyDraw)` permite recuperar su nombre canónico y `Reflection.parent(ActionOrProperty)` su grupo padre.
+- `show(PropertyDraw, CustomUser)`, `columnSort` y las demás preferencias por usuario modifican la presentación personal. No reemplazan ni conceden permisos RBAC; ocultar un draw no debe usarse como control de autorización.
+
+Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormDrawsApi` y en el inspector una validación adicional limitada a los formularios operativos de POS, compras/recepción, conteos, gastos, ticket, sucursales, `Employee` y `CustomUser`. El catálogo resultante enlaza `formCanonicalName + drawSid → ActionOrProperty canonicalName + PropertyGroup SID`, rechaza filas duplicadas o referencias sin resolver y exige que estén presentes los draws del POS, conteo y reporte de gastos.
+
+**Estado:** código incorporado en los commits de trabajo `15fb446`–`4815080`; la prevalidación y el smoke nativo de esta revisión deben confirmar la compilación de la expresión LSF y la presencia de los formularios antes de considerar aceptado el inventario. Esta ampliación sólo vincula draws a las reglas; no configura `Permit/Forbid`, no modifica `Security` upstream y no constituye una matriz de mínimo privilegio.
+
 ## Lo que este inventario demuestra y lo que no
 
 - Las declaraciones citadas prueban que los elementos existen en los fuentes indicados y muestran su namespace, carpeta y SID local.
