@@ -1,4 +1,5 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -48,6 +49,8 @@ const upstreamBundle = read("vendor/mycompany/src/main/resources/MyCompanyResour
 const preparerSource = read("scripts/platform/prepare-mycompany-6.2.sh");
 const runtimeSmokeSource = read("scripts/platform/test-runtime-smoke.sh");
 const nativeSmokeSource = read("scripts/platform/test-runtime-native-smoke.sh");
+const processTreeTimeoutSource = read("scripts/platform/run_with_process_tree_timeout.py");
+const processTreeTimeoutTestsSource = read("scripts/platform/test_run_with_process_tree_timeout.py");
 const nativeSalesFixtureSource = read("scripts/platform/fixtures/RubrovaCISalesFixture.lsf");
 const paymentLedgerSource = read("vendor/mycompany/src/main/lsfusion/invoicing/ledgers/Payment.lsf");
 const nativeRetailFixtureSource = read("scripts/platform/fixtures/RubrovaCIRetailFixture.lsf");
@@ -560,11 +563,24 @@ test("el paso de smoke offline nativo tiene límite total y heartbeat observable
   assert.match(nativeStep, /RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS: "30"/);
   assert.match(
     nativeStep,
-    /timeout --signal=TERM --kill-after=30s 24m bash scripts\/platform\/test-runtime-native-smoke[.]sh/
+    /python3 scripts[/]platform[/]run_with_process_tree_timeout[.]py[\\s\\S]*?--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30[\\s\\S]*?-- bash scripts[/]platform[/]test-runtime-native-smoke[.]sh/
   );
   assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "600"/);
 });
 
+test("el watchdog del smoke elimina procesos hijos en sesiones separadas al alcanzar el límite", () => {
+  assert.ok(processTreeTimeoutSource.includes("start_new_session"));
+  assert.ok(processTreeTimeoutSource.includes("descendant_pids"));
+  assert.ok(processTreeTimeoutTestsSource.includes("test_timeout_kills_root_and_detached_descendant"));
+  if (process.platform === "linux") {
+    const output = execFileSync(
+      "python3",
+      ["scripts/platform/test_run_with_process_tree_timeout.py"],
+      { cwd: root, encoding: "utf8", timeout: 10_000 }
+    );
+    assert.match(output, /OK/);
+  }
+});
 test("el smoke nativo instala PostgreSQL sin depender del feed Microsoft del runner", () => {
   const postgresInstallStep = runtimeWorkflowSource
     .split("- name: Instalar PostgreSQL 18 nativo en el runner")[1]
@@ -3936,7 +3952,7 @@ test("el preflight rápido se comparte entre el equipo y los workflows CI", () =
   assert.match(linuxJobSource, /RUBROVA_BLOCK_EGRESS: "true"/);
   assert.match(
     linuxJobSource,
-    /timeout --signal=TERM --kill-after=30s 24m bash scripts\/platform\/test-runtime-native-smoke[.]sh/
+    /python3 scripts[/]platform[/]run_with_process_tree_timeout[.]py[\\s\\S]*?--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30[\\s\\S]*?-- bash scripts[/]platform[/]test-runtime-native-smoke[.]sh/
   );
 });
 
