@@ -320,7 +320,8 @@ jobs:
       - name: Validar sintaxis del runtime nativo
         run: |
           bash -n scripts/platform/test-runtime-native-smoke.sh
-          python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/security_reflection_catalog.py scripts/platform/native_smoke_diagnostics.py scripts/platform/inspect-mycompany-ui.py
+          python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/security_reflection_catalog.py scripts/platform/native_smoke_diagnostics.py scripts/platform/inspect-mycompany-ui.py scripts/platform/run_with_process_tree_timeout.py scripts/platform/test_run_with_process_tree_timeout.py
+          python3 scripts/platform/test_run_with_process_tree_timeout.py
           python3 scripts/platform/test_native_runtime_url.py
       - name: Ejecutar servidor local y comprobar interfaz sin salida a Internet
         timeout-minutes: 20
@@ -341,7 +342,9 @@ jobs:
         run: |
           # El timeout de Playwright cubre cada sesión; este límite cubre también
           # los arranques, reinicios y esperas de disponibilidad del servidor.
-          timeout --signal=TERM --kill-after=30s 24m bash scripts/platform/test-runtime-native-smoke.sh
+          python3 scripts/platform/run_with_process_tree_timeout.py \\
+            --timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30 \\
+            -- bash scripts/platform/test-runtime-native-smoke.sh
       - name: Resumir diagnósticos SQL del smoke nativo
         if: always()
         run: |
