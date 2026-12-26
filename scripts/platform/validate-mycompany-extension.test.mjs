@@ -4489,6 +4489,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "rubrovaTestSecurityRoleElementPolicyApi () {",
     "rubrovaTestSecurityPropertyRowsApi () {",
     "rubrovaTestSecurityActionRowsApi () {",
+    "rubrovaTestSecurityRetailFormDrawsApi () {",
   ]) assert.ok(ciSalesFixture.includes(apiName), apiName);
 
   const reflectionCatalogApi = ciSalesFixture.slice(
@@ -4560,7 +4561,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("nativeRoleElementPolicyExplicitRuleCount"));
   assert.ok(uiSmokeSource.includes("nativeRoleElementPolicyConfigured"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_ROLE_ELEMENT_BASELINE_VERIFIED=true"));
-  assert.ok(uiSmokeSource.includes('"schemaVersion": 8'));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 9'));
   assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false);
   assert.equal(reflectionCatalogApi.includes("canonicalNameActionOrProperty"), false);
@@ -4584,6 +4585,28 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.equal((actionRowsApi.match(/GROUP CONCAT/g) || []).length, 1);
   assert.equal(actionRowsApi.includes("Reflection.caption["), false);
 
+  const retailFormDrawApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityRetailFormDrawsApi () {");
+  const retailFormDrawApiEnd = ciSalesFixture.indexOf("} @@api;", retailFormDrawApiStart);
+  const retailFormDrawApi = ciSalesFixture.slice(retailFormDrawApiStart, retailFormDrawApiEnd);
+  assert.ok(retailFormDrawApi.includes("Reflection.PropertyDraw pd"));
+  assert.ok(retailFormDrawApi.includes("Reflection.nameForm(pd)"));
+  assert.ok(retailFormDrawApi.includes("Reflection.sid[Reflection.PropertyDraw](pd)"));
+  assert.ok(retailFormDrawApi.includes("Reflection.actionOrProperty(pd)"));
+  assert.ok(retailFormDrawApi.includes("Reflection.canonicalNameActionOrProperty(pd)"));
+  assert.ok(retailFormDrawApi.includes("Reflection.parent[Reflection.ActionOrProperty]"));
+  assert.ok(retailFormDrawApi.includes("'Retail.posDashboard'"));
+  assert.ok(retailFormDrawApi.includes("'Retail.rubrovaCashCounts'"));
+  assert.ok(retailFormDrawApi.includes("'Retail.rubrovaRetailCashExpenseReport'"));
+  assert.ok(retailFormDrawApi.includes("ORDER Reflection.nameForm(pd)"));
+  assert.equal((retailFormDrawApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityRetailFormDrawsApi"));
+  assert.ok(uiSmokeSource.includes("expected_retail_form_names"));
+  assert.ok(uiSmokeSource.includes("required_retail_form_names"));
+  assert.ok(uiSmokeSource.includes("actionOrPropertyCanonicalName"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_FORM_DRAWS_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("retailFormPropertyDrawMappedRows"));
+  assert.ok(uiSmokeSource.includes("retailFormPropertyDrawUnmappedRows"));
+
   const navigatorTreeQuery = reflectionCatalogApi.slice(
     reflectionCatalogApi.indexOf("navigatorTree ="),
     reflectionCatalogApi.indexOf("} @@api;"),
@@ -4604,7 +4627,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("System_propertyPolicy"));
   assert.ok(uiSmokeSource.includes('if not any(item["parent"] for item in parsed_property_groups.values()):'));
   assert.ok(uiSmokeSource.includes("unknown_property_group_parents"));
-  assert.ok(uiSmokeSource.includes('"schemaVersion": 8'));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 9'));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyRowsApi"));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionRowsApi"));
   assert.ok(uiSmokeSource.includes("classAggregationsIsolated"));
