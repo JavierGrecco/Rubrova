@@ -4399,10 +4399,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     mapped_form_draws = 0
     unmapped_form_draws = 0
     for row in form_draw_rows:
-        parts = row.split("|", 4)
-        if len(parts) != 5 or not parts[0] or not parts[1]:
+        parts = row.split("|", 5)
+        if len(parts) != 6 or not parts[0] or not parts[1]:
             raise RuntimeError("Fila PropertyDraw Retail incompleta: " + row[:500])
-        form_name, draw_sid, draw_kind, canonical_name, parent_group_sid = parts
+        form_name, draw_sid, caption, draw_kind, canonical_name, parent_group_sid = parts
         if form_name not in expected_retail_form_names:
             raise RuntimeError(
                 f"El catálogo de PropertyDraw devolvió un formulario fuera del alcance: {form_name}"
@@ -4440,6 +4440,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         parsed_form_draws.append({
             "formCanonicalName": form_name,
             "drawSid": draw_sid,
+            "caption": caption,
             "elementKind": draw_kind,
             "actionOrPropertyCanonicalName": canonical_name or None,
             "parentGroupSid": parent_group_sid or None,
