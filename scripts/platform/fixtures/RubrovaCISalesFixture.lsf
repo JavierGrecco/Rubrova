@@ -1077,6 +1077,35 @@ rubrovaTestSecurityActionRowsApi () {
             ORDER Reflection.canonicalName[Reflection.Action](actRow);
 } @@api;
 
+// Link only the forms used by the Retail operating path to their native
+// ActionOrProperty. PropertyDraw is a presentation instance, not an RBAC rule;
+// the server authorizes its underlying ActionOrProperty via SecurityPolicy.
+rubrovaTestSecurityRetailFormDrawsApi () {
+    EXPORT JSON FROM
+        nativeSecurityRetailFormDrawRows = GROUP CONCAT
+            Reflection.nameForm(Reflection.PropertyDraw pd) + '|' +
+            Reflection.sid[Reflection.PropertyDraw](pd) + '|' +
+            Reflection.caption[Reflection.PropertyDraw](pd) + '|' +
+            (IF Reflection.actionOrProperty(pd) THEN
+                (IF Reflection.isProperty(Reflection.actionOrProperty(pd)) THEN 'property' ELSE 'action')
+             ELSE 'unmapped') + '|' +
+            (IF Reflection.actionOrProperty(pd) THEN Reflection.canonicalNameActionOrProperty(pd) ELSE '')
+            IF pd AND (
+                Reflection.nameForm(pd) = 'Authentication.customUser' OR
+                Reflection.nameForm(pd) = 'Inventory.receipt' OR
+                Reflection.nameForm(pd) = 'Inventory.receipts' OR
+                Reflection.nameForm(pd) = 'MasterData.employee' OR
+                Reflection.nameForm(pd) = 'Purchase.orders' OR
+                Reflection.nameForm(pd) = 'Retail.posDashboard' OR
+                Reflection.nameForm(pd) = 'Retail.printRubrovaCustomerTicket' OR
+                Reflection.nameForm(pd) = 'Retail.rubrovaCashCounts' OR
+                Reflection.nameForm(pd) = 'Retail.rubrovaCashDenominations' OR
+                Reflection.nameForm(pd) = 'Retail.rubrovaRetailCashExpenseReport' OR
+                Reflection.nameForm(pd) = 'Retail.rubrovaRetailStores'
+            ) AND Reflection.sid[Reflection.PropertyDraw](pd), '\n'
+            ORDER Reflection.nameForm(pd) + '|' + Reflection.sid[Reflection.PropertyDraw](pd);
+} @@api;
+
 rubrovaTestCashExpenseReportAllowedRolesApi () {
     EXPORT JSON FROM
         expenseFound = CASE WHEN rubrovaCITestCashExpense() THEN 1 ELSE 0,
