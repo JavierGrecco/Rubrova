@@ -342,9 +342,7 @@ jobs:
         run: |
           # El timeout de Playwright cubre cada sesión; este límite cubre también
           # los arranques, reinicios y esperas de disponibilidad del servidor.
-          python3 scripts/platform/run_with_process_tree_timeout.py \\
-            --timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30 \\
-            -- bash scripts/platform/test-runtime-native-smoke.sh
+          python3 scripts/platform/run_with_process_tree_timeout.py --timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30 -- bash scripts/platform/test-runtime-native-smoke.sh
       - name: Resumir diagnósticos SQL del smoke nativo
         if: always()
         run: |
