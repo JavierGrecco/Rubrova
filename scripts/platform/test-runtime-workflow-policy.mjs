@@ -20,11 +20,14 @@ test("el smoke nativo Linux es el gate funcional automático y bloqueante", () =
   assert.match(linux, /name: Smoke de servidor nativo sin Docker \(Linux x86_64\)/);
   assert.match(linux, /runs-on: ubuntu-24\.04/);
   assert.match(linux, /needs: \[validate, build-fork\]/);
-  assert.match(linux, /timeout-minutes: 45/);
+  assert.match(linux, /timeout-minutes: 30/);
   assert.doesNotMatch(linux, /^\s+if:\s*github\.event_name/m);
   assert.doesNotMatch(linux, /continue-on-error:\s*true/);
   assert.match(linux, /RUBROVA_BLOCK_EGRESS:\s*"true"/);
-  assert.match(linux, /run: bash scripts\/platform\/test-runtime-native-smoke\.sh/);
+  assert.match(
+    linux,
+    /timeout --signal=TERM --kill-after=30s 24m bash scripts\/platform\/test-runtime-native-smoke\.sh/
+  );
   assert.match(linux, /Conservar evidencia del runtime nativo/);
 });
 
