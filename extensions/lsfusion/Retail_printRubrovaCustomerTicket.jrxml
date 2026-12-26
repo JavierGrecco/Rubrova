@@ -6,7 +6,7 @@
               columnWidth="214" leftMargin="6" rightMargin="6" topMargin="8" bottomMargin="8"
               isIgnorePagination="true" whenNoDataType="NoDataSection">
         <field name="i.object" class="java.lang.Long"/>
-    <field name="rubrovaTicketCopyLabel(i)" class="java.lang.String"/>
+    <field name="rubrovaTicketPrintCopyLabel(i)" class="java.lang.String"/>
     <field name="rubrovaTicketCompanyName(i)" class="java.lang.String"/>
     <field name="rubrovaTicketCompanyAddress(i)" class="java.lang.String"/>
     <field name="rubrovaTicketCompanyPhone(i)" class="java.lang.String"/>
@@ -112,7 +112,7 @@
             <textField isBlankWhenNull="true">
                 <reportElement x="0" y="185" width="214" height="13"/>
                 <textElement><font fontName="DejaVu Sans" size="8"/></textElement>
-                <textFieldExpression><![CDATA[$F{rubrovaTicketCopyLabel(i)} + " | Caja: " + $F{rubrovaTicketPosName(i)} + " (" + $F{rubrovaTicketPosCode(i)} + ")"]]></textFieldExpression>
+                <textFieldExpression><![CDATA[$F{rubrovaTicketPrintCopyLabel(i)} + " | Caja: " + $F{rubrovaTicketPosName(i)} + " (" + $F{rubrovaTicketPosCode(i)} + ")"]]></textFieldExpression>
             </textField>
             <textField isBlankWhenNull="true">
                 <reportElement x="0" y="198" width="214" height="10"/>

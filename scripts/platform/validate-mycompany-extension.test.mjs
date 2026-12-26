@@ -1,4 +1,5 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -18,6 +19,18 @@ const retailReturnsSource = read("extensions/lsfusion/RubrovaRetailReturns.lsf")
 const retailRefundLimitsSource = read("extensions/lsfusion/RubrovaRetailRefundLimits.lsf");
 const retailCashExpensesSource = read("extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
 const retailCashReconciliationSource = read("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
+const retailRolesSource = read("extensions/lsfusion/RubrovaRetailRoles.lsf");
+const nativeSecuritySource = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
+const reflectionStartupXmlSource = read("vendor/platform/server/src/main/resources/lsfusion.xml");
+const nativeReflectionSyncTaskSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/reflection/controller/init/SyncTask.java");
+const nativeSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/SecurityPolicy.java");
+const nativeFormInstanceJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/logics/form/interactive/instance/FormInstance.java");
+const nativeElementSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/ElementSecurityPolicy.java");
+const nativeRoleSecurityPolicyJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/RoleSecurityPolicy.java");
+const nativeSecurityManagerJavaSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/controller/manager/SecurityManager.java");
+const retailSecuritySurfaceInventorySource = read("docs/platform-audit/RETAIL_SECURITY_SURFACE_INVENTORY.md");
+const securityAuditDocSource = read("docs/SECURITY_AND_AUDIT.md");
+const retailRolesPassportSource = read("docs/platform-audit/modules/RubrovaRetailRoles.md");
 const cashCountPassportSource = read("docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
 const customerTicketSource = read("extensions/lsfusion/RubrovaCustomerTicket.lsf");
 const customerTicketJrxmlSource = read("extensions/lsfusion/Retail_printRubrovaCustomerTicket.jrxml");
@@ -36,6 +49,8 @@ const upstreamBundle = read("vendor/mycompany/src/main/resources/MyCompanyResour
 const preparerSource = read("scripts/platform/prepare-mycompany-6.2.sh");
 const runtimeSmokeSource = read("scripts/platform/test-runtime-smoke.sh");
 const nativeSmokeSource = read("scripts/platform/test-runtime-native-smoke.sh");
+const processTreeTimeoutSource = read("scripts/platform/run_with_process_tree_timeout.py");
+const processTreeTimeoutTestsSource = read("scripts/platform/test_run_with_process_tree_timeout.py");
 const nativeSalesFixtureSource = read("scripts/platform/fixtures/RubrovaCISalesFixture.lsf");
 const paymentLedgerSource = read("vendor/mycompany/src/main/lsfusion/invoicing/ledgers/Payment.lsf");
 const nativeRetailFixtureSource = read("scripts/platform/fixtures/RubrovaCIRetailFixture.lsf");
@@ -45,6 +60,10 @@ const incomingPaymentInitialSource = read("vendor/mycompany/src/main/lsfusion/in
 const outgoingPaymentInitialSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPaymentInitial.lsf");
 const nativeIntegrationFixtureSource = read("scripts/platform/fixtures/RubrovaCIIntegrationFixture.lsf");
 const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/RubrovaCIReplenishmentFixture.lsf");
+const upstreamReceiptSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf");
+const upstreamPurchaseOrderReceiptSource = read("vendor/mycompany/src/main/lsfusion/purchase/inventory/receipts/orders/PurchaseOrderReceipt.lsf");
+const upstreamPurchaseOrderConfirmedSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrderConfirmed.lsf");
+const upstreamPurchaseOrderSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrder.lsf");
 const nativeCostLedgerFixtureSource = read("scripts/platform/fixtures/RubrovaCICostLedgerFixture.lsf");
 const sourcePatcherSource = read("scripts/platform/apply-rubrova-source-patches.py");
 const sourcePatcherTestsSource = read("scripts/platform/test_apply_rubrova_source_patches.py");
@@ -60,6 +79,8 @@ const nativeListenerCheckSource = read("scripts/platform/native-listener-check.s
 const nativeListenerCheckTestsSource = read("scripts/platform/test-native-listener-check.sh");
 const nativePreviewSource = read("scripts/platform/run-local-native-preview.py");
 const nativeRuntimeTestsSource = read("scripts/platform/test_runtime_native_preview.py");
+const nativeSmokeDiagnosticsSource = read("scripts/platform/native_smoke_diagnostics.py");
+const nativeSmokeDiagnosticsTestsSource = read("scripts/platform/test_native_smoke_diagnostics.py");
 const localPreviewSource = read("scripts/platform/run-local-preview-macos.sh");
 const dockerOverrideSource = read("platform/compose.rubrova.override.yaml");
 const deploySmokeSource = read("scripts/platform/test-deploy-mycompany-6.2.sh");
@@ -146,6 +167,159 @@ const spanishWebMessagesSource = read("patches/lsfusion/ServerMessages_es.proper
 const spanishWebMessagesVendor = read("vendor/platform/web-client/src/main/resources/ServerMessages_es.properties");
 const serverMessagesClass = read("vendor/platform/web-client/src/main/java/lsfusion/base/ServerMessages.java");
 
+
+function maskLsfCommentsAndStrings(source) {
+  const masked = source.split("");
+  let quote = null;
+  let lineComment = false;
+  let blockComment = false;
+
+  for (let index = 0; index < source.length; index += 1) {
+    const current = source[index];
+    const next = source[index + 1];
+
+    if (lineComment) {
+      if (current === "\n") lineComment = false;
+      else if (current !== "\r") masked[index] = " ";
+      continue;
+    }
+
+    if (blockComment) {
+      if (current === "*" && next === "/") {
+        masked[index] = " ";
+        masked[index + 1] = " ";
+        index += 1;
+        blockComment = false;
+      } else if (current !== "\n" && current !== "\r") {
+        masked[index] = " ";
+      }
+      continue;
+    }
+
+    if (quote) {
+      if (current === "\\") {
+        masked[index] = " ";
+        if (index + 1 < source.length) {
+          if (source[index + 1] !== "\n" && source[index + 1] !== "\r") {
+            masked[index + 1] = " ";
+          }
+          index += 1;
+        }
+      } else {
+        if (current === quote) quote = null;
+        if (current !== "\n" && current !== "\r") masked[index] = " ";
+      }
+      continue;
+    }
+
+    if (current === "/" && next === "/") {
+      masked[index] = " ";
+      masked[index + 1] = " ";
+      index += 1;
+      lineComment = true;
+    } else if (current === "/" && next === "*") {
+      masked[index] = " ";
+      masked[index + 1] = " ";
+      index += 1;
+      blockComment = true;
+    } else if (current === "'" || current === '"') {
+      quote = current;
+      masked[index] = " ";
+    }
+  }
+
+  return masked.join("");
+}
+
+function findLsfAssignedCalls(source, propertyName) {
+  const masked = maskLsfCommentsAndStrings(source);
+  const pattern = new RegExp("\\b" + propertyName + "(?:\\s*\\[[^\\]\\r\\n]+\\])?\\s*\\(", "g");
+  const assignments = [];
+
+  let match;
+  while ((match = pattern.exec(masked)) !== null) {
+    const opening = masked.indexOf("(", match.index);
+    if (opening < 0) continue;
+
+    let depth = 0;
+    let closing = -1;
+    for (let index = opening; index < masked.length; index += 1) {
+      if (masked[index] === "(") depth += 1;
+      else if (masked[index] === ")") {
+        depth -= 1;
+        if (depth === 0) {
+          closing = index;
+          break;
+        }
+      }
+    }
+
+    if (closing < 0) {
+      pattern.lastIndex = opening + 1;
+      continue;
+    }
+
+    let afterCall = closing + 1;
+    while (afterCall < masked.length && /\s/.test(masked[afterCall])) {
+      afterCall += 1;
+    }
+
+    if (masked.slice(afterCall, afterCall + 2) === "<-") {
+      assignments.push({
+        line: source.slice(0, match.index).split(/\r?\n/).length,
+        arguments: source.slice(opening + 1, closing),
+      });
+    }
+
+    // Skip nested calls: only the outer property call can own this assignment.
+    pattern.lastIndex = closing + 1;
+  }
+
+  return assignments;
+}
+
+function findUserRoleVariables(source) {
+  const masked = maskLsfCommentsAndStrings(source);
+  const variables = new Set();
+  const patterns = [
+    /\bUserRole[ \t]+([A-Za-z_][A-Za-z0-9_]*)/g,
+    /\bOBJECTS[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*UserRole\b/g,
+    /\bNEW[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*UserRole\b/g,
+  ];
+
+  for (const pattern of patterns) {
+    let match;
+    while ((match = pattern.exec(masked)) !== null) variables.add(match[1]);
+  }
+
+  return variables;
+}
+
+function splitLsfArguments(argumentsSource) {
+  const masked = maskLsfCommentsAndStrings(argumentsSource);
+  const result = [];
+  let start = 0;
+  let parentheses = 0;
+  let brackets = 0;
+  let braces = 0;
+
+  for (let index = 0; index < masked.length; index += 1) {
+    const current = masked[index];
+    if (current === "(") parentheses += 1;
+    else if (current === ")") parentheses -= 1;
+    else if (current === "[") brackets += 1;
+    else if (current === "]") brackets -= 1;
+    else if (current === "{") braces += 1;
+    else if (current === "}") braces -= 1;
+    else if (current === "," && parentheses === 0 && brackets === 0 && braces === 0) {
+      result.push(argumentsSource.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+
+  result.push(argumentsSource.slice(start).trim());
+  return result;
+}
 
 function braceDepthAt(source, stopAt) {
   let depth = 0;
@@ -281,7 +455,7 @@ test("InventoryReport concilia filas ResLedger anteriores/posteriores al corte y
   assert.ok(uiSmokeSource.includes("testLocationId") && uiSmokeSource.includes('"rubrova-ci-location"'));
   assert.ok(uiSmokeSource.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
   assert.equal((nativeSmokeSource.match(/UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE=/g) || []).length, 2);
-  const restartMarkers = nativeSmokeSource.split("RESTART_REQUIRED_MARKERS=(")[1]?.split("\\n)")[0] || "";
+  const restartMarkers = nativeSmokeSource.split("RESTART_REQUIRED_MARKERS=(")[1]?.split("\n)")[0] || "";
   assert.ok(restartMarkers.includes("UI_INVENTORY_REPORT_HISTORICAL_ON_HAND_VALUE="));
   assert.doesNotMatch(
     restartMarkers,
@@ -360,10 +534,11 @@ test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS
   );
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
-    4,
-    "Los tres smokes y el build conservan sus trabajos activos; una compilación más reciente queda pendiente sin cancelar la actual."
+    3,
+    "Los trabajos no relacionados conservan su ejecución; el smoke Linux más reciente reemplaza el smoke obsoleto de la misma rama."
   );
   assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?group: rubrova-build-fork-\$\{\{ github[.]ref \}\}[\s\S]*?cancel-in-progress: false/);
+  assert.match(runtimeWorkflowSource, /native-runtime-smoke:\s*\n[\s\S]*?group: rubrova-native-runtime-smoke-\$\{\{ github[.]ref \}\}[\s\S]*?cancel-in-progress: true/);
   assert.match(
     runtimeWorkflowSource,
     /workflow_dispatch:\s*\n\s*inputs:\s*\n\s*run_macos_smoke:[\s\S]*?type: boolean[\s\S]*?default: false/
@@ -372,6 +547,67 @@ test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS
     runtimeWorkflowSource,
     /native-runtime-smoke-macos-arm64:\s*\n\s*if: github[.]event_name == 'workflow_dispatch' && inputs[.]run_macos_smoke == true/
   );
+});
+
+test("el paso de smoke offline nativo tiene límite total y heartbeat observable", () => {
+  const linuxJobLine = runtimeWorkflowSource.indexOf("  native-runtime-smoke:");
+  const nextJobLine = runtimeWorkflowSource.indexOf("\n  runtime-smoke:", linuxJobLine);
+  assert.ok(linuxJobLine >= 0 && nextJobLine > linuxJobLine);
+  const linuxJobSource = runtimeWorkflowSource.slice(linuxJobLine, nextJobLine);
+  const nativeStep = linuxJobSource
+    .split("- name: Ejecutar servidor local y comprobar interfaz sin salida a Internet")[1]
+    ?.split("\n      - name: Conservar evidencia del runtime nativo")[0] ?? "";
+  assert.ok(nativeStep.length > 0, "Debe existir el paso offline nativo.");
+  assert.match(nativeStep, /timeout-minutes: 20/);
+  assert.match(nativeStep, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS: "600"/);
+  assert.match(nativeStep, /RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS: "30"/);
+  assert.ok(nativeStep.includes("python3 scripts/platform/run_with_process_tree_timeout.py"));
+  assert.ok(nativeStep.includes("--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30"));
+  assert.ok(nativeStep.includes("-- bash scripts/platform/test-runtime-native-smoke.sh"));
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS", "600"/);
+});
+
+test("el watchdog del smoke elimina procesos hijos en sesiones separadas al alcanzar el límite", () => {
+  assert.ok(processTreeTimeoutSource.includes("start_new_session"));
+  assert.ok(processTreeTimeoutSource.includes("descendant_pids"));
+  assert.ok(processTreeTimeoutTestsSource.includes("test_timeout_kills_root_and_detached_descendant"));
+  if (process.platform === "linux") {
+    const output = execFileSync(
+      "python3",
+      ["scripts/platform/test_run_with_process_tree_timeout.py"],
+      { cwd: root, encoding: "utf8", timeout: 10_000 }
+    );
+    assert.match(output, /OK/);
+  }
+});
+test("el smoke nativo instala PostgreSQL sin depender del feed Microsoft del runner", () => {
+  const postgresInstallStep = runtimeWorkflowSource
+    .split("- name: Instalar PostgreSQL 18 nativo en el runner")[1]
+    ?.split("\n      - name: Preparar Chromium para la inspección de interfaz")[0] ?? "";
+  assert.ok(postgresInstallStep.length > 0, "Debe existir un paso explícito de instalación nativa de PostgreSQL.");
+  assert.match(postgresInstallStep, /packages[.]microsoft[.]com/);
+  assert.match(postgresInstallStep, /RUBROVA_APT_DISABLED_MICROSOFT_ENTRIES/);
+  assert.match(postgresInstallStep, /source[.]suffix == "[.]sources"/);
+  assert.match(postgresInstallStep, /sudo apt-get update/);
+  assert.ok(
+    postgresInstallStep.indexOf("RUBROVA_APT_DISABLED_MICROSOFT_ENTRIES")
+      < postgresInstallStep.indexOf("sudo apt-get update"),
+    "El feed Microsoft no requerido debe aislarse antes de actualizar los índices APT."
+  );
+  assert.match(postgresInstallStep, /postgresql-18 postgresql-client-18 iproute2/);
+});
+
+test("el watchdog nativo usa límite y heartbeat configurables y finaliza todo el grupo Chromium", () => {
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_TIMEOUT_SECONDS/);
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS/);
+  assert.match(nativeSmokeSource, /start_new_session=True/);
+  assert.match(nativeSmokeSource, /process[.]wait\(timeout=min\(float\(heartbeat_seconds\), remaining\)\)/);
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG_RUNNING=/);
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG_TIMEOUT=true/);
+  assert.match(nativeSmokeSource, /os[.]killpg\(process[.]pid, signal[.]SIGTERM\)/);
+  assert.match(nativeSmokeSource, /signal[.]SIGKILL/);
+  assert.ok(nativeSmokeSource.includes("os.killpg(process.pid, signal.SIGKILL)"));
+  assert.match(nativeSmokeSource, /RUBROVA_NATIVE_UI_WATCHDOG=passed/);
 });
 
 test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con opt-in", () => {
@@ -420,9 +656,225 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeRetailFixtureSource, /7790000000013/);
   assert.match(nativeRetailFixtureSource, /salesPrice\(productCI\) <- 1250/);
   assert.match(nativeSalesFixtureSource, /rubrova-ci-location/);
-  assert.match(nativeSalesFixtureSource, /rubrovaCITestStockSeeded/);
-  assert.match(nativeSalesFixtureSource, /AdjustmentType[.]all/);
-  assert.match(nativeSalesFixtureSource, /realQuantity\(adjustmentLineCI\) <- 10/);
+  assert.doesNotMatch(nativeSalesFixtureSource, /rubrovaCITestStockSeeded/);
+  assert.doesNotMatch(nativeSalesFixtureSource, /realQuantity\(adjustmentLineCI\) <- 10/,
+    "El stock inicial que consume el POS no debe sembrarse mediante Adjustment.");
+  assert.doesNotMatch(nativeReplenishmentFixtureSource,
+    /NEW posStockOrderCI = Purchase[.]Order|vendorReference\(posStockOrderCI\) <- 'rubrova-ci-pos-stock'/,
+    "El pedido que abastece el POS debe nacer del formulario, no de loadDefaultData.");
+  assert.match(nativeRetailFixtureSource,
+    /MasterData[.]canBePurchased\(item\('rubrova-ci-product'\)\) <- TRUE/,
+    "El artículo de CI debe estar habilitado para compra antes de que el operador lo seleccione.");
+  assert.match(uiSmokeSource, /def create_retail_purchase_order_from_ui\(page: Any\)/);
+  assert.ok(
+    upstreamPurchaseOrderConfirmedSource.includes("confirmDraft = confirm SHOWIF (status(o) = OrderStatus.draft)"),
+    "La interfaz debe reutilizar la acción Confirm nativa de MyCompany para pedidos Draft."
+  );
+  assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(page, "_ADDFORMNEWSESSION_Purchase_orders_o_Purchase_Order()", "NUEVO_PEDIDO_COMPRA")'));
+  assert.match(uiSmokeSource, /lsfusion_property_editor\(page, "nameVendor\(o\)"\)/,
+    "La apertura del pedido se detecta por el proveedor visible en el encabezado nativo.");
+  assert.match(uiSmokeSource, /select_native_purchase_order_tab\(page, "Other information"\)/,
+    "La referencia del proveedor se completa en la pestaña nativa donde MyCompany la declara.");
+  assert.match(uiSmokeSource, /select_native_purchase_order_tab\(page, "Lines"\)/,
+    "La carga de artículos se realiza en la pestaña Lines de MyCompany.");
+  assert.match(uiSmokeSource, /click_lsfusion_action_by_caption\(page, "Agregar", "AGREGAR_LINEA_PEDIDO"\)/);
+  assert.match(uiSmokeSource, /activate_native_grid_cell_editor\(\s*page, "GRID\(l\)", "Artículo", "nameItem\(l\)", "EDITAR_ARTICULO_LINEA"\s*\)/);
+  const lineGridEditorStart = uiSmokeSource.indexOf("def activate_native_grid_cell_editor(");
+  const lineGridEditorEnd = uiSmokeSource.indexOf("def create_retail_purchase_order_from_ui(", lineGridEditorStart);
+  const lineGridEditor = uiSmokeSource.slice(lineGridEditorStart, lineGridEditorEnd);
+  assert.ok(lineGridEditorStart >= 0 && lineGridEditorEnd > lineGridEditorStart,
+    "Falta el editor de celdas nativo para la nueva línea de compra.");
+  const purchaseOrderCreateStart = uiSmokeSource.indexOf("def create_retail_purchase_order_from_ui(");
+  const purchaseOrderCreateEnd = uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock(", purchaseOrderCreateStart);
+  const purchaseOrderCreateFlow = uiSmokeSource.slice(purchaseOrderCreateStart, purchaseOrderCreateEnd);
+  assert.ok(purchaseOrderCreateFlow.includes('set_native_purchase_order_editor(page, "vendorReference(o)", "rubrova-ci-pos-stock")'),
+    "La referencia del proveedor debe completarse desde la pestaña nativa Other information.");
+  assert.ok(purchaseOrderCreateFlow.includes('print("UI_PURCHASE_ORDER_VENDOR_REFERENCE_PERSISTED=true")'),
+    "La persistencia de la referencia debe verificarse al salir del editor, no por texto de otra pestaña.");
+  assert.ok(!purchaseOrderCreateFlow.includes('"rubrova-ci-pos-stock" not in filled_snapshot'),
+    "No se debe exigir que la referencia de una pestaña oculta aparezca en body.innerText.");
+  assert.ok(purchaseOrderCreateFlow.includes('"Producto de prueba Rubrova" not in filled_snapshot'),
+    "El artículo debe permanecer visible en la grilla después de cerrar su editor.");
+  const purchaseOrderFormStart = upstreamPurchaseOrderSource.indexOf("FORM order 'Purchase order'");
+  const purchaseOrderFormEnd = upstreamPurchaseOrderSource.indexOf("OBJECTS tg = TaxGroup", purchaseOrderFormStart);
+  const purchaseOrderLineProperties = upstreamPurchaseOrderSource.slice(purchaseOrderFormStart, purchaseOrderFormEnd);
+  assert.ok(purchaseOrderFormStart >= 0 && purchaseOrderFormEnd > purchaseOrderFormStart,
+    "No se pudo aislar la declaración nativa de las líneas de compra.");
+  const indexPropertyPosition = purchaseOrderLineProperties.indexOf("index,");
+  const nameItemPropertyPosition = purchaseOrderLineProperties.indexOf("nameItem ON CHANGE");
+  const quantityPropertyPosition = purchaseOrderLineProperties.indexOf("quantity, price, untaxedAmount");
+  assert.ok(indexPropertyPosition >= 0 && nameItemPropertyPosition > indexPropertyPosition,
+    "La propiedad nameItem debe seguir a index en la declaración nativa de PurchaseOrder.");
+  assert.ok(quantityPropertyPosition > nameItemPropertyPosition,
+    "Las propiedades de cantidad, precio e importe deben seguir al artículo en MyCompany.");
+  assert.ok(purchaseOrderLineProperties.includes("INPUT i = item(l) LIST name(i) ACTIONS"),
+    "El test debe conservar el mecanismo nativo INPUT/LIST de selección de artículos.");
+  assert.ok(purchaseOrderLineProperties.includes("DO item(l) <- i;"),
+    "El artículo debe asignarse mediante la acción ON CHANGE nativa de MyCompany.");
+  assert.ok(lineGridEditor.includes("grid_properties = ("),
+    "El inspector debe mapear columnas mediante el orden declarado de propiedades.");
+  assert.ok(lineGridEditor.includes("property_index = grid_properties.index(property_name)"),
+    "La columna debe identificarse por el nombre de propiedad, no por un caption DOM.");
+  assert.ok(lineGridEditor.includes('td.data-grid-column-row-pref-cell'),
+    "El inspector debe reconocer las celdas estructurales del encabezado lsFusion 6.2.");
+  assert.ok(lineGridEditor.includes("row_cells.count() == header_property_cells.count()"),
+    "La estructura de la fila debe coincidir con las celdas de propiedad del encabezado.");
+  assert.ok(lineGridEditor.includes("cell = row_cells.nth(property_index)"),
+    "El doble clic debe dirigirse a la celda según el orden nativo del formulario.");
+  assert.ok(lineGridEditor.includes("cell.dblclick(no_wait_after=True)"),
+    "El artículo debe entrar en edición con la interacción nativa de doble clic.");
+  assert.match(lineGridEditor, /cell\.locator\(\s*"input\.is-editing, textarea\.is-editing/,
+    "MyCompany 6.2 expone nameItem ON CHANGE como editor inline dentro de la celda.");
+  assert.ok(lineGridEditor.includes("return editor, cell"),
+    "La carga del artículo debe reutilizar el editor y la celda inline realmente abiertos.");
+  assert.ok(!lineGridEditor.includes("lsfusion_property_editor(page, property_expression)"),
+    "No se debe exigir un PROPERTY independiente cuando MyCompany edita nameItem dentro de GRID(l).");
+  assert.ok(lineGridEditor.includes("UI_PURCHASE_ORDER_GRID_"),
+    "El smoke debe registrar la estructura de la grilla antes de editar.");
+  assert.ok(purchaseOrderCreateFlow.includes("editor_override=item_editor")
+    && purchaseOrderCreateFlow.includes("value_container=item_cell"),
+    "El artículo debe escribirse mediante el input inline y verificarse contra la celda nativa.");
+  assert.ok(purchaseOrderCreateFlow.includes('page, "GRID(l)", "Cant.", "quantity(l)", "EDITAR_CANTIDAD_LINEA"')
+    && purchaseOrderCreateFlow.includes('page, "GRID(l)", "Precio", "price(l)", "EDITAR_PRECIO_LINEA"'),
+    "Cantidad y precio deben editarse en sus celdas nativas, no buscar PROPERTY(quantity/price).");
+  assert.ok(purchaseOrderCreateFlow.includes('editor_override=quantity_editor')
+    && purchaseOrderCreateFlow.includes('value_container=quantity_cell')
+    && purchaseOrderCreateFlow.includes('editor_override=price_editor')
+    && purchaseOrderCreateFlow.includes('value_container=price_cell'),
+    "Los valores numéricos deben escribirse y verificarse en el editor inline de cada celda.");
+  assert.ok(uiSmokeSource.includes("def parse_local_decimal(raw_value: str)")
+    && uiSmokeSource.includes("actual_decimal == wanted_decimal"),
+    "El formato numérico es_AR debe compararse por valor decimal y no por formato visual.");
+  assert.ok(uiSmokeSource.includes("editor.press(\"Tab\", timeout=1_500)")
+    && uiSmokeSource.includes("editor.count() and editor.is_visible()"),
+    "La selección no debe esperar sobre un input inline que MyCompany ya haya reemplazado.");
+  const addLineHelperStart = uiSmokeSource.indexOf("def click_lsfusion_action_by_caption(");
+  const addLineHelperEnd = uiSmokeSource.indexOf("def fetch_sales_fixture_payload(", addLineHelperStart);
+  const addLineHelper = uiSmokeSource.slice(addLineHelperStart, addLineHelperEnd);
+  assert.ok(addLineHelperStart >= 0 && addLineHelperEnd > addLineHelperStart,
+    "Falta el resolver de acciones nativas por rótulo visible exacto.");
+  assert.match(addLineHelper, /NodeFilter\.SHOW_TEXT/,
+    "El alta de línea debe localizar el texto visible real de la acción, no botones supuestos.");
+  assert.match(addLineHelper, /property\.startsWith\("PROPERTY\("/,
+    "El rótulo debe resolverse a su contenedor de propiedad lsFusion.");
+  assert.match(addLineHelper, /len\(property_candidates\)\s*!=\s*1/,
+    "La acción debe fallar de forma cerrada cuando la resolución sea ambigua.");
+  assert.match(addLineHelper, /click_lsfusion_property_action\(page, property_expression, label\)/,
+    "La acción de alta debe ejecutarse por el selector nativo PROPERTY resuelto.");
+  assert.match(uiSmokeSource, /set_native_purchase_order_editor\(page, "vendorReference\(o\)", "rubrova-ci-pos-stock"\)/);
+  const purchaseOrderEditorStart = uiSmokeSource.indexOf("def set_native_purchase_order_editor(");
+  const purchaseOrderEditorEnd = uiSmokeSource.indexOf("def select_native_purchase_order_tab(", purchaseOrderEditorStart);
+  const purchaseOrderEditor = uiSmokeSource.slice(purchaseOrderEditorStart, purchaseOrderEditorEnd);
+  assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_RADIO_GROUP_SELECTED_/,
+    "Los radios de MyCompany se verifican marcados después de la interacción.");
+  assert.match(uiSmokeSource, /radio_group\.evaluate_all\(/,
+    "La opción de ubicación/moneda se identifica dentro del grupo de PROPERTY correspondiente.");
+  assert.match(purchaseOrderEditor, /label\[for=/,
+    "Los radios estilizados deben resolverse por su etiqueta HTML asociada.");
+  assert.match(purchaseOrderEditor, /visible_labels\[0\]\.click\(no_wait_after=True\)/,
+    "La automatización debe activar la etiqueta visible como lo haría un operador.");
+  assert.match(purchaseOrderEditor, /editor = selected_radio/,
+    "La lectura final debe verificar la opción elegida y no el primer radio del grupo.");
+  assert.match(purchaseOrderEditor, /UI_PURCHASE_ORDER_RADIO_GROUP_CLICK_TARGET_/,
+    "El smoke debe registrar si usó la etiqueta visible o el input visible.");
+  assert.match(purchaseOrderEditor, /if not selected_radio\.is_visible\(\):[\s\S]*?selected_radio\.check\(\)/,
+    "Sólo se debe marcar directamente el input cuando no hay etiqueta y el control es visible.");
+  assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_RADIO_GROUP_CLICK_TARGET_/);
+  assert.match(uiSmokeSource, /click_exact_action\(page, "Confirmar"\)/,
+    "La confirmación debe ejecutarse desde el botón visible de MyCompany.");
+  assert.doesNotMatch(uiSmokeSource, /confirmDraft\(o\)/,
+    "No se debe confundir el alias de acción del formulario con un editor PROPERTY.");
+  assert.match(uiSmokeSource, /UI_PURCHASE_ORDER_CREATED_FROM_NATIVE_UI=true/);
+  const createOrderFlowStart = uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock(");
+  const createOrderFlowEnd = uiSmokeSource.indexOf("def verify_replenishment_source_export(", createOrderFlowStart);
+  const createOrderFlow = uiSmokeSource.slice(createOrderFlowStart, createOrderFlowEnd);
+  assert.ok(
+    createOrderFlow.indexOf("create_retail_purchase_order_from_ui(purchase_page)")
+      < createOrderFlow.indexOf("rubrovaCaptureRetailPurchaseReceiptForUISmokeApi"),
+    "El pedido debe crearse/confirmarse en UI antes de identificar su Receipt Ready."
+  );
+  assert.match(nativeReplenishmentFixtureSource, /rubrovaCaptureRetailPurchaseReceiptForUISmokeApi/);
+  const posStockCaptureStart = nativeReplenishmentFixtureSource.indexOf(
+    "rubrovaCaptureRetailPurchaseReceiptForUISmokeApi 'Identificar recepción Ready del pedido POS'"
+  );
+  const posStockCaptureEnd = nativeReplenishmentFixtureSource.indexOf(
+    "// Read-only reconciliation after the operator has filled quantities",
+    posStockCaptureStart
+  );
+  const posStockCaptureApi = nativeReplenishmentFixtureSource.slice(
+    posStockCaptureStart, posStockCaptureEnd
+  );
+  assert.ok(posStockCaptureStart >= 0 && posStockCaptureEnd > posStockCaptureStart,
+    "La fixture debe capturar la identidad de Receipt Ready antes del recorrido UI.");
+  assert.match(posStockCaptureApi,
+    /rubrovaCIPosStockReceiptReference\(\) <- Purchase[.]reserveReceipt\(rubrovaCIPosStockOrder\(\)\)/);
+  assert.match(posStockCaptureApi,
+    /rubrovaCIPosStockOnHandBefore\(\) <-/);
+  assert.doesNotMatch(posStockCaptureApi,
+    /Inventory[.]done\(rubrovaCIPosStockReceiptLine\(\)\) <-|Inventory[.]validate\(rubrovaCIPosStockReceipt\(\)\)/,
+    "La API de captura no debe completar ni validar la recepción; esas acciones pertenecen a la UI.");
+  const posStockReadApiStart = nativeReplenishmentFixtureSource.indexOf(
+    "rubrovaTestRetailPurchaseStockStateApi () {"
+  );
+  const posStockReadApiEnd = nativeReplenishmentFixtureSource.indexOf(
+    "} @@api;", posStockReadApiStart
+  );
+  const posStockReadApi = nativeReplenishmentFixtureSource.slice(
+    posStockReadApiStart, posStockReadApiEnd
+  );
+  assert.ok(posStockReadApiStart >= 0 && posStockReadApiEnd > posStockReadApiStart,
+    "La fixture debe exponer la conciliación independiente posterior a la recepción UI.");
+  assert.match(posStockReadApi, /Inventory[.]ledgerDone\(rubrovaCIPosStockReceiptLine\(\)\)/);
+  assert.match(posStockReadApi, /Inventory[.]toDo\(rubrovaCIPosStockReceiptLine\(\)\)/,
+    "La conciliación distingue la cantidad recibida pendiente de put-away, ubicada en el depósito principal.");
+  assert.match(uiSmokeSource, /"receiptLedgerDoneQuantity": 0[\s\S]*"receiptMainLocationQuantity": 10/);
+  assert.match(posStockReadApi, /Inventory[.]costAmount\(rubrovaCIPosStockReceipt\(\)\)/);
+  assert.match(posStockReadApi, /Inventory[.]inQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
+  assert.match(posStockReadApi, /Inventory[.]outQuantity\(Sales[.]rubrovaCITestLocation\(\), Sales[.]rubrovaCITestProduct\(\)\)/);
+  assert.match(posStockReadApi, /NOT Inventory[.]canceled\(rubrovaCIPosStockReceipt\(\)\) THEN TRUE ELSE NULL/,
+    "lsFusion serializa FALSE como NULL; el probe no debe impedir inicializar el módulo.");
+  assert.doesNotMatch(posStockReadApi,
+    /Inventory[.]done\(rubrovaCIPosStockReceiptLine\(\)\) <-|Inventory[.]validate\(rubrovaCIPosStockReceipt\(\)\)/,
+    "El endpoint posterior sólo debe leer documentos y ledgers.");
+  assert.match(uiSmokeSource, /def verify_retail_purchase_receipt_stock\(\s*context: Any, url: str, page: Any/);
+  assert.match(uiSmokeSource, /rubrovaCaptureRetailPurchaseReceiptForUISmokeApi/);
+  assert.match(uiSmokeSource, /rubrovaTestRetailPurchaseStockStateApi/);
+  assert.match(uiSmokeSource, /purchase_context[.]request[.]get\(\s*endpoint \+ "rubrovaTestRetailPurchaseStockStateApi"/,
+    "La conciliación posterior a Fill done debe usar la misma sesión autenticada que edita la Receipt.");
+  assert.match(uiSmokeSource, /verify_retail_purchase_receipt_stock\(context, url, page\)/);
+  assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "setDone\(r\)"/);
+  assert.match(uiSmokeSource, /receipt_cell[.]dblclick\(no_wait_after=True\)/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_EDIT_ACTION_CELL_DOUBLE_CLICKED=true/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NUMBER_CELL=/);
+  assert.match(upstreamPurchaseOrderReceiptSource, /PROPERTIES\(rc\) NEWSESSION EDIT GRID/);
+  assert.match(upstreamReceiptSource, /PROPERTIES\(r\) NEWSESSION NEW, EDIT, DELETE/);
+  assert.doesNotMatch(uiSmokeSource.slice(
+    uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock("),
+    uiSmokeSource.indexOf("def verify_replenishment_source_export(")
+  ), /receipt_rows[.]first[.]dblclick|get_by_text\("Editar", exact=True\)|"edit\(rc\)"/,
+    "La recepción debe abrirse con el doble clic nativo sobre su celda, no con el toolbar del pedido ni una propiedad inventada.");
+  assert.match(uiSmokeSource, /click_lsfusion_property_action\(\s*purchase_page, "validate\(r\)"/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_FILL_DONE_SESSION_STAGED=true/);
+  assert.match(uiSmokeSource, /ReceiptDone\s+# begins validate\(r\) with APPLY/);
+  const receiptUiFlowStart = uiSmokeSource.indexOf("def verify_retail_purchase_receipt_stock(");
+  const receiptUiFlowEnd = uiSmokeSource.indexOf("def verify_replenishment_source_export(", receiptUiFlowStart);
+  const receiptUiFlow = uiSmokeSource.slice(receiptUiFlowStart, receiptUiFlowEnd);
+  const stagedFill = receiptUiFlow.indexOf("UI_PURCHASE_RECEIPT_FILL_DONE_SESSION_STAGED=true");
+  const nativeValidate = receiptUiFlow.indexOf('"validate(r)", "VALIDAR_RECEPCION_DONE"');
+  const committedReadback = receiptUiFlow.indexOf('read_purchase_stock_state("UI_RETAIL_PURCHASE_RECEIPT_STOCK")');
+  assert.ok(
+    stagedFill >= 0 && nativeValidate > stagedFill && committedReadback > nativeValidate,
+    "La lectura independiente de Receipt/ledger debe ocurrir después de validate(r), que aplica la sesión del formulario."
+  );
+  assert.doesNotMatch(
+    receiptUiFlow.slice(stagedFill, nativeValidate),
+    /read_purchase_stock_state\(/,
+    "No consultar el estado persistido antes de que validate(r) aplique la sesión Receipt."
+  );
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_VALIDATE_CLICKED=true/);
+  assert.match(uiSmokeSource, /UI_PURCHASE_RECEIPT_NATIVE_UI_COMPLETED=true/);
+  assert.match(uiSmokeSource, /UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true/);
+  assert.match(nativeSmokeSource, /UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true/);
   assert.match(nativeSalesFixtureSource, /Retail[.]location\(Retail[.]pos\('rubrova-ci'\)\) <- rubrovaCITestLocation\(\)/);
   assert.match(nativeSalesFixtureSource, /rubrovaTestSalesReconciliationApi/);
   assert.match(nativeSalesFixtureSource, /rubrovaTestInventoryApi/);
@@ -508,6 +960,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.ok(uiSmokeSource.includes("radio.check(timeout=10_000)"));
   assert.ok(uiSmokeSource.includes("UI_POS_REGISTER_SELECTION_VERIFIED=true"));
   assert.match(uiSmokeSource, /select_pos_register\(page, pos_register_name\)/);
+  assert.match(uiSmokeSource, /pos_register_name: str \| None = None/);
+  assert.ok(uiSmokeSource.includes("pos_register_name=pos_register_name,"));
   assert.match(uiSmokeSource, /rubrovaTestPosSessionSelectionApi/);
   const demoSessionGuard = uiSmokeSource.indexOf("if demo_mode:");
   const serverSessionApi = uiSmokeSource.indexOf('session_api_base + "rubrovaTestPosSessionSelectionApi"');
@@ -519,7 +973,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeSalesFixtureSource, /mainOpenSessions = rubrovaCIMainOpenSessionCount\(\)/);
   assert.match(nativeSalesFixtureSource, /refundOpenSessions = rubrovaCIRefundOpenSessionCount\(\)/);
   assert.match(uiSmokeSource, /RUBROVA_UI_POS_REGISTER_NAME/);
-  assert.match(uiSmokeSource, /wait_until_form_loaded\([\s\S]*?"UI_POS_SCREEN",[\s\S]*?register_name=pos_register_name,[\s\S]*?\)/);
+  assert.match(uiSmokeSource, /wait_until_form_loaded\([\s\S]*?label \+ "_POS_BEFORE_OPEN",[\s\S]*?register_name=pos_register_name,[\s\S]*?\)/);
   assert.match(uiSmokeSource, /UI_POS_SCREEN_AVAILABLE=true/);
   assert.doesNotMatch(uiSmokeSource, /UI_POS_SCREEN_AVAILABLE=false/);
   assert.ok(uiSmokeSource.includes("def click_exact_action(page: Any, label: str, *, require_spanish: bool = False) -> bool"));
@@ -636,8 +1090,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.doesNotMatch(runtimeWorkflowSource, /group: rubrova-platform-/);
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
-    4,
-    "Los smokes y el build conservan concurrencia aislada sin cancelar una compilación activa."
+    3,
+    "El smoke Linux más reciente reemplaza la ejecución obsoleta de la misma rama; los demás trabajos conservan su aislamiento."
   );
   assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?cancel-in-progress: false/);
   assert.match(runtimeWorkflowSource, /inputs[.]run_macos_smoke == true/);
@@ -689,7 +1143,7 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativePreviewSource, /RUBROVA_CI_SALES_FIXTURE/);
   assert.match(
     nativeSalesFixtureSource,
-    /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket;$/m,
+    /^REQUIRE MyCompany, Reflection, RubrovaPOSLocalization, RubrovaCIRetailFixture, RubrovaCustomerTicket, RubrovaRetailRoles;$/m,
     "La fixture de ventas debe declarar la dependencia directa del módulo que aporta los tipos del ticket comercial."
   );
   assert.match(nativeSalesFixtureSource, /rubrovaTestSalesReconciliationApi/);
@@ -830,6 +1284,8 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(nativeReplenishmentFixtureSource, /increaseAvailableStock.*<- NULL/);
   assert.match(nativeSmokeSource, /native-diagnostics[.]log/);
   assert.match(runtimeWorkflowSource, /rubrova-native-smoke\/native-diagnostics[.]log/);
+  assert.ok(runtimeWorkflowSource.includes("${{ runner.temp }}/rubrova-native-smoke/security-policy-runtime-catalog.json"));
+  assert.ok(runtimeWorkflowSource.includes("${{ runner.temp }}/rubrova-native-smoke-macos-arm64/security-policy-runtime-catalog.json"));
   assert.doesNotMatch(nativeSmokeSource, /(^|[ \\t])docker([ \\t]|$)|docker-compose/);
   assert.match(nativePreviewSource, /RUBROVA_BUILD_ARTIFACTS_DIR/);
   assert.match(nativePreviewSource, /def validate_client_validation_api\(client_war: Path\)/);
@@ -911,6 +1367,15 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.match(runtimeWorkflowSource, /after-login[.]png/);
   assert.match(runtimeWorkflowSource, /rubrova-mycompany-ui-retail[.]png/);
   assert.match(runtimeWorkflowSource, /rubrova-mycompany-ui-pos[.]png/);
+  assert.ok(runtimeWorkflowSource.includes(
+    "RUBROVA_NATIVE_SMOKE_DIR: ${{ runner.temp }}/rubrova-mycompany-ui-security"
+  ), "El diagnóstico Docker debe proporcionar un destino persistente para el catálogo Security.");
+  assert.ok(runtimeWorkflowSource.includes(
+    "${{ runner.temp }}/rubrova-mycompany-ui-security/security-policy-runtime-catalog.json"
+  ), "El catálogo Security generado por el diagnóstico Docker debe conservarse como artefacto.");
+  assert.ok(runtimeSmokeSource.includes(
+    'RUBROVA_NATIVE_SMOKE_DIR="${RUBROVA_NATIVE_SMOKE_DIR:-$WORK_DIR/security-smoke}"'
+  ), "La inspección local debe tener un destino por defecto para el catálogo Security.");
   assert.match(runtimeSmokeSource, /EXTENSION_OVERRIDE_FILE/);
   assert.match(runtimeSmokeSource, /IMAGE_OVERRIDE_FILE/);
   assert.match(dockerOverrideSource, /JAVA_OPTS:/);
@@ -1034,7 +1499,7 @@ test("la vista previa macOS prepara Chromium y conserva una base sintética para
 
 test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre protegido", () => {
   assert.match(retailCashExpensesSource, /^MODULE RubrovaRetailCashExpenses;/m);
-  assert.match(retailCashExpensesSource, /^REQUIRE MyCompany, Numerator;$/m);
+  assert.match(retailCashExpensesSource, /^REQUIRE MyCompany, Numerator, RubrovaRetailRoles;$/m);
   assert.ok(retailCashExpensesSource.includes("NEW expenseNumerator = Numerator {"));
   assert.doesNotMatch(retailCashExpensesSource, /Invoicing[.]Numerator/);
   assert.equal((retailCashExpensesSource.match(/^NAMESPACE /gm) || []).length, 1);
@@ -1098,6 +1563,15 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
   assert.ok(runtimeSmokeSource.includes("RUBROVA_RETAIL_CASH_EXPENSES_LOG_EVIDENCE"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaPrepareCITestCashExpenseApi"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashExpenseStateApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashExpenseReportAllowedRolesApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashExpenseReportCompanyIsolationApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashExpenseReportDeniedRolesApi"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestOtherAccountant()"));
+  assert.ok(nativeSalesFixtureSource.includes("ownerOtherCompanyCannotReadReport"));
+  assert.ok(nativeSalesFixtureSource.includes("otherAccountantPrimaryCompanyMismatch"));
+  assert.match(nativeSalesFixtureSource, /rubrovaEmployeeStoreAccess\(\s*rubrovaCITestEmployee\(rubrovaCITestAccountant\(\)\),\s*rubrovaCITestStore\(\)\s*\)\s*<-\s*TRUE/);
+  assert.ok(uiSmokeSource.includes("def verify_cash_expense_report_scope(context: Any, url: str) -> None:"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_REPORT_ROLE_SCOPE_VERIFIED=true"));
   assert.ok(nativeSalesFixtureSource.includes("Invoicing.incomingPayment(op)"));
   assert.match(uiSmokeSource, /def verify_cash_expense_workflow\(/);
   assert.match(uiSmokeSource, /amount_editor\.press_sequentially\("300", delay=75\)/);
@@ -1111,6 +1585,17 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
     "El numerador RCE debe conservar el formato nativo RCE/000001.");
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_DRAFT_NO_LEDGER_EFFECT=true/);
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_CLOSE_BLOCKED=true/);
+  assert.ok(uiSmokeSource.includes(
+    'cash_count_blocked_message = dismiss_ls_fusion_message('
+  ), "El smoke debe cerrar el segundo MESSAGE generado por el gate de conteo.");
+  assert.ok(uiSmokeSource.includes(
+    "Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"
+  ));
+  assert.ok(uiSmokeSource.includes(
+    'wait_for_no_visible_gwt_modal(page, "gasto_pendiente_y_conteo_faltante")'
+  ), "No debe volver a hacer clic sobre la UI hasta retirar el overlay de ambos bloqueos.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CLOSE_BLOCKED_AFTER_EXPENSE=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_EXPENSE_AND_COUNT_CLOSE_MESSAGES_DISMISSED=true"));
   assert.match(uiSmokeSource, /UI_CASH_EXPENSE_PAID_REDUCES_LEDGER=true/);
   assert.ok(uiSmokeSource.includes('rubrovaMarkCashExpensePaid(rce)'));
   assert.ok(uiSmokeSource.includes('rubrovaMarkCashExpensePaid(p)'));
@@ -1161,16 +1646,194 @@ test("gastos de caja reutilizan OutgoingPayment, sesión genérica y cierre prot
 
 
 test("el conteo físico conserva snapshots por denominación y nunca genera movimientos contables", () => {
-  assert.ok(retailCashReconciliationSource.includes("DATA Currency (RubrovaCashDenomination)"));
-  assert.ok(retailCashReconciliationSource.includes("DATA Currency (RubrovaCashCount)"));
-  assert.ok(retailCashReconciliationSource.includes("(Currency cur)"));
+
+  assert.ok(retailRolesSource.includes("rubrovaCanAccessCompany(User u, MasterData.Company c)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanAccessStore(User u, RubrovaRetailStore s)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanAccessPos(User u, Pos p)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanAccessSession(User u, Session s)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanReadSession(User u, Session s)"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCanReadSession(currentUser(), rubrovaCashCountSession(c))"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCanReadSession(currentUser(), s)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User approver, User operator, Session s)"));
+  assert.ok(retailRolesSource.includes("MasterData.legalEntity(rubrovaEmployeeForUser(u)) = c"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeeSessionScopeRestricted("));
+  assert.ok(retailRolesSource.includes("NOT rubrovaEmployeePosScopeRestricted("));
+  assert.ok(retailRolesSource.includes("rubrovaIsOwner(u)"));
+  assert.ok(retailRolesSource.includes("PROPERTIES(posScope) READONLY name, id, company, rubrovaStore"));
+  assert.ok(!retailRolesSource.includes("PROPERTIES(posScope) READONLY namePos, id, company, rubrovaStore"));
+  assert.ok(retailRolesSource.includes("Rubrova.rubrovaAppendAuditEvent("));
+  const otherCompanySelectorIndex = nativeSalesFixtureSource.indexOf("rubrovaCITestOtherCompany() = GROUP MAX MasterData.Company c");
+  const startupLoaderIndex = nativeSalesFixtureSource.indexOf("loadDefaultData () + {");
+  assert.ok(otherCompanySelectorIndex >= 0 && otherCompanySelectorIndex < startupLoaderIndex,
+    "El selector de empresa de contraste debe declararse antes del cargador de datos iniciales.");
+  const sessionSelector = "rubrovaCITestSession() = GROUP MAX Retail.Session s";
+  const sessionSelectorIndex = nativeSalesFixtureSource.indexOf(sessionSelector);
+  assert.ok(sessionSelectorIndex >= 0 && sessionSelectorIndex < startupLoaderIndex,
+    "El selector de sesión CI debe declararse antes de los cargadores y acciones que lo consumen.");
+  assert.ok(!nativeSalesFixtureSource.slice(0, sessionSelectorIndex).includes("rubrovaCITestSession()"),
+    "La fixture no debe usar el selector de sesión antes de declararlo.");
+  assert.ok(nativeSalesFixtureSource.includes("NEW cashierCI = MasterData.Employee"));
+  assert.ok(nativeSalesFixtureSource.includes("MasterData.legalEntity(cashierCI) <- MasterData.defaultCompany();"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestGrantCashCountScopesApi"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("technicalAdminCannotAccessCompany"));
+
+  assert.ok(retailCashReconciliationSource.includes("DATA MasterData.Company (RubrovaCashDenomination)"));
+  assert.ok(retailCashReconciliationSource.includes("DATA MasterData.Company (RubrovaCashCount)"));
+  assert.ok(retailCashReconciliationSource.includes("(MasterData.Company companyValue, Currency cur)"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashDenominationCompany(d) = companyValue"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountCompany(c) <- company(p);"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashDenominationCompany(d) = rubrovaCashCountCompany(c)"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCanManageCompanyScope(currentUser(), rubrovaCashDenominationCompany(d))"));
+  assert.ok(retailCashReconciliationSource.includes("CASH_DENOMINATION_CONFIG_CHANGED"));
+  assert.ok(retailCashReconciliationSource.includes("STRING[30](PREV(rubrovaCashDenominationValue(d)))"));
+  assert.ok(retailCashReconciliationSource.includes("STRING[20](PREV(rubrovaCashDenominationVersion(d)))"));
+  assert.ok(retailCashReconciliationSource.includes("'Cambio de denominación. Anterior: '"));
+  assert.ok(retailCashReconciliationSource.includes("+ '. Nuevo: ' + rubrovaCashDenominationCode(d)"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "STRING[20](rubrovaCashDenominationVersion(d))"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "NULL, NULL, NULL, NULL, NULL,\n        MasterData.id(rubrovaCashDenominationCompany(d))"
+  ), "Los snapshots TEXT se dejan NULL y el antes/después tipado se conserva en summary para usar la firma nativa completa.");
+  assert.ok(!retailCashReconciliationSource.includes("CONCAT ' ', PREV(rubrovaCashDenominationCode(d))"));
+  assert.ok(retailCashReconciliationSource.includes("Ya existe esa versión de denominación"));
+  assert.ok(retailCashReconciliationSource.includes("La denominación ya participa en conteos históricos"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CHANGED(rubrovaCashDenominationCompany(d)) OR\n    CHANGED(rubrovaCashDenominationCurrency(d)) OR\n    CHANGED(rubrovaCashDenominationCode(d))"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND rubrovaCashDenominationActiveCodeCount(d) > 1"
+  ));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineValue(l) <- rubrovaCashDenominationValue(d);"));
   assert.ok(!retailCashReconciliationSource.includes("Invoicing.Currency"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestSeedCashDenominationsApi"));
+  assert.ok(nativeSalesFixtureSource.includes("otherCompanyDenominationCount ="));
+  assert.ok(uiSmokeSource.includes("UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLedgerSnapshot"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountActiveDraft 'Borrador activo del turno' = DATA RubrovaCashCount (Session);"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountActiveDraft(openedSession(p)) <- c;"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountActiveDraft(rubrovaCashCountSession(c)) <- NULL;"));
+  assert.ok(retailCashReconciliationSource.includes("CONSTRAINT CHANGED(rubrovaCashCountActiveDraft(Session s))"));
+  assert.ok(nativeSalesFixtureSource.includes("activeDraftLockFound = CASE WHEN Retail.rubrovaCashCountActiveDraft"));
+  assert.ok(uiSmokeSource.includes('"activeDraftLockFound": 0'));
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination100()"));
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination50()"));
   assert.ok(nativeRetailFixtureSource.includes("rubrovaCICashDenomination20()"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashCountLinesApi"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CONSTRAINT CHANGED(rubrovaCashCountStatus(RubrovaCashCount c))\n    AND rubrovaCashCountStatus(c) = 'DRAFT'\n    AND rubrovaPendingCashCountCount(rubrovaCashCountSession(c)) > 1"
+  ), "Una constraint del servidor debe impedir más de un borrador activo por turno.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CONCURRENT_CREATE_REQUESTS_DISPATCHED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CONCURRENT_CREATE_SINGLE_DRAFT=true"));
+  assert.ok(uiSmokeSource.includes("concurrent_cashier_context"));
+  assert.ok(uiSmokeSource.includes("pendingCashCountCount"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountAuthorizationApi"));
+  for (const roleField of [
+    "sellerFound", "ownerFound", "warehouseFound", "kitchenFound", "accountantFound", "auditorFound",
+    "managerCanRequest", "ownerCanRequest", "businessAdministratorCannotRequest", "technicalAdminCannotRequest",
+    "managerCanApproveDifferentOperator", "managerCannotApproveSelf",
+    "ownerCanApproveDifferentOperator", "ownerCannotApproveSelf",
+    "technicalAdminCannotApprove", "businessAdministratorCannotApprove"
+  ]) {
+    assert.ok(nativeSalesFixtureSource.includes(roleField + " ="), `Falta la matriz de fixture para ${roleField}.`);
+    assert.ok(uiSmokeSource.includes("\"" + roleField + "\""), `El smoke no verifica ${roleField}.`);
+  }
+  assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User u) ="));
+  assert.ok(retailRolesSource.includes("rubrovaIsManager(u) OR rubrovaIsOwner(u)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User approver, User operator) ="));
+  const roleAssignmentsStart = nativeSalesFixtureSource.indexOf(
+    `onFinallyStarted() + {
+    in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;`
+  );
+  assert.ok(
+    roleAssignmentsStart > nativeSalesFixtureSource.indexOf("loadDefaultData () + {"),
+    "Las membresías CI deben asignarse después de crear UserRole, no durante loadDefaultData."
+  );
+  for (const [user, roleSid] of [
+    ["rubrovaCITestCashier", "rubrova_cajero"],
+    ["rubrovaCITestSeller", "rubrova_vendedor"],
+    ["rubrovaCITestCashManager", "rubrova_gerente"],
+    ["rubrovaCITestSupervisor", "rubrova_encargado"],
+    ["rubrovaCITestBusinessAdministrator", "rubrova_administrador"],
+    ["rubrovaCITestOwner", "rubrova_propietario"],
+    ["rubrovaCITestWarehouse", "rubrova_deposito"],
+    ["rubrovaCITestKitchen", "rubrova_cocina"],
+    ["rubrovaCITestAccountant", "rubrova_contador"],
+    ["rubrovaCITestAuditor", "rubrova_auditor"],
+  ]) {
+    assert.ok(
+      nativeSalesFixtureSource.includes(`in(${user}(), userRoleSID('${roleSid}')) <- TRUE;`),
+      `Falta asignar la membresía nativa de ${roleSid}.`
+    );
+  }
+  assert.ok(retailCashReconciliationSource.includes("NOT rubrovaCanApproveCashCount(currentUser(), rubrovaCashCountOperator(c), rubrovaCashCountSession(c))"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes("rubrova-ci-cash-manager"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashCountStateApi"));
+  const cashCountStateApiStart = nativeSalesFixtureSource.indexOf("rubrovaTestCashCountStateApi () {");
+  const cashCountStateApiEnd = nativeSalesFixtureSource.indexOf("} @@api;", cashCountStateApiStart);
+  assert.ok(cashCountStateApiStart >= 0 && cashCountStateApiEnd > cashCountStateApiStart,
+    "La fixture debe declarar el endpoint de lectura del conteo físico.");
+  const cashCountStateApi = nativeSalesFixtureSource.slice(cashCountStateApiStart, cashCountStateApiEnd);
+  assert.ok(cashCountStateApi.includes(
+    "uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount())"
+  ), "La lectura del conteo debe distinguir denominaciones NULL de cero explícito.");
+  assert.ok(nativeSalesFixtureSource.includes(
+    "AND Retail.rubrovaCashCountReason(c) = 'Diferencia de prueba CI'"
+  ), "La persistencia del primer conteo debe usar una identidad estable, no el último confirmado.");
+  const staleCashCountApiStart = nativeSalesFixtureSource.indexOf("rubrovaTestStaleCashCountStateApi () {");
+  const staleCashCountApiEnd = nativeSalesFixtureSource.indexOf("} @@api;", staleCashCountApiStart);
+  assert.ok(staleCashCountApiStart >= 0 && staleCashCountApiEnd > staleCashCountApiStart,
+    "La fixture debe exponer la lectura persistida del conteo STALE por separado.");
+  const staleCashCountApi = nativeSalesFixtureSource.slice(staleCashCountApiStart, staleCashCountApiEnd);
+  assert.ok(nativeSalesFixtureSource.includes(
+    "AND Retail.rubrovaCashCountStatus(c) = 'STALE'"
+  ), "La referencia STALE debe seleccionar el conteo desactualizado y no cualquier conteo del turno.");
+  assert.ok(uiSmokeSource.includes('base + "rubrovaTestStaleCashCountStateApi", "cash_count_stale"'),
+    "El smoke de reinicio debe consultar el endpoint exclusivo del conteo STALE.");
+  assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaMarkCashControlCountReviewed(rubrovaCITestCashCount())"));
+  assert.ok(nativeSalesFixtureSource.includes("Rubrova.eventCode(e) = 'CASH_COUNT_REVIEW_DENIED'"));
+  assert.ok(nativeSalesFixtureSource.includes("deniedReviewAuditCount = rubrovaCITechnicalAdminReviewDeniedEventCount()"));
+  assert.ok(nativeSalesFixtureSource.includes("operatorName = Retail.rubrovaCashCountOperatorName(rubrovaCITestCashCount())"));
+  assert.ok(nativeSalesFixtureSource.includes("operatorIsReviewer = CASE WHEN Retail.rubrovaCashCountOperator(rubrovaCITestCashCount()) = Retail.rubrovaCashCountReviewedBy(rubrovaCITestCashCount())"));
+  assert.ok(uiSmokeSource.includes('"activeDraftLockFound", "review persisted")'));
+  assert.ok(nativeSalesFixtureSource.includes("fixturePosName = Retail.namePos(rubrovaCITestSession())"));
+  assert.ok(nativeSalesFixtureSource.includes("openedPosName = Retail.namePos(Retail.openedSession(Retail.pos('rubrova-ci')))"));
+  assert.ok(uiSmokeSource.includes("def open_cash_count_test_pos_context("));
+  assert.ok(uiSmokeSource.includes("expect_open_session: bool = True"));
+  assert.ok(uiSmokeSource.includes("if expect_open_session:"));
+  assert.ok(uiSmokeSource.includes('owner_username = "rubrova-ci-owner"'));
+  assert.ok(uiSmokeSource.includes("owner_username = os.environ.get("));
+  assert.ok(uiSmokeSource.includes('print(f"UI_POS_SESSION_OPERATOR={owner_username}")'));
+  assert.ok(uiSmokeSource.includes("RUBROVA_UI_DEMO_OWNER_PASSWORD"));
+  assert.ok(uiSmokeSource.includes("UI_POS_SESSION_SELECTION_API=skipped_single_register_demo"));
+  const demoSessionStart = uiSmokeSource.indexOf("wait_for_session_open(page, timeout_seconds=45)");
+  const demoSessionElse = uiSmokeSource.indexOf("                else:", demoSessionStart);
+  const demoSessionApi = uiSmokeSource.indexOf("rubrovaTestPosSessionSelectionApi", demoSessionStart);
+  assert.ok(demoSessionStart >= 0 && demoSessionElse > demoSessionStart && demoSessionApi > demoSessionElse,
+    "La demo omite el endpoint CI; la validación API queda en la rama CI.");
+  assert.ok(uiSmokeSource.includes("UI_POS_SESSION_OPENED_BY_BUSINESS_OWNER=true"));
+  assert.ok(uiSmokeSource.includes("admin_context=admin_context"));
+  assert.ok(uiSmokeSource.includes('"rubrovaTestTechnicalAdminCashCountReviewApi"'));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_TECHNICAL_ADMIN_SERVER_ACTION_DENIED=true"));
+  assert.doesNotMatch(uiSmokeSource, /select_cash_count_header_on_pos\(\s*admin_page/);
+  assert.ok(uiSmokeSource.includes("A real business owner identity for POS/session/sales operations") || uiSmokeSource.includes("real business"));
+  assert.ok(uiSmokeSource.includes("fixture_state = fetch_sales_fixture_payload("));
+    assert.match(uiSmokeSource, /fetch_sales_fixture_payload\(\s*parent_context,\s*url,\s*"rubrovaTestCashCountStateApi"/);
+  assert.ok(uiSmokeSource.includes('visible_snapshot(page, "UI_RETAIL_NAVIGATION")'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("fixturePosName") == pos_register_name'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("openedPosName") == pos_register_name'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("sessionStatus") == "OPEN"'));
+  assert.ok(uiSmokeSource.includes('fixture_state.get("fixtureSessionNumber") or ""'));
+  assert.ok(uiSmokeSource.includes('"openedSessionMatchesFixture"'));
+  assert.ok(uiSmokeSource.includes("session_body = wait_until_pos_session_ready("));
+  assert.ok(uiSmokeSource.includes("normalized_register not in normalized_body"));
+  assert.ok(uiSmokeSource.includes("fixture_session_number.casefold() not in normalized_body.casefold()"));
+  assert.ok(uiSmokeSource.includes('f"{label}_POS_REGISTER_ALREADY_SELECTED_BY_SESSION=true"'));
+  assert.ok(uiSmokeSource.includes("radio_selector_found"));
+  assert.ok(uiSmokeSource.includes("text_inputs = {"));
+  assert.ok(uiSmokeSource.includes('input[type="text"], input[type="search"], input:not([type])'));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCashCountLineQuantity(l) <- 2"));
   assert.ok(uiSmokeSource.includes("def verify_cash_count_workflow("));
   assert.ok(uiSmokeSource.includes("def cash_count_grid_property_cell("));
@@ -1187,7 +1850,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes("tr.data-grid-column-row"));
   assert.ok(uiSmokeSource.includes("def wait_for_cash_count_state("));
   assert.ok(uiSmokeSource.includes('page, "rubrovaCashCountReviewed", "UI_CASH_COUNT_REVIEWED_COLUMN"'));
-  assert.ok(uiSmokeSource.includes('page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_COLUMN"'));
+  assert.ok(uiSmokeSource.includes('page, "rubrovaCashCountReason", "UI_CASH_COUNT_REASON_AFTER_NATIVE_ACTION"'));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_PERSISTED=true"));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_PERSISTED=true"));
   assert.doesNotMatch(uiSmokeSource, /lsfusion_property_editor\(page, "rubrovaCashCountReviewed\(rcc\)"\)/);
@@ -1205,6 +1868,10 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineValue"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountLineVersion"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountDifference"));
+  assert.ok(retailCashReconciliationSource.includes("STRING[120](c)"),
+    "La auditoría identifica conteos mediante la conversión del objeto, no una propiedad id inexistente.");
+  assert.ok(!retailCashReconciliationSource.includes("id(c)"),
+    "RubrovaCashCount no declara un atributo id y no debe resolver id[Retail.RubrovaCashCount].");
   assert.ok(retailCashReconciliationSource.includes("MOVE PROPERTY(rubrovaNewCashControlCount(p))"));
   assert.ok(retailCashReconciliationSource.includes("MOVE BOX(rcc)"));
   assert.ok(retailCashReconciliationSource.includes("MOVE BOX(rccl)"));
@@ -1214,8 +1881,24 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedAt(c) <- currentDateTime();"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedBy(c) <- currentUser();"));
   assert.ok(retailCashReconciliationSource.includes("PROPERTIES(rcc) rubrovaMarkCashControlCountReviewed DRAW rcc TOOLBAR"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaSetCashControlCountReason '{rubrova.cash_count.set_reason}' (RubrovaCashCount c)"));
+  assert.ok(retailCashReconciliationSource.includes("FORM rubrovaCashCountReasonInput '{rubrova.cash_count.reason_input}'"));
+  assert.ok(retailCashReconciliationSource.includes("OBJECTS motivo = ISTRING[300] PANEL"));
+  assert.ok(retailCashReconciliationSource.includes("PROPERTIES(motivo) VALUE"));
+  assert.ok(retailCashReconciliationSource.includes("DIALOG rubrovaCashCountReasonInput OBJECTS motivo INPUT DO {"));
+  assert.doesNotMatch(retailCashReconciliationSource, /INPUT motivo = ISTRING\[300\] DO/);
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReason(c) <- motivo;"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))\n    AND NOT rubrovaCashCountReviewed(c)"
+  ));
+  assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE;"));
+  assert.ok(retailCashReconciliationSource.includes("MESSAGE 'Motivo de la diferencia guardado';"));
+  assert.ok(retailCashReconciliationSource.includes("PROPERTIES(rcc) READONLY rubrovaCashCountReason"));
+  assert.ok(retailCashReconciliationSource.includes("PROPERTIES(rcc) rubrovaSetCashControlCountReason DRAW rcc TOOLBAR"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedAt,"));
-  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedByName"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedByNameSnapshot"));
+  assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedByNameSnapshot(c) <- IF name(currentUser()) THEN name(currentUser()) ELSE currentUserLogin();"));
+  assert.ok(retailCashReconciliationSource.includes("ELSE name(rubrovaCashCountReviewedBy(c));"));
   assert.doesNotMatch(retailCashReconciliationSource, /changeOnSingleClick/);
   assert.ok(uiSmokeSource.includes('"rubrovaMarkCashControlCountReviewed(rcc)"'));
   assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_ACTION_CLICKED=true"));
@@ -1223,12 +1906,63 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(uiSmokeSource.includes('"reviewedAtFound"'));
   assert.ok(uiSmokeSource.includes('"reviewedByFound"'));
   assert.ok(uiSmokeSource.includes('reviewed_after.get("reviewedByName")'));
+  assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(\n        page, "rubrovaSetCashControlCountReason(rcc)", "Registrar motivo de diferencia"'));
+  assert.ok(uiSmokeSource.includes('dialog_title="Motivo de la diferencia"'));
+  assert.ok(uiSmokeSource.includes('def lsfusion_property_editor('));
+  assert.ok(uiSmokeSource.includes('UI_LSFUSION_DIALOG_EDITOR_FALLBACK=true'));
+  assert.ok(uiSmokeSource.includes('UI_LSFUSION_DIALOG_EDITOR_DIAGNOSTIC='));
+  assert.ok(uiSmokeSource.includes('getEditors(ancestor)'));
+  assert.ok(uiSmokeSource.includes('click_lsfusion_property_action(page, "formOk()", "Guardar motivo de diferencia")'));
+  assert.ok(uiSmokeSource.includes("is_focusable_native_action"));
+  assert.ok(uiSmokeSource.includes('tag_name in {"div", "span"}'));
+  assert.ok(uiSmokeSource.includes('str(container.get_attribute("tabindex") or "") == "0"'));
+  assert.ok(uiSmokeSource.includes('"btn" in class_tokens or container.get_attribute("role") == "button"'));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_DIALOG_VALUE_INPUT="));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_DIALOG_CLOSED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REASON_RENDERED_AFTER_SAVE="));
+  assert.ok(uiSmokeSource.includes("reason_input.press_sequentially(reason_value, delay=75)"),
+    "El editor built-in del DIALOG debe recibir eventos de teclado, no sólo un cambio DOM.");
+  assert.ok(uiSmokeSource.includes('reason_input.press("Tab")'),
+    "El editor del DIALOG debe perder foco antes de que formOk() devuelva el valor.");
   assert.doesNotMatch(uiSmokeSource, /reviewed_checkbox\.check\(/);
   assert.doesNotMatch(uiSmokeSource, /reviewed_cell\.click\(/);
   assert.ok(nativeSalesFixtureSource.includes("reviewedAtFound = CASE WHEN Retail.rubrovaCashCountReviewedAt"));
   assert.ok(nativeSalesFixtureSource.includes("reviewedByFound = CASE WHEN Retail.rubrovaCashCountReviewedBy"));
   assert.ok(bundle.includes("rubrova.cash_count.reviewed=Revisado"));
   assert.ok(bundle.includes("rubrova.cash_count.mark_reviewed=Marcar como revisado"));
+  assert.ok(bundle.includes("rubrova.cash_count.set_reason=Registrar motivo de diferencia"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "rubrovaCashCountLinesEditable 'Cantidades editables' (RubrovaCashCount c) =\n    rubrovaCashCountStatus(c) = 'DRAFT'\n    AND NOT rubrovaCashCountReviewed(c);"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "CONSTRAINT CHANGED(rubrovaCashCountLineQuantity(RubrovaCashCountLine l))"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND NOT rubrovaCashCountLinesEditable(rubrovaCashCountLineCount(l))"
+  ), "CHANGED debe bloquear tanto cambios valor→valor como borrados a NULL.");
+  assert.ok(retailCashReconciliationSource.includes("CONSTRAINT CHANGED(rubrovaCashCountReason(RubrovaCashCount c))"));
+  assert.ok(retailCashReconciliationSource.includes("CONSTRAINT CHANGED(rubrovaCashCountReviewed(RubrovaCashCount c))"));
+  assert.ok(retailCashReconciliationSource.includes(
+    "PROPERTIES(rccl) rubrovaCashCountLineQuantity\n        DISABLEIF NOT rubrovaCashCountLinesEditable(rcc)"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "PROPERTIES(rcc) READONLY rubrovaCashCountReason"
+  ), "El motivo debe conservar su acción nativa de captura después de revisar.");
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_QUANTITIES_READONLY="));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_REVIEWED_QUANTITIES_LOCKED=true"));
+  assert.ok(uiSmokeSource.includes("quantity_cell = cells.nth(5)"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaAttemptReviewedCashCountQuantityMutationApi"));
+  assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaCashCountLineQuantity(l) <- 99;"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaAttemptReviewedCashCountQuantityDropApi"));
+  assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaCashCountLineQuantity(l) <- NULL;"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCICashCountQuantityMutationApplyMessage() <- applyMessage();"));
+  assert.ok(uiSmokeSource.includes("rubrovaAttemptReviewedCashCountQuantityMutationApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaAttemptReviewedCashCountQuantityDropApi"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SERVER_QUANTITY_MUTATION_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SERVER_QUANTITY_DROP_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes('payload.get("applyMessage")'));
+  assert.ok(uiSmokeSource.includes("Un conteo revisado o finalizado no se puede modificar"));
+  assert.ok(uiSmokeSource.includes("active_editors.count() != 0"));
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountStatus(c) <- 'STALE'"));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
   assert.ok(retailCashReconciliationSource.includes("currentUser()"));
@@ -1236,7 +1970,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailCashReconciliationSource.includes("rubrovaCashCountReviewedBy(c) <- currentUser();"));
   assert.ok(retailCashReconciliationSource.includes("Invoicing.balance(cashAccount(p))"));
   assert.ok(!retailCashReconciliationSource.includes("CONSTRAINT rubrovaPendingCashCountCount"));
-  assert.ok(retailCashReconciliationSource.includes("NEWSESSION {\n            IF rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN"));
+  assert.ok(retailCashReconciliationSource.includes("NEWSESSION {\n            IF rubrovaCashCountActiveDraft(openedSession(p))\n                OR rubrovaPendingCashCountCount(openedSession(p)) > 0 THEN"));
   assert.ok(retailCashReconciliationSource.includes("APPLY SERIALIZABLE"));
   assert.ok(
     retailCashReconciliationSource.includes(
@@ -1245,6 +1979,15 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
     "Después de crear el encabezado y todas las líneas, se cierra NEW, se aplica SERIALIZABLE y se abandona la acción si se cancela."
   );
   assert.ok(uiSmokeSource.includes('visible_snapshot(page, "UI_CASH_COUNT_CREATE_FAILED")'));
+  for (const code of ["100", "50", "20"]) {
+    const key = `rubrova-ci-company-cash-${code}`;
+    assert.ok(nativeRetailFixtureSource.includes("rubrovaCashDenominationKey(d) = '" + key + "'"));
+    assert.ok(nativeSalesFixtureSource.includes("Retail.rubrovaCashCountLineKey(l) = '" + key + "'"));
+  }
+  assert.doesNotMatch(nativeSalesFixtureSource, /rubrova-ci-cash-(?:100|50|20)/);
+  assert.ok(nativeSalesFixtureSource.includes("lineSetupCompleted = CASE WHEN rubrovaCICashCountLineSetupCompleted() THEN 1 ELSE 0"));
+  assert.ok(nativeSalesFixtureSource.includes("lineSetupApplyMessage = rubrovaCICashCountLineSetupApplyMessage()"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_LINE_SETUP_APPLIED=true"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestCashCountGlobalCount()"));
   assert.ok(nativeSalesFixtureSource.includes("AND Retail.rubrovaCashCountCreatedAt(c)"));
   assert.ok(nativeSalesFixtureSource.includes("AND Retail.rubrovaCashCountLineCount(l)"));
@@ -1395,8 +2138,8 @@ test("la aceptación CI de depósitos y retiros concilia ambos ledgers, espejos 
     ?.split("verify_cumulative_refunds_persistence(context, url)")[0] ?? "";
   for (const expected of [
     '"centralBalance": 97000',
-    '"cashBalance": 3200',
-    '"combinedBalance": 100200',
+    '"cashBalance": 3199',
+    '"combinedBalance": 100199',
     '"depositMirrorCount": 1',
     '"depositMirrorActiveCount": 1',
     '"withdrawMirrorCount": 1',
@@ -1584,12 +2327,24 @@ test("los scripts de despliegue configuran el módulo y conservan backups", () =
   assert.match(powershell, /lsFusion 6 Server/);
 });
 
-test("las inspecciones Playwright transmiten marcadores en tiempo real al log de Actions", () => {
+test("las inspecciones Playwright nativas usan un watchdog compartido en POS, reinicio y demo", () => {
   assert.equal(
-    nativeSmokeSource.split('"$PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
+    nativeSmokeSource.split('run_playwright_with_watchdog "$').length - 1,
     3,
-    "Las tres pasadas del smoke nativo deben ejecutar Python sin buffering."
+    "Las tres pasadas Playwright del smoke nativo deben usar el watchdog común."
   );
+  assert.equal(
+    nativeSmokeSource.split("run_playwright_with_watchdog() {").length - 1,
+    1,
+    "El watchdog debe tener una única implementación compartida."
+  );
+  assert.ok(
+    nativeSmokeSource.includes('command = [sys.argv[1], "-u", *sys.argv[2:]]'),
+    "El wrapper debe invocar el script Playwright sin buffering y transmitir todos sus argumentos."
+  );
+  for (const phase of ["POS_ACCEPTANCE", "RESTART_PERSISTENCE", "LOCAL_DEMO"]) {
+    assert.ok(nativeSmokeSource.includes("RUBROVA_NATIVE_UI_PHASE=" + phase), `Falta identificar la fase protegida por watchdog: ${phase}`);
+  }
   assert.equal(
     runtimeSmokeSource.split('"$RUBROVA_PLAYWRIGHT_PYTHON" -u "$SCRIPT_DIR/inspect-mycompany-ui.py"').length - 1,
     2,
@@ -1693,7 +2448,7 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.doesNotMatch(uiSmokeSource, /def wait_for_exact_link\(/);
   assert.ok(uiSmokeSource.includes('search_tab.click(no_wait_after=True)'));
   assert.ok(uiSmokeSource.includes('UI_ITEM_SEARCH_TAB_CLICKED=true'));
-  assert.doesNotMatch(uiSmokeSource, /search_tab[.]click\(no_wait_after=True\)\\s*\\n\\s*page[.]wait_for_timeout\(750\)/);
+  assert.doesNotMatch(uiSmokeSource, /search_tab[.]click\(no_wait_after=True\)\\s*\n\\s*page[.]wait_for_timeout\(750\)/);
   assert.match(uiSmokeSource, /button[.]click\(no_wait_after=True\)/);
   assert.doesNotMatch(uiSmokeSource, /page[.]locator\(selector\)[.]nth\(index\)[.]click/);
   assert.match(uiSmokeSource, /NAVIGATOR_CONTAINER_BY_LABEL = \{/);
@@ -1797,7 +2552,7 @@ test("la prueba de resiliencia inyecta timeout, verifica recuperación y persist
   assert.ok(uiSmokeSource.includes('click_exact_link(page, "Comercio", submenu_label="Punto de venta")'));
   assert.match(uiSmokeSource, /UI_PAYMENT_FORM_RENDERED=true/);
   assert.match(uiSmokeSource, /wait_for_payment_dialog\(page, timeout_seconds=20\)/);
-  assert.doesNotMatch(uiSmokeSource, /page[.]wait_for_timeout\(1200\)\\s*\\n\\s*payment_text/);
+  assert.doesNotMatch(uiSmokeSource, /page[.]wait_for_timeout\(1200\)\\s*\n\\s*payment_text/);
   assert.ok(uiSmokeSource.includes('UI_INTEGRATION_{status_code}_CLASSIFIED=true'));
   assert.match(uiSmokeSource, /rubrovaTestPosConfigurationApi/);
   assert.match(uiSmokeSource, /UI_INTEGRATION_TIMEOUT_CAPTURED=true/);
@@ -1839,6 +2594,70 @@ test("el timeout HTTP también se propaga y se aplica en el navegador GWT", () =
   assert.match(gwtDispatcherSource, /xhr[.]getStatus\(\) == 0 \? null/);
 });
 
+test("el cierre de Session exige un conteo físico confirmado y vigente", () => {
+  const closeGuard = retailCashReconciliationSource
+    .split("rubrovaCashCountCloseControlState (Session s) =")[1]
+    ?.split("\nFORM rubrovaCashDenominations", 1)[0] ?? "";
+  assert.ok(closeGuard.length > 0, "Falta la política de cierre de caja.");
+  for (const state of ["PENDING", "MISSING", "INCOMPLETE", "UNCONFIRMED", "ACCOUNT_MISMATCH", "BALANCE_CHANGED", "READY"]) {
+    assert.ok(closeGuard.includes("'" + state + "'"), "Falta el estado de cierre " + state);
+  }
+  assert.ok(closeGuard.includes("rubrovaCashCountObservedLedger(rubrovaLastCashCount(s))"));
+  assert.ok(closeGuard.includes("Invoicing.balance(cashAccount(pos(s)))"));
+  assert.ok(closeGuard.includes("rubrovaCashCountCompany(rubrovaLastCashCount(s))"));
+  assert.ok(closeGuard.includes("company(pos(s))"));
+  assert.ok(closeGuard.includes("rubrovaCashCountCurrency(rubrovaLastCashCount(s))"));
+  assert.ok(closeGuard.includes("Invoicing.currency(cashAccount(pos(s)))"));
+  assert.ok(closeGuard.includes("beforeClose(Session s) + {"));
+  assert.ok(closeGuard.includes("breakSession() <- TRUE;"));
+  assert.ok(closeGuard.includes("Antes de cerrar el turno, registrá y confirmá un conteo físico de efectivo"));
+  assert.ok(closeGuard.includes("Realizá un nuevo conteo antes de cerrar"));
+  assert.ok(closeGuard.includes("INCOMPLETE"));
+  assert.ok(closeGuard.includes("El último conteo tiene denominaciones sin cargar"));
+  assert.ok(!closeGuard.includes("Invoicing.IncomingPayment"));
+  assert.ok(!closeGuard.includes("Invoicing.OutgoingPayment"));
+  assert.ok(!closeGuard.includes("Invoicing.done("),
+    "El control de cierre no debe crear pagos ni alterar el ledger.");
+  assert.ok(nativeSalesFixtureSource.includes(
+    "cashCountCloseControlState = Retail.rubrovaCashCountCloseControlState(rubrovaCITestSession())"
+  ));
+});
+
+test("el conteo distingue cantidades vacías de ceros explícitos", () => {
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND NOT rubrovaCashCountLineQuantity(l)"
+  ), "El contador debe detectar NULL sin confundirlo con cero.");
+  assert.ok(retailCashReconciliationSource.includes(
+    "rubrovaCashCountUncountedLineCount (RubrovaCashCount c) = (OVERRIDE"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "ELSE IF rubrovaCashCountUncountedLineCount(c) > 0 THEN"
+  ));
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND rubrovaCashCountReviewed(c)\n    AND rubrovaCashCountUncountedLineCount(c) > 0"
+  ), "El servidor debe bloquear la revisión directa del conteo incompleto.");
+  assert.ok(retailCashReconciliationSource.includes(
+    "AND rubrovaCashCountStatus(c) = 'CONFIRMED'\n    AND rubrovaCashCountUncountedLineCount(c) > 0"
+  ), "El servidor debe bloquear CONFIRMED cuando falten cantidades.");
+  assert.ok(nativeSalesFixtureSource.includes(
+    "uncountedLineCount = Retail.rubrovaCashCountUncountedLineCount(rubrovaCITestCashCount())"
+  ));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashCountZeroLinesApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes("zeroQuantityLineCount = (OVERRIDE (GROUP SUM 1"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaAttemptIncompleteCashCountReviewApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes(
+    "Retail.rubrovaCashCountReviewed(rubrovaCITestCashCount()) <- TRUE;"
+  ));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_INCOMPLETE_DIRECT_REVIEW_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_INCOMPLETE_DENOMINATIONS_REJECTED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_EMPTY_IS_NOT_ZERO=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_EXPLICIT_ZERO_IS_VALID=true"));
+  assert.ok(uiSmokeSource.includes('"uncountedLineCount": 0'));
+  assert.ok(uiSmokeSource.includes(
+    'incomplete_state, "uncountedLineCount", "incomplete denomination guard"'
+  ));
+});
+
 test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión", () => {
   assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestSession() = GROUP MAX Retail.Session"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestSessionCloseApi"));
@@ -1846,6 +2665,25 @@ test("el cierre del turno acepta el CONFIRM GWT original y concilia la sesión",
   assert.ok(nativeSalesFixtureSource.includes("sessionStatus = CASE WHEN Retail.opened(rubrovaCITestSession()) THEN 'OPEN' ELSE 'CLOSED'"));
   assert.ok(nativeSalesFixtureSource.includes("Retail.countInvoices(rubrovaCITestSession())"));
   assert.ok(nativeSalesFixtureSource.includes("Retail.paid(rubrovaCITestSession(), Retail.cashPaymentMethod())"));
+  assert.ok(nativeSalesFixtureSource.includes("cashCountCloseControlState = Retail.rubrovaCashCountCloseControlState(rubrovaCITestSession())"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaSetCITestCashClosingCountLinesApi () {"));
+  assert.ok(uiSmokeSource.includes("def verify_cash_count_final_close("));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CLOSE_GUARD_REJECTED_STALE=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CLOSE_GATE_READY=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_CLOSE_NO_LEDGER_ADJUSTMENT=true"));
+  assert.ok(
+    uiSmokeSource.indexOf("verify_cash_transfer_workflow(context, url, page, screenshot_path)")
+      < uiSmokeSource.indexOf("verify_cash_count_final_close(admin_context, url, screenshot_path)"),
+    "El conteo final debe ocurrir después de los últimos depósitos/retiros, no antes."
+  );
+  const finalCashCountCall = uiSmokeSource.lastIndexOf(
+    "verify_cash_count_final_close(admin_context, url, screenshot_path)"
+  );
+  const finalSessionCloseCall = uiSmokeSource.lastIndexOf(
+    'if not click_exact_action(page, "Cerrar turno")'
+  );
+  assert.ok(finalCashCountCall >= 0 && finalCashCountCall < finalSessionCloseCall,
+    "El conteo final debe completarse antes del cierre principal del turno.");
   assert.ok(uiSmokeSource.includes('"Cerrar turno": "PROPERTY(close(s))"'));
   assert.ok(uiSmokeSource.includes("STABLE_SELECTOR_HIDDEN=true"));
   assert.ok(uiSmokeSource.includes('page.get_by_role("button", name=candidate_label, exact=True)'));
@@ -3105,13 +3943,15 @@ test("el preflight rápido se comparte entre el equipo y los workflows CI", () =
   const nextLinuxJobLine = workflowLines.findIndex((line, index) => index > linuxJobLine && /^  [a-z][a-z0-9-]*:$/.test(line));
   const linuxJobSource = workflowLines.slice(linuxJobLine, nextLinuxJobLine < 0 ? undefined : nextLinuxJobLine).join(String.fromCharCode(10));
   assert.match(linuxJobSource, /runs-on: ubuntu-24[.]04/);
-  assert.match(linuxJobSource, /timeout-minutes: 45/);
+  assert.match(linuxJobSource, /timeout-minutes: 30/);
   assert.doesNotMatch(linuxJobSource, /^    if:/m,
     "El smoke nativo Linux debe ejecutarse automáticamente.");
   assert.doesNotMatch(linuxJobSource, /continue-on-error: true/,
     "El smoke nativo Linux debe bloquear si encuentra un fallo funcional.");
   assert.match(linuxJobSource, /RUBROVA_BLOCK_EGRESS: "true"/);
-  assert.match(linuxJobSource, /run: bash scripts\/platform\/test-runtime-native-smoke[.]sh/);
+  assert.ok(linuxJobSource.includes("python3 scripts/platform/run_with_process_tree_timeout.py"));
+  assert.ok(linuxJobSource.includes("--timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30"));
+  assert.ok(linuxJobSource.includes("-- bash scripts/platform/test-runtime-native-smoke.sh"));
 });
 
 
@@ -3166,7 +4006,7 @@ test("las devoluciones parciales usan el documento original y sólo permiten el 
   assert.match(nativeSalesFixtureSource, /returnReceiptCostLedgerCount = rubrovaCIReturnReceiptCostLedgerCount\(\)/);
   const returnCostProbeSource = nativeSalesFixtureSource
     .split("rubrovaCIReturnSalesLedgerRowCount() =")[1]
-    ?.split("rubrovaCITestSession() = GROUP MAX Retail.Session")[0] ?? "";
+    ?.split("rubrovaCIMainOpenSessionCount() = OVERRIDE")[0] ?? "";
   assert.ok(returnCostProbeSource.length > 0);
   assert.match(returnCostProbeSource, /Retail[.]pos\(Retail[.]session\(bill\(line\(sl\)\)\)\) = Retail[.]pos\('rubrova-ci'\)/);
   assert.doesNotMatch(returnCostProbeSource, /rubrovaCITestSession\(\)/);
@@ -3385,7 +4225,7 @@ test("la recepción Done concilia ubicación principal, hija, put-away, costo y 
   assert.match(uiSmokeSource, /rubrovaTestSupplierBillDeliveredCancellationApi/);
   assert.match(cancellationApiSource, /billCanceledObserved = Invoicing[.]canceled/);
   assert.match(cancellationApiSource, /billExistsObserved = IF rubrovaCIBillLifecycleOriginal[\\(\\)]* THEN TRUE ELSE NULL/);
-  assert.doesNotMatch(cancellationApiSource, /billExistsObserved = IF [^\\n]* ELSE FALSE/,
+  assert.doesNotMatch(cancellationApiSource, /billExistsObserved = IF [^\n]* ELSE FALSE/,
     "lsFusion 6.2 usa NULL como ausencia; FALSE no es un literal booleano válido.");
   assert.match(cancellationApiSource, /billActiveObserved = Invoicing[.]active/);
   assert.match(cancellationApiSource, /billLineReceiptLinkedObserved = Invoicing[.]billLine/);
@@ -3523,8 +4363,8 @@ test("las pestañas POS distinguen la navegación real de tooltips y paneles ret
   assert.ok(uiSmokeSource.includes('candidate.inner_text(timeout=1_000).strip() == label'));
   assert.equal(
     uiSmokeSource.split('visible_tab_bar_items(page, "Turno")').length - 1,
-    6,
-    "Todos los flujos que seleccionan la pestaña Turno deben usar el selector de navegación."
+    9,
+    "Todos los flujos que seleccionan la pestaña Turno deben usar el selector de navegación, incluido el cierre sin conteo."
   );
 });
 
@@ -3562,21 +4402,225 @@ test("el diagnóstico Docker usa las mismas fixtures canónicas de Retail, Sales
 
 test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles de negocio", () => {
   const authentication = read("vendor/platform/server/src/main/lsfusion/system/Authentication.lsf");
+  const reflection = read("vendor/platform/server/src/main/lsfusion/system/Reflection.lsf");
   const security = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
+  const securityPolicyJava = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/SecurityPolicy.java");
+  const roleSecurityPolicyJava = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/RoleSecurityPolicy.java");
+  const elementSecurityPolicyJava = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/authentication/security/policy/ElementSecurityPolicy.java");
   const employee = read("vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf");
   const design = read("docs/SECURITY_AND_AUDIT.md");
+  const rolesPassport = read("docs/platform-audit/modules/RubrovaRetailRoles.md");
+  const ciSalesFixture = read("scripts/platform/fixtures/RubrovaCISalesFixture.lsf");
+  const localDemoRetailFixture = read("scripts/platform/fixtures/RubrovaLocalDemoRetail.lsf");
 
   assert.ok(authentication.includes("CLASS ABSTRACT User"));
   assert.ok(authentication.includes("CLASS CustomUser"));
   assert.ok(authentication.includes("currentUser = NATIVE User ();"));
+  assert.ok(reflection.includes("CLASS PropertyGroup"));
+  assert.ok(reflection.includes("CLASS NavigatorElement"));
+  assert.ok(reflection.includes("CLASS ABSTRACT ActionOrProperty"));
+  assert.ok(reflection.includes("TABLE formPropertyDraw (Form, PropertyDraw);"));
+  assert.ok(reflection.includes("canonicalName") && reflection.includes("(NavigatorElement);"));
+  assert.ok(reflection.includes("parent") && reflection.includes("= DATA NavigatorElement (NavigatorElement);"));
   assert.ok(security.includes("CLASS UserRole"));
+  assert.ok(security.includes("TREE navigatorElements te = NavigatorElement PARENT parent(te)"));
+  assert.ok(security.includes("TREE properties tprs = PropertyGroup PARENT parent(tprs), prs = ActionOrProperty"));
+  assert.ok(reflectionStartupXmlSource.includes('<property name="initTask" ref="initReflectionTask"/>'));
+  const syncNavigatorParentsTask = reflectionStartupXmlSource.split(
+    '<bean id="syncNavigatorElementParentsTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(syncNavigatorParentsTask.includes('<ref bean="syncNavigatorElementsTask"/>'));
+  const syncNavigatorElementsTask = reflectionStartupXmlSource.split(
+    '<bean id="syncNavigatorElementsTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(syncNavigatorElementsTask.includes('<ref bean="syncPropertyEntitiesTask"/>'));
+  const prereadSecurityPoliciesTask = reflectionStartupXmlSource.split(
+    '<bean id="prereadSecurityPoliciesTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(prereadSecurityPoliciesTask.includes('<ref bean="syncNavigatorElementParentsTask"/>'));
+  const initReflectionTask = reflectionStartupXmlSource.split(
+    '<bean id="initReflectionTask"',
+  )[1].split("</bean>", 1)[0];
+  assert.ok(initReflectionTask.includes('<ref bean="prereadSecurityPoliciesTask"/>'));
+  assert.ok(nativeReflectionSyncTaskSource.includes('!SystemProperties.lightStart || runInDebug()'));
+
   assert.ok(security.includes("TABLE customUserRole (CustomUser, UserRole);"));
-  assert.ok(security.includes("has '{security.in}' (User user, UserRole role)"));
+  assert.ok(security.includes("mainRole = DATA UserRole (User);"));
+  assert.ok(security.includes("mainRole (CustomUser user) = mainRole[User](user) IF user IS CustomUser;"));
+  assert.ok(security.includes("overIn(User user, UserRole role) += mainRole(user) == role;"));
+  assert.ok(security.includes("has '{security.in}' (User user, UserRole role) = in(user, role) OR overIn(user, role) MATERIALIZED;"));
+  assert.ok(security.includes("in '{security.in}' = DATA BOOLEAN (CustomUser, UserRole);"));
+  const customUserMembershipForm = security.slice(
+    security.indexOf("EXTEND FORM customUser"),
+    security.indexOf("// ------------------- User permissions"),
+  );
+  assert.ok(customUserMembershipForm.includes("PROPERTIES(u, ur) in"));
+  assert.ok(employee.includes("PROPERTIES(e,ur) in"));
   assert.ok(security.includes("permit '{security.permit}'"));
   assert.ok(security.includes("forbid '{security.forbid}'"));
+  assert.ok(security.includes("permission###type (UserRole ur, PropertyGroup g) = OVERRIDE dataPermission###type(ur, g), nearestParentPermission###type(ur, g);"));
+  assert.ok(security.includes("permission###type (UserRole ur, ActionOrProperty p) = OVERRIDE dataPermission###type(ur, p), nearestParentPermission###type(ur, parent(p));"));
+  assert.ok(security.includes("permission (UserRole ur, NavigatorElement e) = OVERRIDE dataPermission(ur, e), nearestParentPermission(ur, e);"));
+  assert.ok(security.includes("(GROUP MAX has(u, UserRole ur) AND permission(ur, ne) == Permission.permit AND NOT disableRole(ur)) OR NOT"));
+  assert.ok(securityPolicyJava.includes("boolean result = true;"));
+  assert.ok(securityPolicyJava.includes("if(permission)\n                    return true;\n                else\n                    result = false;"));
+  assert.ok(securityPolicyJava.includes("return result;"));
+  assert.ok(roleSecurityPolicyJava.includes("if(changePermission != null && !changePermission)"));
+  assert.ok(roleSecurityPolicyJava.includes("changeAction.ignoreChangeSecurityPolicy"));
+  assert.ok(roleSecurityPolicyJava.includes("return null;"));
+  assert.ok(elementSecurityPolicyJava.includes("return permission.get(obj);"));
   assert.ok(security.includes("TABLE userRoleActionOrProperty (UserRole, ActionOrProperty);"));
   assert.ok(employee.includes("CLASS Employee 'Employee' : Individual, CustomUser;"));
   assert.ok(employee.includes("OBJECTS ur = UserRole"));
+  assert.ok(ciSalesFixture.includes("rubrovaCITestMainRoleOnly() = customUserLogin('rubrova-ci-main-role-only');"));
+  assert.ok(ciSalesFixture.includes("mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');"));
+  assert.ok(ciSalesFixture.includes("MODULE RubrovaCISalesFixture;"));
+  assert.ok(ciSalesFixture.includes("REQUIRE MyCompany, Reflection,"));
+  assert.ok(ciSalesFixture.includes("rubrovaTestMainRoleMembershipResolutionApi () {"));
+  assert.ok(ciSalesFixture.includes("effectiveHasManagerRole = CASE WHEN has("));
+  assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportAllowedRolesApi () {"));
+  assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportCompanyIsolationApi () {"));
+  assert.ok(ciSalesFixture.includes("rubrovaTestCashExpenseReportDeniedRolesApi () {"));
+  for (const apiName of [
+    "rubrovaTestSecurityPolicyCatalogApi () {",
+    "rubrovaTestSecurityPropertyGroupsApi () {",
+    "rubrovaTestSecurityRoleNavigatorPolicyApi () {",
+    "rubrovaTestSecurityRoleGroupPolicyApi () {",
+    "rubrovaTestSecurityRoleElementPolicyApi () {",
+    "rubrovaTestSecurityPropertyRowsApi () {",
+    "rubrovaTestSecurityActionRowsApi () {",
+  ]) assert.ok(ciSalesFixture.includes(apiName), apiName);
+
+  const reflectionCatalogApi = ciSalesFixture.slice(
+    ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {"),
+    ciSalesFixture.indexOf("} @@api;", ciSalesFixture.indexOf("rubrovaTestSecurityPolicyCatalogApi () {")),
+  );
+  assert.ok(reflectionCatalogApi.includes("navigatorTree ="));
+  assert.equal(reflectionCatalogApi.includes("propertyGroupTree"), false);
+  assert.equal((reflectionCatalogApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.equal(reflectionCatalogApi.includes("nativePropertyEntityCount"), false);
+
+  const propertyGroupsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityPropertyGroupsApi () {");
+  const propertyGroupsApiEnd = ciSalesFixture.indexOf("} @@api;", propertyGroupsApiStart);
+  const propertyGroupsApi = ciSalesFixture.slice(propertyGroupsApiStart, propertyGroupsApiEnd);
+  assert.ok(propertyGroupsApi.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.PropertyGroup pg) + '|' +"));
+  assert.ok(propertyGroupsApi.includes("Reflection.caption[Reflection.PropertyGroup](pg)"));
+  assert.ok(propertyGroupsApi.includes("Reflection.parent[Reflection.PropertyGroup](pg)"));
+  assert.ok(propertyGroupsApi.includes("Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.PropertyGroup](pg))"));
+  assert.ok(propertyGroupsApi.includes("ORDER Reflection.SID[Reflection.PropertyGroup](pg)"));
+  assert.equal((propertyGroupsApi.match(/GROUP CONCAT/g) || []).length, 1);
+
+  const roleNavigatorPolicyStart = ciSalesFixture.indexOf("rubrovaTestSecurityRoleNavigatorPolicyApi () {");
+  const roleNavigatorPolicyEnd = ciSalesFixture.indexOf("} @@api;", roleNavigatorPolicyStart);
+  const roleNavigatorPolicyApi = ciSalesFixture.slice(roleNavigatorPolicyStart, roleNavigatorPolicyEnd);
+  assert.ok(roleNavigatorPolicyApi.includes("Security.dataPermission[Security.UserRole,Reflection.NavigatorElement]"));
+  assert.ok(roleNavigatorPolicyApi.includes("Security.permission[Security.UserRole,Reflection.NavigatorElement]"));
+  assert.ok(roleNavigatorPolicyApi.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.NavigatorElement ne)"));
+  assert.ok(roleNavigatorPolicyApi.includes("Reflection.parent[Reflection.NavigatorElement](ne)"));
+  assert.ok(roleNavigatorPolicyApi.includes("Security.sid[Security.UserRole](ur) = 'rubrova_auditor'"));
+  assert.ok(roleNavigatorPolicyApi.includes("ORDER Security.sid[Security.UserRole](ur)"));
+  assert.equal((roleNavigatorPolicyApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityRoleNavigatorPolicyApi"));
+  assert.ok(uiSmokeSource.includes("expected_role_navigator_pairs"));
+  assert.ok(uiSmokeSource.includes("nativeRoleNavigatorPolicyExplicitRuleCount"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_ROLE_NAVIGATOR_BASELINE_VERIFIED=true"));
+
+  const roleGroupPolicyStart = ciSalesFixture.indexOf("rubrovaTestSecurityRoleGroupPolicyApi () {");
+  const roleGroupPolicyEnd = ciSalesFixture.indexOf("} @@api;", roleGroupPolicyStart);
+  const roleGroupPolicyApi = ciSalesFixture.slice(roleGroupPolicyStart, roleGroupPolicyEnd);
+  assert.ok(roleGroupPolicyApi.includes("Security.dataPermissionView[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.permissionView[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.dataPermissionChange[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.permissionChange[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.dataPermissionEditObjects[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.permissionEditObjects[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.dataPermissionGroupChange[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.ok(roleGroupPolicyApi.includes("Security.permissionGroupChange[Security.UserRole,Reflection.PropertyGroup]"));
+  assert.equal((roleGroupPolicyApi.match(/GROUP CONCAT/g) || []).length, 1);
+
+  const roleElementPolicyStart = ciSalesFixture.indexOf("rubrovaTestSecurityRoleElementPolicyApi () {");
+  const roleElementPolicyEnd = ciSalesFixture.indexOf("} @@api;", roleElementPolicyStart);
+  const roleElementPolicyApi = ciSalesFixture.slice(roleElementPolicyStart, roleElementPolicyEnd);
+  assert.ok(roleElementPolicyApi.includes("Reflection.canonicalName[Reflection.ActionOrProperty](Reflection.ActionOrProperty aop)"));
+  assert.ok(roleElementPolicyApi.includes("Reflection.isProperty(aop)"));
+  assert.ok(roleElementPolicyApi.includes("Reflection.parent[Reflection.ActionOrProperty](aop)"));
+  for (const dimension of ["View", "Change", "EditObjects", "GroupChange"]) {
+    assert.ok(roleElementPolicyApi.includes("Security.dataPermission" + dimension + "[Security.UserRole,Reflection.ActionOrProperty]"));
+    assert.ok(roleElementPolicyApi.includes("Security.permission" + dimension + "[Security.UserRole,Reflection.ActionOrProperty]"));
+  }
+  assert.ok(roleElementPolicyApi.includes("Security.sid[Security.UserRole](ur) = 'rubrova_auditor'"));
+  assert.ok(roleElementPolicyApi.includes("Security.dataPermissionGroupChange[Security.UserRole,Reflection.ActionOrProperty](ur, aop)"));
+  assert.ok(roleElementPolicyApi.includes("ORDER Security.sid[Security.UserRole](ur)"));
+  assert.ok(roleElementPolicyApi.includes("), '\\n'"), "La exportación usa un separador de fila real");
+  assert.equal((roleElementPolicyApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityRoleGroupPolicyApi"));
+  assert.ok(uiSmokeSource.includes("expected_role_group_pairs"));
+  assert.ok(uiSmokeSource.includes("nativeRoleGroupPolicyExplicitRuleCount"));
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityRoleElementPolicyApi"));
+  assert.ok(uiSmokeSource.includes("nativeRoleElementPolicyExplicitRuleCount"));
+  assert.ok(uiSmokeSource.includes("nativeRoleElementPolicyConfigured"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_ROLE_ELEMENT_BASELINE_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 8'));
+  assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
+  assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false);
+  assert.equal(reflectionCatalogApi.includes("canonicalNameActionOrProperty"), false);
+  assert.equal(reflectionCatalogApi.includes("Reflection.caption[Reflection.ActionOrProperty]"), false);
+
+  const propertyRowsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityPropertyRowsApi () {");
+  const propertyRowsApiEnd = ciSalesFixture.indexOf("} @@api;", propertyRowsApiStart);
+  const propertyRowsApi = ciSalesFixture.slice(propertyRowsApiStart, propertyRowsApiEnd);
+  assert.ok(propertyRowsApi.includes("Reflection.canonicalName[Reflection.Property](Reflection.Property propRow) + '||'"));
+  assert.ok(propertyRowsApi.includes("IF propRow, '\\n'"));
+  assert.ok(propertyRowsApi.includes("ORDER Reflection.canonicalName[Reflection.Property](propRow)"));
+  assert.equal((propertyRowsApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.equal(propertyRowsApi.includes("Reflection.caption["), false);
+
+  const actionRowsApiStart = ciSalesFixture.indexOf("rubrovaTestSecurityActionRowsApi () {");
+  const actionRowsApiEnd = ciSalesFixture.indexOf("} @@api;", actionRowsApiStart);
+  const actionRowsApi = ciSalesFixture.slice(actionRowsApiStart, actionRowsApiEnd);
+  assert.ok(actionRowsApi.includes("Reflection.canonicalName[Reflection.Action](Reflection.Action actRow) + '||'"));
+  assert.ok(actionRowsApi.includes("IF actRow, '\\n'"));
+  assert.ok(actionRowsApi.includes("ORDER Reflection.canonicalName[Reflection.Action](actRow)"));
+  assert.equal((actionRowsApi.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.equal(actionRowsApi.includes("Reflection.caption["), false);
+
+  const navigatorTreeQuery = reflectionCatalogApi.slice(
+    reflectionCatalogApi.indexOf("navigatorTree ="),
+    reflectionCatalogApi.indexOf("} @@api;"),
+  );
+  assert.ok(navigatorTreeQuery.includes("Reflection.NavigatorElement ne"));
+  assert.ok(navigatorTreeQuery.includes("Reflection.parent[Reflection.NavigatorElement](ne)"));
+  assert.ok(navigatorTreeQuery.includes("Reflection.canonicalName[Reflection.NavigatorElement](Reflection.parent[Reflection.NavigatorElement](ne))"));
+  assert.ok(navigatorTreeQuery.includes("IF ne, '\\n'"));
+  assert.ok(uiSmokeSource.includes("unknown_navigator_parents"));
+  assert.ok(navigatorTreeQuery.includes("ORDER Reflection.canonicalName[Reflection.NavigatorElement](ne)"));
+  assert.equal((navigatorTreeQuery.match(/GROUP CONCAT/g) || []).length, 1);
+  assert.equal(navigatorTreeQuery.includes("Reflection.NavigatorAction"), false);
+  assert.equal(navigatorTreeQuery.includes("Reflection.NavigatorFolder"), false);
+  assert.equal(uiSmokeSource.includes("rubrovaTestSecurityPropertyCountApi"), false);
+  assert.equal(uiSmokeSource.includes("rubrovaTestSecurityActionCountApi"), false);
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyGroupsApi"));
+  assert.ok(uiSmokeSource.includes('"propertyGroups"] <= 0'));
+  assert.ok(uiSmokeSource.includes("System_propertyPolicy"));
+  assert.ok(uiSmokeSource.includes('if not any(item["parent"] for item in parsed_property_groups.values()):'));
+  assert.ok(uiSmokeSource.includes("unknown_property_group_parents"));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 8'));
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyRowsApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionRowsApi"));
+  assert.ok(uiSmokeSource.includes("classAggregationsIsolated"));
+  assert.ok(uiSmokeSource.includes('"propertiesWithCanonicalName": len(property_rows)'));
+  assert.ok(uiSmokeSource.includes('"actionsWithCanonicalName": len(action_rows)'));
+  assert.ok(uiSmokeSource.includes("countSemantics"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("security-policy-runtime-catalog.json"));
+  assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_RUNTIME_CATALOG_ARTIFACT="));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(User u, MasterData.Company c) ="));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, c)"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, rubrovaStoreCompany(s))"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(u, company(p))"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(approver, company(pos(s)))"));
+  assert.ok(retailRolesSource.includes("rubrovaEmployeePrimaryCompanyMatches(operator, company(pos(s)))"));
+
 
   for (const marker of [
     "Matriz inicial de roles de Rubrova Retail",
@@ -3588,11 +4632,268 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
     "Preparación / cocina",
     "Auditor",
     "el rol técnico `admin` de lsFusion no debe equivaler automáticamente a gerente de negocio",
+    "Por eso `mainRole(User)` también puede satisfacer las comprobaciones `has()`",
+    "no se ha completado un inventario exhaustivo de todos los puntos de escritura de `mainRole`",
+    "se inspeccionaron 115 archivos LSF",
+    "Cobertura del guard estático en CI — HEAD",
+    "un total de **868 archivos LSF**",
+    "`mainRole[User](...)`",
+    "no un parser completo de LSF ni una barrera server-side",
+    "15 concesiones directas por SID en tres archivos",
+    "RubrovaCISalesFixture.lsf",
+    "RubrovaLocalDemoRetail.lsf",
+    "Alcance de roles y empresas — decisión vigente para el primer escenario",
+    "La decisión para el alcance inicial es **no crear una relación paralela",
+    "Los predicados de un argumento",
+    "Decisión de arquitectura: reutilizar Security y Authentication de lsFusion 6.2",
+    "No construir un RBAC paralelo.",
+    "`onFinallyStarted()`",
+    "Alternativa condicional para roles diferentes por empresa (no aprobada ni implementada)",
+    "`rubrovaEmployeeCompanyRole(Employee, Company, UserRole)`",
+    "Acceso adicional no equivale a rol",
+    "La asignación, revocación y transferencia se valida en servidor y transacción.",
+    "Proteger al último propietario",
     "quien la inició nunca puede aprobar su propia solicitud",
     "El servidor verifica rol de negocio",
+    "workflow #1289",
+    "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+    "Revalidación integral de caja y alcance — workflow #1326",
+    "UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true",
+    "UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true",
+    "No ampliar esta evidencia específica a “RBAC general aceptado”",
+    "RUBROVA_NATIVE_POSTGRES_BACKUP_RESTORE=passed",
   ]) {
     assert.ok(design.includes(marker), "Falta una regla de seguridad Retail: " + marker);
   }
+  assert.ok(rolesPassport.includes("Run [#1289 / `49788208402`]"), "El pasaporte de roles debe conservar la evidencia runtime de revocación POS/turno.");
+  assert.ok(rolesPassport.includes("run #1311 — validación de plataforma"), "El pasaporte de roles debe conservar la revalidación runtime del 16/12/2026.");
+  assert.ok(rolesPassport.includes("La ejecución [#1326 / `49851486598`]"), "El pasaporte de roles debe registrar la ejecución nativa #1326.");
+  for (const marker of [
+    "UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPED_AUTH_VERIFIED=true",
+    "UI_CASH_DENOMINATION_COMPANY_SCOPE_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+    "UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true",
+    "RUBROVA_NATIVE_POSTGRES_BACKUP_RESTORE=passed",
+  ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia #1326 en el pasaporte: " + marker);
+  for (const marker of [
+    "UI_RESTART_PERSISTENCE_CASH_COUNT_STALE=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+    "RUBROVA_NATIVE_RESTART_PERSISTENCE=passed",
+    "RUBROVA_NATIVE_SMOKE=passed",
+  ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia del smoke #1311 en el pasaporte: " + marker);
+  assert.ok(ciSalesFixture.includes("in(rubrovaCITestOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar la asignación de roles en la fixture CI.");
+  assert.ok(localDemoRetailFixture.includes("in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;"), "El inventario debe contemplar el propietario de la demo aislada.");
+  for (const marker of [
+    "UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true",
+    "UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true",
+    "UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true",
+  ]) assert.ok(rolesPassport.includes(marker), "Falta evidencia de revocación POS/turno en el pasaporte: " + marker);
+});
+
+test("los escritores directos de membresías UserRole quedan inventariados en CI", () => {
+  const scanRoots = [
+    "extensions/lsfusion",
+    "vendor/platform/server/src/main/lsfusion",
+    "vendor/mycompany/src/main/lsfusion",
+    "scripts/platform/fixtures",
+  ];
+
+  function collectLsfFiles(relativeDirectory) {
+    const absoluteDirectory = path.join(root, relativeDirectory);
+    if (!existsSync(absoluteDirectory)) return [];
+    return readdirSync(absoluteDirectory, { withFileTypes: true }).flatMap((entry) => {
+      const relativePath = path.posix.join(relativeDirectory, entry.name);
+      const absolutePath = path.join(root, ...relativePath.split("/"));
+      if (entry.isDirectory()) return collectLsfFiles(relativePath);
+      return entry.isFile() && entry.name.endsWith(".lsf") ? [relativePath] : [];
+    });
+  }
+
+  const lsfFiles = scanRoots.flatMap(collectLsfFiles).sort();
+  const membershipWrites = [];
+  const mainRoleWrites = [];
+
+  const unclassifiedRoleMembershipWrites = [];
+
+  for (const file of lsfFiles) {
+    const source = read(file);
+    const userRoleVariables = findUserRoleVariables(source);
+
+    for (const assignment of findLsfAssignedCalls(source, "in")) {
+      const [, roleArgument = ""] = splitLsfArguments(assignment.arguments);
+      const sid = roleArgument.match(/userRoleSID\s*\(\s*'([^']+)'\s*\)/)?.[1];
+      const roleVariable = roleArgument.match(/^([A-Za-z_][A-Za-z0-9_]*)$/)?.[1];
+
+      if (sid) {
+        membershipWrites.push({ file, line: assignment.line, sid });
+      } else if (roleVariable && userRoleVariables.has(roleVariable)) {
+        unclassifiedRoleMembershipWrites.push({ file, line: assignment.line, roleVariable });
+      }
+    }
+
+    for (const assignment of findLsfAssignedCalls(source, "mainRole")) {
+      mainRoleWrites.push({ file, line: assignment.line });
+    }
+  }
+
+  const multilineScannerFixture = [
+    "/* in(ignored, userRoleSID('comment')) <- TRUE; */",
+    'const note = "mainRole(user) <- fake;";',
+    "in(",
+    "  demoUser(),",
+    "  userRoleSID('rubrova_gerente')",
+    ") <- TRUE;",
+    "mainRole(",
+    "  demoUser()",
+    ") <- userRoleSID('rubrova_propietario');",
+    "mainRole[User](demoUser()) <- userRoleSID('rubrova_gerente');",
+  ].join("\n");
+  assert.deepEqual(
+    findLsfAssignedCalls(multilineScannerFixture, "in").map((assignment) => ({
+      line: assignment.line,
+      sid: assignment.arguments.match(/userRoleSID\s*\(\s*'([^']+)'\s*\)/)?.[1] ?? "unknown",
+    })),
+    [{ line: 3, sid: "rubrova_gerente" }],
+    "El inventario debe detectar asignaciones multilinea y omitir comentarios.",
+  );
+  assert.deepEqual(
+    findLsfAssignedCalls(multilineScannerFixture, "mainRole").map((assignment) => assignment.line),
+    [7, 10],
+    "El inventario debe detectar escrituras multilinea y tipadas de mainRole, y omitir cadenas.",
+  );
+
+  const dynamicRoleScannerFixture = [
+    "UserRole assignedRole;",
+    "OBJECTS anotherRole = UserRole",
+    "UserRole",
+    "in(demoUser(), assignedRole) <- TRUE;",
+    "in(demoUser(), anotherRole) <- TRUE;",
+  ].join("\n");
+  const dynamicRoleVariables = findUserRoleVariables(dynamicRoleScannerFixture);
+  assert.deepEqual(
+    [...dynamicRoleVariables].sort(),
+    ["anotherRole", "assignedRole"],
+    "El escáner debe reconocer variables declaradas de tipo UserRole.",
+  );
+  assert.deepEqual(
+    findLsfAssignedCalls(dynamicRoleScannerFixture, "in")
+      .map((assignment) => {
+        const [, roleArgument = ""] = splitLsfArguments(assignment.arguments);
+        const roleVariable = roleArgument.match(/^([A-Za-z_][A-Za-z0-9_]*)$/)?.[1];
+        return roleVariable && dynamicRoleVariables.has(roleVariable) ? roleVariable : null;
+      }),
+    ["assignedRole", "anotherRole"],
+    "El escáner debe detectar concesiones mediante variables UserRole, no sólo SIDs literales.",
+  );
+
+
+  const expectedWriters = [
+    "scripts/platform/fixtures/RubrovaCISalesFixture.lsf",
+    "scripts/platform/fixtures/RubrovaLocalDemoRetail.lsf",
+    "vendor/platform/server/src/main/lsfusion/system/Security.lsf",
+  ];
+  assert.deepEqual(
+    [...new Set(membershipWrites.map((write) => write.file))].sort(),
+    expectedWriters.sort(),
+    "Un nuevo archivo que conceda roles por SID requiere revisión de seguridad y actualización del inventario.",
+  );
+  assert.deepEqual(
+    unclassifiedRoleMembershipWrites,
+    [],
+    "Una concesión a UserRole mediante variable requiere revisión y clasificación explícita.",
+  );
+  assert.equal(
+    membershipWrites.length,
+    15,
+    "Los únicos writes por SID esperados son el bootstrap técnico (3), CI (11) y demo aislada (1).",
+  );
+  assert.deepEqual(
+    membershipWrites.map((write) => write.sid).sort(),
+    [
+      "admin",
+      "default",
+      "selfRegister",
+      "rubrova_administrador",
+      "rubrova_auditor",
+      "rubrova_cajero",
+      "rubrova_cocina",
+      "rubrova_contador",
+      "rubrova_contador",
+      "rubrova_deposito",
+      "rubrova_encargado",
+      "rubrova_gerente",
+      "rubrova_propietario",
+      "rubrova_vendedor",
+      "rubrova_propietario",
+    ].sort(),
+    "Cada concesión directa por SID debe quedar explícitamente identificada.",
+  );
+  assert.deepEqual(
+    [...new Set(mainRoleWrites.map((write) => write.file))].sort(),
+    ["scripts/platform/fixtures/RubrovaCISalesFixture.lsf"],
+    "La única escritura mainRole permitida es la sonda efímera de CI; producción no debe asignar mainRole sin revisión.",
+  );
+  assert.equal(
+    mainRoleWrites.length,
+    1,
+    "La sonda CI debe ser la única escritura mainRole identificada por el guard.",
+  );
+  assert.ok(nativeSalesFixtureSource.includes(
+    "mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');"
+  ));
+});
+
+test("la revocación de turno y caja se prueba por separado y persiste con auditoría", () => {
+  for (const api of [
+    "rubrovaTestRevokeCashCountSessionScopeApi () {",
+    "rubrovaTestRevokeCashCountPosScopeApi () {",
+    "rubrovaTestCashCountScopeRevocationStateApi () {",
+  ]) {
+    assert.ok(nativeSalesFixtureSource.includes(api), "Falta el endpoint de aceptación de revocación: " + api);
+  }
+  const firstRevocationApi = nativeSalesFixtureSource.indexOf(
+    "rubrovaTestRevokeCashCountSessionScopeApi () {"
+  );
+  assert.ok(firstRevocationApi >= 0, "Falta el endpoint de revocación del turno");
+  for (const counter of [
+    "rubrovaCITestCashierPosScopeRevocationAuditCount() =",
+    "rubrovaCITestCashierSessionScopeRevocationAuditCount() =",
+  ]) {
+    const definition = nativeSalesFixtureSource.indexOf(counter);
+    assert.ok(
+      definition >= 0 && definition < firstRevocationApi,
+      "El contador de auditoría debe declararse antes de los endpoints que lo usan: " + counter
+    );
+  }
+  for (const marker of [
+    "EMPLOYEE_POS_SCOPE_CHANGED",
+    "EMPLOYEE_SESSION_SCOPE_CHANGED",
+    "Rubrova.outcome(e) = 'REVOKED'",
+    "Rubrova.sourceAction(e) = 'rubrovaEmployeePosAccess'",
+    "Rubrova.sourceAction(e) = 'rubrovaEmployeeSessionAccess'",
+    "cashierPosScopeRestricted",
+    "cashierSessionScopeRestricted",
+    "cashierCanAccessPos",
+    "cashierCanAccessSession",
+    "cashierCanRequestScopedSession",
+    "managerCannotApproveRevokedCashierSession",
+  ]) {
+    assert.ok(nativeSalesFixtureSource.includes(marker), "Falta cobertura de auditoría o denegación: " + marker);
+  }
+  assert.ok(retailRolesSource.includes("WHEN CHANGED(rubrovaEmployeePosAccess(MasterData.Employee e, Pos p)) DO"));
+  assert.ok(retailRolesSource.includes("WHEN CHANGED(rubrovaEmployeeSessionAccess(MasterData.Employee e, Session s)) DO"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true"));
+  assert.ok(uiSmokeSource.includes("UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true"));
+  assert.ok(nativeSmokeSource.includes('"UI_CASH_COUNT_SCOPE_SESSION_REVOCATION_VERIFIED=true"'));
+  assert.ok(nativeSmokeSource.includes('"UI_CASH_COUNT_SCOPE_POS_REVOCATION_VERIFIED=true"'));
+  assert.ok(nativeSmokeSource.includes('"UI_RESTART_PERSISTENCE_CASH_SCOPE_REVOCATION=true"'));
 });
 
 test("el arqueo de mercadería conserva Adjustment y sus ledgers nativos", () => {
@@ -3791,6 +5092,74 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     customerTicketSource.indexOf("loadDefaultData () +"),
     "La relación caja/sucursal debe declararse antes de usarse en loadDefaultData."
   );
+  const printActionSource = customerTicketSource.slice(
+    customerTicketSource.indexOf("rubrovaPrintCustomerTicket '{rubrova.ticket.print}'"),
+    customerTicketSource.indexOf("rubrovaAutoPrintTicket '{rubrova.ticket.auto_print}'")
+  );
+  const printCopyLabelIndex = printActionSource.indexOf("rubrovaTicketPrintCopyLabel(i) <-");
+  const printCountIndex = printActionSource.indexOf("rubrovaTicketPrintCount(i) <-");
+  const printAuditIndex = printActionSource.indexOf("Rubrova.rubrovaAppendAuditEvent(");
+  const printApplyIndex = printActionSource.indexOf("APPLY;");
+  const printDispatchIndex = printActionSource.indexOf("PRINT printRubrovaCustomerTicket OBJECTS i = i NOPREVIEW;");
+  assert.ok(
+    printCopyLabelIndex >= 0 &&
+    printCopyLabelIndex < printCountIndex &&
+    printCountIndex < printAuditIndex &&
+    printAuditIndex < printApplyIndex &&
+    printApplyIndex < printDispatchIndex,
+    "La solicitud y la auditoría deben confirmarse antes de generar el PDF, conservando ORIGINAL en el primer ejemplar."
+  );
+  assert.ok(customerTicketSource.includes(
+    "rubrovaTicketPrintCopyLabel 'Tipo de copia al imprimir' = DATA ISTRING[10] (Invoicing.Invoice);"
+  ));
+  assert.ok(customerTicketSource.includes("PROPERTIES(i) READONLY rubrovaTicketPrintCopyLabel, rubrovaTicketCompanyName,"));
+  assert.ok(customerTicketJrxmlSource.includes('<field name="rubrovaTicketPrintCopyLabel(i)" class="java.lang.String"/>'));
+  assert.ok(customerTicketJrxmlSource.includes('$F{rubrovaTicketPrintCopyLabel(i)} + " | Caja: "'));
+  const ticketPdfCaptureSource = uiSmokeSource.slice(
+    uiSmokeSource.indexOf("def request_ticket_pdf("),
+    uiSmokeSource.indexOf("def wait_for_ticket_print_count(")
+  );
+  assert.ok(ticketPdfCaptureSource.includes('context.on("response", capture_pdf_response)'));
+  assert.ok(ticketPdfCaptureSource.includes('context.remove_listener("response", capture_pdf_response)'));
+  assert.ok(ticketPdfCaptureSource.includes('captured_pdf["body"] = response.body()'));
+  assert.ok(ticketPdfCaptureSource.includes('captured_pdf["body_source"] = "response_event"'));
+  assert.ok(ticketPdfCaptureSource.includes("except Exception as error:"));
+  assert.ok(ticketPdfCaptureSource.includes("context.request.get("));
+  assert.ok(ticketPdfCaptureSource.includes("fallback_response.body()"));
+  assert.ok(ticketPdfCaptureSource.includes('captured_pdf["body_source"] = "context_request"'));
+  assert.ok(ticketPdfCaptureSource.includes("deadline = time.monotonic() + 60"));
+  assert.ok(ticketPdfCaptureSource.includes('"/file/temp/" in response.url'));
+  assert.ok(ticketPdfCaptureSource.includes('captured_pdf["status"] = response.status'));
+  assert.ok(ticketPdfCaptureSource.includes('pdf_bytes.startswith(b"%PDF-")'));
+  assert.doesNotMatch(ticketPdfCaptureSource, /^\s*finish_error\s*=\s*response[.]finished\(\)/m);
+  const pdfHandlerIndex = ticketPdfCaptureSource.indexOf("def capture_pdf_response(");
+  const pdfBodyCaptureIndex = ticketPdfCaptureSource.indexOf('captured_pdf["body"] = response.body()');
+  const pdfListenerAttachIndex = ticketPdfCaptureSource.indexOf('context.on("response", capture_pdf_response)');
+  const pdfActionClickIndex = ticketPdfCaptureSource.indexOf("if not click_lsfusion_property_action(");
+  const pdfListenerRemoveIndex = ticketPdfCaptureSource.indexOf('context.remove_listener("response", capture_pdf_response)');
+  const pdfFallbackIndex = ticketPdfCaptureSource.indexOf("fallback_response = context.request.get(");
+  assert.ok(
+    pdfHandlerIndex >= 0 &&
+    pdfHandlerIndex < pdfBodyCaptureIndex &&
+    pdfBodyCaptureIndex < pdfListenerAttachIndex &&
+    pdfListenerAttachIndex < pdfActionClickIndex &&
+    pdfActionClickIndex < pdfListenerRemoveIndex &&
+    pdfListenerRemoveIndex < pdfFallbackIndex,
+    "El callback debe intentar leer el cuerpo antes del clic; si no puede, se recupera después por el cliente autenticado del contexto."
+  );
+  assert.doesNotMatch(ticketPdfCaptureSource, /pdf_response[.]value/);
+  assert.equal(
+    ticketPdfCaptureSource.split('captured_pdf["body"] = response.body()').length - 1,
+    1,
+    "La respuesta de Chromium se lee una vez dentro del callback; la recuperación usa APIRequestContext."
+  );
+  assert.ok(ticketPdfCaptureSource.includes("captured_pdf[\"body\"] = fallback_response.body()"));
+  assert.ok(ticketPdfCaptureSource.includes('f"UI_CUSTOMER_TICKET_{stage}_PDF_BODY_SOURCE="'));
+  assert.ok(uiSmokeSource.includes('request_ticket_pdf("Imprimir ticket comercial original", "ORIGINAL")'));
+  assert.ok(uiSmokeSource.includes('request_ticket_pdf("Reimprimir ticket comercial", "REPRINT")'));
+  assert.ok(uiSmokeSource.includes('print(f"UI_CUSTOMER_TICKET_{stage}_PDF_DELIVERED=true")'));
+  assert.ok(nativeSmokeSource.includes("UI_CUSTOMER_TICKET_ORIGINAL_PDF_DELIVERED=true"));
+  assert.ok(nativeSmokeSource.includes("UI_CUSTOMER_TICKET_REPRINT_PDF_DELIVERED=true"));
   assert.ok(customerTicketSource.includes("number(session(i))"));
   assert.ok(customerTicketSource.includes("Invoicing.fullNameCompany(i)"));
   assert.ok(customerTicketSource.includes("Invoicing.emailCompany(i)"));
@@ -3845,6 +5214,20 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.match(nativeSalesFixtureSource, /ticketTotal = Retail[.]rubrovaTicketTotal/);
   assert.match(nativeSalesFixtureSource, /ticketPaidAtSale = Retail[.]rubrovaTicketPaidAtSale/);
   assert.match(nativeSalesFixtureSource, /ticketBalanceAtSale = Retail[.]rubrovaTicketBalanceAtSale/);
+  assert.match(nativeSalesFixtureSource, /ticketPrintCount = [(]OVERRIDE Retail[.]rubrovaTicketPrintCount/);
+  assert.match(nativeSalesFixtureSource, /ticketCopyLabel = Retail[.]rubrovaTicketCopyLabel/);
+  assert.match(nativeSalesFixtureSource, /ticketPrintAuditCount = rubrovaCITestTicketPrintAuditCount/);
+  assert.match(uiSmokeSource, /rubrovaPrintCustomerTicket\(si\)/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_PRINT_ORIGINAL_REQUESTED=true/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_REPRINT_REQUESTED=true/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_REPRINT_MARKED_COPY=true/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_PRINT_AUDITED=true/);
+  assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_PRINT_NO_LEDGER_EFFECT=true/);
+  assert.match(uiSmokeSource, /ticketPrintAuditCount/);
+  assert.match(uiSmokeSource, /sales_after_ticket_print/);
+  assert.match(uiSmokeSource, /salesLedgerQuantity/);
+  assert.match(uiSmokeSource, /salesLedgerCostAmount/);
+  assert.match(uiSmokeSource, /rubrovaTestCustomerTicketSnapshotApi/);
   assert.match(uiSmokeSource, /UI_CUSTOMER_TICKET_CAPTURED=true/);
   assert.match(uiSmokeSource, /rubrovaTestCustomerTicketSnapshotApi/);
   assert.match(uiSmokeSource, /ticket_net \+ ticket_tax - ticket_total/);
@@ -3854,6 +5237,11 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
     "UI_CUSTOMER_TICKET_TOTAL_RECONCILED=true",
     "UI_CUSTOMER_TICKET_PAID_BALANCE_RECONCILED=true",
     "UI_CUSTOMER_TICKET_CONTEXT_COMPLETE=true",
+    "UI_CUSTOMER_TICKET_PRINT_ORIGINAL_REQUESTED=true",
+    "UI_CUSTOMER_TICKET_REPRINT_REQUESTED=true",
+    "UI_CUSTOMER_TICKET_REPRINT_MARKED_COPY=true",
+    "UI_CUSTOMER_TICKET_PRINT_AUDITED=true",
+    "UI_CUSTOMER_TICKET_PRINT_NO_LEDGER_EFFECT=true",
   ]) assert.ok(nativeSmoke.includes(marker), "El smoke nativo debe exigir " + marker);
   assert.ok(routeCli.includes("RubrovaCustomerTicket"));
 });
@@ -3910,4 +5298,335 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
 
   assert.doesNotMatch(audit, /NOT\s+disableHistory\(\)/);
   assert.doesNotMatch(audit, /DELETE\s+RubrovaAuditEvent/);
+});
+
+test("la fixture comercial califica las propiedades de identidad desde MasterData", () => {
+  for (const property of ["firstName", "lastName", "email"]) {
+    assert.ok(
+      nativeSalesFixtureSource.includes("MasterData." + property + "("),
+      "La fixture debe resolver " + property + " mediante MasterData para evitar colisiones de nombres."
+    );
+  }
+  assert.doesNotMatch(
+    nativeSalesFixtureSource,
+    /(^|[^.\w])(?:firstName|lastName|email)\s*\(/m,
+    "La fixture no debe dejar setters de identidad sin calificar."
+  );
+});
+
+test("Rubrova reutiliza Security nativo y documenta la semántica real de permisos", () => {
+  assert.match(nativeSecuritySource, /^CLASS UserRole/m);
+  assert.match(nativeSecuritySource, /mainRole = DATA UserRole \(User\)/);
+  assert.match(nativeSecuritySource, /has '\{security[.]in\}' \(User user, UserRole role\) = in\(user, role\) OR overIn\(user, role\)/);
+
+  const navigatorPermissionStart = nativeSecuritySource.indexOf("permit (User u, NavigatorElement ne) =");
+  const navigatorPermissionEnd = nativeSecuritySource.indexOf(";", navigatorPermissionStart);
+  assert.ok(
+    navigatorPermissionStart >= 0 && navigatorPermissionEnd > navigatorPermissionStart,
+    "La política nativa de navegación debe seguir siendo localizable para auditar su precedencia."
+  );
+  const navigatorPermission = nativeSecuritySource.slice(navigatorPermissionStart, navigatorPermissionEnd);
+  assert.match(navigatorPermission, /Permission[.]permit/);
+  assert.match(navigatorPermission, /OR NOT/);
+  assert.match(navigatorPermission, /Permission[.]forbid/);
+  assert.match(navigatorPermission, /NOT disableRole\(ur\)/);
+
+  assert.match(retailRolesSource, /createSystemUserRoles\(\)/);
+  assert.match(retailRolesSource, /userRoleSID\('rubrova_cajero'\)/);
+  for (const signature of [
+    "rubrovaCanRequestCredit(User u, MasterData.Company c) =",
+    "rubrovaCanApproveCredit(User approver, User requester, MasterData.Company c) =",
+    "rubrovaCanManageCreditPolicy(User u, MasterData.Company c) =",
+    "rubrovaCanManageWholesalePolicy(User u, MasterData.Company c) =",
+    "rubrovaCanManageConsignment(User u, MasterData.Company c) =",
+  ]) {
+    assert.ok(retailRolesSource.includes(signature), "Falta autorización comercial con empresa: " + signature);
+  }
+
+  // These predicates have no production consumer yet. Keep that gap explicit:
+  // the first consumer must be added with the Company-scoped signature.
+  for (const folder of ["extensions/lsfusion", "scripts/platform/fixtures"]) {
+    for (const filename of readdirSync(path.join(root, folder))) {
+      if (!filename.endsWith(".lsf")) continue;
+      if (folder === "extensions/lsfusion" && filename === "RubrovaRetailRoles.lsf") continue;
+      const source = readFileSync(path.join(root, folder, filename), "utf8");
+      for (const predicate of [
+        "rubrovaCanRequestCredit(",
+        "rubrovaCanApproveCredit(",
+        "rubrovaCanManageCreditPolicy(",
+        "rubrovaCanManageWholesalePolicy(",
+        "rubrovaCanManageConsignment(",
+      ]) {
+        assert.ok(
+          !source.includes(predicate),
+          "Todavía no debe existir un consumidor sin alcance probado: " + filename + " / " + predicate
+        );
+      }
+    }
+  }
+  assert.doesNotMatch(
+    retailRolesSource,
+    /dataPermission/,
+    "Los roles no deben aparentar tener una matriz de permisos sembrada si aún no está configurada."
+  );
+  assert.doesNotMatch(
+    retailRolesSource,
+    /rubrovaEmployeeCompanyRole/,
+    "No debe reaparecer una tabla propia de roles por empresa como arquitectura base."
+  );
+
+  assert.ok(retailRolesPassportSource.includes("Estado de la política nativa de Security"));
+  assert.ok(retailRolesPassportSource.includes("concesión prevalente"));
+  assert.ok(retailRolesPassportSource.includes("alternativa histórica no adoptada"));
+  assert.ok(retailRolesPassportSource.includes("no carga una matriz de permisos"));
+  assert.doesNotMatch(
+    retailRolesPassportSource,
+    /mitigación temporal mientras se implementa la asignación contextual/
+  );
+});
+
+test("Security nativo combina permisos de múltiples roles con concesión prevalente en todas las superficies", () => {
+  assert.match(nativeElementSecurityPolicyJavaSource, /return permission\.get\(obj\);/);
+  assert.match(nativeSecurityPolicyJavaSource, /boolean result = true;/);
+  assert.match(nativeSecurityPolicyJavaSource, /if\s*\(permission\)\s*return true;/);
+  assert.match(nativeSecurityPolicyJavaSource, /else\s*result = false;/);
+  assert.match(nativeSecurityPolicyJavaSource, /return result;/);
+
+  for (const check of [
+    "checkNavigatorPermission",
+    "checkPropertyViewPermission",
+    "checkPropertyChangePermission",
+    "checkPropertyEditObjectsPermission",
+    "checkPropertyGroupChangePermission",
+  ]) {
+    assert.ok(nativeSecurityPolicyJavaSource.includes(check), "SecurityPolicy debe combinar " + check);
+  }
+
+  assert.match(nativeSecurityManagerJavaSource, /hasUserRole/);
+  assert.match(nativeSecurityManagerJavaSource, /disableRole[\s\S]{0,180}not\(\)/);
+  assert.match(nativeSecuritySource, /in\(u, userRoleSID\('default'\)\) <- TRUE/);
+  assert.match(nativeSecuritySource, /dataPermissionChange\(ur, propertyGroup\('System_root'\)\) <- Permission\.forbid/);
+  assert.match(nativeSecuritySource, /dataPermission\(ur, navigatorElementCanonicalName\('System\.root'\)\) <- Permission\.forbid/);
+
+  // The upstream securityPolicy form stores both group and direct entity rules
+  // in the native model; Rubrova must not introduce a parallel permission table.
+  assert.match(nativeSecuritySource, /TABLE userRoleActionOrProperty \(UserRole, ActionOrProperty\);/);
+  assert.match(nativeSecuritySource, /TABLE userRolePropertyGroup \(UserRole, PropertyGroup\);/);
+  assert.match(nativeSecuritySource, /TREE properties tprs = PropertyGroup PARENT parent\(tprs\), prs = ActionOrProperty/);
+  assert.match(nativeSecuritySource, /OBJECTS pr = ActionOrProperty/);
+  assert.match(nativeSecuritySource, /dataPermission###type = DATA Permission \(UserRole, PropertyGroup\);/);
+  assert.match(nativeSecuritySource, /dataPermission###type = DATA Permission \(UserRole, ActionOrProperty\);/);
+  assert.match(nativeSecuritySource, /permission###type \(UserRole ur, ActionOrProperty p\) = OVERRIDE dataPermission###type\(ur, p\), nearestParentPermission###type\(ur, parent\(p\)\);/);
+  assert.match(nativeSecuritySource, /dataPermission###type\(to, ActionOrProperty property\) <- dataPermission###type\(from, property\)/);
+  assert.match(nativeSecuritySource, /dataPermission###type\(to, PropertyGroup propertyGroup\) <- dataPermission###type\(from, propertyGroup\)/);
+  for (const dimension of ["view", "change", "editObjects", "groupChange"]) {
+    assert.ok(nativeSecuritySource.includes("@initPropertyPermission(" + dimension + ","), "Falta la dimensión Security nativa: " + dimension);
+  }
+  assert.match(nativeRoleSecurityPolicyJavaSource, /ignoreReadOnlyPolicy/);
+  assert.match(nativeRoleSecurityPolicyJavaSource, /ignoreChangeSecurityPolicy/);
+
+  assert.ok(
+    retailSecuritySurfaceInventorySource.includes("RubrovaCashControl") ||
+      retailSecuritySurfaceInventorySource.includes("rubrovaCashControl"),
+    "El inventario debe mantener separadas las hojas sensibles de control de efectivo."
+  );
+  for (const marker of [
+    "MasterData",
+    "posDashboard",
+    "rubrovaCashDenominations",
+    "rubrovaCashCounts",
+    "paymentConfiguration",
+    "paymentOperations",
+    "no activar todavía un bloqueo global",
+  ]) {
+    assert.ok(retailSecuritySurfaceInventorySource.includes(marker), "Falta superficie de seguridad: " + marker);
+  }
+});
+
+test("el inventario de navegación Retail coincide con las declaraciones LSF de MyCompany y Rubrova", () => {
+  const expected = [
+    ["vendor/mycompany/src/main/lsfusion/masterdata/partners/employees/Employee.lsf", "MasterData", "masterData", "employees"],
+    ["vendor/mycompany/src/main/lsfusion/masterdata/partners/Company.lsf", "MasterData", "masterData", "companies"],
+    ["vendor/mycompany/src/main/lsfusion/retail/pos/Pos.lsf", "Retail", "settings", "poss"],
+    ["vendor/mycompany/src/main/lsfusion/retail/sessions/Session.lsf", "Retail", "operations", "sessions"],
+    ["vendor/mycompany/src/main/lsfusion/sales/orders/SalesOrder.lsf", "Sales", "operations", "orders"],
+    ["vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrder.lsf", "Purchase", "operations", "orders"],
+    ["vendor/mycompany/src/main/lsfusion/inventory/locations/Location.lsf", "Inventory", "settings", "locations"],
+    ["vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf", "Inventory", "operations", "receipts"],
+    ["vendor/mycompany/src/main/lsfusion/inventory/shipments/Shipment.lsf", "Inventory", "operations", "shipments"],
+    ["vendor/mycompany/src/main/lsfusion/inventory/adjustments/Adjustment.lsf", "Inventory", "operations", "adjustments"],
+    ["vendor/mycompany/src/main/lsfusion/retail/pos/dashboard/PosDashboard.lsf", "Retail", "operations", "posDashboard"],
+    ["extensions/lsfusion/RubrovaCustomerTicket.lsf", "Retail", "settings", "rubrovaRetailStores"],
+  ];
+
+  function readNavigatorBlock(relativePath) {
+    const source = read(relativePath);
+    const start = source.indexOf("NAVIGATOR {");
+    assert.ok(start >= 0, "No se encontró NAVIGATOR en " + relativePath);
+    let depth = 0;
+    for (let index = start; index < source.length; index += 1) {
+      if (source[index] === "{") depth += 1;
+      if (source[index] === "}") {
+        depth -= 1;
+        if (depth === 0) return source.slice(start, index + 1);
+      }
+    }
+    assert.fail("NAVIGATOR quedó sin cerrar en " + relativePath);
+  }
+
+  for (const [relativePath, namespace, parent, sid] of expected) {
+    const source = read(relativePath);
+    const nav = readNavigatorBlock(relativePath);
+    assert.ok(source.includes("NAMESPACE " + namespace + ";"), "Namespace inesperado en " + relativePath);
+    assert.match(nav, new RegExp("\\b" + parent + "\\s*\\{"), "Falta la carpeta " + parent + " en " + relativePath);
+    assert.match(nav, new RegExp("\\bNEW\\s+" + sid + "\\b"), "Falta la entrada " + sid + " en " + relativePath);
+  }
+
+  const cashControl = readNavigatorBlock("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
+  assert.match(cashControl, /NEW FOLDER rubrovaCashControl/);
+  assert.match(cashControl, /NEW rubrovaCashDenominations/);
+  assert.match(cashControl, /NEW rubrovaCashCounts/);
+
+  const cashExpenseReport = readNavigatorBlock("extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
+  assert.match(cashExpenseReport, /NEW FOLDER rubrovaRetailReports/);
+  assert.match(cashExpenseReport, /NEW rubrovaRetailCashExpenseReport/);
+
+  const paymentTerminal = readNavigatorBlock("extensions/lsfusion/RubrovaPaymentTerminals.lsf");
+  for (const item of [
+    "paymentConfiguration",
+    "rubrovaPaymentProviderAccounts",
+    "rubrovaPaymentTerminals",
+    "rubrovaPaymentTerminalAssignments",
+    "paymentOperations",
+    "rubrovaPaymentIntents",
+    "rubrovaPaymentAttempts",
+    "rubrovaPaymentRefunds",
+    "rubrovaPaymentProviderEvents",
+    "rubrovaPaymentSettlements",
+    "rubrovaPaymentSettlementLines",
+  ]) assert.ok(paymentTerminal.includes(item), "Falta la entrada de pagos " + item);
+
+  assert.ok(retailSecuritySurfaceInventorySource.includes("canonicalName"));
+  assert.ok(retailSecuritySurfaceInventorySource.toLowerCase().includes("no es una matriz aplicada"));
+});
+
+test("FormInstance aplica Security nativo al presentar propiedades y eventos y agrega readonly como policy", () => {
+  assert.match(nativeFormInstanceJavaSource, /public final SecurityPolicy securityPolicy/);
+  assert.ok(nativeFormInstanceJavaSource.includes(
+    "securityPolicy = securityPolicy.add(logicsInstance.getSecurityManager().getReadOnlySecurityPolicy(session));"
+  ));
+  assert.ok(nativeFormInstanceJavaSource.includes(
+    "if (securityPolicy.checkPropertyViewPermission(propertyDrawEntity.getSecurityProperty()))"
+  ));
+  assert.ok(nativeFormInstanceJavaSource.includes(
+    "securityPolicy.checkPropertyChangePermission(autoAction.property, autoAction.property)"
+  ));
+  assert.ok(securityAuditDocSource.includes("un `Permit` de otro rol puede imponerse al `Forbid` del policy `readonly`"), "La documentación debe advertir que showReadOnly no vence a todos los roles.");
+  assert.ok(retailRolesPassportSource.includes("agrega el policy nativo `readonly` a la misma lista multirol"), "El pasaporte debe registrar la composición efectiva del modo showReadOnly.");
+});
+
+test("el informe de gastos de caja limita cada dataset por rol, empresa principal y sesión legible", () => {
+  assert.ok(retailCashExpensesSource.includes("REQUIRE MyCompany, Numerator, RubrovaRetailRoles;"));
+  const roleCountStart = retailCashExpensesSource.indexOf("rubrovaFinancialCashExpenseRoleCount(User u) =");
+  const helperStart = retailCashExpensesSource.indexOf("rubrovaCanReadCashExpenseReport(User u, Invoicing.OutgoingPayment op) =");
+  const helperEnd = retailCashExpensesSource.indexOf("rubrovaNewCashExpense", helperStart);
+  assert.ok(roleCountStart >= 0 && helperStart > roleCountStart && helperEnd > helperStart, "Falta el predicado de autorización agregado del informe de caja.");
+  const roleCount = retailCashExpensesSource.slice(roleCountStart, helperStart);
+  const helper = retailCashExpensesSource.slice(helperStart, helperEnd);
+  assert.ok(roleCount.includes("GROUP SUM 1 IF has(u, UserRole ur)"));
+  for (const roleSid of [
+    "rubrova_gerente",
+    "rubrova_administrador",
+    "rubrova_contador",
+    "rubrova_auditor",
+    "rubrova_propietario",
+  ]) assert.ok(roleCount.includes("sid(ur) = '" + roleSid + "'"), "Falta el SID financiero autorizado: " + roleSid);
+  assert.ok(helper.includes("rubrovaFinancialCashExpenseRoleCount(u) > 0"));
+  assert.doesNotMatch(helper, /rubrovaIs(?:Manager|BusinessAdministrator|Accountant|Auditor|Owner)\(u\)/, "El filtro debe reutilizar una única agregación nativa sobre has().");
+  assert.ok(helper.includes("rubrovaEmployeePrimaryCompanyMatches(u, Invoicing.company(op))"));
+  assert.ok(helper.includes("Invoicing.company(op) = company(pos(session(op)))"));
+  assert.ok(helper.includes("rubrovaCanReadSession(u, session(op))"));
+
+  const reportStart = retailCashExpensesSource.indexOf("FORM rubrovaRetailCashExpenseReport");
+  const reportEnd = retailCashExpensesSource.indexOf("\n;", reportStart);
+  assert.ok(reportStart >= 0 && reportEnd > reportStart, "No se pudo aislar el formulario del informe.");
+  const report = retailCashExpensesSource.slice(reportStart, reportEnd);
+  for (const objectName of ["ew", "ec", "e"]) {
+    assert.ok(
+      report.includes("rubrovaCanReadCashExpenseReport(currentUser(), " + objectName + ")"),
+      "El dataset " + objectName + " no usa el filtro server-side del informe."
+    );
+  }
+  assert.equal((report.match(/rubrovaCanReadCashExpenseReport\(currentUser\(\),/g) || []).length, 3);
+});
+
+test("la fixture del informe cubre administrador de negocio y membresía mainRole", () => {
+  assert.ok(nativeSalesFixtureSource.includes("businessAdministratorCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport("));
+  assert.ok(nativeSalesFixtureSource.includes("mainRoleOnlyCanReadReport = CASE WHEN Retail.rubrovaCanReadCashExpenseReport("));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestMainRoleOnly(), rubrovaCITestCashExpense()"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestEmployee(rubrovaCITestBusinessAdministrator()), rubrovaCITestStore()"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCITestEmployee(rubrovaCITestMainRoleOnly()), rubrovaCITestStore()"));
+  assert.ok(uiSmokeSource.includes('"businessAdministratorCanReadReport": 1'));
+  assert.ok(uiSmokeSource.includes('"mainRoleOnlyCanReadReport": 1'));
+});
+
+test("el inventario identifica la lista nativa de egresos como superficie financiera global pendiente", () => {
+  const nativeOutgoingSource = read("vendor/mycompany/src/main/lsfusion/invoicing/payments/outgoing/OutgoingPayment.lsf");
+  assert.ok(nativeOutgoingSource.includes("NAMESPACE Invoicing;"));
+  const listStart = nativeOutgoingSource.indexOf("FORM outgoingPayments");
+  const listEnd = nativeOutgoingSource.indexOf(";", listStart);
+  assert.ok(listStart >= 0 && listEnd > listStart, "No se encontró la lista nativa outgoingPayments.");
+  const nativeListForm = nativeOutgoingSource.slice(listStart, listEnd);
+  assert.match(nativeListForm, /OBJECTS p = OutgoingPayment/);
+  assert.match(nativeListForm, /LIST OutgoingPayment OBJECT p/);
+  assert.doesNotMatch(nativeListForm, /FILTERS/);
+  assert.ok(nativeOutgoingSource.includes("company 'Company' = DATA Company (OutgoingPayment) NONULL;"));
+  assert.ok(nativeOutgoingSource.includes("company(p) <- defaultCompany();"));
+  assert.ok(nativeOutgoingSource.includes("CONSTRAINT companyAccount(OutgoingPayment p) AND NOT holder(companyAccount(p)) = company(p)"));
+  assert.ok(outgoingPaymentLedgerSource.includes("company (OutgoingPayment p) += company(p);"));
+  assert.doesNotMatch(nativeListForm, /session\s*\(/, "El pago genérico no debe exigir una sesión POS.");
+  assert.ok(retailCashExpensesSource.includes("AND rubrovaCanReadSession(u, session(op));"));
+  assert.ok(retailSecuritySurfaceInventorySource.includes("rubrovaEmployeeCompanyAccess"));
+  assert.ok(securityAuditDocSource.includes("Una concesión de acceso adicional a otra empresa no equivale a recibir allí un rol financiero"));
+  assert.ok(securityAuditDocSource.includes("permitir pagos sin sesión"));
+  const navigatorStart = nativeOutgoingSource.indexOf("NAVIGATOR {");
+  assert.ok(navigatorStart >= 0);
+  const navigatorBlock = nativeOutgoingSource.slice(navigatorStart);
+  assert.match(navigatorBlock, /NEW outgoingPayments/);
+  assert.ok(retailSecuritySurfaceInventorySource.includes("La lista genérica `Invoicing.outgoingPayments`"));
+  assert.ok(securityAuditDocSource.includes("OutgoingPayment.lsf"));
+});
+
+test("el smoke nativo publica un resumen SQL estructurado y probado", () => {
+  assert.ok(nativeSmokeDiagnosticsSource.includes("def summarize_diagnostic_text("));
+  assert.ok(nativeSmokeDiagnosticsSource.includes("def normalize_sql_template("));
+  assert.ok(nativeSmokeDiagnosticsSource.includes("sqlTimeoutsByCategory"));
+  assert.ok(nativeSmokeDiagnosticsSource.includes("topSqlSignatures"));
+  assert.ok(nativeSmokeDiagnosticsTestsSource.includes("test_sql_categories_are_exclusive_and_cover_every_timeout"));
+  assert.ok(nativeSmokeDiagnosticsTestsSource.includes("test_generated_table_numbers_and_literals_share_a_fingerprint"));
+  assert.ok(localPreflightSource.includes("scripts/platform/test_native_smoke_diagnostics.py"));
+  assert.ok(runtimeWorkflowSource.includes("Resumir diagnósticos SQL del smoke nativo"));
+  assert.ok(runtimeWorkflowSource.includes("native-diagnostics-summary.json"));
+});
+
+test("la impresión automática del ticket exige rol administrativo y alcance de la caja", () => {
+  const posExtension = customerTicketSource.split("EXTEND FORM pos")[1]?.split("\n;")[0] ?? "";
+  assert.ok(posExtension.includes("PROPERTIES(p) nameRubrovaStore, rubrovaStore"));
+  assert.equal(posExtension.includes("rubrovaAutoPrintTicket"), false,
+    "CustomerTicket no debe exponer la configuración antes de aplicar la política comercial.");
+
+  assert.ok(retailRolesSource.includes(
+    "rubrovaCanManageCustomerTicketPrinting(User u, Pos p) =\n" +
+    "    rubrovaCanAccessPos(u, p)\n" +
+    "    AND rubrovaCanManageCreditPolicy(u, company(p));"
+  ));
+  assert.ok(retailRolesSource.includes(
+    "CONSTRAINT CHANGED(rubrovaAutoPrintTicket(Pos p))\n" +
+    "    AND NOT rubrovaCanManageCustomerTicketPrinting(currentUser(), p)"
+  ));
+  assert.ok(retailRolesSource.includes(
+    "PROPERTIES(p) rubrovaAutoPrintTicket\n" +
+    "        SHOWIF rubrovaCanManageCustomerTicketPrinting(currentUser(), p)"
+  ));
+  assert.ok(retailRolesSource.includes("CUSTOMER_TICKET_AUTO_PRINT_CHANGED"));
 });

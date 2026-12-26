@@ -196,10 +196,11 @@ jobs:
     runs-on: ubuntu-24.04
     # Smoke funcional obligatorio sobre el runtime nativo, sin Docker.
     needs: [validate, build-fork]
-    timeout-minutes: 45
+    # Evitar que una orquestación detenida consuma los 45 minutos anteriores.
+    timeout-minutes: 30
     concurrency:
       group: rubrova-native-runtime-smoke-${{ github.ref }}
-      cancel-in-progress: false
+      cancel-in-progress: true
     steps:
       - name: Obtener el repositorio
         uses: actions/checkout@v7
@@ -222,6 +223,72 @@ jobs:
       - name: Instalar PostgreSQL 18 nativo en el runner
         shell: bash
         run: |
+          # El runner Ubuntu puede traer un feed opcional de Microsoft que responde 403.
+          # No es dependencia de Rubrova ni de PostgreSQL: quitar sólo sus entradas evita
+          # que un repositorio externo ajeno impida actualizar los índices APT necesarios.
+          sudo python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          candidates = [Path("/etc/apt/sources.list")]
+          sources_dir = Path("/etc/apt/sources.list.d")
+          candidates.extend(sorted(sources_dir.glob("*.list")))
+          candidates.extend(sorted(sources_dir.glob("*.sources")))
+          disabled = 0
+
+          for source in candidates:
+              if not source.is_file():
+                  continue
+              original = source.read_text(encoding="utf-8")
+              if "packages.microsoft.com" not in original:
+                  continue
+
+              if source.suffix == ".sources":
+                  retained = []
+                  for stanza in re.split(r"\n\s*\n", original.strip()):
+                      lines = stanza.splitlines()
+                      uri_index = next(
+                          (index for index, line in enumerate(lines)
+                           if line.split(":", 1)[0].strip().lower() == "uris"
+                           and ":" in line),
+                          None,
+                      )
+                      if uri_index is None:
+                          retained.append(stanza)
+                          continue
+                      key, value = lines[uri_index].split(":", 1)
+                      urls = value.split()
+                      remaining_urls = [
+                          url for url in urls
+                          if "packages.microsoft.com" not in url
+                      ]
+                      if len(remaining_urls) != len(urls):
+                          disabled += len(urls) - len(remaining_urls)
+                          if remaining_urls:
+                              lines[uri_index] = f"{key}: {' '.join(remaining_urls)}"
+                              retained.append("\n".join(lines))
+                          # A Deb822 stanza with no remaining URI is intentionally omitted.
+                      else:
+                          retained.append(stanza)
+                  updated = "\n\n".join(retained).rstrip()
+                  updated = f"{updated}\n" if updated else ""
+              else:
+                  retained_lines = [
+                      line for line in original.splitlines()
+                      if "packages.microsoft.com" not in line
+                  ]
+                  updated = "\n".join(retained_lines)
+                  updated = f"{updated}\n" if updated else ""
+                  disabled += sum(
+                      1 for line in original.splitlines()
+                      if "packages.microsoft.com" in line
+                  )
+
+              if updated != original:
+                  source.write_text(updated, encoding="utf-8")
+
+          print(f"RUBROVA_APT_DISABLED_MICROSOFT_ENTRIES={disabled}")
+          PY
           sudo apt-get update
           sudo apt-get install -y ca-certificates curl gnupg
           sudo install -d -m 0755 /usr/share/keyrings
@@ -253,10 +320,14 @@ jobs:
       - name: Validar sintaxis del runtime nativo
         run: |
           bash -n scripts/platform/test-runtime-native-smoke.sh
-          python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/inspect-mycompany-ui.py
+          python3 -m py_compile scripts/platform/runtime-config.py scripts/platform/run-local-native-preview.py scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/security_reflection_catalog.py scripts/platform/native_smoke_diagnostics.py scripts/platform/inspect-mycompany-ui.py scripts/platform/run_with_process_tree_timeout.py scripts/platform/test_run_with_process_tree_timeout.py
+          python3 scripts/platform/test_run_with_process_tree_timeout.py
           python3 scripts/platform/test_native_runtime_url.py
       - name: Ejecutar servidor local y comprobar interfaz sin salida a Internet
+        timeout-minutes: 20
         env:
+          RUBROVA_NATIVE_UI_TIMEOUT_SECONDS: "600"
+          RUBROVA_NATIVE_UI_HEARTBEAT_SECONDS: "30"
           RUBROVA_BUILD_ARTIFACTS_DIR: ${{ runner.temp }}/rubrova-runtime-artifacts
           RUBROVA_POSTGRES_BIN: /usr/lib/postgresql/18/bin
           RUBROVA_PLAYWRIGHT_PYTHON: ${{ runner.temp }}/rubrova-native-playwright/bin/python
@@ -267,8 +338,17 @@ jobs:
           RUBROVA_RUNTIME_CONFIG_PATH: ${{ runner.temp }}/rubrova-native-smoke/runtime-config.json
           RUBROVA_BLOCK_EGRESS: "true"
           RUBROVA_KEEP_NATIVE_SMOKE_DATA: "true"
-          RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS: 1200
-        run: bash scripts/platform/test-runtime-native-smoke.sh
+          RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS: 600
+        run: |
+          # El timeout de Playwright cubre cada sesión; este límite cubre también
+          # los arranques, reinicios y esperas de disponibilidad del servidor.
+          python3 scripts/platform/run_with_process_tree_timeout.py --timeout-seconds 1080 --grace-seconds 20 --heartbeat-seconds 30 -- bash scripts/platform/test-runtime-native-smoke.sh
+      - name: Resumir diagnósticos SQL del smoke nativo
+        if: always()
+        run: |
+          python3 scripts/platform/native_smoke_diagnostics.py \
+            "${{ runner.temp }}/rubrova-native-smoke/native-diagnostics.log" \
+            --output "${{ runner.temp }}/rubrova-native-smoke/native-diagnostics-summary.json"
       - name: Conservar evidencia del runtime nativo
         if: always()
         uses: actions/upload-artifact@v7
@@ -277,10 +357,12 @@ jobs:
           path: |
             ${{ runner.temp }}/rubrova-native-smoke/native-runtime.log
             ${{ runner.temp }}/rubrova-native-smoke/native-diagnostics.log
+            ${{ runner.temp }}/rubrova-native-smoke/native-diagnostics-summary.json
             ${{ runner.temp }}/rubrova-native-smoke/demo-runtime.log
             ${{ runner.temp }}/rubrova-native-smoke/demo-ui-smoke.log
             ${{ runner.temp }}/rubrova-native-smoke/*.png
             ${{ runner.temp }}/rubrova-native-smoke/ui-smoke.log
+            ${{ runner.temp }}/rubrova-native-smoke/security-policy-runtime-catalog.json
           if-no-files-found: warn
 
   runtime-smoke:
@@ -347,6 +429,7 @@ jobs:
           RUBROVA_PLAYWRIGHT_PYTHON: ${{ runner.temp }}/rubrova-playwright/bin/python
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/rubrova-playwright-browsers
           PYTHONUNBUFFERED: "1"
+          RUBROVA_NATIVE_SMOKE_DIR: ${{ runner.temp }}/rubrova-mycompany-ui-security
           RUBROVA_UI_SCREENSHOT: ${{ runner.temp }}/rubrova-mycompany-ui.png
           RUBROVA_UI_TEST_LOGIN: "true"
           RUBROVA_UI_TEST_USERNAME: "admin"
@@ -390,6 +473,7 @@ jobs:
             ${{ runner.temp }}/rubrova-mycompany-ui-inventory-report-pivot-current.png
             ${{ runner.temp }}/rubrova-mycompany-ui-after-restart.png
             ${{ runner.temp }}/rubrova-mycompany-ui-after-restart-after-login.png
+            ${{ runner.temp }}/rubrova-mycompany-ui-security/security-policy-runtime-catalog.json
           if-no-files-found: warn
 
   validate-windows:
@@ -474,7 +558,7 @@ jobs:
           python-version: "3.13"
       - name: Verificar construcción de rutas API del runtime nativo
         run: |
-          python3 -m py_compile scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/inspect-mycompany-ui.py
+          python3 -m py_compile scripts/platform/native_runtime_url.py scripts/platform/test_native_runtime_url.py scripts/platform/security_reflection_catalog.py scripts/platform/inspect-mycompany-ui.py
           python3 scripts/platform/test_native_runtime_url.py
       - name: Instalar y verificar PostgreSQL 18 nativo
         shell: bash
@@ -527,7 +611,7 @@ jobs:
           RUBROVA_RUNTIME_CONFIG_PATH: ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/runtime-config.json
           RUBROVA_BLOCK_EGRESS: "false"
           RUBROVA_KEEP_NATIVE_SMOKE_DATA: "true"
-          RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS: 1200
+          RUBROVA_NATIVE_STARTUP_TIMEOUT_SECONDS: 600
         run: bash scripts/platform/test-runtime-native-smoke.sh
       - name: Conservar evidencia de macOS ARM64
         if: always()
@@ -541,4 +625,5 @@ jobs:
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/demo-ui-smoke.log
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/*.png
             ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/ui-smoke.log
+            ${{ runner.temp }}/rubrova-native-smoke-macos-arm64/security-policy-runtime-catalog.json
           if-no-files-found: warn

@@ -104,18 +104,15 @@ Consulta realizada después de la revisión de ramas y PRs:
 - La corrección del helper de conteo se encuentra en la única rama temporal. Las consultas de estado del commit `ec810107e856edf9b99520e2985cd3778e951603` y `596dd12e37bbca01e8f82f990d5171503d438ae5` no muestran checks ni ejecución asociada todavía; no atribuirles aceptación automática.
 - Inventario remoto: cinco ramas y un PR abierto. La rama activa continúa siendo la de #23; las tres históricas siguen clasificadas para retiro posterior. Ninguna referencia fue borrada.
 - Comparación al 11/12/2026: la cabeza de #23 (`596dd12e37bbca01e8f82f990d5171503d438ae5`) está **126 commits adelante y 64 detrás de main**, con `mergeable=false`. La rama debe sincronizarse de forma controlada y revisarse antes de integrar; no usar force-push.
-### Limpieza física pendiente después del merge o descarte de #23
+### Cierre de limpieza remota — 11 de diciembre de 2026
 
-Ejecutar desde una terminal con permiso de escritura al remoto sólo después de comprobar que el contenido definitivo está en `main`:
+Verificación posterior a la limpieza y sincronización de referencias locales:
 
-```bash
-git push origin --delete fix/cash-count-reviewer-identity
-git push origin --delete work/retail-cash-reconciliation
-git push origin --delete fix/cash-count-lock-after-review
-git push origin --delete work/cash-count-review-lock-integration
-git fetch origin --prune
-git branch -r
-```
+- Ramas remotas: **2** — `main` y `work/cash-count-review-lock-integration`.
+- PR abierto: **#23**, todavía en borrador. Su rama es la única rama temporal activa.
+- Ramas históricas eliminadas del remoto: `fix/cash-count-reviewer-identity`, `fix/cash-count-lock-after-review`, `work/retail-cash-reconciliation` y `work/pos-refund-cumulative-method-guard`.
+- El seguimiento local se corrigió con `git remote set-branches origin '*'` y `git fetch origin --prune`; ahora reconoce ambas ramas remotas.
+- La etiqueta `archive/cash-count-lock-after-review-20261211` no se creó: los SHA intentados no pudieron resolverse localmente. No se considera archivado ese commit mediante una etiqueta.
+- La rama activa conserva los cambios de #23. La limpieza de ramas no equivale a aceptar ni fusionar el PR.
 
-Resultado esperado: únicamente `origin/main`. No borrar la rama activa antes de cerrar/integrar #23. Activar también la opción de GitHub “Automatically delete head branches” para evitar referencias temporales huérfanas en los próximos merges. No usar force-push ni reescribir la historia de `main`.
-
+La limpieza deja una sola rama temporal activa. Una vez aceptado e integrado #23, el objetivo vuelve a ser mantener únicamente `main`.
