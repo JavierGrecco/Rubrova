@@ -61,6 +61,7 @@ const requiredDossiers = [
   "modules/PosDashboardCash.md",
   "modules/RubrovaRetailCashReconciliation.md",
   "modules/RubrovaRetailRoles.md",
+  "modules/RubrovaRetailDocumentLocks.md",
   "modules/RubrovaLoyalty.md",
   "MODULE_INTEGRATION_PASSPORT_TEMPLATE.md",
   "MYCOMPANY_6_2_RETAIL_POS_SESSIONS_MAP.md",
@@ -128,8 +129,8 @@ test("el índice existe y contiene todos los documentos mantenidos por Rubrova f
   const files = markdownFiles(".", { excludeVendor: true });
   const docsFiles = markdownFiles("docs");
 
-  assert.equal(docsFiles.length, 113, "Cambió el inventario de docs/: actualizar el catálogo.");
-  assert.equal(files.length, 117, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
+  assert.equal(docsFiles.length, 114, "Cambió el inventario de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 118, "Cambió el inventario Markdown fuera de vendor/: clasificar cada alta o baja.");
   for (const file of files) {
     assert.ok(index.includes(file), `Documento fuera de vendor sin clasificar en el índice integral: ${file}`);
   }
@@ -155,7 +156,7 @@ test("los siete documentos Markdown auxiliares de vendor quedan identificados", 
 test("todos los archivos de docs, incluidos fixtures y recursos gráficos, están catalogados", () => {
   const index = read(indexPath);
   const files = filesUnder("docs");
-  assert.equal(files.length, 121, "Cambió el inventario completo de docs/: actualizar el catálogo.");
+  assert.equal(files.length, 122, "Cambió el inventario completo de docs/: actualizar el catálogo.");
   for (const file of files) {
     assert.ok(index.includes(file), `Recurso de docs sin clasificar en el índice: ${file}`);
   }
