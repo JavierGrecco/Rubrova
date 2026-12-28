@@ -69,6 +69,8 @@ Demanda inicial, cantidad esperada, cantidad recibida, cantidad ubicada y cantid
 
 La ubicación participa del control de acceso por ubicación; proveedor y producto se validan por rol/capacidad; historia y archivos usan mecanismos comunes. Comprobar permisos de acción, empresa, ubicación y líneas en runtime, no sólo la presencia del formulario.
 
+**FileUtils — seguridad de adjuntos:** `@defineObjectFiles(receipt, r, 'Receipt file')` incorpora el componente `inputFile` y su importación JSON/Base64 sólo crea `ReceiptFile` si `NOT readonly(r)`. La interfaz también declara el control `READONLYIF readonly(r)`. Se agrega una prueba negativa en el smoke: autentica al propietario, confirma una Receipt por UI, intenta enviar un archivo manipulando únicamente el atributo disabled del input del navegador y exige que el conteo server-side `countFiles(Receipt)` permanezca inalterado. Esta prueba aún debe pasar en runtime; la presencia del `IF NOT readonly(fobj)` en fuente no se presenta como aceptación por sí sola.
+
 ## 8. Pruebas mínimas
 
 1. Recepción planificada con demanda, estado listo y esperado.
