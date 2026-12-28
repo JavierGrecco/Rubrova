@@ -399,6 +399,9 @@ test("FileUtils protege los adjuntos de Receipt Done en el servidor además de l
   assert.ok(uiSmokeSource.includes("UI_FILEUTILS_FORGED_UPLOAD_DISPATCHED=true"));
   assert.ok(uiSmokeSource.includes("UI_FILEUTILS_READONLY_UPLOAD_DENIED=true"));
   assert.ok(uiSmokeSource.includes("UI_FILEUTILS_RECEIPT_ATTACHMENTS_UNCHANGED=true"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestTryUnlockDoneReceiptApi"));
+  assert.ok(uiSmokeSource.includes("rubrovaTestTryUnlockDoneReceiptApi"));
+  assert.ok(uiSmokeSource.includes("UI_RECEIPT_DONE_LOCK_SERVER_SIDE_UNLOCK_DENIED=true"));
 });
 
 test("CostLedger captura FIFO fuera de secuencia con ajustes nativos y limpia sus capas", () => {
