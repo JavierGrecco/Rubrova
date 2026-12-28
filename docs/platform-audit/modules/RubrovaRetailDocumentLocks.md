@@ -30,7 +30,7 @@ Asegurar que una recepción que ya fue completada no vuelva a ser editable ni pe
 
 ## FileUtils
 
-El formulario nativo Receipt incluye `@defineObjectFiles(receipt, r, ...)`. Su componente `inputFile` sólo crea el adjunto si `NOT readonly(receipt)`. Por tanto, este bloqueo también cierra el canal de importación JSON/Base64 de FileUtils para una recepción completada; no basta con ocultar o deshabilitar el control en el navegador.
+El formulario nativo Receipt incluye `@defineObjectFiles(receipt, r, ...)`, que genera la clase `receiptFile` y dos caminos de carga: el componente `inputFile` (JSON/Base64, condicionado por `NOT readonly`) y la acción `newFile` (NAMEDFILE, cuya fuente sólo declara `READONLYIF` en la presentación). Rubrova agrega una constraint server-side sobre `SET(receiptFile)` y `readonly(receipt(f))`; así ambos caminos quedan protegidos por la misma entidad nativa y no sólo por el control visual.
 
 ## Pruebas de aceptación
 
@@ -38,6 +38,7 @@ El formulario nativo Receipt incluye `@defineObjectFiles(receipt, r, ...)`. Su c
 - Crear/confirmar una orden y completar Receipt desde el formulario nativo.
 - Verificar por consulta independiente `done = TRUE`, `dataReadonly = TRUE` y `readonly = TRUE`.
 - Manipular el input del navegador para intentar adjuntar un archivo y verificar que `countFiles(Receipt)` no cambia.
+- Invocar directamente la creación de `receiptFile` para cubrir el camino `newFile(NAMEDFILE)` y verificar que la constraint server-side rechaza el insert.
 - Intentar quitar `dataReadonly` en un documento Done y comprobar el rechazo del servidor.
 - Confirmar que la acción nativa de Cancel continúa visible/ejecutable con las autorizaciones comerciales correspondientes.
 - Reiniciar el servidor y comprobar que las recepciones Done preexistentes permanecen bloqueadas.
