@@ -211,9 +211,9 @@ Es una biblioteca de metacódigo para construir documentos de negocio de forma h
 
 **Pendiente:** límites de tamaño, validación de extensión y MIME, antivirus, protección de rutas, archivos ejecutables, almacenamiento y backup, conversión DOC/DOCX, acceso directo a URL, registro de descargas y permisos por objeto.
 
-**Verificación adicional en Rubrova:** `Receipt` se utiliza como caso negativo real porque el formulario nativo integra `FileUtils`. Rubrova completa el `dataReadonly` nativo al pasar a Done y bloquea su retiro mientras el documento continúe completado. La prueba CI fuerza el intento en el cliente y consulta el número de adjuntos desde el servidor. Sólo se considerará aceptada cuando el smoke nativo confirme que el adjunto no se persiste; esto no reemplaza pruebas separadas de límites MIME/tamaño, malware, acceso/descarga y permisos en Employee.
+**Verificación adicional en Rubrova:** `Receipt` se utiliza como caso real de los dos caminos upstream de carga: `inputFile` JSON/Base64 y `newFile(NAMEDFILE)`. Rubrova activa el `Doc.dataReadonly` al pasar a Done, impide retirarlo y agrega una constraint server-side sobre la clase generada `receiptFile` para proteger también la acción que upstream sólo deshabilita en la presentación. El smoke intenta forzar el input del navegador, insertar el objeto adjunto directamente y retirar el bloqueo; consulta el conteo desde el servidor en cada caso. La aceptación queda pendiente del smoke nativo y no reemplaza pruebas separadas de límites MIME/tamaño, malware, acceso/descarga y permisos por objeto.
 
-**Verificación adicional en Rubrova:** `Receipt` se utiliza como caso negativo real porque el formulario nativo integra `FileUtils` y pasa a `readonly` al quedar Done. La prueba CI fuerza el intento en el cliente y consulta el número de adjuntos desde el servidor. Sólo se considerará aceptada cuando el smoke nativo confirme que el adjunto no se persiste; esto no reemplaza pruebas separadas de límites MIME/tamaño, malware, acceso/descarga y permisos en Employee.
+
 
 ### 2.14 GeoUtils
 
