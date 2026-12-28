@@ -4493,7 +4493,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
                 "unmappedDraws": unmapped_form_draw_details,
                 "unmappedByGroupObject": {
                     group_sid: sum(1 for draw in unmapped_form_draw_details if draw["groupObjectSid"] == group_sid)
-                    for group_sid in sorted({draw["groupObjectSid"] for draw in unmapped_form_draw_details})
+                    for group_sid in sorted(
+                        {draw["groupObjectSid"] for draw in unmapped_form_draw_details},
+                        key=lambda value: value or "",
+                    )
                 },
                 "groupObjects": sorted(group_object_sids),
                 "drawsWithoutGroupObject": missing_group_object_form_draw_details,
