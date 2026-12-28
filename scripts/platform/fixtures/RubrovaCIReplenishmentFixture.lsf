@@ -180,6 +180,16 @@ rubrovaTestRetailPurchaseReceiptFileStateApi () {
         receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0);
 } @@api;
 
+// Adversarial server-side attempt: a completed Receipt must not be unlocked,
+// even when a caller invokes a direct action instead of editing the form.
+rubrovaTestTryUnlockDoneReceiptApi () {
+    Inventory.dataReadonly(rubrovaCIPosStockReceipt()) <- NULL;
+    APPLY;
+    EXPORT JSON FROM
+        receiptDataReadonly = CASE WHEN Inventory.dataReadonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
+        receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0;
+} @@api;
+
 // Confirmada la orden, el trigger nativo crea un Shipment waiting con su línea.
 // La reserva usa prevAvailableRec, por eso se ejecuta en una llamada API posterior
 // al bootstrap, cuando el stock sintético de CI ya quedó confirmado.
