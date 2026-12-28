@@ -62,6 +62,8 @@ const nativeIntegrationFixtureSource = read("scripts/platform/fixtures/RubrovaCI
 const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/RubrovaCIReplenishmentFixture.lsf");
 const upstreamReceiptSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf");
 const fileUtilsSource = read("vendor/mycompany/src/main/lsfusion/utils/FileUtils.lsf");
+const retailDocumentLocksSource = read("extensions/lsfusion/RubrovaRetailDocumentLocks.lsf");
+const rubrovaCustomSource = read("extensions/lsfusion/RubrovaCustom.lsf");
 const upstreamPurchaseOrderReceiptSource = read("vendor/mycompany/src/main/lsfusion/purchase/inventory/receipts/orders/PurchaseOrderReceipt.lsf");
 const upstreamPurchaseOrderConfirmedSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrderConfirmed.lsf");
 const upstreamPurchaseOrderSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrder.lsf");
@@ -387,6 +389,11 @@ test("FileUtils protege los adjuntos de Receipt Done en el servidor además de l
   assert.ok(upstreamReceiptSource.includes("@defineObjectFiles(receipt, r, 'Receipt file');"));
   assert.ok(fileUtilsSource.includes("IF NOT readonly(fobj) THEN NEW uof"));
   assert.ok(fileUtilsSource.includes("CUSTOM 'inputFile' ON CHANGE"));
+  assert.ok(retailDocumentLocksSource.includes("WHEN CHANGED(done(Receipt r)) AND done(r)"));
+  assert.ok(retailDocumentLocksSource.includes("dataReadonly(r) <- TRUE"));
+  assert.ok(retailDocumentLocksSource.includes("CONSTRAINT CHANGED(dataReadonly(Receipt r))"));
+  assert.ok(retailDocumentLocksSource.includes("AND done(r)"));
+  assert.ok(rubrovaCustomSource.includes("RubrovaRetailDocumentLocks"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.readonly(rubrovaCIPosStockReceipt())"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.countFiles(rubrovaCIPosStockReceipt())"));
   assert.ok(uiSmokeSource.includes("UI_FILEUTILS_FORGED_UPLOAD_DISPATCHED=true"));
