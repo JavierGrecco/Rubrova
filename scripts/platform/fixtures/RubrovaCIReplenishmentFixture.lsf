@@ -190,6 +190,23 @@ rubrovaTestTryUnlockDoneReceiptApi () {
         receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0;
 } @@api;
 
+// Directly exercise the second upstream FileUtils path (newFile creates this
+// same generated receiptFile class). The server constraint must reject this
+// insertion even though no browser form or READONLYIF control is involved.
+rubrovaTestTryCreateReceiptFileApi () {
+    NEW attemptedReceiptFile = Inventory.receiptFile {
+        Inventory.receipt(attemptedReceiptFile) <- rubrovaCIPosStockReceipt();
+        Inventory.name(attemptedReceiptFile) <- 'readonly-denial-probe';
+        Inventory.extension(attemptedReceiptFile) <- 'txt';
+        Inventory.file(attemptedReceiptFile) <- decode('UlVCUk9WQV9GSUxFVVRJTFNfU0VSVkVSX0RFTklBTA==', 'base64');
+    }
+    APPLY;
+    EXPORT JSON FROM
+        receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0),
+        receiptDataReadonly = CASE WHEN Inventory.dataReadonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
+        receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0;
+} @@api;
+
 // Confirmada la orden, el trigger nativo crea un Shipment waiting con su línea.
 // La reserva usa prevAvailableRec, por eso se ejecuta en una llamada API posterior
 // al bootstrap, cuando el stock sintético de CI ya quedó confirmado.
