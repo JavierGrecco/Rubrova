@@ -1511,7 +1511,7 @@ test("la vista previa macOS prepara Chromium y conserva una base sintética para
   assert.match(localPreviewSource, /RUBROVA_KEEP_RUNTIME_STACK=true/);
   assert.match(localPreviewSource, /RUBROVA_KEEP_RUNTIME_WORK_DIR=true/);
   assert.match(localPreviewSource, /RUBROVA_UI_TEST_LOGIN=true/);
-  assert.ok(nativePreviewSource.includes("RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"));
+  assert.ok(nativePreviewSource.includes("RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks;"));
   assert.doesNotMatch(nativePreviewSource, /RubrovaRetailRefundLimits, RubrovaRetailRefundLimits;/);
   assert.match(localPreviewSource, /bash .*test-runtime-smoke[.]sh/);
   assert.match(localPreviewSource, /http:\/\/127[.]0[.]0[.]1:8080\/login/);
@@ -2052,7 +2052,7 @@ test("el guard acumulado es visible para el POS sin crear un ciclo con MyCompany
 
 test("la extensión superior requiere MyCompany sin copiar sus módulos", () => {
   assert.match(entrypointSource, /^MODULE RubrovaCustom;/m);
-  assert.match(entrypointSource, /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;$/m);
+  assert.match(entrypointSource, /^REQUIRE MyCompany, RubrovaPOSLocalization, RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks;$/m);
   assert.match(moduleSource, /^MODULE RubrovaPOSLocalization;/m);
   assert.match(moduleSource, /^REQUIRE MyCompany, RubrovaRetailRefundLimits, RubrovaRetailCashExpenses, RubrovaRetailCashReconciliation;/m);
   assert.match(resilienceSource, /^MODULE RubrovaIntegrationResilience;/m);
@@ -5321,7 +5321,7 @@ test("RubrovaAuditTrail registra eventos fuera del interruptor nativo y los prot
 
   assert.match(audit, /^MODULE RubrovaAuditTrail;/m);
   assert.match(audit, /^REQUIRE MyCompany;/m);
-  assert.ok(root.includes("RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"));
+  assert.ok(root.includes("RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks;"));
   assert.ok(audit.includes("CLASS RubrovaAuditEvent"));
   assert.ok(audit.includes("eventAt 'Fecha y hora'"));
   assert.ok(audit.includes("actor 'Usuario' = DATA User"));
