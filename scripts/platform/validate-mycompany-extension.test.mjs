@@ -5085,7 +5085,7 @@ test("RubrovaCustomerTicket conserva una foto histórica detallada de la compra 
   assert.match(customerTicketSource, /^MODULE RubrovaCustomerTicket;/m);
   assert.match(customerTicketSource, /^REQUIRE MyCompany, RubrovaAuditTrail;$/m);
   assert.match(customerTicketSource, /^NAMESPACE Retail;/m);
-  assert.ok(entrypointSource.includes("RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"));
+  assert.ok(entrypointSource.includes("RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks;"));
   assert.ok(lock.extension.modules.some((item) =>
     item.name === "RubrovaCustomerTicket" &&
     item.path === "extensions/lsfusion/RubrovaCustomerTicket.lsf" &&
