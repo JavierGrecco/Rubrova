@@ -61,6 +61,7 @@ const outgoingPaymentInitialSource = read("vendor/mycompany/src/main/lsfusion/in
 const nativeIntegrationFixtureSource = read("scripts/platform/fixtures/RubrovaCIIntegrationFixture.lsf");
 const nativeReplenishmentFixtureSource = read("scripts/platform/fixtures/RubrovaCIReplenishmentFixture.lsf");
 const upstreamReceiptSource = read("vendor/mycompany/src/main/lsfusion/inventory/receipts/Receipt.lsf");
+const fileUtilsSource = read("vendor/mycompany/src/main/lsfusion/utils/FileUtils.lsf");
 const upstreamPurchaseOrderReceiptSource = read("vendor/mycompany/src/main/lsfusion/purchase/inventory/receipts/orders/PurchaseOrderReceipt.lsf");
 const upstreamPurchaseOrderConfirmedSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrderConfirmed.lsf");
 const upstreamPurchaseOrderSource = read("vendor/mycompany/src/main/lsfusion/purchase/orders/PurchaseOrder.lsf");
@@ -380,6 +381,18 @@ function parseProperties(source) {
   });
   return entries;
 }
+
+test("FileUtils protege los adjuntos de Receipt Done en el servidor además de la interfaz", () => {
+  assert.ok(upstreamReceiptSource.includes("REQUIRE System, Time, DateUtils, FileUtils"));
+  assert.ok(upstreamReceiptSource.includes("@defineObjectFiles(receipt, r, 'Receipt file');"));
+  assert.ok(fileUtilsSource.includes("IF NOT readonly(fobj) THEN NEW uof"));
+  assert.ok(fileUtilsSource.includes("CUSTOM 'inputFile' ON CHANGE"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.readonly(rubrovaCIPosStockReceipt())"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.countFiles(rubrovaCIPosStockReceipt())"));
+  assert.ok(uiSmokeSource.includes("UI_FILEUTILS_FORGED_UPLOAD_DISPATCHED=true"));
+  assert.ok(uiSmokeSource.includes("UI_FILEUTILS_READONLY_UPLOAD_DENIED=true"));
+  assert.ok(uiSmokeSource.includes("UI_FILEUTILS_RECEIPT_ATTACHMENTS_UNCHANGED=true"));
+});
 
 test("CostLedger captura FIFO fuera de secuencia con ajustes nativos y limpia sus capas", () => {
   assert.ok(nativeCostLedgerFixtureSource.includes("MODULE RubrovaCICostLedgerFixture;"));
