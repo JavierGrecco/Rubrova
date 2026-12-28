@@ -168,6 +168,17 @@ rubrovaTestRetailPurchaseStockStateApi () {
         onHand = (OVERRIDE Inventory.onHand(Sales.rubrovaCITestLocation(), Sales.rubrovaCITestProduct()), 0);
 } @@api;
 
+// Read-only probe for the native FileUtils attachment surface on a completed Receipt.
+// FileUtils expands @defineObjectFiles(receipt, ...) inside the Inventory namespace;
+// readonly(Receipt) must block the server-side JSON/Base64 import as well as the UI.
+rubrovaTestRetailPurchaseReceiptFileStateApi () {
+    EXPORT JSON FROM
+        receiptFound = CASE WHEN rubrovaCIPosStockReceipt() THEN 1 ELSE 0,
+        receiptDone = CASE WHEN Inventory.done(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
+        receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
+        receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0);
+} @@api;
+
 // Confirmada la orden, el trigger nativo crea un Shipment waiting con su línea.
 // La reserva usa prevAvailableRec, por eso se ejecuta en una llamada API posterior
 // al bootstrap, cuando el stock sintético de CI ya quedó confirmado.
