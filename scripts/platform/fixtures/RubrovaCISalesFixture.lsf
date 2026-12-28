@@ -1092,6 +1092,9 @@ rubrovaTestSecurityRetailFormDrawsApi () {
             (IF Reflection.actionOrProperty(pd) THEN Reflection.canonicalNameActionOrProperty(pd) ELSE '') + '|' +
             (IF Reflection.actionOrProperty(pd) AND Reflection.parent[Reflection.ActionOrProperty](Reflection.actionOrProperty(pd)) THEN
                 Reflection.SID[Reflection.PropertyGroup](Reflection.parent[Reflection.ActionOrProperty](Reflection.actionOrProperty(pd)))
+             ELSE '') + '|' +
+            (IF Reflection.groupObject(pd) THEN
+                Reflection.SID[Reflection.GroupObject](Reflection.groupObject(pd))
              ELSE '')
             IF pd AND (
                 Reflection.nameForm(pd) = 'Authentication.customUser' OR
