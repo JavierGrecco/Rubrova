@@ -4399,15 +4399,19 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     mapped_form_draws = 0
     unmapped_form_draws = 0
     group_object_sids: set[str] = set()
-    unmapped_form_draw_details: list[dict[str, str]] = []
+    unmapped_form_draw_details: list[dict[str, Any]] = []
+    missing_group_object_form_draw_details: list[dict[str, Any]] = []
     for row in form_draw_rows:
         parts = row.split("|", 6)
         if len(parts) != 7 or not parts[0] or not parts[1]:
             raise RuntimeError("Fila PropertyDraw Retail incompleta: " + row[:500])
         form_name, draw_sid, caption, draw_kind, canonical_name, parent_group_sid, group_object_sid = parts
-        if not group_object_sid:
-            raise RuntimeError(f"PropertyDraw sin GroupObject nativo: {form_name}/{draw_sid}")
-        group_object_sids.add(group_object_sid)
+        # Some form-level actions (for example formApply()) are not owned by a
+        # GroupObject. Reflection returns an empty SID for those valid draws.
+        # Keep that distinction explicit instead of rejecting the whole catalog.
+        group_object_sid = group_object_sid or None
+        if group_object_sid:
+            group_object_sids.add(group_object_sid)
         if form_name not in expected_retail_form_names:
             raise RuntimeError(
                 f"El catálogo de PropertyDraw devolvió un formulario fuera del alcance: {form_name}"
@@ -4457,6 +4461,15 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             "parentGroupSid": parent_group_sid or None,
             "groupObjectSid": group_object_sid,
         })
+        if group_object_sid is None:
+            missing_group_object_form_draw_details.append({
+                "formCanonicalName": form_name,
+                "drawSid": draw_sid,
+                "caption": caption,
+                "elementKind": draw_kind,
+                "actionOrPropertyCanonicalName": canonical_name or None,
+                "parentGroupSid": parent_group_sid or None,
+            })
     missing_required_forms = sorted(required_retail_form_names - forms_with_draws)
     if missing_required_forms:
         raise RuntimeError(
@@ -4468,6 +4481,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     )
     counts["retailFormPropertyDrawMappedRows"] = mapped_form_draws
     counts["retailFormPropertyDrawUnmappedRows"] = unmapped_form_draws
+    counts["retailFormPropertyDrawMissingGroupObjectRows"] = len(missing_group_object_form_draw_details)
     counts["retailFormsWithPropertyDraws"] = len(forms_with_draws)
     print(
         "UI_SECURITY_POLICY_FORM_DRAW_MAPPING="
@@ -4482,6 +4496,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
                     for group_sid in sorted({draw["groupObjectSid"] for draw in unmapped_form_draw_details})
                 },
                 "groupObjects": sorted(group_object_sids),
+                "drawsWithoutGroupObject": missing_group_object_form_draw_details,
                 "forms": sorted(forms_with_draws),
             },
             ensure_ascii=False,
@@ -4510,10 +4525,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 10,
+        "schemaVersion": 11,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
-        "countSemantics": "unique Reflection canonicalName rows per concrete class; PropertyGroup and NavigatorElement parent graphs; complete role×group and role×navigation matrices; direct ActionOrProperty overrides for the ten Rubrova roles; and every Retail PropertyDraw with its owning GroupObject SID. Duplicate rows, missing core groups, absent/unresolved parents, missing matrix pairs, or mismatched direct/effective permissions are rejected",
+        "countSemantics": "unique Reflection canonicalName rows per concrete class; PropertyGroup and NavigatorElement parent graphs; complete role×group and role×navigation matrices; direct ActionOrProperty overrides for the ten Rubrova roles; and every Retail PropertyDraw with its GroupObject SID when Reflection supplies one. Form-level draws may legitimately have no GroupObject. Duplicate rows, missing core groups, unresolved parents, missing matrix pairs, or mismatched direct/effective permissions are rejected",
         "navigatorElements": [
             {"canonicalName": name, "caption": item["caption"], "parentCanonicalName": item["parent"]}
             for name, item in sorted(navigator.items())
@@ -4533,6 +4548,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "formPropertyDrawScope": sorted(expected_retail_form_names),
         "formPropertyDraws": parsed_form_draws,
         "formPropertyDrawGroupObjectScope": sorted(group_object_sids),
+        "formPropertyDrawsWithoutGroupObject": missing_group_object_form_draw_details,
         "unmappedFormPropertyDraws": unmapped_form_draw_details,
         "classAggregationsIsolated": True,
         "nativeRoleGroupPolicy": native_role_group_policy,
