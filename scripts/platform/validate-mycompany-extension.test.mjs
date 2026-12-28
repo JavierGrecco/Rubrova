@@ -4642,6 +4642,8 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("formPropertyDrawsWithoutGroupObject"));
   assert.ok(uiSmokeSource.includes("unmappedFormPropertyDraws"));
   assert.ok(uiSmokeSource.includes("unmappedByGroupObject"));
+  assert.ok(uiSmokeSource.includes('key=lambda value: value or ""'));
+  assert.ok(uiSmokeSource.includes("groupObjectSid"));
   assert.ok(uiSmokeSource.includes('"schemaVersion": 11'));
 
   const navigatorTreeQuery = reflectionCatalogApi.slice(
