@@ -30,7 +30,7 @@ Asegurar que una recepción que ya fue completada no vuelva a ser editable ni pe
 
 ## FileUtils
 
-El formulario nativo Receipt incluye `@defineObjectFiles(receipt, r, ...)`, que genera la clase `ReceiptFile` y dos caminos de carga: el componente `inputFile` (JSON/Base64, condicionado por `NOT readonly`) y la acción `newFile` (NAMEDFILE, cuya fuente sólo declara `READONLYIF` en la presentación). Rubrova agrega una constraint server-side sobre `SET(ReceiptFile)` y `readonly(receipt(f))`; así ambos caminos quedan protegidos por la misma entidad nativa y no sólo por el control visual.
+El formulario nativo Receipt incluye `@defineObjectFiles(receipt, r, ...)`, que genera la clase `ReceiptFile` y dos caminos de carga: el componente `inputFile` (JSON/Base64, condicionado por `NOT readonly`) y la acción `newFile` (NAMEDFILE, cuya fuente sólo declara `READONLYIF` en la presentación). Rubrova agrega una constraint server-side sobre `SET(receipt(ReceiptFile f))` y `readonly(receipt(f))`, que valida la asignación de la relación propietaria que necesita toda carga; no depende del control visual.
 
 ## Pruebas de aceptación
 
