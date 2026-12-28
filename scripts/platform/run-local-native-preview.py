@@ -374,6 +374,7 @@ def ensure_extension_files(logics_dir: Path) -> None:
         "RubrovaAuditTrail.lsf",
         "RubrovaCustomerTicket.lsf",
         "RubrovaRetailRoles.lsf",
+        "RubrovaRetailDocumentLocks.lsf",
         "Retail_printRubrovaCustomerTicket.jrxml",
         "MyCompanyResourceBundle_es_AR.properties",
     ]
@@ -426,7 +427,7 @@ def ensure_ci_sales_fixture(logics_dir: Path) -> None:
     source = entrypoint.read_text(encoding="utf-8")
     original_require = (
         "REQUIRE MyCompany, RubrovaPOSLocalization, "
-        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"
+        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks;"
     )
     fixture_require = (
         "REQUIRE MyCompany, RubrovaPOSLocalization, "
