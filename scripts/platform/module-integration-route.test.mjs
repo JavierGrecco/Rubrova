@@ -745,6 +745,23 @@ test("el CLI resuelve RubrovaRetailRoles y conserva su dependencia de arranque",
   assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailRoles.md");
 });
 
+test("el CLI resuelve el bloqueo nativo de documentos completados", () => {
+  const catalog = buildSourceCatalog();
+  const route = resolveModuleIntegrationRoute(catalog, "RubrovaRetailDocumentLocks");
+  assert.equal(route.found, true);
+  assert.equal(route.product, "Extensiones Rubrova");
+  assert.equal(route.moduleName, "RubrovaRetailDocumentLocks");
+  assert.equal(route.path, "extensions/lsfusion/RubrovaRetailDocumentLocks.lsf");
+  assert.equal(route.namespace, "Inventory");
+  assert.deepEqual(route.requires, ["ReceiptDone", "SystemEvents"]);
+  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailDocumentLocks.md");
+});
+
+test("el preflight ejecuta la ruta exacta del bloqueo nativo de documentos completados", () => {
+  const preflight = read("scripts/platform/local-preflight.sh");
+  assert.ok(preflight.includes("--module RubrovaRetailDocumentLocks"));
+});
+
 test("el preflight ejecuta la ruta exacta de roles comerciales Rubrova", () => {
   const preflight = read("scripts/platform/local-preflight.sh");
   assert.ok(preflight.includes("--module RubrovaRetailRoles"));
