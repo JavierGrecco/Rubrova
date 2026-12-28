@@ -1,0 +1,27 @@
+MODULE RubrovaRetailDocumentLocks;
+
+REQUIRE ReceiptDone, SystemEvents;
+
+NAMESPACE Inventory;
+
+// MyCompany Doc already exposes dataReadonly per document and folds it into
+// readonly(Receipt). Do not fork the document model: close the lock at the
+// native ReceiptDone lifecycle boundary.
+WHEN CHANGED(done(Receipt r)) AND done(r) DO
+    dataReadonly(r) <- TRUE;
+
+// Existing installations may already contain Done receipts created before
+// Rubrova enforced the lock. Bring those documents onto the same native guard.
+onStarted() + {
+    dataReadonly(Receipt r) <- TRUE
+        WHERE done(r) AND NOT dataReadonly(r);
+}
+
+// The generic Doc form exposes dataReadonly as a toggle. A completed receipt
+// may be locked but must never be unlocked back into an editable state.
+// The native Cancel action remains available as a separate lifecycle change.
+CONSTRAINT CHANGED(dataReadonly(Receipt r))
+    AND done(r)
+    AND NOT dataReadonly(r)
+    MESSAGE 'Una recepción completada no se puede volver a habilitar para edición';
+
