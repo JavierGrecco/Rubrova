@@ -403,6 +403,8 @@ test("FileUtils protege los adjuntos de Receipt Done en el servidor además de l
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestTryInputFileGuardApi"));
   assert.ok(uiSmokeSource.includes("rubrovaTestTryInputFileGuardApi"));
   assert.ok(uiSmokeSource.includes("UI_FILEUTILS_CUSTOM_INPUT_GUARD_DENIED=true"));
+  assert.ok(uiSmokeSource.includes('baseline_file_object_count = file_state_before.get("receiptFileObjectCount")'));
+  assert.ok(uiSmokeSource.includes('get("receiptFileObjectCount") != baseline_file_object_count'));
   assert.ok(uiSmokeSource.includes("UI_FILEUTILS_CUSTOM_COMPONENT_NO_STATIC_INPUT=true"));
   assert.ok(uiSmokeSource.includes("UI_FILEUTILS_STATIC_FILE_INPUT_COUNT="));
   assert.ok(uiSmokeSource.includes("UI_FILEUTILS_RECEIPT_ATTACHMENTS_UNCHANGED=true"));
