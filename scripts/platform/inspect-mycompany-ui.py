@@ -9128,6 +9128,106 @@ def verify_retail_purchase_receipt_stock(
         print("UI_PURCHASE_RECEIPT_NATIVE_UI_COMPLETED=true")
         print("UI_RETAIL_PURCHASE_RECEIPT_STOCK_PREPARED=true")
         print("UI_RETAIL_PURCHASE_RECEIPT_STOCK_RECONCILED=true")
+
+        # FileUtils defines Receipt attachments through the native
+        # @defineObjectFiles(receipt, ...) macro. After Mark as Done, readonly(r)
+        # must also reject a forged browser-side upload; do not trust only the
+        # disabled/read-only presentation of the custom inputFile component.
+        def read_receipt_file_state(stage: str) -> dict[str, Any]:
+            if purchase_context is None:
+                raise RuntimeError("La prueba FileUtils requiere el contexto autenticado de compra.")
+            response = purchase_context.request.get(
+                endpoint + "rubrovaTestRetailPurchaseReceiptFileStateApi",
+                timeout=15_000,
+            )
+            print(f"{stage}_HTTP={response.status}")
+            if response.status != 200:
+                raise RuntimeError(
+                    f"{stage}: FileUtils probe respondió HTTP {response.status}: "
+                    f"{response.text()[:1200]}"
+                )
+            payload = response.json()
+            if isinstance(payload, list):
+                payload = payload[0] if len(payload) == 1 else {}
+            if not isinstance(payload, dict):
+                raise RuntimeError(f"{stage}: FileUtils probe no devolvió un objeto JSON.")
+            print(f"{stage}=" + json.dumps(payload, ensure_ascii=False, sort_keys=True))
+            return payload
+
+        file_state_before = read_receipt_file_state("UI_FILEUTILS_RECEIPT_BEFORE_UPLOAD")
+        if file_state_before.get("receiptFound") != 1 or file_state_before.get("receiptDone") != 1:
+            raise RuntimeError(
+                "FileUtils: la recepción no está identificada y en estado Done: "
+                + json.dumps(file_state_before, ensure_ascii=False)
+            )
+        if file_state_before.get("receiptReadonly") != 1:
+            raise RuntimeError(
+                "FileUtils: Receipt Done no resolvió readonly=true; no se ejecuta la prueba de denegación."
+            )
+        baseline_file_count = file_state_before.get("receiptFileCount")
+        if isinstance(baseline_file_count, bool) or not isinstance(baseline_file_count, (int, float)):
+            raise RuntimeError("FileUtils: countFiles(Receipt) no devolvió un número.")
+        if baseline_file_count != 0:
+            raise RuntimeError(
+                "FileUtils: la fixture de recepción ya contiene adjuntos; no se puede aislar la prueba: "
+                + json.dumps(file_state_before, ensure_ascii=False)
+            )
+
+        file_inputs = purchase_page.locator('input[type="file"]')
+        input_diagnostics = file_inputs.evaluate_all(
+            """elements => elements.map(element => ({
+                disabled: element.disabled,
+                accept: element.accept || "",
+                name: element.name || "",
+                container: element.closest("[lsfusion-container]")?.getAttribute("lsfusion-container") || "",
+                outerHTML: element.outerHTML.slice(0, 800)
+            }))"""
+        )
+        print("UI_FILEUTILS_UPLOAD_INPUTS=" + json.dumps(input_diagnostics, ensure_ascii=False))
+        if file_inputs.count() != 1:
+            raise RuntimeError(
+                "FileUtils: se esperaba un único input[type=file] para la recepción; "
+                f"se encontraron {file_inputs.count()}. Diagnóstico: "
+                + json.dumps(input_diagnostics, ensure_ascii=False)
+            )
+
+        file_input = file_inputs.first
+        # Simulate an untrusted browser that re-enables the native file picker.
+        # The server-side readonly(fobj) condition remains authoritative.
+        file_input.evaluate(
+            """element => {
+                element.disabled = false;
+                element.removeAttribute("disabled");
+                element.removeAttribute("readonly");
+            }"""
+        )
+        file_input.set_input_files({
+            "name": "rubrova-readonly-denial-probe.txt",
+            "mimeType": "text/plain",
+            "buffer": b"RUBROVA_FILEUTILS_READONLY_DENIAL_PROBE",
+        })
+        print("UI_FILEUTILS_FORGED_UPLOAD_DISPATCHED=true")
+
+        # The custom component dispatches an asynchronous change event. Poll
+        # the independent server-side FileUtils count for a bounded interval.
+        file_state_after: dict[str, Any] = {}
+        upload_probe_deadline = time.monotonic() + 6
+        while time.monotonic() < upload_probe_deadline:
+            file_state_after = read_receipt_file_state("UI_FILEUTILS_RECEIPT_AFTER_UPLOAD_ATTEMPT")
+            actual_count = file_state_after.get("receiptFileCount")
+            if actual_count != baseline_file_count:
+                break
+            purchase_page.wait_for_timeout(400)
+
+        if file_state_after.get("receiptReadonly") != 1:
+            raise RuntimeError("FileUtils: Receipt perdió readonly=true durante el intento de carga.")
+        if file_state_after.get("receiptFileCount") != baseline_file_count:
+            raise RuntimeError(
+                "FileUtils permitió persistir un adjunto sobre Receipt Done/read-only: "
+                + json.dumps(file_state_after, ensure_ascii=False)
+            )
+        print("UI_FILEUTILS_READONLY_UPLOAD_DENIED=true")
+        print("UI_FILEUTILS_RECEIPT_ATTACHMENTS_UNCHANGED=true")
     finally:
         if purchase_context is not None:
             purchase_context.close()
