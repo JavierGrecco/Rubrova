@@ -108,7 +108,7 @@ La lectura directa de `vendor/platform/server/src/main/lsfusion/system/Security.
 - `PropertyDraw` es la instancia de presentación de un elemento dentro de un formulario. `Reflection.actionOrProperty(PropertyDraw)` la vincula con el `ActionOrProperty` al que se aplica la autorización; `canonicalNameActionOrProperty(PropertyDraw)` permite recuperar su nombre canónico y `Reflection.parent(ActionOrProperty)` su grupo padre.
 - `show(PropertyDraw, CustomUser)`, `columnSort` y las demás preferencias por usuario modifican la presentación personal. No reemplazan ni conceden permisos RBAC; ocultar un draw no debe usarse como control de autorización.
 
-Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormDrawsApi` y en el inspector una validación adicional limitada a los formularios operativos de POS, compras/recepción, conteos, gastos, ticket, sucursales, `Employee` y `CustomUser`. El catálogo enlaza `formCanonicalName + drawSid → ActionOrProperty canonicalName + PropertyGroup SID` y ahora incluye el SID del `GroupObject` dueño de cada draw. Se rechazan filas duplicadas, referencias no resueltas y PropertyDraw sin GroupObject; los draws sin vínculo a `ActionOrProperty` se conservan aparte y se agrupan por `GroupObject` para identificar su origen sin confundirlos con permisos RBAC.
+Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormDrawsApi` y en el inspector una validación adicional limitada a los formularios operativos de POS, compras/recepción, conteos, gastos, ticket, sucursales, `Employee` y `CustomUser`. El catálogo enlaza `formCanonicalName + drawSid → ActionOrProperty canonicalName + PropertyGroup SID` y registra el SID del `GroupObject` cuando Reflection lo proporciona. Un `PropertyDraw` de nivel formulario puede no pertenecer a ningún `GroupObject` (por ejemplo, una acción como `formApply()`); esas filas se conservan con `groupObjectSid: null` y se contabilizan por separado, sin inventar una relación ni invalidar el catálogo. Los draws sin vínculo a `ActionOrProperty` también se conservan aparte y se agrupan por `GroupObject` sólo cuando esa asociación existe, sin confundir presentación con permisos RBAC.
 
 **Incidencia detectada en runtime (run #51973234755, HEAD `7eedc72`):** la compilación y el diagnóstico Docker/Linux terminaron correctamente, pero el smoke nativo Linux llegó al endpoint de draws y encontró 732 filas de los 11 formularios con cero vínculos a `ActionOrProperty`. La inspección de `ui-smoke.log` confirma que el inspector rechazó el catálogo vacío (no se degradó la aserción). El servidor, el login y los endpoints de Reflection sí respondieron.
 
@@ -122,6 +122,9 @@ Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormD
 
 **Corrección incorporada en el HEAD posterior:** la fixture ahora consulta `Reflection.sid[Reflection.GroupObject]` y la prueba estática exige esa grafía y rechaza explícitamente el selector inexistente en mayúsculas. Falta que el siguiente build y los dos runtimes confirmen la carga y generen el catálogo. No se modifican permisos ni reglas `Permit/Forbid`, y este inventario no constituye una matriz de mínimo privilegio.
 
+
+**Incidencia de GroupObject opcional (runs #52271967980 y #52272517263, HEAD `fc79259`):** los dos smokes nativos y los dos diagnósticos Docker llegaron al endpoint de Reflection y fallaron en la validación del inspector con `PropertyDraw sin GroupObject nativo: Authentication.customUser/formApply()`. El dato de Reflection era válido: esa acción de nivel formulario no tiene GroupObject propietario. El fallo estaba en nuestra asunción del parser, que exigía la asociación en todas las filas. Se cambia el contrato a schema 11: GroupObject ahora es opcional, los draws sin asociación se conservan como `groupObjectSid: null` y se contabilizan en `retailFormPropertyDrawMissingGroupObjectRows` / `formPropertyDrawsWithoutGroupObject`. Esto no modifica políticas ni permisos; la aceptación queda pendiente de repetir los smokes con este contrato.
+
 ## Lo que este inventario demuestra y lo que no
 
 - Las declaraciones citadas prueban que los elementos existen en los fuentes indicados y muestran su namespace, carpeta y SID local.
@@ -133,7 +136,7 @@ Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormD
 ## Siguiente secuencia para construir la matriz efectiva
 
 1. Extraer desde `securityPolicy` los `canonicalName` reales y los padres/hijos de estas entradas; comprobar duplicados por namespace y nombres repetidos como `orders`.
-2. Revisar en el siguiente artefacto los cuatro draws que antes quedaron sin vínculo: usar `groupObjectSid` para ubicar los dos genéricos del reporte y probar denegación efectiva de carga para los dos controles `inputFile`.
+2. Revisar en el siguiente artefacto los draws `unmapped` y los draws con `groupObjectSid: null` por separado; usar `groupObjectSid` para ubicar los genéricos del reporte cuando exista y probar denegación efectiva de carga para los controles `inputFile`.
 3. Inventariar los grupos `PropertyGroup` y los `ActionOrProperty` de cada formulario; definir por separado lectura, modificación, edición de objetos y cambio de grupos.
 4. Definir permisos para `default`, `admin`, `readonly` y `selfRegister` antes de cambiar el rol `default`, porque Security lo asigna automáticamente a usuarios nuevos.
 5. Probar usuarios con un rol y con varios roles. El motor combina permisos con precedencia de concesión; no usar `Forbid` como excepción que deba vencer a otra membresía.
