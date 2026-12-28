@@ -9253,6 +9253,29 @@ def verify_retail_purchase_receipt_stock(
                 + json.dumps(locked_after_unlock_attempt, ensure_ascii=False)
             )
         print("UI_RECEIPT_DONE_LOCK_SERVER_SIDE_UNLOCK_DENIED=true")
+
+        # FileUtils' native newFile action creates the generated receiptFile
+        # entity directly. This API probe bypasses both the custom inputFile
+        # widget and READONLYIF, so the ReceiptFile constraint must stop it.
+        file_insert_response = purchase_context.request.get(
+            endpoint + "rubrovaTestTryCreateReceiptFileApi",
+            timeout=15_000,
+        )
+        print(f"UI_RECEIPT_FILE_OBJECT_INSERT_ATTEMPT_HTTP={file_insert_response.status}")
+        print("UI_RECEIPT_FILE_OBJECT_INSERT_ATTEMPT_BODY=" + file_insert_response.text()[:1200])
+        file_state_after_direct_insert = read_receipt_file_state(
+            "UI_FILEUTILS_RECEIPT_AFTER_DIRECT_INSERT_ATTEMPT"
+        )
+        if (
+            file_state_after_direct_insert.get("receiptFileCount") != baseline_file_count
+            or file_state_after_direct_insert.get("receiptDataReadonly") != 1
+            or file_state_after_direct_insert.get("receiptReadonly") != 1
+        ):
+            raise RuntimeError(
+                "FileUtils permitió insertar receiptFile directamente en una Receipt Done: "
+                + json.dumps(file_state_after_direct_insert, ensure_ascii=False)
+            )
+        print("UI_RECEIPT_FILE_OBJECT_INSERT_DENIED=true")
     finally:
         if purchase_context is not None:
             purchase_context.close()
