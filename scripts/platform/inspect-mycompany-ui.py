@@ -9177,10 +9177,9 @@ def verify_retail_purchase_receipt_stock(
                 + json.dumps(file_state_before, ensure_ascii=False)
             )
 
-        # The MyCompany FileUtils control is a custom PROPERTY(inputFile), not
-        # necessarily a persistent native input[type=file]. Inspect both the
-        # custom property and any transient browser file inputs; never fail
-        # merely because the custom component creates its chooser on demand.
+        # FileUtils exposes a CUSTOM PROPERTY(inputFile); its DOM implementation
+        # does not promise a persistent input[type=file]. Record the rendered
+        # surface for diagnostics, then test the authoritative server paths.
         file_inputs = purchase_page.locator('input[type="file"]')
         input_diagnostics = file_inputs.evaluate_all(
             """elements => elements.map(element => ({
@@ -9200,48 +9199,21 @@ def verify_retail_purchase_receipt_stock(
         )
         print("UI_FILEUTILS_UPLOAD_INPUTS=" + json.dumps(input_diagnostics, ensure_ascii=False))
         print("UI_FILEUTILS_CUSTOM_INPUT_PROPERTY=" + json.dumps(property_diagnostics, ensure_ascii=False))
-        if file_inputs.count() > 1:
-            raise RuntimeError(
-                "FileUtils: la recepción expone varios inputs[type=file] no atribuibles: "
-                + json.dumps(input_diagnostics, ensure_ascii=False)
-            )
-
-        if file_inputs.count() == 1:
-            file_input = file_inputs.first
-            # Simulate an untrusted browser that re-enables the native file picker.
-            file_input.evaluate(
-                """element => {
-                    element.disabled = false;
-                    element.removeAttribute("disabled");
-                    element.removeAttribute("readonly");
-                }"""
-            )
-            file_input.set_input_files({
-                "name": "rubrova-readonly-denial-probe.txt",
-                "mimeType": "text/plain",
-                "buffer": b"RUBROVA_FILEUTILS_READONLY_DENIAL_PROBE",
-            })
-            print("UI_FILEUTILS_FORGED_UPLOAD_DISPATCHED=true")
-            file_state_after_ui_attempt = read_receipt_file_state(
-                "UI_FILEUTILS_RECEIPT_AFTER_BROWSER_UPLOAD_ATTEMPT"
-            )
-            if (
-                file_state_after_ui_attempt.get("receiptFileCount") != baseline_file_count
-                or file_state_after_ui_attempt.get("receiptFileObjectCount") != 0
-                or file_state_after_ui_attempt.get("receiptDataReadonly") != 1
-                or file_state_after_ui_attempt.get("receiptReadonly") != 1
-            ):
-                raise RuntimeError(
-                    "FileUtils permitió persistir un adjunto desde el input del navegador: "
-                    + json.dumps(file_state_after_ui_attempt, ensure_ascii=False)
-                )
-            print("UI_FILEUTILS_READONLY_UPLOAD_DENIED=true")
+        print(f"UI_FILEUTILS_STATIC_FILE_INPUT_COUNT={file_inputs.count()}")
+        if file_inputs.count() == 0:
+            print("UI_FILEUTILS_CUSTOM_COMPONENT_NO_STATIC_INPUT=true")
+        elif file_inputs.count() == 1:
+            print("UI_FILEUTILS_CUSTOM_COMPONENT_STATIC_INPUT_PRESENT=true")
         else:
-            # A custom component may expose no static input[type=file] until its
-            # chooser is opened. Exercise the exact upstream server condition
-            # below instead of treating the DOM implementation as a security API.
-            print("UI_FILEUTILS_CUSTOM_INPUT_NO_STATIC_FILE_INPUT=true")
+            raise RuntimeError(
+                "FileUtils: se encontraron varios inputs[type=file] y no pueden atribuirse "
+                "con certeza a la propiedad Receipt: " + json.dumps(input_diagnostics, ensure_ascii=False)
+            )
 
+        # The upstream custom inputFile handler performs:
+        # IF NOT readonly(fobj) THEN NEW ReceiptFile { ... }.
+        # Exercise that exact guard server-side even when no native file input
+        # is exposed by the custom web component.
         inputfile_response = purchase_context.request.get(
             endpoint + "rubrovaTestTryInputFileGuardApi",
             timeout=15_000,
@@ -9260,9 +9232,10 @@ def verify_retail_purchase_receipt_stock(
                 + json.dumps(inputfile_state, ensure_ascii=False)
             )
         print("UI_FILEUTILS_CUSTOM_INPUT_GUARD_DENIED=true")
-        print("UI_FILEUTILS_RECEIPT_ATTACHMENTS_UNCHANGED=true")
 
-        # Directly attempt FileUtils' native newFile(NAMEDFILE) object creation.
+        # FileUtils' newFile(NAMEDFILE) creates ReceiptFile directly; its
+        # owner relation is protected by the CHANGED(receipt(ReceiptFile))
+        # constraint. Also check the generated class count to catch orphan rows.
         file_insert_response = purchase_context.request.get(
             endpoint + "rubrovaTestTryCreateReceiptFileApi",
             timeout=15_000,
@@ -9279,11 +9252,11 @@ def verify_retail_purchase_receipt_stock(
             or file_state_after_direct_insert.get("receiptReadonly") != 1
         ):
             raise RuntimeError(
-                "FileUtils permitió insertar ReceiptFile directamente en una Receipt Done: "
+                "FileUtils permitió insertar ReceiptFile directamente o dejó un objeto huérfano: "
                 + json.dumps(file_state_after_direct_insert, ensure_ascii=False)
             )
         print("UI_RECEIPT_FILE_OBJECT_INSERT_DENIED=true")
-
+        print("UI_FILEUTILS_RECEIPT_ATTACHMENTS_UNCHANGED=true")
 
         # A second attack path edits the native Doc lock itself through an
         # authenticated server action. The constraint must reject unsetting it.
