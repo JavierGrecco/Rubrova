@@ -200,7 +200,9 @@ jobs:
     timeout-minutes: 30
     concurrency:
       group: rubrova-native-runtime-smoke-${{ github.ref }}
-      cancel-in-progress: true
+      # No cancelar una aceptación nativa activa por una actualización posterior de la rama.
+      # GitHub deja una revisión pendiente; el timeout del job limita la ejecución activa.
+      cancel-in-progress: false
     steps:
       - name: Obtener el repositorio
         uses: actions/checkout@v7
