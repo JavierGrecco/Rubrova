@@ -282,6 +282,10 @@ const MODULE_PASSPORTS = {
     path: "docs/platform-audit/modules/RubrovaRetailRoles.md",
     title: "Ficha de integración — RubrovaRetailRoles",
   },
+  RubrovaRetailDocumentLocks: {
+    path: "docs/platform-audit/modules/RubrovaRetailDocumentLocks.md",
+    title: "Ficha de integración — RubrovaRetailDocumentLocks",
+  },
   RubrovaCustomerTicket: {
     path: "docs/platform-audit/modules/RubrovaCustomerTicket.md",
     title: "Ficha de integración — RubrovaCustomerTicket",
