@@ -9163,9 +9163,10 @@ def verify_retail_purchase_receipt_stock(
                 "FileUtils: la recepción no está identificada y en estado Done: "
                 + json.dumps(file_state_before, ensure_ascii=False)
             )
-        if file_state_before.get("receiptReadonly") != 1:
+        if file_state_before.get("receiptDataReadonly") != 1 or file_state_before.get("receiptReadonly") != 1:
             raise RuntimeError(
-                "FileUtils: Receipt Done no resolvió readonly=true; no se ejecuta la prueba de denegación."
+                "FileUtils: Receipt Done no quedó bloqueada mediante Doc.dataReadonly/readonly; "
+                "no se ejecuta la prueba de denegación."
             )
         baseline_file_count = file_state_before.get("receiptFileCount")
         if isinstance(baseline_file_count, bool) or not isinstance(baseline_file_count, (int, float)):
@@ -9222,8 +9223,8 @@ def verify_retail_purchase_receipt_stock(
                 break
             purchase_page.wait_for_timeout(400)
 
-        if file_state_after.get("receiptReadonly") != 1:
-            raise RuntimeError("FileUtils: Receipt perdió readonly=true durante el intento de carga.")
+        if file_state_after.get("receiptDataReadonly") != 1 or file_state_after.get("receiptReadonly") != 1:
+            raise RuntimeError("FileUtils: Receipt perdió Doc.dataReadonly/readonly durante el intento de carga.")
         if file_state_after.get("receiptFileCount") != baseline_file_count:
             raise RuntimeError(
                 "FileUtils permitió persistir un adjunto sobre Receipt Done/read-only: "
