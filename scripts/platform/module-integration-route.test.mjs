@@ -99,7 +99,14 @@ const fixtureCatalog = {
     ],
   },
   lsFusion: { modules: [] },
-  rubrovaExtensions: { modules: [] },
+  rubrovaExtensions: {
+    modules: [
+      makeModule("RubrovaAuditTrail", {
+        path: "extensions/lsfusion/RubrovaAuditTrail.lsf",
+        requires: ["MyCompany"],
+      }),
+    ],
+  },
 };
 
 test("resuelve un módulo por nombre MODULE exacto y devuelve su dossier principal", () => {
