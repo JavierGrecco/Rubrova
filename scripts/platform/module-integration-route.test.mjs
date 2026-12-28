@@ -342,6 +342,11 @@ test("renderiza una ruta que separa primera lectura, dependencias y límites del
   assert.match(output, /REQUIRE directos/);
   assert.match(output, /Consumidores directos detectados/);
   assert.match(output, /no sustituye una ficha de integración aceptada/i);
+
+  const ownExtension = resolveModuleIntegrationRoute(fixtureCatalog, "RubrovaAuditTrail");
+  const ownExtensionOutput = renderModuleIntegrationRoute(ownExtension);
+  assert.match(ownExtensionOutput, /verificar el SHA del commit bajo prueba/i);
+  assert.doesNotMatch(ownExtensionOutput, /HEAD de main/i);
 });
 
 test("el preflight consulta la ruta exacta de facturación de proveedor", () => {
@@ -638,7 +643,9 @@ test("el preflight consulta las rutas de seguridad mediante el CLI por módulo e
   const moduleList = loopLine.trim().slice("for module in ".length).split("; do", 1)[0];
   const routedModules = new Set(moduleList.split(" ").filter(Boolean));
   for (const moduleName of [
-    "Authentication", "Security", "Employee", "ObjectUtils", "Doc",
+    "Authentication", "Security", "Reflection", "Employee", "ObjectUtils", "Doc",
+    "FileUtils", "MetaNumerator", "DateUtils", "Input", "NumericUtils", "BarCodeReader",
+    "Receipt", "Session", "ResLedger", "CostLedger",
     "InvoiceDebt", "Debt", "DebtPartner", "IncomingPayment", "IncomingPaymentDebt",
     "IncomingPaymentDone", "PaymentTerms", "PaymentTermsSales", "PosDashboardPayment",
     "SessionPayment", "InvoiceReady", "InvoiceCanceled", "CreditNote",
