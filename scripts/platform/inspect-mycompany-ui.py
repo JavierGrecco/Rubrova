@@ -9232,6 +9232,27 @@ def verify_retail_purchase_receipt_stock(
             )
         print("UI_FILEUTILS_READONLY_UPLOAD_DENIED=true")
         print("UI_FILEUTILS_RECEIPT_ATTACHMENTS_UNCHANGED=true")
+
+        # A second attack path edits the native Doc lock itself through an
+        # authenticated server action. The constraint must reject unsetting it.
+        unlock_response = purchase_context.request.get(
+            endpoint + "rubrovaTestTryUnlockDoneReceiptApi",
+            timeout=15_000,
+        )
+        print(f"UI_RECEIPT_DATA_READONLY_UNLOCK_ATTEMPT_HTTP={unlock_response.status}")
+        print("UI_RECEIPT_DATA_READONLY_UNLOCK_ATTEMPT_BODY=" + unlock_response.text()[:1200])
+        locked_after_unlock_attempt = read_receipt_file_state(
+            "UI_RECEIPT_AFTER_UNLOCK_ATTEMPT"
+        )
+        if (
+            locked_after_unlock_attempt.get("receiptDataReadonly") != 1
+            or locked_after_unlock_attempt.get("receiptReadonly") != 1
+        ):
+            raise RuntimeError(
+                "Una acción server-side pudo retirar Doc.dataReadonly de una Receipt Done: "
+                + json.dumps(locked_after_unlock_attempt, ensure_ascii=False)
+            )
+        print("UI_RECEIPT_DONE_LOCK_SERVER_SIDE_UNLOCK_DENIED=true")
     finally:
         if purchase_context is not None:
             purchase_context.close()
