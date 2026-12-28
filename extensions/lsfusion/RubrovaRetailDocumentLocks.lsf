@@ -29,7 +29,7 @@ CONSTRAINT CHANGED(dataReadonly(Receipt r))
 // newFile(NAMEDFILE) action. The former checks readonly in its body; the latter
 // relies on READONLYIF in the form only. Guard the generated native attachment
 // class server-side so neither path can create a file for a locked receipt.
-CONSTRAINT SET(receiptFile f)
+CONSTRAINT SET(ReceiptFile f)
     AND readonly(receipt(f))
     MESSAGE 'No se pueden adjuntar archivos a una recepción bloqueada';
 
