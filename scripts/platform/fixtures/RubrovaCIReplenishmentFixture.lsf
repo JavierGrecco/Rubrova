@@ -194,7 +194,7 @@ rubrovaTestTryUnlockDoneReceiptApi () {
 // same generated receiptFile class). The server constraint must reject this
 // insertion even though no browser form or READONLYIF control is involved.
 rubrovaTestTryCreateReceiptFileApi () {
-    NEW attemptedReceiptFile = Inventory.receiptFile {
+    NEW attemptedReceiptFile = Inventory.ReceiptFile {
         Inventory.receipt(attemptedReceiptFile) <- rubrovaCIPosStockReceipt();
         Inventory.name(attemptedReceiptFile) <- 'readonly-denial-probe';
         Inventory.extension(attemptedReceiptFile) <- 'txt';
