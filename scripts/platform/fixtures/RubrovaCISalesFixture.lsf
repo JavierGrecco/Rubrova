@@ -1078,7 +1078,8 @@ rubrovaTestSecurityActionRowsApi () {
 } @@api;
 
 // Link only the forms used by the Retail operating path to their native
-// ActionOrProperty. PropertyDraw is a presentation instance, not an RBAC rule;
+// ActionOrProperty and optional GroupObject. Form-level actions (for example
+// formApply()) can have no GroupObject. PropertyDraw is presentation, not RBAC;
 // the server authorizes its underlying ActionOrProperty via SecurityPolicy.
 rubrovaTestSecurityRetailFormDrawsApi () {
     EXPORT JSON FROM
