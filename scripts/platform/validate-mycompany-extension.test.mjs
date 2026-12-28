@@ -392,6 +392,10 @@ test("FileUtils protege los adjuntos de Receipt Done en el servidor además de l
   assert.ok(retailDocumentLocksSource.includes("WHEN CHANGED(done(Receipt r)) AND done(r)"));
   assert.ok(retailDocumentLocksSource.includes("dataReadonly(r) <- TRUE"));
   assert.ok(retailDocumentLocksSource.includes("CONSTRAINT CHANGED(dataReadonly(Receipt r))"));
+  assert.ok(retailDocumentLocksSource.includes("CONSTRAINT SET(receiptFile f)"));
+  assert.ok(retailDocumentLocksSource.includes("readonly(receipt(f))"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestTryCreateReceiptFileApi"));
+  assert.ok(uiSmokeSource.includes("UI_RECEIPT_FILE_OBJECT_INSERT_DENIED=true"));
   assert.ok(retailDocumentLocksSource.includes("AND done(r)"));
   assert.ok(rubrovaCustomSource.includes("RubrovaRetailDocumentLocks"));
   assert.ok(nativeReplenishmentFixtureSource.includes("Inventory.readonly(rubrovaCIPosStockReceipt())"));
