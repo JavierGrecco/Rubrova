@@ -177,7 +177,8 @@ rubrovaTestRetailPurchaseReceiptFileStateApi () {
         receiptDone = CASE WHEN Inventory.done(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
         receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
         receiptDataReadonly = CASE WHEN Inventory.dataReadonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
-        receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0);
+        receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0),
+        receiptFileObjectCount = (OVERRIDE (GROUP SUM 1 IF Inventory.ReceiptFile f), 0);
 } @@api;
 
 // Adversarial server-side attempt: a completed Receipt must not be unlocked,
@@ -190,8 +191,28 @@ rubrovaTestTryUnlockDoneReceiptApi () {
         receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0;
 } @@api;
 
+// Mirror the exact server-side guard in FileUtils' custom inputFile event:
+ // JSON/Base64 creates a ReceiptFile only when NOT readonly(fobj). This probe
+ // confirms a completed Receipt cannot pass that condition.
+rubrovaTestTryInputFileGuardApi () {
+    IF NOT Inventory.readonly(rubrovaCIPosStockReceipt()) THEN
+        NEW attemptedInputFile = Inventory.ReceiptFile {
+            Inventory.receipt(attemptedInputFile) <- rubrovaCIPosStockReceipt();
+            Inventory.name(attemptedInputFile) <- 'readonly-inputfile-probe';
+            Inventory.extension(attemptedInputFile) <- 'txt';
+            Inventory.file(attemptedInputFile) <- decode('UlVCUk9WQV9JTlBVRUZJTEVfR0VBTERfREVOSUFM', 'base64');
+        }
+    ;
+    APPLY;
+    EXPORT JSON FROM
+        receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0),
+        receiptFileObjectCount = (OVERRIDE (GROUP SUM 1 IF Inventory.ReceiptFile f), 0),
+        receiptDataReadonly = CASE WHEN Inventory.dataReadonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
+        receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0;
+} @@api;
+
 // Directly exercise the second upstream FileUtils path (newFile creates this
-// same generated receiptFile class). The server constraint must reject this
+// same generated ReceiptFile class). The server constraint must reject this
 // insertion even though no browser form or READONLYIF control is involved.
 rubrovaTestTryCreateReceiptFileApi () {
     NEW attemptedReceiptFile = Inventory.ReceiptFile {
@@ -203,6 +224,7 @@ rubrovaTestTryCreateReceiptFileApi () {
     APPLY;
     EXPORT JSON FROM
         receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0),
+        receiptFileObjectCount = (OVERRIDE (GROUP SUM 1 IF Inventory.ReceiptFile f), 0),
         receiptDataReadonly = CASE WHEN Inventory.dataReadonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
         receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0;
 } @@api;
