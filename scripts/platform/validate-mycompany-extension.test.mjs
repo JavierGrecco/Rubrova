@@ -4569,7 +4569,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("nativeRoleElementPolicyExplicitRuleCount"));
   assert.ok(uiSmokeSource.includes("nativeRoleElementPolicyConfigured"));
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_ROLE_ELEMENT_BASELINE_VERIFIED=true"));
-  assert.ok(uiSmokeSource.includes('"schemaVersion": 9'));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 10'));
   assert.equal(reflectionCatalogApi.includes("nativeSecurityPropertyRows"), false);
   assert.equal(reflectionCatalogApi.includes("Reflection.PropertyDraw"), false);
   assert.equal(reflectionCatalogApi.includes("canonicalNameActionOrProperty"), false);
@@ -4602,6 +4602,10 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(retailFormDrawApi.includes("Reflection.actionOrProperty(pd)"));
   assert.ok(retailFormDrawApi.includes("Reflection.canonicalNameActionOrProperty(pd)"));
   assert.ok(retailFormDrawApi.includes("Reflection.parent[Reflection.ActionOrProperty]"));
+  assert.ok(retailFormDrawApi.includes("Reflection.groupObject(pd)"));
+  assert.ok(retailFormDrawApi.includes("Reflection.SID[Reflection.GroupObject](Reflection.groupObject(pd))"));
+  assert.ok(reflection.includes("groupObject '{reflection.group.object.property.draw}' = DATA GroupObject (PropertyDraw);"));
+  assert.ok(reflection.includes("sid '{reflection.sid.group.object}' = DATA STRING[100] (GroupObject)"));
   assert.ok(retailFormDrawApi.includes("'Retail.posDashboard'"));
   assert.ok(retailFormDrawApi.includes("'Retail.rubrovaCashCounts'"));
   assert.ok(retailFormDrawApi.includes("'Retail.rubrovaRetailCashExpenseReport'"));
@@ -4614,6 +4618,11 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("UI_SECURITY_POLICY_FORM_DRAWS_VERIFIED=true"));
   assert.ok(uiSmokeSource.includes("retailFormPropertyDrawMappedRows"));
   assert.ok(uiSmokeSource.includes("retailFormPropertyDrawUnmappedRows"));
+  assert.ok(uiSmokeSource.includes('parts = row.split("|", 6)'));
+  assert.ok(uiSmokeSource.includes('"groupObjectSid": group_object_sid'));
+  assert.ok(uiSmokeSource.includes("unmappedFormPropertyDraws"));
+  assert.ok(uiSmokeSource.includes("unmappedByGroupObject"));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 10'));
 
   const navigatorTreeQuery = reflectionCatalogApi.slice(
     reflectionCatalogApi.indexOf("navigatorTree ="),
@@ -4635,7 +4644,7 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(uiSmokeSource.includes("System_propertyPolicy"));
   assert.ok(uiSmokeSource.includes('if not any(item["parent"] for item in parsed_property_groups.values()):'));
   assert.ok(uiSmokeSource.includes("unknown_property_group_parents"));
-  assert.ok(uiSmokeSource.includes('"schemaVersion": 9'));
+  assert.ok(uiSmokeSource.includes('"schemaVersion": 10'));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityPropertyRowsApi"));
   assert.ok(uiSmokeSource.includes("rubrovaTestSecurityActionRowsApi"));
   assert.ok(uiSmokeSource.includes("classAggregationsIsolated"));
