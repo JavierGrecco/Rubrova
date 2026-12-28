@@ -251,7 +251,7 @@ class NativePreviewTests(unittest.TestCase):
             self.assertIn("rubrovaCanApproveCredit", staged_roles.read_text(encoding="utf-8"))
             staged_locks = logics_dir / "RubrovaRetailDocumentLocks.lsf"
             self.assertTrue(staged_locks.is_file())
-            self.assertIn("CONSTRAINT SET(receipt(ReceiptFile f))", staged_locks.read_text(encoding="utf-8"))
+            self.assertIn("CONSTRAINT CHANGED(receipt(ReceiptFile f))", staged_locks.read_text(encoding="utf-8"))
             self.assertIn("rubrovaPrintCustomerTicket", staged_ticket.read_text(encoding="utf-8"))
             staged_ticket_report = logics_dir / "Retail_printRubrovaCustomerTicket.jrxml"
             self.assertTrue(staged_ticket_report.is_file())
