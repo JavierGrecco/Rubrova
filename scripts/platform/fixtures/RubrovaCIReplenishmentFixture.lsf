@@ -192,7 +192,7 @@ rubrovaTestTryUnlockDoneReceiptApi () {
 } @@api;
 
 // Mirror the exact server-side guard in FileUtils' custom inputFile event:
- // JSON/Base64 creates a ReceiptFile only when NOT readonly(fobj). This probe
+// JSON/Base64 creates a ReceiptFile only when NOT readonly(fobj). This probe
  // confirms a completed Receipt cannot pass that condition.
 rubrovaTestTryInputFileGuardApi () {
     IF NOT Inventory.readonly(rubrovaCIPosStockReceipt()) THEN
@@ -202,7 +202,6 @@ rubrovaTestTryInputFileGuardApi () {
             Inventory.extension(attemptedInputFile) <- 'txt';
             Inventory.file(attemptedInputFile) <- decode('UlVCUk9WQV9JTlBVRUZJTEVfR0VBTERfREVOSUFM', 'base64');
         }
-    ;
     APPLY;
     EXPORT JSON FROM
         receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0),
