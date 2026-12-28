@@ -42,6 +42,14 @@ El formulario receipt muestra cabecera y líneas; la edición depende de readonl
 
 La acción copy ejecuta APPLY, comprueba cancelación y crea una nueva sesión/documento copiando tipo, ubicación, proveedor, nota, modo inmediato y líneas. No modifica el documento original.
 
+### Bloqueo de una recepción completada
+
+La fuente upstream Doc.lsf define readonly(Receipt) como la combinación del bloqueo configurable del estado y el indicador nativo dataReadonly(Receipt). El flujo ReceiptDone.validate() original marca done, pero no fuerza dataReadonly; por eso no se debe asumir que Done equivale por sí solo a sólo lectura.
+
+Rubrova incorpora RubrovaRetailDocumentLocks sobre ReceiptDone: al cambiar done a verdadero, activa dataReadonly; al iniciar una instalación, migra las recepciones Done existentes que aún no estén bloqueadas; y una constraint impide retirar el bloqueo de un documento Done. Se reutiliza la propiedad Doc.dataReadonly existente, sin modificar ReceiptDone upstream ni duplicar el modelo documental.
+
+La acción nativa Cancel continúa disponible como transición de ciclo de vida: bloquear la edición de datos no debe impedir cancelar/compensar un documento completado. La aceptación requiere comprobar que dataReadonly y readonly quedan verdaderos después de Done, que el intento de desbloqueo es rechazado y que FileUtils no persiste archivos en el documento bloqueado.
+
 ## 5. Ciclo de vida y módulos relacionados
 
 | Aspecto | Módulo relacionado | Responsabilidad |
