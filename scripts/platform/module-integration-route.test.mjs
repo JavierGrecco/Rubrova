@@ -343,7 +343,7 @@ test("renderiza una ruta que separa primera lectura, dependencias y límites del
   assert.match(output, /Consumidores directos detectados/);
   assert.match(output, /no sustituye una ficha de integración aceptada/i);
 
-  const ownExtension = resolveModuleIntegrationRoute(fixtureCatalog, "RubrovaAuditTrail");
+  const ownExtension = resolveModuleIntegrationRoute(buildSourceCatalog(), "RubrovaAuditTrail");
   const ownExtensionOutput = renderModuleIntegrationRoute(ownExtension);
   assert.match(ownExtensionOutput, /verificar el SHA del commit bajo prueba/i);
   assert.doesNotMatch(ownExtensionOutput, /HEAD de main/i);
