@@ -176,6 +176,7 @@ rubrovaTestRetailPurchaseReceiptFileStateApi () {
         receiptFound = CASE WHEN rubrovaCIPosStockReceipt() THEN 1 ELSE 0,
         receiptDone = CASE WHEN Inventory.done(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
         receiptReadonly = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
+        receiptDataReadonly = CASE WHEN Inventory.dataReadonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
         receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0);
 } @@api;
 
