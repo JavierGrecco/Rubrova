@@ -4398,11 +4398,16 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     forms_with_draws: set[str] = set()
     mapped_form_draws = 0
     unmapped_form_draws = 0
+    group_object_sids: set[str] = set()
+    unmapped_form_draw_details: list[dict[str, str]] = []
     for row in form_draw_rows:
-        parts = row.split("|", 5)
-        if len(parts) != 6 or not parts[0] or not parts[1]:
+        parts = row.split("|", 6)
+        if len(parts) != 7 or not parts[0] or not parts[1]:
             raise RuntimeError("Fila PropertyDraw Retail incompleta: " + row[:500])
-        form_name, draw_sid, caption, draw_kind, canonical_name, parent_group_sid = parts
+        form_name, draw_sid, caption, draw_kind, canonical_name, parent_group_sid, group_object_sid = parts
+        if not group_object_sid:
+            raise RuntimeError(f"PropertyDraw sin GroupObject nativo: {form_name}/{draw_sid}")
+        group_object_sids.add(group_object_sid)
         if form_name not in expected_retail_form_names:
             raise RuntimeError(
                 f"El catálogo de PropertyDraw devolvió un formulario fuera del alcance: {form_name}"
@@ -4422,6 +4427,12 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
                     f"PropertyDraw sin ActionOrProperty contiene una referencia inesperada: {form_name}/{draw_sid}"
                 )
             unmapped_form_draws += 1
+            unmapped_form_draw_details.append({
+                "formCanonicalName": form_name,
+                "drawSid": draw_sid,
+                "caption": caption,
+                "groupObjectSid": group_object_sid,
+            })
         else:
             if not canonical_name:
                 raise RuntimeError(
@@ -4444,6 +4455,7 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
             "elementKind": draw_kind,
             "actionOrPropertyCanonicalName": canonical_name or None,
             "parentGroupSid": parent_group_sid or None,
+            "groupObjectSid": group_object_sid,
         })
     missing_required_forms = sorted(required_retail_form_names - forms_with_draws)
     if missing_required_forms:
@@ -4464,6 +4476,12 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
                 "rows": len(parsed_form_draws),
                 "mapped": mapped_form_draws,
                 "unmapped": unmapped_form_draws,
+                "unmappedDraws": unmapped_form_draw_details,
+                "unmappedByGroupObject": {
+                    group_sid: sum(1 for draw in unmapped_form_draw_details if draw["groupObjectSid"] == group_sid)
+                    for group_sid in sorted({draw["groupObjectSid"] for draw in unmapped_form_draw_details})
+                },
+                "groupObjects": sorted(group_object_sids),
                 "forms": sorted(forms_with_draws),
             },
             ensure_ascii=False,
@@ -4492,10 +4510,10 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
     smoke_dir.mkdir(parents=True, exist_ok=True)
     catalog_path = smoke_dir / "security-policy-runtime-catalog.json"
     catalog = {
-        "schemaVersion": 9,
+        "schemaVersion": 10,
         "source": "lsFusion 6.2 Reflection / Security.securityPolicy",
         "counts": counts,
-        "countSemantics": "unique Reflection canonicalName rows per concrete class; PropertyGroup and NavigatorElement parent graphs; complete role×group and role×navigation matrices; and direct ActionOrProperty overrides for the ten Rubrova roles. Duplicate rows, missing core groups, absent/unresolved parents, missing matrix pairs, or mismatched direct/effective permissions are rejected",
+        "countSemantics": "unique Reflection canonicalName rows per concrete class; PropertyGroup and NavigatorElement parent graphs; complete role×group and role×navigation matrices; direct ActionOrProperty overrides for the ten Rubrova roles; and every Retail PropertyDraw with its owning GroupObject SID. Duplicate rows, missing core groups, absent/unresolved parents, missing matrix pairs, or mismatched direct/effective permissions are rejected",
         "navigatorElements": [
             {"canonicalName": name, "caption": item["caption"], "parentCanonicalName": item["parent"]}
             for name, item in sorted(navigator.items())
@@ -4514,6 +4532,8 @@ def verify_security_policy_runtime_catalog(context: Any, url: str) -> None:
         "formPropertyDrawsIncluded": bool(parsed_form_draws),
         "formPropertyDrawScope": sorted(expected_retail_form_names),
         "formPropertyDraws": parsed_form_draws,
+        "formPropertyDrawGroupObjectScope": sorted(group_object_sids),
+        "unmappedFormPropertyDraws": unmapped_form_draw_details,
         "classAggregationsIsolated": True,
         "nativeRoleGroupPolicy": native_role_group_policy,
         "nativeRoleGroupPolicyExplicitRuleCount": explicit_role_group_rules,
