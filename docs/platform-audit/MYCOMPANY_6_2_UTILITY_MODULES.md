@@ -211,6 +211,8 @@ Es una biblioteca de metacódigo para construir documentos de negocio de forma h
 
 **Pendiente:** límites de tamaño, validación de extensión y MIME, antivirus, protección de rutas, archivos ejecutables, almacenamiento y backup, conversión DOC/DOCX, acceso directo a URL, registro de descargas y permisos por objeto.
 
+**Verificación adicional en Rubrova:** `Receipt` se utiliza como caso negativo real porque el formulario nativo integra `FileUtils` y pasa a `readonly` al quedar Done. La prueba CI fuerza el intento en el cliente y consulta el número de adjuntos desde el servidor. Sólo se considerará aceptada cuando el smoke nativo confirme que el adjunto no se persiste; esto no reemplaza pruebas separadas de límites MIME/tamaño, malware, acceso/descarga y permisos en Employee.
+
 ### 2.14 GeoUtils
 
 **Fuente:** \`utils/GeoUtils.lsf\`, \`resources/web/utils/geoutils.js\`.
