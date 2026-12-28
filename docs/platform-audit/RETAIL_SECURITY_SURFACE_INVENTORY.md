@@ -108,7 +108,7 @@ La lectura directa de `vendor/platform/server/src/main/lsfusion/system/Security.
 - `PropertyDraw` es la instancia de presentación de un elemento dentro de un formulario. `Reflection.actionOrProperty(PropertyDraw)` la vincula con el `ActionOrProperty` al que se aplica la autorización; `canonicalNameActionOrProperty(PropertyDraw)` permite recuperar su nombre canónico y `Reflection.parent(ActionOrProperty)` su grupo padre.
 - `show(PropertyDraw, CustomUser)`, `columnSort` y las demás preferencias por usuario modifican la presentación personal. No reemplazan ni conceden permisos RBAC; ocultar un draw no debe usarse como control de autorización.
 
-Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormDrawsApi` y en el inspector una validación adicional limitada a los formularios operativos de POS, compras/recepción, conteos, gastos, ticket, sucursales, `Employee` y `CustomUser`. El catálogo resultante enlaza `formCanonicalName + drawSid → ActionOrProperty canonicalName + PropertyGroup SID`, rechaza filas duplicadas o referencias sin resolver y exige que estén presentes los draws del POS, conteo y reporte de gastos.
+Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormDrawsApi` y en el inspector una validación adicional limitada a los formularios operativos de POS, compras/recepción, conteos, gastos, ticket, sucursales, `Employee` y `CustomUser`. El catálogo enlaza `formCanonicalName + drawSid → ActionOrProperty canonicalName + PropertyGroup SID` y ahora incluye el SID del `GroupObject` dueño de cada draw. Se rechazan filas duplicadas, referencias no resueltas y PropertyDraw sin GroupObject; los draws sin vínculo a `ActionOrProperty` se conservan aparte y se agrupan por `GroupObject` para identificar su origen sin confundirlos con permisos RBAC.
 
 **Incidencia detectada en runtime (run #51973234755, HEAD `7eedc72`):** la compilación y el diagnóstico Docker/Linux terminaron correctamente, pero el smoke nativo Linux llegó al endpoint de draws y encontró 732 filas de los 11 formularios con cero vínculos a `ActionOrProperty`. La inspección de `ui-smoke.log` confirma que el inspector rechazó el catálogo vacío (no se degradó la aserción). El servidor, el login y los endpoints de Reflection sí respondieron.
 
@@ -116,7 +116,9 @@ Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormD
 
 **Corrección incorporada en el nuevo HEAD:** `syncPropertyDrawsTask` ahora declara dependencia explícita de `syncPropertyEntitiesTask`. La regresión estática comprueba tanto esa dependencia como el uso del vínculo nativo en `ReflectionManager`. El smoke siguiente debe demostrar que el mismo endpoint resuelve los elementos, no sólo que el XML compila.
 
-**Estado de aceptación:** pendiente del nuevo build y smoke nativo. Esta corrección no configura `Permit/Forbid`, no modifica la semántica de `Security` ni constituye una matriz de mínimo privilegio.
+**Estado del último diagnóstico Docker/Linux (run #51976905474, HEAD `b0d9a64`):** se exportaron 732 PropertyDraw: 728 con vínculo a `ActionOrProperty` y cuatro sin vínculo. Dos corresponden al control personalizado `inputFile` de carga de archivos en recepción y empleados; el fuente nativo `FileUtils.lsf` condiciona la importación a `NOT readonly(fobj)`, pero falta demostrar en runtime que un usuario sin permiso no puede cargar archivos. Los otros dos son draws genéricos del reporte de gastos; el nuevo SID de `GroupObject` permitirá ubicar su grupo exacto en el formulario.
+
+**Nueva revisión schema 10:** el catálogo incorpora `groupObjectSid` y una lista explícita de draws sin vínculo, agrupados por ese SID. El run nativo #51976905474 quedó `cancelled` en GitHub y sus logs ya no están disponibles; no se acepta como smoke funcional. Esta ampliación no configura `Permit/Forbid`, no modifica la semántica de `Security` ni constituye una matriz de mínimo privilegio.
 
 ## Lo que este inventario demuestra y lo que no
 
@@ -129,10 +131,11 @@ Se incorporó en la fixture efímera el endpoint `rubrovaTestSecurityRetailFormD
 ## Siguiente secuencia para construir la matriz efectiva
 
 1. Extraer desde `securityPolicy` los `canonicalName` reales y los padres/hijos de estas entradas; comprobar duplicados por namespace y nombres repetidos como `orders`.
-2. Inventariar los grupos `PropertyGroup` y los `ActionOrProperty` de cada formulario; definir por separado lectura, modificación, edición de objetos y cambio de grupos.
-3. Definir permisos para `default`, `admin`, `readonly` y `selfRegister` antes de cambiar el rol `default`, porque Security lo asigna automáticamente a usuarios nuevos.
-4. Probar usuarios con un rol y con varios roles. El motor combina permisos con precedencia de concesión; no usar `Forbid` como excepción que deba vencer a otra membresía.
-5. Verificar acciones directas/API e invariantes server-side. La matriz de navegación nunca reemplaza constraints ni predicados de negocio.
-6. Sólo después de esas pruebas cargar la política en las propiedades nativas y ejecutar smokes con usuarios de cada perfil y con los perfiles combinados.
+2. Revisar en el siguiente artefacto los cuatro draws que antes quedaron sin vínculo: usar `groupObjectSid` para ubicar los dos genéricos del reporte y probar denegación efectiva de carga para los dos controles `inputFile`.
+3. Inventariar los grupos `PropertyGroup` y los `ActionOrProperty` de cada formulario; definir por separado lectura, modificación, edición de objetos y cambio de grupos.
+4. Definir permisos para `default`, `admin`, `readonly` y `selfRegister` antes de cambiar el rol `default`, porque Security lo asigna automáticamente a usuarios nuevos.
+5. Probar usuarios con un rol y con varios roles. El motor combina permisos con precedencia de concesión; no usar `Forbid` como excepción que deba vencer a otra membresía.
+6. Verificar acciones directas/API e invariantes server-side. La matriz de navegación nunca reemplaza constraints ni predicados de negocio.
+7. Sólo después de esas pruebas cargar la política en las propiedades nativas y ejecutar smokes con usuarios de cada perfil y con los perfiles combinados.
 
 **Estado actual: no activar todavía un bloqueo global** en `default` ni asignar `Forbid` general a `System.root`/`System_root`. Antes hay que identificar y autorizar expresamente las pantallas mínimas de `readonly` y `selfRegister`, los módulos upstream que requieren otros usuarios, y el contenido de cada `PropertyGroup`.
