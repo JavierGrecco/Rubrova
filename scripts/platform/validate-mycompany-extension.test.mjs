@@ -4603,7 +4603,9 @@ test("la seguridad Retail reutiliza identidad y RBAC nativos y separa los roles 
   assert.ok(retailFormDrawApi.includes("Reflection.canonicalNameActionOrProperty(pd)"));
   assert.ok(retailFormDrawApi.includes("Reflection.parent[Reflection.ActionOrProperty]"));
   assert.ok(retailFormDrawApi.includes("Reflection.groupObject(pd)"));
-  assert.ok(retailFormDrawApi.includes("Reflection.SID[Reflection.GroupObject](Reflection.groupObject(pd))"));
+  assert.ok(retailFormDrawApi.includes("Reflection.sid[Reflection.GroupObject](Reflection.groupObject(pd))"));
+  assert.equal(retailFormDrawApi.includes("Reflection.SID[Reflection.GroupObject]"), false,
+    "GroupObject exposes lowercase Reflection.sid; an uppercase SID selector does not exist.");
   assert.ok(reflection.includes("groupObject '{reflection.group.object.property.draw}' = DATA GroupObject (PropertyDraw);"));
   assert.ok(reflection.includes("sid '{reflection.sid.group.object}' = DATA STRING[100] (GroupObject)"));
   assert.ok(retailFormDrawApi.includes("'Retail.posDashboard'"));
