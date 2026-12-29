@@ -89,6 +89,10 @@ rubrovaCIPosStockOrderLine() = GROUP MAX Purchase.OrderLine l
     IF Purchase.order(l) = rubrovaCIPosStockOrder();
 rubrovaCIPosStockReceiptReference = DATA Inventory.Receipt ();
 rubrovaCIPosStockReceipt() = rubrovaCIPosStockReceiptReference();
+
+// Transaction evidence for the adversarial newFile(NAMEDFILE) security probe.
+rubrovaCIReceiptFileInsertCompleted = DATA LOCAL NESTED BOOLEAN ();
+rubrovaCIReceiptFileInsertApplyMessage = DATA LOCAL NESTED STRING[1000] ();
 rubrovaCIPosStockReceiptLine() = GROUP MAX Inventory.ReceiptLine l
     IF rubrovaCIPosStockReceipt() AND Inventory.receipt(l) = rubrovaCIPosStockReceipt();
 
@@ -192,8 +196,8 @@ rubrovaTestTryUnlockDoneReceiptApi () {
 } @@api;
 
 // Mirror the exact server-side guard in FileUtils' custom inputFile event:
-// JSON/Base64 creates a ReceiptFile only when NOT readonly(fobj). This probe
- // confirms a completed Receipt cannot pass that condition.
+// JSON/Base64 creates a ReceiptFile only when NOT readonly(fobj). The response
+// explicitly reports that the guard was evaluated and skipped for this Done receipt.
 rubrovaTestTryInputFileGuardApi () {
     IF NOT Inventory.readonly(rubrovaCIPosStockReceipt()) THEN
         NEW attemptedInputFile = Inventory.ReceiptFile {
@@ -204,6 +208,7 @@ rubrovaTestTryInputFileGuardApi () {
         }
     APPLY;
     EXPORT JSON FROM
+        inputFileGuardBlocked = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
         receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0),
         receiptFileObjectCount = (OVERRIDE (GROUP SUM 1 IF Inventory.ReceiptFile f), 0),
         receiptDataReadonly = CASE WHEN Inventory.dataReadonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
@@ -211,17 +216,27 @@ rubrovaTestTryInputFileGuardApi () {
 } @@api;
 
 // Directly exercise the second upstream FileUtils path (newFile creates this
-// same generated ReceiptFile class). The server constraint must reject this
-// insertion even though no browser form or READONLYIF control is involved.
+// same generated ReceiptFile class). Capture applyMessage() so the smoke only
+// passes when the server reports the expected readonly constraint rejection.
 rubrovaTestTryCreateReceiptFileApi () {
-    NEW attemptedReceiptFile = Inventory.ReceiptFile {
-        Inventory.receipt(attemptedReceiptFile) <- rubrovaCIPosStockReceipt();
-        Inventory.name(attemptedReceiptFile) <- 'readonly-denial-probe';
-        Inventory.extension(attemptedReceiptFile) <- 'txt';
-        Inventory.file(attemptedReceiptFile) <- decode('UlVCUk9WQV9GSUxFVVRJTFNfU0VSVkVSX0RFTklBTA==', 'base64');
+    rubrovaCIReceiptFileInsertCompleted() <- NULL;
+    rubrovaCIReceiptFileInsertApplyMessage() <- NULL;
+    NEWSESSION {
+        NEW attemptedReceiptFile = Inventory.ReceiptFile {
+            Inventory.receipt(attemptedReceiptFile) <- rubrovaCIPosStockReceipt();
+            Inventory.name(attemptedReceiptFile) <- 'readonly-denial-probe';
+            Inventory.extension(attemptedReceiptFile) <- 'txt';
+            Inventory.file(attemptedReceiptFile) <- decode('UlVCUk9WQV9GSUxFVVRJTFNfU0VSVkVSX0RFTklBTA==', 'base64');
+        }
+        APPLY;
+        IF canceled() THEN
+            rubrovaCIReceiptFileInsertApplyMessage() <- applyMessage();
+        ELSE
+            rubrovaCIReceiptFileInsertCompleted() <- TRUE;
     }
-    APPLY;
     EXPORT JSON FROM
+        mutationAttemptCompleted = CASE WHEN rubrovaCIReceiptFileInsertCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCIReceiptFileInsertApplyMessage(),
         receiptFileCount = (OVERRIDE Inventory.countFiles(rubrovaCIPosStockReceipt()), 0),
         receiptFileObjectCount = (OVERRIDE (GROUP SUM 1 IF Inventory.ReceiptFile f), 0),
         receiptDataReadonly = CASE WHEN Inventory.dataReadonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0,
