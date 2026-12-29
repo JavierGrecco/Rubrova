@@ -679,6 +679,15 @@ def tail_file(path: Path, lines: int = 50) -> str:
     return "\n".join(content[-lines:])
 
 
+def tail_file_from_offset(path: Path, offset: int, lines: int = 20) -> str:
+    if not path.is_file():
+        return "(todavía no se creó el archivo de log)"
+    with path.open("rb") as stream:
+        stream.seek(max(0, offset))
+        content = stream.read().decode("utf-8", errors="replace").splitlines()
+    return "\n".join(content[-lines:])
+
+
 def port_is_open(host: str, port: int) -> bool:
     try:
         with socket.create_connection((host, port), timeout=0.5):
@@ -712,6 +721,7 @@ def wait_for_server_ready(
     rmi_port: int,
     timeout: int = STARTUP_TIMEOUT_SECONDS,
     console_log: Path | None = None,
+    console_log_start_offset: int = 0,
     heartbeat_interval: int = 30,
 ) -> None:
     # Wait for application bootstrap, the configured RMI port, and the onStarted action.
@@ -733,11 +743,16 @@ def wait_for_server_ready(
             raise RuntimeErrorRubrova(
                 f"El servidor Rubrova terminó durante el arranque (código {process.returncode}).\n{logs}"
             )
-        snapshots = [
-            path.read_text(encoding="utf-8", errors="replace")
-            for path in candidates
-            if path.is_file()
-        ]
+        snapshots = []
+        for path in candidates:
+            if not path.is_file():
+                continue
+            if path == console_log:
+                with path.open("rb") as stream:
+                    stream.seek(max(0, console_log_start_offset))
+                    snapshots.append(stream.read().decode("utf-8", errors="replace"))
+            else:
+                snapshots.append(path.read_text(encoding="utf-8", errors="replace"))
         combined = "\n".join(snapshots)
         started = started or "Server has successfully started in" in combined
         onstarted = onstarted or "Executing onStarted action finished" in combined
@@ -764,7 +779,11 @@ def wait_for_server_ready(
                 flush=True,
             )
             excerpt_path = console_log if console_log is not None else candidates[-1]
-            excerpt = redact_diagnostic_text(tail_file(excerpt_path, 20))
+            excerpt = redact_diagnostic_text(
+                tail_file_from_offset(excerpt_path, console_log_start_offset, 20)
+                if console_log is not None
+                else tail_file(excerpt_path, 20)
+            )
             if excerpt.strip() and excerpt != "(todavía no se creó el archivo de log)":
                 print(
                     f"--- Últimas 20 líneas de {excerpt_path.name} (secretos redactados) ---\n{excerpt}",
@@ -1179,6 +1198,7 @@ def run_preview(config_path: Path, open_browser: bool, allow_tomcat_download: bo
 
     classpath = os.pathsep.join([".", "./*", "../server.jar"])
     server_log = log_dir / "server-console.log"
+    server_log_offset = server_log.stat().st_size if server_log.is_file() else 0
     server_stream = server_log.open("ab")
     server_command = [
         str(java),
@@ -1221,6 +1241,7 @@ def run_preview(config_path: Path, open_browser: bool, allow_tomcat_download: bo
             logics_dir / "logs",
             ports["rmi"],
             console_log=server_log,
+            console_log_start_offset=server_log_offset,
         )
         print("Servidor Rubrova y PostgreSQL están listos.")
 
