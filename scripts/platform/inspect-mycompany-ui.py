@@ -9226,6 +9226,28 @@ def verify_retail_purchase_receipt_stock(
         )
         print(f"UI_FILEUTILS_INPUTFILE_GUARD_ATTEMPT_HTTP={inputfile_response.status}")
         print("UI_FILEUTILS_INPUTFILE_GUARD_ATTEMPT_BODY=" + inputfile_response.text()[:1200])
+        if inputfile_response.status != 200:
+            raise RuntimeError(
+                "FileUtils inputFile: el probe del guard readonly respondió "
+                f"HTTP {inputfile_response.status}: {inputfile_response.text()[:1200]}"
+            )
+        try:
+            inputfile_payload = inputfile_response.json()
+        except ValueError as error:
+            raise RuntimeError("FileUtils inputFile: el probe no devolvió JSON válido.") from error
+        if isinstance(inputfile_payload, list):
+            inputfile_payload = inputfile_payload[0] if len(inputfile_payload) == 1 else {}
+        if (
+            not isinstance(inputfile_payload, dict)
+            or inputfile_payload.get("inputFileGuardBlocked") != 1
+            or inputfile_payload.get("receiptFileCount") != baseline_file_count
+            or inputfile_payload.get("receiptFileObjectCount") != baseline_file_object_count
+        ):
+            raise RuntimeError(
+                "FileUtils inputFile: no se confirmó que readonly omitiera la creación: "
+                + json.dumps(inputfile_payload, ensure_ascii=False)
+            )
+        print("UI_FILEUTILS_INPUTFILE_GUARD_RESPONSE_CONFIRMED=true")
         inputfile_state = read_receipt_file_state("UI_FILEUTILS_RECEIPT_AFTER_INPUTFILE_GUARD")
         if (
             inputfile_state.get("receiptFileCount") != baseline_file_count
@@ -9248,6 +9270,33 @@ def verify_retail_purchase_receipt_stock(
         )
         print(f"UI_RECEIPT_FILE_OBJECT_INSERT_ATTEMPT_HTTP={file_insert_response.status}")
         print("UI_RECEIPT_FILE_OBJECT_INSERT_ATTEMPT_BODY=" + file_insert_response.text()[:1200])
+        if file_insert_response.status != 200:
+            raise RuntimeError(
+                "FileUtils newFile: el probe de inserción no completó su lectura de resultado "
+                f"HTTP {file_insert_response.status}: {file_insert_response.text()[:1600]}"
+            )
+        try:
+            file_insert_payload = file_insert_response.json()
+        except ValueError as error:
+            raise RuntimeError("FileUtils newFile: el probe no devolvió JSON válido.") from error
+        if isinstance(file_insert_payload, list):
+            file_insert_payload = file_insert_payload[0] if len(file_insert_payload) == 1 else {}
+        expected_file_constraint_message = (
+            "No se pueden adjuntar archivos a una recepción bloqueada"
+        )
+        if (
+            not isinstance(file_insert_payload, dict)
+            or file_insert_payload.get("mutationAttemptCompleted") == 1
+            or expected_file_constraint_message
+            not in str(file_insert_payload.get("applyMessage") or "")
+            or file_insert_payload.get("receiptFileCount") != baseline_file_count
+            or file_insert_payload.get("receiptFileObjectCount") != baseline_file_object_count
+        ):
+            raise RuntimeError(
+                "FileUtils newFile: no se confirmó la denegación por la constraint esperada: "
+                + json.dumps(file_insert_payload, ensure_ascii=False)
+            )
+        print("UI_FILEUTILS_NEWFILE_CONSTRAINT_CONFIRMED=true")
         file_state_after_direct_insert = read_receipt_file_state(
             "UI_FILEUTILS_RECEIPT_AFTER_DIRECT_INSERT_ATTEMPT"
         )
