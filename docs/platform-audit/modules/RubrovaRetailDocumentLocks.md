@@ -38,8 +38,8 @@ El formulario nativo Receipt incluye `@defineObjectFiles(receipt, r, ...)`, que 
 - Crear/confirmar una orden y completar Receipt desde el formulario nativo.
 - Verificar por consulta independiente `done = TRUE`, `dataReadonly = TRUE` y `readonly = TRUE`.
 - Inspeccionar el contenedor de la propiedad CUSTOM `inputFile` sin asumir que exista un `input[type=file]` estático.
-- Ejecutar una prueba server-side que replica el guard upstream `IF NOT readonly(fobj) THEN NEW ReceiptFile` y verificar que no se crea el objeto.
-- Invocar directamente la creación/asignación de `ReceiptFile` para cubrir el camino `newFile(NAMEDFILE)`; comprobar que la constraint server-side rechaza el vínculo y que el total global de objetos no aumenta respecto del valor inicial (puede haber adjuntos históricos pertenecientes a otros documentos).
+- Ejecutar una prueba server-side que replica el guard upstream `IF NOT readonly(fobj) THEN NEW ReceiptFile`; exigir respuesta JSON correcta con `inputFileGuardBlocked = 1` y verificar que no se crea el objeto.
+- Invocar directamente la creación/asignación de `ReceiptFile` para cubrir el camino `newFile(NAMEDFILE)`; exigir que el probe capture en `applyMessage()` el texto exacto de la constraint server-side, que el intento no complete y que el total global de objetos no aumente respecto del valor inicial (puede haber adjuntos históricos pertenecientes a otros documentos).
 - Intentar quitar `dataReadonly` en un documento Done y comprobar el rechazo del servidor.
 - Confirmar que la acción nativa de Cancel continúa visible/ejecutable con las autorizaciones comerciales correspondientes.
 - Reiniciar el servidor y comprobar que las recepciones Done preexistentes permanecen bloqueadas.
