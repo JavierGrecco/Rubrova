@@ -1,6 +1,6 @@
 # Rubrova Retail — criterio de salida punta a punta
 
-**Actualizado:** 26 de diciembre de 2026  
+**Actualizado:** 29 de diciembre de 2026  
 **Producto objetivo:** primera versión operativa para kioscos, minimercados y autoservicios. La extensión de rotisería/panadería se apoya sobre este núcleo y tiene criterios propios.  
 **Estado:** ingeniería y validación; todavía no es una versión lista para instalar en un comercio.
 
@@ -53,6 +53,27 @@ La ejecución [workflow #1555 / run `51952339887`](https://github.com/JavierGrec
 Artefacto de evidencia: [rubrova-native-runtime-smoke #1555, intento 2](https://github.com/JavierGrecco/Rubrova/actions/runs/51952339887/artifacts/17915512473).
 
 **Qué no demuestra esta prueba:** no es una instalación limpia operada íntegramente desde cero; algunos maestros/fixtures se preparan para el escenario. No acepta pagos mixtos, la totalidad de variantes de precio/impuestos/promociones, autorización gerencial integral de devoluciones, roles productivos ni todos los flujos de proveedores. Tampoco habilita a declarar Rubrova listo para instalar en un comercio.
+## 2.2 Evidencia integrada más reciente — Linux nativo #1639 (29 de diciembre de 2026)
+
+La ejecución [workflow #1639 / run `52505040328`](https://github.com/JavierGrecco/Rubrova/actions/runs/52505040328) terminó `success` sobre el SHA exacto `e1117403fb562ffa5f95e02f6ac35f8a8be178e8`. La compilación fue del mismo SHA; el smoke funcional se ejecutó en Linux x86_64, sin Docker y con la salida externa bloqueada. El job macOS ARM64 fue `skipped`. Se conserva el [artefacto nativo #1639](https://github.com/JavierGrecco/Rubrova/actions/runs/52505040328/artifacts/18139786585).
+
+| Circuito | Evidencia observada en la ejecución |
+|---|---|
+| Arranque del runtime | PostgreSQL y RMI enlazados a loopback, servidor lsFusion listo, HTTP web 200 y egress externo bloqueado. El login y la navegación nativa completaron sin errores de UI. |
+| Compra y recepción | El operador creó y confirmó desde UI la orden `ZKP/000005` por 10 unidades. MyCompany generó `PIC/000005`; el operador abrió la recepción, completó cantidades y ejecutó la validación nativa. La lectura posterior confirmó recepción Done, cantidad recibida 10, costo ARS 4.000, pendiente 0 y stock 0→10. |
+| Venta, costo y devolución | La UI POS ejecutó una venta de ARS 1.250 en efectivo y concilió pago/saldo de caja. La devolución desde la UI generó reintegro efectivo ARS 1.250, restituyó una unidad y revirtió el costo asociado. Se validaron además asignaciones FIFO/AVCO y límites acumulados de reintegro por medio, incluida una carrera concurrente serializada. |
+| Ticket | PDF original y reimpresión comercial entregados por HTTP 200; la reimpresión quedó marcada `COPIA`, auditada y sin efecto sobre ledgers. La prueba no sustituye la validación de una impresora física. |
+| Caja y cierre | Depósito y retiro de efectivo completados y conciliados. El cierre se bloqueó sin conteo válido; un gerente revisó y confirmó el conteo final, el gate quedó Ready sin ajuste contable implícito y el turno cerró con ventas y efectivo conciliados. |
+| Integraciones | Los escenarios HTTP 400/401/403/408/409/429/503 fueron clasificados; el camino de recuperación tuvo éxito y el incidente quedó persistido. |
+| Inventario y reportes | La vista de inventario histórico y su corte temporal pasaron la aceptación desde UI; se restauraron las métricas actuales al salir del corte. La fixture histórica se limpió de forma confirmada. |
+| Continuidad | Backup/restore PostgreSQL aprobado. Después del reinicio se reconciliaron venta, stock/costo, sesión cerrada, gastos, transferencias, devolución, conteo confirmado y `STALE`, revocación de alcance e incidentes. |
+| Demo aislada | Segundo entorno local con configuración, puertos y base separados: login, apertura de turno y selección del producto demo desde UI aceptados. |
+| Limpieza | Supervisor cerrado ordenadamente y puertos liberados. |
+
+**Qué mejora respecto de #1555:** el ciclo de compra/recepción se volvió a conducir desde la interfaz en esta ejecución; no se limitó a abrir una orden preparada por fixture. El smoke también extendió la verificación de límites acumulados de reintegro, recuperación de integración, backup/restore y modalidad demo local aislada.
+
+**Límites que siguen abiertos:** los maestros iniciales del escenario continúan siendo fixtures sintéticas; no es onboarding G0 limpio. No acepta instalación productiva ni migración, matriz general de mínimo privilegio, autorización gerencial integral para todos los casos de devolución, pagos mixtos de venta como circuito general, fiado, consignación, mayorista, promociones configurables, operación multi-caja offline, integración fiscal ARCA ni conectividad física de impresora/lector. La prueba de ticket valida PDF HTTP; no valida papel, corte ni hardware. Por eso esta aceptación fortalece G1–G8 pero **no cambia el estado del producto: continúa en ingeniería, no listo para instalar en un comercio**.
+
 ## 3. Mapa de reutilización e integración del Retail Core
 
 La primera versión debe usar MyCompany/lsFusion como núcleo transaccional integrado. Rubrova agrega las reglas, controles y experiencia que faltan para el comercio minorista; no reemplaza los documentos ni crea ledgers paralelos.
