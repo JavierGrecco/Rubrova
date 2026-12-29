@@ -146,6 +146,65 @@ class NativePreviewTests(unittest.TestCase):
             with self.assertRaisesRegex(native.RuntimeErrorRubrova, "exactamente un JAR validation-api"):
                 native.validate_client_validation_api(war)
 
+    def test_server_readiness_reads_server_console_log_outside_log_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            log_dir = root / "runtime" / "lsfusion" / "logs"
+            log_dir.mkdir(parents=True)
+            console_log = root / "logs" / "server-console.log"
+            console_log.parent.mkdir(parents=True)
+            console_log.write_text(
+                "Server has successfully started in 120 ms\n"
+                "Executing onStarted action finished\n",
+                encoding="utf-8",
+            )
+            with patch.object(native, "port_is_open", return_value=True):
+                native.wait_for_server_ready(
+                    FakeProcess(),
+                    log_dir,
+                    17652,
+                    timeout=1,
+                    console_log=console_log,
+                )
+
+    def test_server_readiness_heartbeat_reports_state_and_redacts_secrets(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            log_dir = root / "runtime-logs"
+            log_dir.mkdir()
+            console_log = root / "server-console.log"
+            console_log.write_text(
+                "Booting Rubrova\npassword=do-not-print-this\n",
+                encoding="utf-8",
+            )
+            output = io.StringIO()
+            with (
+                patch.object(native, "port_is_open", return_value=False),
+                patch.object(native.time, "monotonic", side_effect=[0.0, 0.0, 31.0, 61.0]),
+                patch.object(native.time, "sleep", return_value=None),
+                patch("sys.stdout", output),
+                self.assertRaisesRegex(native.RuntimeErrorRubrova, "dentro de 60 segundos"),
+            ):
+                native.wait_for_server_ready(
+                    FakeProcess(),
+                    log_dir,
+                    17652,
+                    timeout=60,
+                    console_log=console_log,
+                    heartbeat_interval=30,
+                )
+
+            self.assertIn("RUBROVA_NATIVE_SERVER_BOOTSTRAP=waiting", output.getvalue())
+            self.assertIn("rmi_ready=false", output.getvalue())
+            self.assertIn("onstarted=false", output.getvalue())
+            self.assertIn("[redactado]", output.getvalue())
+            self.assertNotIn("do-not-print-this", output.getvalue())
+
+    def test_native_preview_passes_server_console_log_to_readiness_monitor(self) -> None:
+        preview_source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("console_log=server_log", preview_source)
+        self.assertIn('server_log = log_dir / "server-console.log"', preview_source)
+
     def test_server_readiness_requires_rmi_and_onstarted(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             log_dir = Path(temporary)
@@ -166,7 +225,7 @@ class NativePreviewTests(unittest.TestCase):
             )
             with (
                 patch.object(native, "port_is_open", return_value=True),
-                patch.object(native.time, "monotonic", side_effect=[0.0, 0.0, 2.0]),
+                patch.object(native.time, "monotonic", side_effect=[0.0, 0.0, 0.0, 2.0]),
                 patch.object(native.time, "sleep", return_value=None),
             ):
                 with self.assertRaisesRegex(native.RuntimeErrorRubrova, "onStarted"):

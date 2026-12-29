@@ -698,21 +698,38 @@ def wait_for_port(host: str, port: int, timeout: int, process: subprocess.Popen[
     raise RuntimeErrorRubrova(f"El servicio no abrió {host}:{port} dentro de {timeout} segundos.")
 
 
+def redact_diagnostic_text(content: str) -> str:
+    return re.sub(
+        r"(?i)((?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*)[^\s,;]+",
+        r"\1[redactado]",
+        content,
+    )
+
+
 def wait_for_server_ready(
     process: subprocess.Popen[Any],
     log_dir: Path,
     rmi_port: int,
     timeout: int = STARTUP_TIMEOUT_SECONDS,
+    console_log: Path | None = None,
+    heartbeat_interval: int = 30,
 ) -> None:
     # Wait for application bootstrap, the configured RMI port, and the onStarted action.
-    # The port can open before MyCompany has completed initialization.
+    # The server process writes stdout/stderr to console_log, outside log_dir.
     candidates = [log_dir / "start.log", log_dir / "stdout.log", log_dir / "stderr.log"]
+    if console_log is not None and console_log not in candidates:
+        candidates.append(console_log)
     started = False
     onstarted = False
-    deadline = time.monotonic() + timeout
+    started_at = time.monotonic()
+    deadline = started_at + timeout
+    next_heartbeat = started_at + heartbeat_interval if heartbeat_interval > 0 else None
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            logs = "\n\n".join(f"--- {path} ---\n{tail_file(path, 80)}" for path in candidates)
+            logs = "\n\n".join(
+                f"--- {path} ---\n{redact_diagnostic_text(tail_file(path, 80))}"
+                for path in candidates
+            )
             raise RuntimeErrorRubrova(
                 f"El servidor Rubrova terminó durante el arranque (código {process.returncode}).\n{logs}"
             )
@@ -727,8 +744,38 @@ def wait_for_server_ready(
         rmi_ready = port_is_open("127.0.0.1", rmi_port)
         if started and rmi_ready and onstarted:
             return
+
+        now = time.monotonic()
+        if next_heartbeat is not None and now >= next_heartbeat:
+            elapsed = int(now - started_at)
+            file_states = []
+            for path in candidates:
+                try:
+                    size = path.stat().st_size if path.is_file() else 0
+                except OSError:
+                    size = 0
+                file_states.append(f"{path.name}={size}B")
+            print(
+                "RUBROVA_NATIVE_SERVER_BOOTSTRAP=waiting "
+                f"elapsed_seconds={elapsed} timeout_seconds={timeout} "
+                f"pid={getattr(process, 'pid', 'unknown')} process_alive=true "
+                f"started_marker={str(started).lower()} rmi_ready={str(rmi_ready).lower()} "
+                f"onstarted={str(onstarted).lower()} logs={','.join(file_states)}",
+                flush=True,
+            )
+            excerpt_path = console_log if console_log is not None else candidates[-1]
+            excerpt = redact_diagnostic_text(tail_file(excerpt_path, 20))
+            if excerpt.strip() and excerpt != "(todavía no se creó el archivo de log)":
+                print(
+                    f"--- Últimas 20 líneas de {excerpt_path.name} (secretos redactados) ---\n{excerpt}",
+                    flush=True,
+                )
+            next_heartbeat = now + heartbeat_interval
         time.sleep(2)
-    logs = "\n\n".join(f"--- {path} ---\n{tail_file(path, 80)}" for path in candidates)
+    logs = "\n\n".join(
+        f"--- {path} ---\n{redact_diagnostic_text(tail_file(path, 80))}"
+        for path in candidates
+    )
     raise RuntimeErrorRubrova(
         "El servidor no completó toda la inicialización (inicio, RMI y onStarted) "
         f"dentro de {timeout} segundos.\n{logs}"
@@ -1169,7 +1216,12 @@ def run_preview(config_path: Path, open_browser: bool, allow_tomcat_download: bo
             creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS) if os.name == "nt" else 0,
             start_new_session=(os.name != "nt"),
         )
-        wait_for_server_ready(server_process, logics_dir / "logs", ports["rmi"])
+        wait_for_server_ready(
+            server_process,
+            logics_dir / "logs",
+            ports["rmi"],
+            console_log=server_log,
+        )
         print("Servidor Rubrova y PostgreSQL están listos.")
 
         env = {
