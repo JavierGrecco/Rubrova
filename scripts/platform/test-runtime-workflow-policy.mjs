@@ -21,8 +21,8 @@ test("el smoke nativo Linux es el gate funcional automático y bloqueante", () =
   assert.match(linux, /runs-on: ubuntu-24\.04/);
   assert.match(linux, /needs: \[validate, build-fork\]/);
   assert.match(linux, /timeout-minutes: 30/);
-  assert.match(linux, /cancel-in-progress:\s*false/,
-    "Una actualización de la rama no debe cancelar un smoke nativo que ya está ejecutándose.");
+  assert.match(linux, /cancel-in-progress:\s*true/,
+    "Una revisión nueva debe cancelar el smoke nativo obsoleto de la misma rama.");
   assert.doesNotMatch(linux, /^\s+if:\s*github\.event_name/m);
   assert.doesNotMatch(linux, /continue-on-error:\s*true/);
   assert.match(linux, /RUBROVA_BLOCK_EGRESS:\s*"true"/);
