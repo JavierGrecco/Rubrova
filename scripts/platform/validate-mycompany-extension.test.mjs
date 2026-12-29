@@ -395,6 +395,12 @@ test("FileUtils protege los adjuntos de Receipt Done en el servidor además de l
   assert.ok(retailDocumentLocksSource.includes("CONSTRAINT CHANGED(receipt(ReceiptFile f))"));
   assert.ok(retailDocumentLocksSource.includes("readonly(receipt(f))"));
   assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaTestTryCreateReceiptFileApi"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("inputFileGuardBlocked = CASE WHEN Inventory.readonly(rubrovaCIPosStockReceipt()) THEN 1 ELSE 0"));
+  assert.ok(nativeReplenishmentFixtureSource.includes("rubrovaCIReceiptFileInsertApplyMessage() <- applyMessage();"));
+  assert.ok(uiSmokeSource.includes("UI_FILEUTILS_INPUTFILE_GUARD_RESPONSE_CONFIRMED=true"));
+  assert.ok(uiSmokeSource.includes("UI_FILEUTILS_NEWFILE_CONSTRAINT_CONFIRMED=true"));
+  assert.ok(uiSmokeSource.includes("No se pueden adjuntar archivos a una recepción bloqueada"));
+  assert.ok(uiSmokeSource.includes('file_insert_payload.get("receiptFileObjectCount") != baseline_file_object_count'));
   assert.ok(uiSmokeSource.includes("UI_RECEIPT_FILE_OBJECT_INSERT_DENIED=true"));
   assert.ok(retailDocumentLocksSource.includes("AND done(r)"));
   assert.ok(rubrovaCustomSource.includes("RubrovaRetailDocumentLocks"));
