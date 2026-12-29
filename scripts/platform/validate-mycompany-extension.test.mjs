@@ -572,9 +572,10 @@ test("las corridas se serializan por trabajo sin bloquear toda la rama por macOS
   );
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
-    4,
-    "Los jobs de compilación/diagnóstico y el smoke nativo preservan la ejecución activa; sólo los jobs de validación reemplazable aplican cancelación."
+    3,
+    "Build y diagnósticos no se cancelan; el smoke nativo sí reemplaza una revisión obsoleta de la misma rama."
   );
+  assert.match(runtimeWorkflowSource, /native-runtime-smoke:\\s*\\n[\\s\\S]*?group: rubrova-native-runtime-smoke-\\$\\{\\{ github[.]ref \\}\\}[\\s\\S]*?cancel-in-progress: true/);
   assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?group: rubrova-build-fork-\$\{\{ github[.]ref \}\}[\s\S]*?cancel-in-progress: false/);
   assert.match(runtimeWorkflowSource, /native-runtime-smoke:\s*\n[\s\S]*?group: rubrova-native-runtime-smoke-\$\{\{ github[.]ref \}\}[\s\S]*?cancel-in-progress: false/);
   assert.match(
@@ -1128,9 +1129,10 @@ test("el smoke aceptado corre en Linux x86_64 y sólo admite emulación Mac con 
   assert.doesNotMatch(runtimeWorkflowSource, /group: rubrova-platform-/);
   assert.equal(
     (runtimeWorkflowSource.match(/^      cancel-in-progress: false$/gm) || []).length,
-    4,
-    "Los trabajos relacionados conservan la ejecución activa; el smoke nativo no se cancela cuando llega una revisión posterior."
+    3,
+    "Build y diagnósticos conservan su ejecución; una revisión nueva reemplaza el smoke nativo obsoleto."
   );
+  assert.match(runtimeWorkflowSource, /native-runtime-smoke:\\n[\\s\\S]*?cancel-in-progress: true/);
   assert.match(runtimeWorkflowSource, /build-fork:\s*\n[\s\S]*?timeout-minutes: 20[\s\S]*?cancel-in-progress: false/);
   assert.match(runtimeWorkflowSource, /inputs[.]run_macos_smoke == true/);
   assert.ok(!runtimeWorkflowSource.includes("El cliente web no respondió durante el smoke Docker/Linux"),
