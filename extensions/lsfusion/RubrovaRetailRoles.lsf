@@ -386,6 +386,208 @@ EXTEND FORM employee
     FILTERS rubrovaCanManageCompanyScope(currentUser(), company(pos(sessionScope)))
 ;
 
+// Native membership governance: UserRole, in() and mainRole() remain the
+// single source of truth. This module adds server-side authorization; it
+// does not create a second user, role or membership model.
+rubrovaRoleMembershipSeedMode = DATA LOCAL BOOLEAN ();
+rubrovaInitialOwnerAssigned = DATA BOOLEAN (MasterData.Company);
+
+rubrovaIsRetailRole(UserRole r) =
+    r = userRoleSID('rubrova_cajero') OR
+    r = userRoleSID('rubrova_vendedor') OR
+    r = userRoleSID('rubrova_encargado') OR
+    r = userRoleSID('rubrova_gerente') OR
+    r = userRoleSID('rubrova_administrador') OR
+    r = userRoleSID('rubrova_propietario') OR
+    r = userRoleSID('rubrova_deposito') OR
+    r = userRoleSID('rubrova_cocina') OR
+    r = userRoleSID('rubrova_contador') OR
+    r = userRoleSID('rubrova_auditor');
+
+rubrovaActiveOwnerCount(MasterData.Company c) = (OVERRIDE (GROUP SUM 1
+    IF MasterData.Employee e
+       AND MasterData.legalEntity(e) = c
+       AND rubrovaEmployeeIsActive(e)
+       AND rubrovaIsOwner(e)), 0);
+
+rubrovaOtherActiveOwnerCount(MasterData.Company c, User excluded) = (OVERRIDE (GROUP SUM 1
+    IF MasterData.Employee e
+       AND e != excluded
+       AND MasterData.legalEntity(e) = c
+       AND rubrovaEmployeeIsActive(e)
+       AND rubrovaIsOwner(e)), 0);
+
+rubrovaCanManageEmployeeRoles(User actor, User target) =
+    IF rubrovaEmployeeForUser(target) THEN
+        rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target))
+        AND rubrovaCanManageCompanyScope(actor,
+            MasterData.legalEntity(rubrovaEmployeeForUser(target)))
+    ELSE FALSE;
+
+rubrovaCanManagePlatformMembership(User actor, UserRole r) =
+    has(actor, userRoleSID('admin')) AND NOT rubrovaIsRetailRole(r);
+
+rubrovaCanStartFirstOwnerBootstrap(User actor, MasterData.Employee target) =
+    has(actor, userRoleSID('admin'))
+    AND login(actor) = 'admin'
+    AND rubrovaEmployeeIsActive(target)
+    AND NOT OVERRIDE(rubrovaInitialOwnerAssigned(MasterData.legalEntity(target)), FALSE)
+    AND rubrovaActiveOwnerCount(MasterData.legalEntity(target)) = 0;
+
+rubrovaCanBootstrapFirstOwner(User actor, User target) =
+    IF rubrovaEmployeeForUser(target) THEN
+        has(actor, userRoleSID('admin'))
+        AND login(actor) = 'admin'
+        AND rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target))
+        AND rubrovaIsOwner(target)
+        AND rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target))) = 1
+        AND OVERRIDE(PREV(rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(target)))), FALSE) = FALSE
+        AND PREV(rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target)))) = 0
+    ELSE FALSE;
+
+CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
+    AND rubrovaIsRetailRole(r)
+    AND NOT (
+        rubrovaRoleMembershipSeedMode()
+        OR rubrovaCanManageEmployeeRoles(currentUser(), cu)
+        OR (r = userRoleSID('rubrova_propietario')
+            AND rubrovaCanBootstrapFirstOwner(currentUser(), cu))
+    )
+    MESSAGE 'Sólo el propietario de la empresa puede asignar o revocar perfiles comerciales';
+
+CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
+    AND NOT rubrovaIsRetailRole(r)
+    AND sid(r) != 'default'
+    AND sid(r) != 'selfRegister'
+    AND NOT (
+        rubrovaRoleMembershipSeedMode()
+        OR rubrovaCanManagePlatformMembership(currentUser(), r)
+        OR (sid(r) = 'admin' AND login(cu) = 'admin')
+    )
+    MESSAGE 'Sólo el administrador de plataforma puede modificar roles técnicos';
+
+CONSTRAINT CHANGED(mainRole(User u))
+    AND (rubrovaIsRetailRole(mainRole(u)) OR rubrovaIsRetailRole(PREV(mainRole(u))))
+    AND NOT (
+        rubrovaRoleMembershipSeedMode()
+        OR rubrovaCanManageEmployeeRoles(currentUser(), u)
+    )
+    MESSAGE 'Sólo el propietario de la empresa puede modificar el rol principal comercial';
+
+CONSTRAINT CHANGED(mainRole(User u))
+    AND rubrovaIsRetailRole(PREV(mainRole(u)))
+    AND mainRole(u) IS UserRole
+    AND NOT rubrovaIsRetailRole(mainRole(u))
+    AND mainRole(u) != userRoleSID('default')
+    MESSAGE 'Un perfil comercial no se puede convertir en un rol técnico desde Rubrova';
+
+CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
+    AND r = userRoleSID('rubrova_propietario')
+    AND PREV(rubrovaIsOwner(cu))
+    AND NOT rubrovaIsOwner(cu)
+    AND rubrovaEmployeeForUser(cu)
+    AND rubrovaOtherActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(cu)), cu) = 0
+    MESSAGE 'La empresa debe conservar al menos un propietario activo';
+
+CONSTRAINT CHANGED(mainRole(User u))
+    AND PREV(rubrovaIsOwner(u))
+    AND NOT rubrovaIsOwner(u)
+    AND rubrovaEmployeeForUser(u)
+    AND rubrovaOtherActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(u)), u) = 0
+    MESSAGE 'La empresa debe conservar al menos un propietario activo';
+
+CONSTRAINT CHANGED(isLocked(MasterData.Employee e))
+    AND isLocked(e)
+    AND rubrovaIsOwner(e)
+    AND rubrovaOtherActiveOwnerCount(MasterData.legalEntity(e), e) = 0
+    MESSAGE 'No se puede bloquear al último propietario activo de la empresa';
+
+CONSTRAINT CHANGED(MasterData.archived(MasterData.Employee e))
+    AND MasterData.archived(e)
+    AND rubrovaIsOwner(e)
+    AND rubrovaOtherActiveOwnerCount(MasterData.legalEntity(e), e) = 0
+    MESSAGE 'No se puede archivar al último propietario activo de la empresa';
+
+CONSTRAINT CHANGED(MasterData.legalEntity(MasterData.Employee e))
+    AND PREV(rubrovaIsOwner(e))
+    AND MasterData.legalEntity(e) != PREV(MasterData.legalEntity(e))
+    AND rubrovaOtherActiveOwnerCount(PREV(MasterData.legalEntity(e)), e) = 0
+    MESSAGE 'No se puede mover al último propietario fuera de su empresa';
+
+CONSTRAINT DROPPED(MasterData.Employee e)
+    AND PREV(rubrovaIsOwner(e))
+    AND rubrovaOtherActiveOwnerCount(PREV(MasterData.legalEntity(e)), e) = 0
+    MESSAGE 'No se puede eliminar al último propietario activo de la empresa';
+
+CONSTRAINT CHANGED(rubrovaInitialOwnerAssigned(MasterData.Company c))
+    AND PREV(rubrovaInitialOwnerAssigned(c)) = TRUE
+    AND NOT rubrovaInitialOwnerAssigned(c)
+    MESSAGE 'La inicialización del propietario no se puede restablecer';
+
+WHEN CHANGED(in(CustomUser cu, UserRole r)) AND rubrovaIsRetailRole(r) DO {
+    IF r = userRoleSID('rubrova_propietario') AND in(cu, r) THEN
+        rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(cu))) <- TRUE;
+    IF NOT rubrovaRoleMembershipSeedMode() THEN
+        Rubrova.rubrovaAppendAuditEvent(
+            'EMPLOYEE_RETAIL_ROLE_CHANGED', 'ACCESS_CONTROL', 'INFO',
+            IF in(cu, r) THEN 'GRANTED' ELSE 'REVOKED',
+            'RubrovaRetailRoles', 'in(CustomUser, UserRole)',
+            rubrovaEmployeeForUser(cu), 'Employee',
+            MasterData.id(rubrovaEmployeeForUser(cu)), MasterData.name(rubrovaEmployeeForUser(cu)),
+            'Se modificó el perfil comercial ' + name(r) + '.',
+            IF PREV(in(cu, r)) THEN 'ASIGNADO' ELSE 'SIN_ASIGNAR',
+            IF in(cu, r) THEN 'ASIGNADO' ELSE 'REVOCADO',
+            NULL, NULL, NULL,
+            MasterData.id(MasterData.legalEntity(rubrovaEmployeeForUser(cu))),
+            NULL, NULL, NULL
+        );
+}
+
+WHEN CHANGED(mainRole(User u))
+    AND (rubrovaIsRetailRole(mainRole(u)) OR rubrovaIsRetailRole(PREV(mainRole(u)))) DO {
+    IF mainRole(u) = userRoleSID('rubrova_propietario') AND rubrovaEmployeeForUser(u) THEN
+        rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(u))) <- TRUE;
+    IF NOT rubrovaRoleMembershipSeedMode() THEN
+        Rubrova.rubrovaAppendAuditEvent(
+            'EMPLOYEE_RETAIL_MAIN_ROLE_CHANGED', 'ACCESS_CONTROL', 'INFO',
+            IF rubrovaIsRetailRole(mainRole(u)) THEN 'GRANTED' ELSE 'REVOKED',
+            'RubrovaRetailRoles', 'mainRole(User)',
+            rubrovaEmployeeForUser(u), 'Employee',
+            MasterData.id(rubrovaEmployeeForUser(u)), MasterData.name(rubrovaEmployeeForUser(u)),
+            'Se modificó el perfil comercial principal.',
+            IF rubrovaIsRetailRole(PREV(mainRole(u))) THEN name(PREV(mainRole(u))) ELSE 'SIN_ASIGNAR',
+            IF rubrovaIsRetailRole(mainRole(u)) THEN name(mainRole(u)) ELSE 'REVOCADO',
+            NULL, NULL, NULL,
+            MasterData.id(MasterData.legalEntity(rubrovaEmployeeForUser(u))),
+            NULL, NULL, NULL
+        );
+}
+
+rubrovaBootstrapFirstOwner 'Configurar primer propietario' (MasterData.Employee e) {
+    IF NOT rubrovaCanStartFirstOwnerBootstrap(currentUser(), e) THEN
+        MESSAGE 'La empresa ya tiene propietario o el empleado no está activo';
+    ELSE {
+        in(e, userRoleSID('rubrova_propietario')) <- TRUE;
+        APPLY SERIALIZABLE;
+        IF canceled() THEN RETURN;
+        MESSAGE 'Primer propietario asignado y registrado en auditoría';
+    }
+}
+
+EXTEND FORM employee
+    PROPERTIES(e, ur) in
+        SHOWIF (rubrovaIsRetailRole(ur) AND rubrovaCanManageEmployeeRoles(currentUser(), e))
+            OR rubrovaCanManagePlatformMembership(currentUser(), ur)
+    PROPERTIES(e) rubrovaBootstrapFirstOwner
+        SHOWIF rubrovaCanStartFirstOwnerBootstrap(currentUser(), e)
+        TOOLBAR
+;
+
+EXTEND FORM customUser
+    PROPERTIES(u, ur) in
+        SHOWIF (rubrovaIsRetailRole(ur) AND rubrovaCanManageEmployeeRoles(currentUser(), u))
+            OR rubrovaCanManagePlatformMembership(currentUser(), ur)
+;
 // One-argument predicates below classify the business role only.
 // Server-side consumers must use the Company-scoped overloads and pass the
 // company derived from the document or operation being authorized.
