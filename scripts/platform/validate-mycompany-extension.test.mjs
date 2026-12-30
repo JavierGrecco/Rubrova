@@ -1787,6 +1787,7 @@ test("el conteo físico conserva snapshots por denominación y nunca genera movi
   assert.ok(retailRolesSource.includes("rubrovaCanApproveCashCount(User approver, User operator) ="));
   const roleAssignmentsStart = nativeSalesFixtureSource.indexOf(
     `onFinallyStarted() + {
+    Retail.rubrovaRoleMembershipSeedMode() <- TRUE;
     in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;`
   );
   assert.ok(
@@ -4903,8 +4904,8 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   );
   assert.equal(
     membershipWrites.length,
-    16,
-    "Los únicos writes por SID esperados son el bootstrap técnico (3), el alta productiva del primer propietario (1), CI (11) y demo aislada (1).",
+    17,
+    "Los writes esperados son bootstrap técnico (3), alta productiva del primer propietario (1), CI (11), intento de escalada denegado en CI (1) y demo aislada (1).",
   );
   assert.deepEqual(
     membershipWrites.map((write) => write.sid).sort(),
@@ -4923,6 +4924,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
       "rubrova_gerente",
       "rubrova_propietario",
       "rubrova_vendedor",
+      "rubrova_propietario",
       "rubrova_propietario",
       "rubrova_propietario",
     ].sort(),
