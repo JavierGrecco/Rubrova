@@ -546,7 +546,7 @@ CONSTRAINT CHANGED(MasterData.legalEntity(MasterData.Employee e))
     AND rubrovaOtherActiveOwnerCount(PREV(MasterData.legalEntity(e)), e) = 0
     MESSAGE 'No se puede mover al último propietario fuera de su empresa';
 
-CONSTRAINT DROPPED(MasterData.Employee e)
+CONSTRAINT DROPPED(e IS MasterData.Employee)
     AND (
         PREV(in(e, userRoleSID('rubrova_propietario')))
         OR PREV(mainRole[User](e)) = userRoleSID('rubrova_propietario')
