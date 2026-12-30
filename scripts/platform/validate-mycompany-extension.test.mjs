@@ -4937,8 +4937,8 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   );
   assert.equal(
     mainRoleWrites.length,
-    1,
-    "La sonda CI debe ser la única escritura mainRole identificada por el guard.",
+    2,
+    "Las únicas escrituras mainRole identificadas son la sonda positiva y el intento adversarial de CI; producción no debe escribirlo fuera de una ruta autorizada.",
   );
   assert.ok(nativeSalesFixtureSource.includes(
     "mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');"
