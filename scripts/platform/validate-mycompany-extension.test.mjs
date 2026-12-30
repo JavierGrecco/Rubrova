@@ -4937,8 +4937,8 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   );
   assert.equal(
     mainRoleWrites.length,
-    2,
-    "Las únicas escrituras mainRole identificadas son la sonda positiva y el intento adversarial de CI; producción no debe escribirlo fuera de una ruta autorizada.",
+    3,
+    "Las únicas escrituras mainRole identificadas son la sonda positiva y dos intentos adversariales de CI; producción no debe escribirlo fuera de una ruta autorizada.",
   );
   assert.ok(nativeSalesFixtureSource.includes(
     "mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');"
@@ -5433,6 +5433,8 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
   assert.ok(retailRolesSource.includes("rubrovaInitialOwnerAssigned = DATA BOOLEAN (MasterData.Company);"));
   assert.ok(retailRolesSource.includes("CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))"));
   assert.ok(retailRolesSource.includes("CONSTRAINT CHANGED(mainRole(User u))"));
+  assert.ok(retailRolesSource.includes("Sólo el administrador de plataforma puede asignar roles técnicos como rol principal"));
+  assert.ok(retailRolesSource.includes("NOT has(currentUser(), userRoleSID('admin'))"));
   assert.ok(retailRolesSource.includes("rubrovaCanManageEmployeeRoles(currentUser(), cu)"));
   assert.ok(retailRolesSource.includes("rubrovaCanBootstrapFirstOwner(currentUser(), cu)"));
   assert.ok(retailRolesSource.includes("rubrovaEmployeeActiveForRoleManagement(MasterData.Employee e) ="));
@@ -5447,6 +5449,9 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
   assert.ok(retailRolesSource.includes("EMPLOYEE_RETAIL_MAIN_ROLE_CHANGED"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestAdminCannotGrantRetailRoleApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestAdminCannotChangeRetailMainRoleApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashierCannotBecomeTechnicalAdminApi () {"));
+  assert.ok(uiSmokeSource.includes("UI_RETAIL_MAIN_ROLE_TECHNICAL_ESCALATION_DENIED=true"));
+  assert.ok(nativeSmokeSource.includes('"UI_RETAIL_MAIN_ROLE_TECHNICAL_ESCALATION_DENIED=true"'));
   assert.ok(uiSmokeSource.includes("UI_RETAIL_ROLE_MEMBERSHIP_ADMIN_DENIED=true"));
   assert.ok(uiSmokeSource.includes("UI_RETAIL_MAIN_ROLE_ADMIN_DENIED=true"));
   assert.ok(nativeSmokeSource.includes('"UI_RETAIL_ROLE_MEMBERSHIP_ADMIN_DENIED=true"'));

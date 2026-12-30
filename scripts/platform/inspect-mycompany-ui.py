@@ -5225,6 +5225,23 @@ def verify_cash_count_workflow(
     )
     context, page = cashier_context, cashier_page
 
+    cashier_technical_role_attempt = fetch_sales_fixture_payload(
+        cashier_context, url,
+        "rubrovaTestCashierCannotBecomeTechnicalAdminApi",
+        "cashier_main_role_technical_admin_denial",
+    )
+    if (
+        _cash_expense_number(cashier_technical_role_attempt, "mutationCompleted", "cashier main role technical admin") != 0
+        or _cash_expense_number(cashier_technical_role_attempt, "cashierMainRoleIsTechnicalAdmin", "cashier main role technical admin") != 0
+        or _cash_expense_number(cashier_technical_role_attempt, "cashierRoleRemainsCashier", "cashier main role technical admin") != 1
+        or "Sólo el administrador de plataforma" not in str(cashier_technical_role_attempt.get("applyMessage") or "")
+    ):
+        raise RuntimeError(
+            "El cajero pudo escalar a admin técnico mediante mainRole(User): "
+            + json.dumps(cashier_technical_role_attempt, ensure_ascii=False)
+        )
+    print("UI_RETAIL_MAIN_ROLE_TECHNICAL_ESCALATION_DENIED=true")
+
     session_tabs = visible_tab_bar_items(page, "Turno")
     if len(session_tabs) != 1:
         visible_snapshot(page, "UI_CASH_COUNT_SESSION_TAB_NOT_UNIQUE")

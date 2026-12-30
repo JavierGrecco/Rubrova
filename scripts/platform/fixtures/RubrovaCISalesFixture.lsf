@@ -933,6 +933,25 @@ rubrovaTestAdminCannotChangeRetailMainRoleApi () {
         cashierRoleRemainsCashier = CASE WHEN Retail.rubrovaIsCashier(rubrovaCITestCashier()) THEN 1 ELSE 0;
 } @@api;
 
+rubrovaCICashierMainRoleTechnicalAttemptCompleted = DATA BOOLEAN ();
+rubrovaCICashierMainRoleTechnicalAttemptMessage = DATA STRING[300] ();
+
+rubrovaTestCashierCannotBecomeTechnicalAdminApi () {
+    rubrovaCICashierMainRoleTechnicalAttemptCompleted() <- NULL;
+    rubrovaCICashierMainRoleTechnicalAttemptMessage() <- NULL;
+    NEWSESSION {
+        mainRole[User](rubrovaCITestCashier()) <- userRoleSID('admin');
+        APPLY SERIALIZABLE;
+        IF canceled() THEN rubrovaCICashierMainRoleTechnicalAttemptMessage() <- applyMessage();
+        ELSE rubrovaCICashierMainRoleTechnicalAttemptCompleted() <- TRUE;
+    }
+    EXPORT JSON FROM
+        mutationCompleted = CASE WHEN rubrovaCICashierMainRoleTechnicalAttemptCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCICashierMainRoleTechnicalAttemptMessage(),
+        cashierMainRoleIsTechnicalAdmin = CASE WHEN mainRole(rubrovaCITestCashier()) = userRoleSID('admin') THEN 1 ELSE 0,
+        cashierRoleRemainsCashier = CASE WHEN Retail.rubrovaIsCashier(rubrovaCITestCashier()) THEN 1 ELSE 0;
+} @@api;
+
 // CI-only native Security catalog.
 // Security.securityPolicy consumes NavigatorElement, ActionOrProperty and PropertyGroup.
 // Enumerate the NavigatorElement base class once: Reflection synchronizes folders and actions
