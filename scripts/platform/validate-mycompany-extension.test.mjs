@@ -5435,6 +5435,10 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
   assert.ok(retailRolesSource.includes("CONSTRAINT CHANGED(mainRole(User u))"));
   assert.ok(retailRolesSource.includes("rubrovaCanManageEmployeeRoles(currentUser(), cu)"));
   assert.ok(retailRolesSource.includes("rubrovaCanBootstrapFirstOwner(currentUser(), cu)"));
+  assert.ok(retailRolesSource.includes("OVERRIDE(rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target)), FALSE)"));
+  assert.ok(retailRolesSource.includes("OVERRIDE(rubrovaCanManageCompanyScope("));
+  assert.ok(retailRolesSource.includes("OVERRIDE(rubrovaEmployeeIsActive(target), FALSE)"));
+
   assert.ok(retailRolesSource.includes("rubrovaOtherActiveOwnerCount"));
   assert.ok(retailRolesSource.includes("rubrovaBootstrapFirstOwner"));
   assert.ok(retailRolesSource.includes("APPLY SERIALIZABLE;"));

@@ -419,9 +419,10 @@ rubrovaOtherActiveOwnerCount(MasterData.Company c, User excluded) = (OVERRIDE (G
 
 rubrovaCanManageEmployeeRoles(User actor, User target) =
     IF rubrovaEmployeeForUser(target) THEN
-        rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target))
-        AND rubrovaCanManageCompanyScope(actor,
-            MasterData.legalEntity(rubrovaEmployeeForUser(target)))
+        OVERRIDE(rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target)), FALSE)
+        AND OVERRIDE(rubrovaCanManageCompanyScope(
+            actor, MasterData.legalEntity(rubrovaEmployeeForUser(target))
+        ), FALSE)
     ELSE FALSE;
 
 rubrovaCanManagePlatformMembership(User actor, UserRole r) =
@@ -430,7 +431,7 @@ rubrovaCanManagePlatformMembership(User actor, UserRole r) =
 rubrovaCanStartFirstOwnerBootstrap(User actor, MasterData.Employee target) =
     has(actor, userRoleSID('admin'))
     AND login(actor) = 'admin'
-    AND rubrovaEmployeeIsActive(target)
+    AND OVERRIDE(rubrovaEmployeeIsActive(target), FALSE)
     AND NOT OVERRIDE(rubrovaInitialOwnerAssigned(MasterData.legalEntity(target)), FALSE)
     AND rubrovaActiveOwnerCount(MasterData.legalEntity(target)) = 0;
 
@@ -438,7 +439,7 @@ rubrovaCanBootstrapFirstOwner(User actor, User target) =
     IF rubrovaEmployeeForUser(target) THEN
         has(actor, userRoleSID('admin'))
         AND login(actor) = 'admin'
-        AND rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target))
+        AND OVERRIDE(rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target)), FALSE)
         AND rubrovaIsOwner(target)
         AND rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target))) = 1
         AND OVERRIDE(PREV(rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(target)))), FALSE) = FALSE
