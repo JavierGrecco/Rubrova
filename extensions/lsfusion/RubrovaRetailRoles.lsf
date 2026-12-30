@@ -404,6 +404,19 @@ rubrovaIsRetailRole(UserRole r) =
     r = userRoleSID('rubrova_contador') OR
     r = userRoleSID('rubrova_auditor');
 
+// Nullable MyCompany predicates are normalized explicitly to fail closed.
+// lsFusion OVERRIDE is reserved here for its native aggregate semantics.
+rubrovaRoleMembershipSeedModeEnabled() =
+    CASE WHEN rubrovaRoleMembershipSeedMode() THEN TRUE ELSE FALSE;
+
+rubrovaEmployeeActiveForRoleManagement(MasterData.Employee e) =
+    CASE WHEN rubrovaEmployeeIsActive(e) THEN TRUE ELSE FALSE;
+
+rubrovaCanManageCompanyForRoleManagement(User actor, MasterData.Company c) =
+    CASE WHEN rubrovaCanManageCompanyScope(actor, c) THEN TRUE ELSE FALSE;
+
+rubrovaInitialOwnerNotAssigned(MasterData.Company c) =
+    CASE WHEN rubrovaInitialOwnerAssigned(c) THEN FALSE ELSE TRUE;
 rubrovaActiveOwnerCount(MasterData.Company c) = (OVERRIDE (GROUP SUM 1
     IF MasterData.Employee e
        AND MasterData.legalEntity(e) = c
@@ -419,10 +432,10 @@ rubrovaOtherActiveOwnerCount(MasterData.Company c, User excluded) = (OVERRIDE (G
 
 rubrovaCanManageEmployeeRoles(User actor, User target) =
     IF rubrovaEmployeeForUser(target) THEN
-        OVERRIDE(rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target)), FALSE)
-        AND OVERRIDE(rubrovaCanManageCompanyScope(
+        rubrovaEmployeeActiveForRoleManagement(rubrovaEmployeeForUser(target))
+        AND rubrovaCanManageCompanyForRoleManagement(
             actor, MasterData.legalEntity(rubrovaEmployeeForUser(target))
-        ), FALSE)
+        )
     ELSE FALSE;
 
 rubrovaCanManagePlatformMembership(User actor, UserRole r) =
@@ -431,25 +444,25 @@ rubrovaCanManagePlatformMembership(User actor, UserRole r) =
 rubrovaCanStartFirstOwnerBootstrap(User actor, MasterData.Employee target) =
     has(actor, userRoleSID('admin'))
     AND login(actor) = 'admin'
-    AND OVERRIDE(rubrovaEmployeeIsActive(target), FALSE)
-    AND NOT OVERRIDE(rubrovaInitialOwnerAssigned(MasterData.legalEntity(target)), FALSE)
+    AND rubrovaEmployeeActiveForRoleManagement(target)
+    AND rubrovaInitialOwnerNotAssigned(MasterData.legalEntity(target))
     AND rubrovaActiveOwnerCount(MasterData.legalEntity(target)) = 0;
 
 rubrovaCanBootstrapFirstOwner(User actor, User target) =
     IF rubrovaEmployeeForUser(target) THEN
         has(actor, userRoleSID('admin'))
         AND login(actor) = 'admin'
-        AND OVERRIDE(rubrovaEmployeeIsActive(rubrovaEmployeeForUser(target)), FALSE)
+        AND rubrovaEmployeeActiveForRoleManagement(rubrovaEmployeeForUser(target))
         AND rubrovaIsOwner(target)
         AND rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target))) = 1
-        AND OVERRIDE(PREV(rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(target)))), FALSE) = FALSE
+        AND (CASE WHEN PREV(rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(target)))) THEN FALSE ELSE TRUE)
         AND PREV(rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target)))) = 0
     ELSE FALSE;
 
 CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
     AND rubrovaIsRetailRole(r)
     AND NOT (
-        OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE)
+        rubrovaRoleMembershipSeedModeEnabled()
         OR rubrovaCanManageEmployeeRoles(currentUser(), cu)
         OR (r = userRoleSID('rubrova_propietario')
             AND rubrovaCanBootstrapFirstOwner(currentUser(), cu))
@@ -461,7 +474,7 @@ CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
     AND sid(r) != 'default'
     AND sid(r) != 'selfRegister'
     AND NOT (
-        OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE)
+        rubrovaRoleMembershipSeedModeEnabled()
         OR rubrovaCanManagePlatformMembership(currentUser(), r)
         OR (sid(r) = 'admin' AND login(cu) = 'admin')
     )
@@ -470,7 +483,7 @@ CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
 CONSTRAINT CHANGED(mainRole(User u))
     AND (rubrovaIsRetailRole(mainRole(u)) OR rubrovaIsRetailRole(PREV(mainRole(u))))
     AND NOT (
-        OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE)
+        rubrovaRoleMembershipSeedModeEnabled()
         OR rubrovaCanManageEmployeeRoles(currentUser(), u)
     )
     MESSAGE 'Sólo el propietario de la empresa puede modificar el rol principal comercial';
@@ -528,7 +541,7 @@ CONSTRAINT CHANGED(rubrovaInitialOwnerAssigned(MasterData.Company c))
 WHEN CHANGED(in(CustomUser cu, UserRole r)) AND rubrovaIsRetailRole(r) DO {
     IF r = userRoleSID('rubrova_propietario') AND in(cu, r) THEN
         rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(cu))) <- TRUE;
-    IF NOT OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE) THEN
+    IF NOT rubrovaRoleMembershipSeedModeEnabled() THEN
         Rubrova.rubrovaAppendAuditEvent(
             'EMPLOYEE_RETAIL_ROLE_CHANGED', 'ACCESS_CONTROL', 'INFO',
             IF in(cu, r) THEN 'GRANTED' ELSE 'REVOKED',
@@ -548,7 +561,7 @@ WHEN CHANGED(mainRole(User u))
     AND (rubrovaIsRetailRole(mainRole(u)) OR rubrovaIsRetailRole(PREV(mainRole(u)))) DO {
     IF mainRole(u) = userRoleSID('rubrova_propietario') AND rubrovaEmployeeForUser(u) THEN
         rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(u))) <- TRUE;
-    IF NOT OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE) THEN
+    IF NOT rubrovaRoleMembershipSeedModeEnabled() THEN
         Rubrova.rubrovaAppendAuditEvent(
             'EMPLOYEE_RETAIL_MAIN_ROLE_CHANGED', 'ACCESS_CONTROL', 'INFO',
             IF rubrovaIsRetailRole(mainRole(u)) THEN 'GRANTED' ELSE 'REVOKED',
