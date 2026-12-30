@@ -456,7 +456,7 @@ rubrovaCanBootstrapFirstOwner(User actor, User target) =
         AND rubrovaIsOwner(target)
         AND rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target))) = 1
         AND NOT PREV(rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(target))))
-        AND PREV(rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target)))) = 0
+        AND NOT PREV(in(target, userRoleSID('rubrova_propietario')))
     ELSE NULL;
 
 CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
@@ -506,14 +506,20 @@ CONSTRAINT CHANGED(mainRole(User u))
 
 CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
     AND r = userRoleSID('rubrova_propietario')
-    AND PREV(rubrovaIsOwner(cu))
+    AND (
+        PREV(in(cu, userRoleSID('rubrova_propietario')))
+        OR PREV(mainRole(cu)) = userRoleSID('rubrova_propietario')
+    )
     AND NOT rubrovaIsOwner(cu)
     AND rubrovaEmployeeForUser(cu)
     AND rubrovaOtherActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(cu)), cu) = 0
     MESSAGE 'La empresa debe conservar al menos un propietario activo';
 
 CONSTRAINT CHANGED(mainRole(User u))
-    AND PREV(rubrovaIsOwner(u))
+    AND (
+        PREV(in(u, userRoleSID('rubrova_propietario')))
+        OR PREV(mainRole(u)) = userRoleSID('rubrova_propietario')
+    )
     AND NOT rubrovaIsOwner(u)
     AND rubrovaEmployeeForUser(u)
     AND rubrovaOtherActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(u)), u) = 0
@@ -532,13 +538,19 @@ CONSTRAINT CHANGED(MasterData.archived(MasterData.Employee e))
     MESSAGE 'No se puede archivar al último propietario activo de la empresa';
 
 CONSTRAINT CHANGED(MasterData.legalEntity(MasterData.Employee e))
-    AND PREV(rubrovaIsOwner(e))
+    AND (
+        PREV(in(e, userRoleSID('rubrova_propietario')))
+        OR PREV(mainRole(e)) = userRoleSID('rubrova_propietario')
+    )
     AND MasterData.legalEntity(e) != PREV(MasterData.legalEntity(e))
     AND rubrovaOtherActiveOwnerCount(PREV(MasterData.legalEntity(e)), e) = 0
     MESSAGE 'No se puede mover al último propietario fuera de su empresa';
 
 CONSTRAINT DROPPED(MasterData.Employee e)
-    AND PREV(rubrovaIsOwner(e))
+    AND (
+        PREV(in(e, userRoleSID('rubrova_propietario')))
+        OR PREV(mainRole(e)) = userRoleSID('rubrova_propietario')
+    )
     AND rubrovaOtherActiveOwnerCount(PREV(MasterData.legalEntity(e)), e) = 0
     MESSAGE 'No se puede eliminar al último propietario activo de la empresa';
 

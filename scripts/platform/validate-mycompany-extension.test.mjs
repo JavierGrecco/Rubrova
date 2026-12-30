@@ -5446,6 +5446,14 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
   assert.ok(retailRolesSource.includes("rubrovaOtherActiveOwnerCount"));
   assert.ok(retailRolesSource.includes("rubrovaBootstrapFirstOwner"));
   assert.ok(retailRolesSource.includes("APPLY SERIALIZABLE;"));
+  assert.doesNotMatch(retailRolesSource, /PREV\(rubrovaIsOwner\(/,
+    "PREV debe aplicarse a las propiedades persistidas in/mainRole, no a un predicado calculado sobre UserRole.");
+  assert.doesNotMatch(retailRolesSource, /PREV\(rubrovaActiveOwnerCount\(/,
+    "El bootstrap no debe aplicar PREV a un agregado calculado de propietarios.");
+  assert.ok(retailRolesSource.includes("PREV(in(cu, userRoleSID('rubrova_propietario')))"));
+  assert.ok(retailRolesSource.includes("PREV(mainRole(cu)) = userRoleSID('rubrova_propietario')"));
+  assert.ok(retailRolesSource.includes("PREV(in(e, userRoleSID('rubrova_propietario')))"));
+  assert.ok(retailRolesSource.includes("PREV(mainRole(e)) = userRoleSID('rubrova_propietario')"));
   assert.ok(retailRolesSource.includes("EMPLOYEE_RETAIL_ROLE_CHANGED"));
   assert.ok(retailRolesSource.includes("EMPLOYEE_RETAIL_MAIN_ROLE_CHANGED"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestAdminCannotGrantRetailRoleApi () {"));
