@@ -508,7 +508,7 @@ CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
     AND r = userRoleSID('rubrova_propietario')
     AND (
         PREV(in(cu, userRoleSID('rubrova_propietario')))
-        OR PREV(mainRole(cu)) = userRoleSID('rubrova_propietario')
+        OR PREV(mainRole[User](cu)) = userRoleSID('rubrova_propietario')
     )
     AND NOT rubrovaIsOwner(cu)
     AND rubrovaEmployeeForUser(cu)
@@ -540,7 +540,7 @@ CONSTRAINT CHANGED(MasterData.archived(MasterData.Employee e))
 CONSTRAINT CHANGED(MasterData.legalEntity(MasterData.Employee e))
     AND (
         PREV(in(e, userRoleSID('rubrova_propietario')))
-        OR PREV(mainRole(e)) = userRoleSID('rubrova_propietario')
+        OR PREV(mainRole[User](e)) = userRoleSID('rubrova_propietario')
     )
     AND MasterData.legalEntity(e) != PREV(MasterData.legalEntity(e))
     AND rubrovaOtherActiveOwnerCount(PREV(MasterData.legalEntity(e)), e) = 0
@@ -549,7 +549,7 @@ CONSTRAINT CHANGED(MasterData.legalEntity(MasterData.Employee e))
 CONSTRAINT DROPPED(MasterData.Employee e)
     AND (
         PREV(in(e, userRoleSID('rubrova_propietario')))
-        OR PREV(mainRole(e)) = userRoleSID('rubrova_propietario')
+        OR PREV(mainRole[User](e)) = userRoleSID('rubrova_propietario')
     )
     AND rubrovaOtherActiveOwnerCount(PREV(MasterData.legalEntity(e)), e) = 0
     MESSAGE 'No se puede eliminar al último propietario activo de la empresa';
