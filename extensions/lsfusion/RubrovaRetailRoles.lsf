@@ -404,19 +404,19 @@ rubrovaIsRetailRole(UserRole r) =
     r = userRoleSID('rubrova_contador') OR
     r = userRoleSID('rubrova_auditor');
 
-// Nullable MyCompany predicates are normalized explicitly to fail closed.
-// lsFusion OVERRIDE is reserved here for its native aggregate semantics.
+// In lsFusion BOOLEAN, NULL is the false/unset value. These aliases preserve
+// native boolean semantics; NOT turns an absent grant into a positive denial.
 rubrovaRoleMembershipSeedModeEnabled() =
-    CASE WHEN rubrovaRoleMembershipSeedMode() THEN TRUE ELSE FALSE;
+    rubrovaRoleMembershipSeedMode();
 
 rubrovaEmployeeActiveForRoleManagement(MasterData.Employee e) =
-    CASE WHEN rubrovaEmployeeIsActive(e) THEN TRUE ELSE FALSE;
+    rubrovaEmployeeIsActive(e);
 
 rubrovaCanManageCompanyForRoleManagement(User actor, MasterData.Company c) =
-    CASE WHEN rubrovaCanManageCompanyScope(actor, c) THEN TRUE ELSE FALSE;
+    rubrovaCanManageCompanyScope(actor, c);
 
 rubrovaInitialOwnerNotAssigned(MasterData.Company c) =
-    CASE WHEN rubrovaInitialOwnerAssigned(c) THEN FALSE ELSE TRUE;
+    NOT rubrovaInitialOwnerAssigned(c);
 rubrovaActiveOwnerCount(MasterData.Company c) = (OVERRIDE (GROUP SUM 1
     IF MasterData.Employee e
        AND MasterData.legalEntity(e) = c
@@ -436,7 +436,7 @@ rubrovaCanManageEmployeeRoles(User actor, User target) =
         AND rubrovaCanManageCompanyForRoleManagement(
             actor, MasterData.legalEntity(rubrovaEmployeeForUser(target))
         )
-    ELSE FALSE;
+    ELSE NULL;
 
 rubrovaCanManagePlatformMembership(User actor, UserRole r) =
     has(actor, userRoleSID('admin')) AND NOT rubrovaIsRetailRole(r);
@@ -455,9 +455,9 @@ rubrovaCanBootstrapFirstOwner(User actor, User target) =
         AND rubrovaEmployeeActiveForRoleManagement(rubrovaEmployeeForUser(target))
         AND rubrovaIsOwner(target)
         AND rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target))) = 1
-        AND (CASE WHEN PREV(rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(target)))) THEN FALSE ELSE TRUE)
+        AND NOT PREV(rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(target))))
         AND PREV(rubrovaActiveOwnerCount(MasterData.legalEntity(rubrovaEmployeeForUser(target)))) = 0
-    ELSE FALSE;
+    ELSE NULL;
 
 CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
     AND rubrovaIsRetailRole(r)
