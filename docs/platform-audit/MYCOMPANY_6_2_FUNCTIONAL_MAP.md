@@ -41,7 +41,7 @@ Esto confirma que el paquete inglés no es suficiente para comprender las partic
 
 ## 2. Composición e inventario de dominios
 
-El catálogo estático de la revisión fijada identifica 800 módulos LSF de MyCompany. La raíz de la aplicación de Rubrova es \`RubrovaCustom\`; desde esa raíz se alcanza un cierre de 721 módulos: 688 de MyCompany, 24 de lsFusion y 9 módulos Rubrova (la raíz `RubrovaCustom` y ocho extensiones propias). Quedan 112 módulos MyCompany fuera del cierre: 96 regionales y 16 no regionales. No se descartan por ese motivo.
+El catálogo estático fijado identifica 800 módulos LSF de MyCompany, 49 de lsFusion y 12 declaraciones LSF de Rubrova. La raíz de la aplicación es `RubrovaCustom`; el artefacto `rubrova-lsf-source-catalog` de CI #869 (HEAD `a1f1fe1`) confirma un cierre de **724 declaraciones**: 688 de MyCompany, 24 de lsFusion y 12 de Rubrova (la raíz y once extensiones). Quedan 112 módulos MyCompany y 25 módulos lsFusion fuera del cierre. La cifra anterior de 721/9 Rubrova correspondía a una composición previa y queda sustituida por este inventario. La salida se calcula desde el código y los locks; regenerarla si cambia cualquier `REQUIRE` o el root.
 
 | Dominio fuente | Módulos | Cobertura funcional preliminar |
 |---|---:|---|

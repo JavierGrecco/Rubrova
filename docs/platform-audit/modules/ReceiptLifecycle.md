@@ -94,6 +94,17 @@ No se sustituye por active(receipt): en la fuente active(Receipt) significa done
 
 El diagrama representa el contrato y la ruta revisada; los efectos aceptados por runtime se delimitan en §11.
 
+## 3.1 Compra recibida que abastece el POS — pedido creado por operador
+
+La fixture efímera prepara los datos maestros y operativos que necesita el escenario: proveedor `de prueba Rubrova Proveedor`, producto `Producto de prueba Rubrova`, unidad, moneda ARS, depósito y puesto POS. El producto se marca explícitamente como comprable. **No se crea la orden de abastecimiento en `loadDefaultData`.**
+
+El smoke autentica un propietario y crea el pedido desde Compras / Órdenes de compra mediante el formulario nativo de MyCompany: NEW, proveedor, ubicación, moneda, referencia, línea, cantidad 10, precio ARS 400 y `confirmDraft(o)`. La acción upstream confirma el pedido y `PurchaseOrderReceipt` genera la recepción `Ready` relacionada. La API de fixture se usa sólo después de la confirmación UI para retener la identidad de esa recepción; no crea el pedido, no completa cantidades y no inserta movimientos en los ledgers.
+
+La recepción se completa desde la interfaz: doble clic sobre la celda del número abre `Receipt`, `Fill done` prepara las cantidades y `Mark as Done` ejecuta `validate(r)`. La lectura independiente posterior concilia número de pedido/recepción, cantidad recibida, pendiente del pedido, `ReceiptInvLedger`, `ReceiptCostLedger`, unidades ubicadas en hijas (`ledgerDone`), unidades que permanecen en la ubicación principal (`toDo`) y los agregados `inQuantity`, `outQuantity` y `onHand`.
+
+**Referencia funcional:** 10 unidades recibidas, 0 ubicadas en depósitos hijos, 10 en el depósito principal y ARS 4.000 de costo. La venta posterior debe reducir `onHand` a 9 y la devolución debe restituirlo a 10. No se acepta el circuito sólo porque compile o porque una API cree los documentos.
+
+**Evidencia runtime previa al cambio de creación del pedido:** ejecución nativa [#50823002299](https://github.com/JavierGrecco/Rubrova/actions/runs/50823002299), HEAD `cd191f0`. Confirmó la recepción `PIC/000001` en estado Done, 10 unidades recibidas, 0 unidades en hijas, 10 en ubicación principal, stock de 0 a 10 y ARS 4.000 de costo; en esa misma ejecución pasaron venta/cobro POS, devolución, PDF original/reimpresión y persistencia. En ese smoke el pedido todavía se originaba en la fixture. La revisión `5b22083` reemplaza esa parte por el flujo UI; su compilación y smoke propios siguen pendientes y no deben declararse aceptados hasta finalizar.
 ## 4. Modelo de datos, cardinalidades y semántica
 
 ### 4.1 Entidades y relaciones
@@ -298,3 +309,13 @@ La aceptación #613 se ejecutó con fixtures sintéticas sobre macOS ARM64 nativ
 - [Manual técnico](../../ENGINEERING_MASTER.md), [resiliencia](../../INTEGRATION_RESILIENCE_AND_ERROR_HANDLING.md) y [seguridad](../../SECURITY_POSTURE.md).
 
 **Definición de terminado:** una persona puede modificar una parte de este ciclo identificando el módulo dueño, la frontera documental, el ledger productor, la configuración que lo condiciona y la prueba que debe volver a pasar; ningún dato/ledger se duplica por desconocer la capacidad nativa.
+
+## Revalidación integrada de inventario y costo — smoke Linux #50782639107, 21 de diciembre de 2026
+
+El smoke [#50782639107](https://github.com/JavierGrecco/Rubrova/actions/runs/50782639107) aceptó de nuevo la compra/recepción que abastece el POS en la base nativa Linux: orden `ZKP/000002`, Receipt `PIC/000002` Done, cantidad 10, stock 0→10, costo recibido ARS 4.000, pendiente 0 e ingreso 10. La normalización de `Inventory.outQuantity` sin movimientos ahora devuelve cero y no bloquea la conciliación.
+
+También pasaron en la misma ejecución las pruebas sintéticas independientes de cancelación de recepciones Done/Ready, reposición de cantidades pendientes, put-away parcial y diagnóstico FIFO/AVCO. La venta UI posterior llevó el stock de 10 a 9; la devolución UI lo restableció a 10. El escenario no mezcló la reposición/cantidad pendiente con el stock físico.
+
+**Límite conservado:** `rubrovaPrepareRetailPurchaseStockApi` de la fixture temporal crea/prepara pedido y recepción ejecutando el ciclo de negocio nativo. No es una alta de pedido y recepción conducida enteramente por el usuario desde formularios. La factura de proveedor usa UI nativa de `Crear factura`, pero el pedido/recepción origen de esa prueba también fue preparado por fixture. El siguiente gate debe recorrer desde UI proveedor existente/alta, pedido, línea, confirmación, recepción parcial/completa, ubicación y costo, con lecturas independientes; las fixture APIs permanecerán sólo como soporte diagnóstico y no como supuesto de flujo comercial aceptado.
+
+**Estado:** los contratos de documentos, stock y costo alcanzan aceptación C3 para escenarios sintéticos de CI; la compra integrada de punta a punta por operador todavía no está aceptada.

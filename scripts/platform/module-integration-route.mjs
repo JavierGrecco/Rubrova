@@ -279,8 +279,12 @@ const MODULE_PASSPORTS = {
     title: "Ficha integrada — crédito/fiado, consignación y ventas mayoristas",
   },
   RubrovaRetailRoles: {
-    path: "docs/SECURITY_AND_AUDIT.md",
-    title: "Ficha integrada — roles comerciales y autorizaciones Rubrova",
+    path: "docs/platform-audit/modules/RubrovaRetailRoles.md",
+    title: "Ficha de integración — RubrovaRetailRoles",
+  },
+  RubrovaRetailDocumentLocks: {
+    path: "docs/platform-audit/modules/RubrovaRetailDocumentLocks.md",
+    title: "Ficha de integración — RubrovaRetailDocumentLocks",
   },
   RubrovaCustomerTicket: {
     path: "docs/platform-audit/modules/RubrovaCustomerTicket.md",
@@ -912,7 +916,7 @@ export function renderModuleIntegrationRoute(route) {
     `- **Dominio de archivo:** ${route.domain}`,
     `- **Namespace:** ${route.namespace || "(sin namespace declarado)"}`,
     `- **Fuente exacta:** \`${route.path}\``,
-    `- **Commit de origen:** ${route.sourceCommit || (route.product === "Extensiones Rubrova" ? "(fuente propia: revisar HEAD de main)" : "(ver source-lock)") }`,
+    `- **Commit de origen:** ${route.sourceCommit || (route.product === "Extensiones Rubrova" ? "(fuente propia: verificar el SHA del commit bajo prueba; no asumir main)" : "(ver source-lock)") }`,
     `- **REQUIRE directos (${route.requires.length}):** ${route.requireDetails.length ? route.requireDetails.map(item => item.path ? item.moduleName + " (" + item.product + ": " + item.path + ")" : item.moduleName + " (no resuelto en el catálogo)").join("; ") : "(ninguno)" }`,
     `- **Consumidores directos detectados (${route.consumers.length}):** ${route.consumers.length ? route.consumers.map(item => item.moduleName + " (" + item.product + ": " + item.path + ")").join("; ") : "(ninguno en el catálogo estructural)" }`,
     `- **Dependencias transitivas (${route.transitiveRequires.length}):** ${route.transitiveRequires.length ? route.transitiveRequires.map(item => item.moduleName + " [nivel " + item.depth + "]").join("; ") : "(ninguna resuelta)" }`,

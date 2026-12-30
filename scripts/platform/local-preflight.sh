@@ -98,7 +98,8 @@ run_platform() {
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaAuditTrail
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaCustomerTicket
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailRoles
-  for module in Authentication Security Employee ObjectUtils Doc InvoicePrint InvoiceReady InvoiceDebt Debt DebtPartner IncomingPayment IncomingPaymentDebt IncomingPaymentDone PaymentTerms PaymentTermsSales PosDashboardPayment SessionPayment Pos PosDashboard InvoiceCanceled CreditNote PosDashboardReturn PosDashboardReturnPayment RubrovaRetailReturns RubrovaRetailRefundLimits SalesOrderConfirmed SalesOrderDebt SalesOrderPricelist SalesOrderShipment SalesOrderInvoice SalesOrderInvoiceShipment SalesOrderPack SalesOrderDiscount SalesPricelist SalesPricelistDone SalesPricelistValue SalesPriceType SalesPriceTypeInitial SalesPricelistType SalesPricelistInitial SalesPricelistItem SalesPricelistChange Location Shipment ShipmentType ShipmentInitial ShipmentReady ShipmentDone ShipmentCanceled ShipmentInv ShipmentAcceptance ShipmentAcceptanceInv ShipmentAcceptanceReceipt InvoiceShipment Adjustment AdjustmentList AdjustmentDone AdjustmentCanceled Scrap ScrapType ScrapInitial ScrapDone ScrapCanceled ScrapInv ScrapCost; do
+  run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module RubrovaRetailDocumentLocks
+  for module in Authentication Security Reflection Employee ObjectUtils Doc FileUtils MetaNumerator DateUtils Input NumericUtils BarCodeReader Receipt Session ResLedger CostLedger InvoicePrint InvoiceReady InvoiceDebt Debt DebtPartner IncomingPayment IncomingPaymentDebt IncomingPaymentDone PaymentTerms PaymentTermsSales PosDashboardPayment SessionPayment Pos PosDashboard InvoiceCanceled CreditNote PosDashboardReturn PosDashboardReturnPayment RubrovaRetailReturns RubrovaRetailRefundLimits SalesOrderConfirmed SalesOrderDebt SalesOrderPricelist SalesOrderShipment SalesOrderInvoice SalesOrderInvoiceShipment SalesOrderPack SalesOrderDiscount SalesPricelist SalesPricelistDone SalesPricelistValue SalesPriceType SalesPriceTypeInitial SalesPricelistType SalesPricelistInitial SalesPricelistItem SalesPricelistChange Location Shipment ShipmentType ShipmentInitial ShipmentReady ShipmentDone ShipmentCanceled ShipmentInv ShipmentAcceptance ShipmentAcceptanceInv ShipmentAcceptanceReceipt InvoiceShipment Adjustment AdjustmentList AdjustmentDone AdjustmentCanceled Scrap ScrapType ScrapInitial ScrapDone ScrapCanceled ScrapInv ScrapCost; do
     run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module "$module"
   done
   run_step "$NODE_BIN" scripts/platform/module-integration-route.mjs --module Partner
@@ -122,9 +123,13 @@ run_platform() {
     scripts/platform/test_native_runtime_url.py \
     scripts/platform/native-postgres-backup.py \
     scripts/platform/test_native_postgres_backup.py \
+    scripts/platform/security_reflection_catalog.py \
+    scripts/platform/native_smoke_diagnostics.py \
+    scripts/platform/test_native_smoke_diagnostics.py \
     scripts/platform/inspect-mycompany-ui.py
   run_step "$PYTHON_BIN" scripts/platform/test_native_runtime_url.py
   run_step "$PYTHON_BIN" scripts/platform/test_runtime_native_preview.py
+  run_step "$PYTHON_BIN" scripts/platform/test_native_smoke_diagnostics.py
   run_step "$PYTHON_BIN" scripts/platform/test_native_postgres_backup.py
 
   local shell_file

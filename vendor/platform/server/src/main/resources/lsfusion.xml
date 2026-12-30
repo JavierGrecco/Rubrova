@@ -806,6 +806,7 @@
             <set>
                 <ref bean="syncFormsTask"/> <!--> так как ссылка на живой объект, а не varstring <-->
                 <ref bean="syncGroupObjectsTask"/>
+                <ref bean="syncPropertyEntitiesTask"/> <!-- PropertyDraw resolves its ActionOrProperty foreign key -->
             </set>
         </property>
         <property name="reflectionManager" ref="reflectionManager"/>

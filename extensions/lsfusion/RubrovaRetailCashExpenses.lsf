@@ -1,6 +1,6 @@
 MODULE RubrovaRetailCashExpenses;
 
-REQUIRE MyCompany, Numerator;
+REQUIRE MyCompany, Numerator, RubrovaRetailRoles;
 
 NAMESPACE Retail;
 
@@ -15,6 +15,29 @@ rubrovaRetailExpenseMaintenance() = GROUP MAX Invoicing.AnalyticAccount a IF Inv
 rubrovaRetailExpenseCleaning() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-LIM';
 rubrovaRetailExpenseConsumables() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-INS';
 rubrovaRetailExpenseOther() = GROUP MAX Invoicing.AnalyticAccount a IF Invoicing.id(a) = 'RCE-OTR';
+
+// A single aggregate over the native, materialized Security.has relation
+// avoids five independent has(User, UserRole) predicates in every report dataset.
+// has() includes both in(CustomUser, UserRole) and mainRole(User) through overIn.
+rubrovaFinancialCashExpenseRoleCount(User u) =
+    GROUP SUM 1 IF has(u, UserRole ur)
+        AND (
+            sid(ur) = 'rubrova_gerente'
+            OR sid(ur) = 'rubrova_administrador'
+            OR sid(ur) = 'rubrova_contador'
+            OR sid(ur) = 'rubrova_auditor'
+            OR sid(ur) = 'rubrova_propietario'
+        );
+
+// Cash expense reports contain financial amounts. Require a finance-capable
+// business role, the employee's primary company and a readable POS session.
+// A secondary-company grant alone does not create financial authority.
+rubrovaCanReadCashExpenseReport(User u, Invoicing.OutgoingPayment op) =
+    session(op)
+    AND Invoicing.company(op) = company(pos(session(op)))
+    AND rubrovaFinancialCashExpenseRoleCount(u) > 0
+    AND rubrovaEmployeePrimaryCompanyMatches(u, Invoicing.company(op))
+    AND rubrovaCanReadSession(u, session(op));
 
 loadDefaultData () + {
     IF NOT rubrovaRetailCashExpenseType() THEN
@@ -245,12 +268,14 @@ FORM rubrovaRetailCashExpenseReport 'Gastos operativos de caja'
     PROPERTIES(ew) READONLY year, week, Invoicing.amount MEASURE
     PIVOT ROWS (year(ew), week(ew))
     FILTERS Invoicing.type(ew) = rubrovaRetailCashExpenseType(),
-            Invoicing.done(ew), NOT Invoicing.canceled(ew)
+            Invoicing.done(ew), NOT Invoicing.canceled(ew),
+            rubrovaCanReadCashExpenseReport(currentUser(), ew)
 
     OBJECTS ec 'Gastos por categoría' = Invoicing.OutgoingPayment PIVOT 'Bar Chart' NOSETTINGS
     PROPERTIES(ec) READONLY Invoicing.nameAnalyticAccount ROW, Invoicing.amount MEASURE
     FILTERS Invoicing.type(ec) = rubrovaRetailCashExpenseType(),
-            Invoicing.done(ec), NOT Invoicing.canceled(ec)
+            Invoicing.done(ec), NOT Invoicing.canceled(ec),
+            rubrovaCanReadCashExpenseReport(currentUser(), ec)
 
     // Detalle operativo: grilla estándar de sólo lectura, no un PIVOT.
     // El usuario no necesita configurar dimensiones para localizar un egreso.
@@ -260,7 +285,8 @@ FORM rubrovaRetailCashExpenseReport 'Gastos operativos de caja'
     PROPERTIES(e) READONLY Invoicing.nameAnalyticAccount, Invoicing.note, Invoicing.nameStatus
     PROPERTIES(e) READONLY Invoicing.amount
     FILTERS Invoicing.type(e) = rubrovaRetailCashExpenseType(),
-            Invoicing.done(e), NOT Invoicing.canceled(e)
+            Invoicing.done(e), NOT Invoicing.canceled(e),
+            rubrovaCanReadCashExpenseReport(currentUser(), e)
 ;
 
 DESIGN rubrovaRetailCashExpenseReport {

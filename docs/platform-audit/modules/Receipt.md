@@ -42,6 +42,14 @@ El formulario receipt muestra cabecera y líneas; la edición depende de readonl
 
 La acción copy ejecuta APPLY, comprueba cancelación y crea una nueva sesión/documento copiando tipo, ubicación, proveedor, nota, modo inmediato y líneas. No modifica el documento original.
 
+### Bloqueo de una recepción completada
+
+La fuente upstream Doc.lsf define readonly(Receipt) como la combinación del bloqueo configurable del estado y el indicador nativo dataReadonly(Receipt). El flujo ReceiptDone.validate() original marca done, pero no fuerza dataReadonly; por eso no se debe asumir que Done equivale por sí solo a sólo lectura.
+
+Rubrova incorpora RubrovaRetailDocumentLocks sobre ReceiptDone: al cambiar done a verdadero, activa dataReadonly; al iniciar una instalación, migra las recepciones Done existentes que aún no estén bloqueadas; y una constraint impide retirar el bloqueo de un documento Done. Se reutiliza la propiedad Doc.dataReadonly existente, sin modificar ReceiptDone upstream ni duplicar el modelo documental.
+
+La acción nativa Cancel continúa disponible como transición de ciclo de vida: bloquear la edición de datos no debe impedir cancelar/compensar un documento completado. La aceptación requiere comprobar que dataReadonly y readonly quedan verdaderos después de Done, que el intento de desbloqueo es rechazado y que FileUtils no persiste archivos en el documento bloqueado.
+
 ## 5. Ciclo de vida y módulos relacionados
 
 | Aspecto | Módulo relacionado | Responsabilidad |
@@ -68,6 +76,10 @@ Demanda inicial, cantidad esperada, cantidad recibida, cantidad ubicada y cantid
 ## 7. Permisos y datos maestros
 
 La ubicación participa del control de acceso por ubicación; proveedor y producto se validan por rol/capacidad; historia y archivos usan mecanismos comunes. Comprobar permisos de acción, empresa, ubicación y líneas en runtime, no sólo la presencia del formulario.
+
+**FileUtils — seguridad de adjuntos:** `@defineObjectFiles(receipt, r, 'Receipt file')` genera la clase `ReceiptFile` y dos caminos de carga. El `inputFile` CUSTOM JSON/Base64 crea el adjunto sólo si `NOT readonly(r)`. La acción `newFile(NAMEDFILE)` crea `ReceiptFile` directamente y sólo declara `READONLYIF` en la presentación; por eso Rubrova agrega una constraint server-side sobre `CHANGED(receipt(ReceiptFile f))` y `readonly(receipt(f))`. El smoke confirma por UI que la recepción queda Done, inspecciona el contenedor CUSTOM sin asumir un `input[type=file]` estático y ejecuta dos pruebas server-side: replica el guard de `inputFile` e intenta crear/asignar un `ReceiptFile` directamente. Consulta tanto `countFiles(Receipt)` como el total global de objetos `ReceiptFile` y lo compara con el valor inicial, para detectar adjuntos y filas huérfanas sin asumir que otros documentos no tienen archivos históricos. También intenta retirar `dataReadonly`. La aceptación depende del resultado del smoke nativo, no de la inspección estática de la macro.
+
+
 
 ## 8. Pruebas mínimas
 

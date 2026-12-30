@@ -14,6 +14,7 @@ import importlib.util
 import os
 import platform
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -248,11 +249,15 @@ def download_tomcat(
     archive = cache_root / archive_name
     temporary = archive.with_suffix(archive.suffix + ".download")
 
-    print(f"Descargando Tomcat {TOMCAT_VERSION} desde el servidor oficial de Apache...")
+    download_timeout_seconds = 180
+    download_deadline = time.monotonic() + download_timeout_seconds
+    print(f"Descargando Tomcat {TOMCAT_VERSION} desde el servidor oficial de Apache (límite total: {download_timeout_seconds}s)...", flush=True)
     try:
         digest = hashlib.sha512()
-        with urllib.request.urlopen(url, timeout=45) as response, temporary.open("wb") as output:
+        with urllib.request.urlopen(url, timeout=15) as response, temporary.open("wb") as output:
             while True:
+                if time.monotonic() >= download_deadline:
+                    raise TimeoutError(f"La descarga de Tomcat superó {download_timeout_seconds} segundos.")
                 chunk = response.read(1024 * 1024)
                 if not chunk:
                     break
@@ -269,7 +274,8 @@ def download_tomcat(
         temporary.unlink(missing_ok=True)
         raise RuntimeErrorRubrova(
             "No se pudo obtener Tomcat. La primera preparación necesita conexión; "
-            "una vez descargado y verificado, el runtime puede iniciarse sin Internet."
+            "una vez descargado y verificado, el runtime puede iniciarse sin Internet. "
+            f"Motivo: {exc}"
         ) from exc
     except Exception:
         temporary.unlink(missing_ok=True)
@@ -368,6 +374,7 @@ def ensure_extension_files(logics_dir: Path) -> None:
         "RubrovaAuditTrail.lsf",
         "RubrovaCustomerTicket.lsf",
         "RubrovaRetailRoles.lsf",
+        "RubrovaRetailDocumentLocks.lsf",
         "Retail_printRubrovaCustomerTicket.jrxml",
         "MyCompanyResourceBundle_es_AR.properties",
     ]
@@ -420,11 +427,11 @@ def ensure_ci_sales_fixture(logics_dir: Path) -> None:
     source = entrypoint.read_text(encoding="utf-8")
     original_require = (
         "REQUIRE MyCompany, RubrovaPOSLocalization, "
-        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"
+        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks;"
     )
     fixture_require = (
         "REQUIRE MyCompany, RubrovaPOSLocalization, "
-        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, "
+        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks, "
         "RubrovaCIRetailFixture, RubrovaCISalesFixture, RubrovaCIIntegrationFixture, "
         "RubrovaCIReplenishmentFixture, RubrovaCICostLedgerFixture;"
     )
@@ -440,17 +447,80 @@ def ensure_ci_sales_fixture(logics_dir: Path) -> None:
 
 
 
+
+def local_demo_owner_password() -> str:
+    """Return a persistent password for the isolated, opt-in local demo owner.
+
+    CI may provide a deterministic password for its disposable data root. Normal
+    local use gets a high-entropy password generated once and stored with owner-only
+    permissions; restarts reuse it so the database credential cannot drift.
+    """
+    password_file = user_data_root() / "demo-owner-password.txt"
+    password_file.parent.mkdir(parents=True, exist_ok=True)
+    configured_password = os.environ.get("RUBROVA_LOCAL_DEMO_PASSWORD")
+
+    if password_file.is_file():
+        password = password_file.read_text(encoding="utf-8").strip()
+        if configured_password is not None and configured_password != password:
+            raise RuntimeErrorRubrova(
+                "La demostración ya tiene una clave de propietario persistida. "
+                "No se reemplazará automáticamente; recreá únicamente la base demo "
+                "si necesitás regenerar sus credenciales."
+            )
+    else:
+        password = configured_password or secrets.token_urlsafe(32)
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", password):
+        raise RuntimeErrorRubrova(
+            "La clave del propietario demo debe tener entre 20 y 128 caracteres "
+            "alfanuméricos, guion o guion bajo."
+        )
+
+    if not password_file.exists():
+        try:
+            descriptor = os.open(password_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            password = password_file.read_text(encoding="utf-8").strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", password):
+                raise RuntimeErrorRubrova("El archivo de credenciales demo contiene una clave inválida.")
+        else:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as credential_file:
+                credential_file.write(password + "\n")
+
+    try:
+        os.chmod(password_file, 0o600)
+    except OSError:
+        # Windows ACLs do not map directly to POSIX mode bits. The file remains
+        # inside the user's private application-data directory.
+        pass
+    return password
+
+
 def ensure_local_demo_fixture(logics_dir: Path) -> None:
     """Add opt-in, persistent demo data to Rubrova's dedicated local preview runtime."""
     modules = (
         "RubrovaLocalDemoRetail.lsf",
         "RubrovaLocalDemoInventory.lsf",
     )
+    owner_password = local_demo_owner_password()
     for filename in modules:
         template = SCRIPT_DIR / "fixtures" / filename
         if not template.is_file():
             raise RuntimeErrorRubrova(f"No se encontró el módulo de demostración local: {template}")
-        shutil.copy2(template, logics_dir / filename)
+        staged_file = logics_dir / filename
+        if filename == "RubrovaLocalDemoRetail.lsf":
+            source = template.read_text(encoding="utf-8")
+            placeholder = "__RUBROVA_LOCAL_DEMO_OWNER_PASSWORD__"
+            if source.count(placeholder) != 1:
+                raise RuntimeErrorRubrova(
+                    "La fixture local debe contener exactamente un placeholder para la clave del propietario demo."
+                )
+            staged_file.write_text(source.replace(placeholder, owner_password), encoding="utf-8")
+        else:
+            shutil.copy2(template, staged_file)
+
+    print("Cuenta local de demostración: rubrova-demo-owner.")
+    print(f"Credencial persistida en el directorio privado del usuario: {user_data_root() / 'demo-owner-password.txt'}")
 
     entrypoint = logics_dir / "RubrovaCustom.lsf"
     if not entrypoint.is_file():
@@ -458,11 +528,11 @@ def ensure_local_demo_fixture(logics_dir: Path) -> None:
     source = entrypoint.read_text(encoding="utf-8")
     original_require = (
         "REQUIRE MyCompany, RubrovaPOSLocalization, "
-        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles;"
+        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks;"
     )
     demo_require = (
         "REQUIRE MyCompany, RubrovaPOSLocalization, "
-        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, "
+        "RubrovaIntegrationResilience, RubrovaPaymentTerminals, RubrovaReplenishmentExport, RubrovaRetailReturns, RubrovaRetailRefundLimits, RubrovaAuditTrail, RubrovaCustomerTicket, RubrovaRetailRoles, RubrovaRetailDocumentLocks, "
         "RubrovaLocalDemoRetail, RubrovaLocalDemoInventory;"
     )
     if source.count(original_require) == 1:
@@ -609,6 +679,15 @@ def tail_file(path: Path, lines: int = 50) -> str:
     return "\n".join(content[-lines:])
 
 
+def tail_file_from_offset(path: Path, offset: int, lines: int = 20) -> str:
+    if not path.is_file():
+        return "(todavía no se creó el archivo de log)"
+    with path.open("rb") as stream:
+        stream.seek(max(0, offset))
+        content = stream.read().decode("utf-8", errors="replace").splitlines()
+    return "\n".join(content[-lines:])
+
+
 def port_is_open(host: str, port: int) -> bool:
     try:
         with socket.create_connection((host, port), timeout=0.5):
@@ -628,37 +707,94 @@ def wait_for_port(host: str, port: int, timeout: int, process: subprocess.Popen[
     raise RuntimeErrorRubrova(f"El servicio no abrió {host}:{port} dentro de {timeout} segundos.")
 
 
+def redact_diagnostic_text(content: str) -> str:
+    return re.sub(
+        r"(?i)((?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*)[^\s,;]+",
+        r"\1[redactado]",
+        content,
+    )
+
+
 def wait_for_server_ready(
     process: subprocess.Popen[Any],
     log_dir: Path,
     rmi_port: int,
     timeout: int = STARTUP_TIMEOUT_SECONDS,
+    console_log: Path | None = None,
+    console_log_start_offset: int = 0,
+    heartbeat_interval: int = 30,
 ) -> None:
     # Wait for application bootstrap, the configured RMI port, and the onStarted action.
-    # The port can open before MyCompany has completed initialization.
+    # The server process writes stdout/stderr to console_log, outside log_dir.
     candidates = [log_dir / "start.log", log_dir / "stdout.log", log_dir / "stderr.log"]
+    if console_log is not None and console_log not in candidates:
+        candidates.append(console_log)
     started = False
     onstarted = False
-    deadline = time.monotonic() + timeout
+    started_at = time.monotonic()
+    deadline = started_at + timeout
+    next_heartbeat = started_at + heartbeat_interval if heartbeat_interval > 0 else None
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            logs = "\n\n".join(f"--- {path} ---\n{tail_file(path, 80)}" for path in candidates)
+            logs = "\n\n".join(
+                f"--- {path} ---\n{redact_diagnostic_text(tail_file(path, 80))}"
+                for path in candidates
+            )
             raise RuntimeErrorRubrova(
                 f"El servidor Rubrova terminó durante el arranque (código {process.returncode}).\n{logs}"
             )
-        snapshots = [
-            path.read_text(encoding="utf-8", errors="replace")
-            for path in candidates
-            if path.is_file()
-        ]
+        snapshots = []
+        for path in candidates:
+            if not path.is_file():
+                continue
+            if path == console_log:
+                with path.open("rb") as stream:
+                    stream.seek(max(0, console_log_start_offset))
+                    snapshots.append(stream.read().decode("utf-8", errors="replace"))
+            else:
+                snapshots.append(path.read_text(encoding="utf-8", errors="replace"))
         combined = "\n".join(snapshots)
         started = started or "Server has successfully started in" in combined
         onstarted = onstarted or "Executing onStarted action finished" in combined
         rmi_ready = port_is_open("127.0.0.1", rmi_port)
         if started and rmi_ready and onstarted:
             return
+
+        now = time.monotonic()
+        if next_heartbeat is not None and now >= next_heartbeat:
+            elapsed = int(now - started_at)
+            file_states = []
+            for path in candidates:
+                try:
+                    size = path.stat().st_size if path.is_file() else 0
+                except OSError:
+                    size = 0
+                file_states.append(f"{path.name}={size}B")
+            print(
+                "RUBROVA_NATIVE_SERVER_BOOTSTRAP=waiting "
+                f"elapsed_seconds={elapsed} timeout_seconds={timeout} "
+                f"pid={getattr(process, 'pid', 'unknown')} process_alive=true "
+                f"started_marker={str(started).lower()} rmi_ready={str(rmi_ready).lower()} "
+                f"onstarted={str(onstarted).lower()} logs={','.join(file_states)}",
+                flush=True,
+            )
+            excerpt_path = console_log if console_log is not None else candidates[-1]
+            excerpt = redact_diagnostic_text(
+                tail_file_from_offset(excerpt_path, console_log_start_offset, 20)
+                if console_log is not None
+                else tail_file(excerpt_path, 20)
+            )
+            if excerpt.strip() and excerpt != "(todavía no se creó el archivo de log)":
+                print(
+                    f"--- Últimas 20 líneas de {excerpt_path.name} (secretos redactados) ---\n{excerpt}",
+                    flush=True,
+                )
+            next_heartbeat = now + heartbeat_interval
         time.sleep(2)
-    logs = "\n\n".join(f"--- {path} ---\n{tail_file(path, 80)}" for path in candidates)
+    logs = "\n\n".join(
+        f"--- {path} ---\n{redact_diagnostic_text(tail_file(path, 80))}"
+        for path in candidates
+    )
     raise RuntimeErrorRubrova(
         "El servidor no completó toda la inicialización (inicio, RMI y onStarted) "
         f"dentro de {timeout} segundos.\n{logs}"
@@ -1062,6 +1198,7 @@ def run_preview(config_path: Path, open_browser: bool, allow_tomcat_download: bo
 
     classpath = os.pathsep.join([".", "./*", "../server.jar"])
     server_log = log_dir / "server-console.log"
+    server_log_offset = server_log.stat().st_size if server_log.is_file() else 0
     server_stream = server_log.open("ab")
     server_command = [
         str(java),
@@ -1099,7 +1236,13 @@ def run_preview(config_path: Path, open_browser: bool, allow_tomcat_download: bo
             creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS) if os.name == "nt" else 0,
             start_new_session=(os.name != "nt"),
         )
-        wait_for_server_ready(server_process, logics_dir / "logs", ports["rmi"])
+        wait_for_server_ready(
+            server_process,
+            logics_dir / "logs",
+            ports["rmi"],
+            console_log=server_log,
+            console_log_start_offset=server_log_offset,
+        )
         print("Servidor Rubrova y PostgreSQL están listos.")
 
         env = {

@@ -99,7 +99,14 @@ const fixtureCatalog = {
     ],
   },
   lsFusion: { modules: [] },
-  rubrovaExtensions: { modules: [] },
+  rubrovaExtensions: {
+    modules: [
+      makeModule("RubrovaAuditTrail", {
+        path: "extensions/lsfusion/RubrovaAuditTrail.lsf",
+        requires: ["MyCompany"],
+      }),
+    ],
+  },
 };
 
 test("resuelve un módulo por nombre MODULE exacto y devuelve su dossier principal", () => {
@@ -342,6 +349,11 @@ test("renderiza una ruta que separa primera lectura, dependencias y límites del
   assert.match(output, /REQUIRE directos/);
   assert.match(output, /Consumidores directos detectados/);
   assert.match(output, /no sustituye una ficha de integración aceptada/i);
+
+  const ownExtension = resolveModuleIntegrationRoute(buildSourceCatalog(), "RubrovaAuditTrail");
+  const ownExtensionOutput = renderModuleIntegrationRoute(ownExtension);
+  assert.match(ownExtensionOutput, /verificar el SHA del commit bajo prueba/i);
+  assert.doesNotMatch(ownExtensionOutput, /HEAD de main/i);
 });
 
 test("el preflight consulta la ruta exacta de facturación de proveedor", () => {
@@ -496,7 +508,11 @@ test("el CLI resuelve la extensión propia de gastos Retail antes de tocar su in
   assert.equal(route.moduleName, "RubrovaRetailCashExpenses");
   assert.equal(route.path, "extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
   assert.equal(route.namespace, "Retail");
-  assert.deepEqual(route.requires, ["MyCompany", "Numerator"]);
+  assert.deepEqual(route.requires, ["MyCompany", "Numerator", "RubrovaRetailRoles"]);
+  assert.ok(
+    route.requires.includes("RubrovaRetailRoles"),
+    "El informe financiero requiere los predicados nativos de empresa y sesión para filtrar sus resultados."
+  );
   assert.equal(route.guide.path, "docs/ARCHITECTURE.md");
   assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailCashExpenses.md");
   assert.equal(route.passport.title, "Ficha de integración — RubrovaRetailCashExpenses");
@@ -553,7 +569,7 @@ test("el CLI resuelve el conteo físico de efectivo y su pasaporte", () => {
   assert.equal(route.moduleName, "RubrovaRetailCashReconciliation");
   assert.equal(route.path, "extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
   assert.equal(route.namespace, "Retail");
-  assert.deepEqual(route.requires, ["MyCompany"]);
+  assert.deepEqual(route.requires, ["MyCompany", "RubrovaRetailRoles", "RubrovaAuditTrail"]);
   assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailCashReconciliation.md");
 });
 
@@ -634,7 +650,9 @@ test("el preflight consulta las rutas de seguridad mediante el CLI por módulo e
   const moduleList = loopLine.trim().slice("for module in ".length).split("; do", 1)[0];
   const routedModules = new Set(moduleList.split(" ").filter(Boolean));
   for (const moduleName of [
-    "Authentication", "Security", "Employee", "ObjectUtils", "Doc",
+    "Authentication", "Security", "Reflection", "Employee", "ObjectUtils", "Doc",
+    "FileUtils", "MetaNumerator", "DateUtils", "Input", "NumericUtils", "BarCodeReader",
+    "Receipt", "Session", "ResLedger", "CostLedger",
     "InvoiceDebt", "Debt", "DebtPartner", "IncomingPayment", "IncomingPaymentDebt",
     "IncomingPaymentDone", "PaymentTerms", "PaymentTermsSales", "PosDashboardPayment",
     "SessionPayment", "InvoiceReady", "InvoiceCanceled", "CreditNote",
@@ -723,8 +741,25 @@ test("el CLI resuelve RubrovaRetailRoles y conserva su dependencia de arranque",
   assert.equal(route.moduleName, "RubrovaRetailRoles");
   assert.equal(route.path, "extensions/lsfusion/RubrovaRetailRoles.lsf");
   assert.equal(route.namespace, "Retail");
-  assert.deepEqual(route.requires, ["MyCompany", "SystemEvents"]);
-  assert.equal(route.passport.path, "docs/SECURITY_AND_AUDIT.md");
+  assert.deepEqual(route.requires, ["MyCompany", "SystemEvents", "RubrovaCustomerTicket", "RubrovaAuditTrail"]);
+  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailRoles.md");
+});
+
+test("el CLI resuelve el bloqueo nativo de documentos completados", () => {
+  const catalog = buildSourceCatalog();
+  const route = resolveModuleIntegrationRoute(catalog, "RubrovaRetailDocumentLocks");
+  assert.equal(route.found, true);
+  assert.equal(route.product, "Extensiones Rubrova");
+  assert.equal(route.moduleName, "RubrovaRetailDocumentLocks");
+  assert.equal(route.path, "extensions/lsfusion/RubrovaRetailDocumentLocks.lsf");
+  assert.equal(route.namespace, "Inventory");
+  assert.deepEqual(route.requires, ["ReceiptDone", "SystemEvents"]);
+  assert.equal(route.passport.path, "docs/platform-audit/modules/RubrovaRetailDocumentLocks.md");
+});
+
+test("el preflight ejecuta la ruta exacta del bloqueo nativo de documentos completados", () => {
+  const preflight = read("scripts/platform/local-preflight.sh");
+  assert.ok(preflight.includes("--module RubrovaRetailDocumentLocks"));
 });
 
 test("el preflight ejecuta la ruta exacta de roles comerciales Rubrova", () => {

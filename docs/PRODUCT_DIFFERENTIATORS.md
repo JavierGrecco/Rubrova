@@ -1,6 +1,6 @@
 # Diferenciales propios de Rubrova
 
-**Actualizado:** 11 de diciembre de 2026  
+**Actualizado:** 19 de diciembre de 2026  
 **Etapa del producto:** ingeniería y validación del primer producto Retail. Rubrova todavía no es una versión productiva.
 
 Esta página explica qué aporta Rubrova sobre MyCompany 6.2 / lsFusion 6.2, qué problema de negocio resuelve cada extensión y qué evidencia permite atribuirle un estado. La base original no se presenta como una carencia cuando ya ofrece la capacidad: se explica qué reutilizamos, qué ampliamos y qué falta. El inventario técnico completo de módulos, scripts, algoritmos, pruebas, automatización y roadmap está en [Autoría y catálogo integral de aportes propios](OWNERSHIP_AND_PRODUCT_CATALOG.md).
@@ -20,19 +20,19 @@ Una prueba sintética no demuestra el comportamiento de un comercio real. Una in
 | Diferencial | Qué aporta Rubrova | Estado |
 |---|---|---|
 | Gastos operativos desde POS | Egresos asociados al turno, categoría, confirmación de pago y bloqueo del cierre ante borradores | **Aceptado en runtime** — RCE-01 |
-| Ticket comercial detallado | Ticket histórico con artículos, importes, descuentos, local, caja, turno, operador y medios de pago; reimpresión Jasper de 80 mm | **Implementado en fuente**; build/runtime y aceptación de impresora pendientes |
+| Ticket comercial detallado | Ticket histórico con artículos, importes, descuentos, local, caja, turno, operador y medios de pago; reimpresión Jasper de 80 mm | **Fuente y composición incorporadas; compilación general #1420 aprobada**. Falta probar la pantalla de impresión y una impresora térmica física |
 | Fiado/cuenta corriente en POS | Venta identificada con saldo parcial, aprobación, límites, vencimientos, pagos e historial de precio al pagar | **Diseño funcional e investigación upstream**; no habilitado en POS |
 | Ventas mayoristas | Pedidos B2B, tarifas por cliente, plazos, embalajes, entrega parcial y facturación | **Base nativa investigada**; falta configuración Rubrova, experiencia y aceptación E2E |
 | Consignación comercial | Stock propio en ubicación externa, rendiciones, comisión, venta del sell-through y conciliación | **Brecha upstream identificada**; requiere desarrollo propio |
 | Motor propio de promociones y descuentos | Reglas determinísticas por local, aplicación también a tickets anónimos, límites de margen/presupuesto y medición experimental; coste asumido por el comercio sin recargo ni fondo de clientes | **Planificado**; diseño y pasaporte completos, módulo LSF/aceptación runtime pendientes |
 
-| Devoluciones con límites | Evita devolver más unidades de las vendidas o reintegrar por un medio más de lo cobrado por ese mismo medio | **Implementado con validación parcial**; falta aprobación gerencial |
+| Devoluciones con límites | Evita devolver más unidades de las vendidas o reintegrar por un medio más de lo cobrado por ese mismo medio | **Implementado con validación parcial**; falta aprobación gerencial y aceptación completa del recorrido de devolución/reintegro por UI |
 | Exportación de inventario y reposición | API autenticada de sólo lectura que expone existencias, reservas, compromisos y recepciones; separa hechos de políticas de compra | **Validación con fixtures y runtime CI**; conciliación real pendiente |
 | Historial transversal Rubrova | Registro propio de actor, roles, equipo, operación, snapshots saneados, motivo y contexto | **Módulo en composición y compilación CI; aceptación funcional incompleta**. Falta instrumentación de productores, permisos por alcance, consulta y restore |
 | Control de pérdidas | Aprobaciones separadas, conteos ciegos, reconteos y seguimiento de cortesías/mermas/diferencias | **Diseño y primeras bases**; no es todavía un sistema preventivo completo |
-| Arqueo de efectivo | Conteo físico por denominación y comparación con saldo esperado sin alterar el ledger | **Fuente incorporada; aceptación funcional pendiente** |
+| Conteo de efectivo | Conteo físico por denominación, snapshot, diferencia, revisión independiente, reconfirmación y estado `STALE`, sin alterar el ledger | **Escenarios base aceptados** (#1279/#1399). La rama del PR #23 agrega cantidades completas obligatorias (`NULL` no contado; cero explícito válido) y un bloqueo no interactivo antes del cierre. #1448: prevalidación y Windows success; build en cola y smoke pendiente. Sigue siendo control durante el turno, no arqueo formal de apertura/cierre |
 | Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son funciones comerciales desplegadas |
-| Roles operativos Rubrova | Roles comerciales separados del administrador técnico, con responsabilidades por operación | **Base en fuente**; alcance por empresa/sucursal/caja/turno pendiente |
+| Roles operativos Rubrova | Roles comerciales separados del administrador técnico, con predicados y controles de alcance para operaciones específicas | **Base en fuente y escenarios específicos probados**; falta matriz general de mínimo privilegio y gobierno integral de membresías/alcances por empresa, sucursal, caja y turno |
 | Herramientas propias de ingeniería | CLI de integración por módulo, auditoría de fuentes, fixtures, runtime nativo y backup PostgreSQL | **Usadas en CI y desarrollo**; no son capacidades comerciales ya desplegadas |
 | Terminales de pago | Modelo de proveedores, terminales, asignaciones, intenciones, intentos, devoluciones y liquidaciones | **Base de configuración**; no ejecuta cobros reales |
 | Resiliencia de integraciones | Registro persistente de incidentes, clasificación de fallos y manejo de timeout/reintentos de lectura | **Base técnica**; no hay conectores de pago/marketplace productivos acreditados |
@@ -146,13 +146,13 @@ Ver [Seguridad y prevención de pérdidas](SECURITY_AND_AUDIT.md) y el [mapa de 
 
 **Base original.** MyCompany aporta cuentas, pagos, saldo de efectivo y sesiones POS.
 
-**Aporte propio.** `RubrovaRetailCashReconciliation` registra una foto versionada de denominaciones y cantidades, compara el total contado con el saldo esperado, exige motivo ante diferencias y vuelve a verificar el saldo antes de confirmar. La revisión se realiza con una acción del servidor que conserva usuario y hora; la columna de estado no se edita directamente. No crea pagos ni ajustes.
+**Aporte propio.** `RubrovaRetailCashReconciliation` registra una foto versionada de denominaciones y cantidades, compara el total contado con el saldo esperado, exige motivo ante diferencias y vuelve a verificar el saldo antes de confirmar. La revisión se realiza con una acción del servidor que conserva usuario y hora; la columna de estado no se edita directamente. Todas las denominaciones deben tener una cantidad explícita: `NULL` es pendiente y `0` es una cantidad válida. La rama PR #23 suma un guard `beforeClose(Session)` que exige un conteo completo y vigente antes de cerrar, sin crear pagos ni ajustes.
 
 **Beneficio previsto.** Permitir un control de efectivo repetible sin falsear los movimientos de dinero.
 
-**Estado.** Fuente y despliegue incorporados; compilación y aceptación funcional de esta extensión siguen pendientes según su ficha.
+**Estado.** El conteo base tiene evidencia runtime con fixtures. El nuevo guard de cierre y la validación de cantidades completas están en la rama del PR #23; prevalidación y Windows #1442 pasaron, pero falta build y smoke nativo sobre ese HEAD.
 
-**Límites.** Es un conteo durante el turno, no el arqueo formal de apertura/cierre. No modifica la caja, no aprueba la diferencia y no sustituye el arqueo de mercadería.
+**Límites.** Es un conteo durante el turno, no el arqueo formal de apertura/cierre. El guard exige que un gerente/propietario revise y confirme antes del cierre; también valida empresa, moneda, POS, cuenta y saldo vigente. No realiza el cierre, no modifica la caja y no sustituye el arqueo de mercadería.
 
 Ver [Ficha de arqueo de efectivo](platform-audit/modules/RubrovaRetailCashReconciliation.md).
 

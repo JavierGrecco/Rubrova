@@ -42,11 +42,11 @@ Rubrova parte de **MyCompany 6.2 y lsFusion 6.2**. Reutiliza sus documentos, reg
 | Ticket comercial | Conservar una captura histórica de la venta y preparar un ticket interno detallado con plantilla Jasper de 80 mm | **Código incorporado**; runtime e impresora física pendientes |
 | Reposición | Exportar datos nativos en modo lectura y calcular sugerencias con adaptadores y un planificador Python propio | **Pruebas automatizadas aprobadas con fixtures**; falta conciliación con datos reales. No crea órdenes de compra |
 | Historial operativo | Incorporar un modelo transversal de eventos con actor, contexto, motivo y snapshots saneados | **Base en composición**; faltan instrumentación integral, permisos de consulta y aceptación end-to-end |
-| Conteo de efectivo | Registrar denominaciones y comparar el efectivo contado con el saldo esperado sin alterar el ledger | **Base inicial en main**; la ampliación del flujo sigue en revisión y no está aceptada |
+| Conteo de efectivo | Conteo por denominación, revisión independiente, detección `STALE` y comparación con el ledger sin crear movimientos | **Escenarios anteriores aceptados con datos sintéticos** (#1279/#1399). El PR #23 agrega el gate obligatorio previo al cierre y la regla `NULL` = no contado / `0` = contado; validación de build y smoke de esta ampliación pendiente en #1448 (prevalidación y Windows success; build en cola) |
 | Terminales de pago | Modelar proveedores, terminales, intentos, devoluciones y liquidaciones para futuras integraciones | **Modelo de configuración**; no ejecuta cobros bancarios |
 | Promociones | Diseñar descuentos determinísticos financiados por el comercio, configurables por local y aplicables a ventas anónimas cuando no se necesita identificar al cliente | **Diseño funcional**; todavía no existe el módulo ejecutable |
 
-El detalle de cada capacidad, sus dependencias, límites y evidencia está en [Diferenciales de Rubrova](docs/PRODUCT_DIFFERENTIATORS.md). El inventario de módulos, scripts, algoritmos, pruebas, herramientas y adaptaciones propias está en [Desarrollo propio y procedencia](docs/OWNERSHIP_AND_PRODUCT_CATALOG.md).
+El detalle de cada capacidad, sus dependencias, límites y evidencia está en [Diferenciales de Rubrova](docs/PRODUCT_DIFFERENTIATORS.md). El inventario de módulos, scripts, algoritmos, pruebas, herramientas y adaptaciones propias está en [Desarrollo propio y procedencia](docs/OWNERSHIP_AND_PRODUCT_CATALOG.md). La definición de los gates de salida del producto está en [Retail MVP punta a punta](docs/RETAIL_MVP_END_TO_END.md).
 
 ## Estado del proyecto
 
@@ -59,7 +59,7 @@ Actualmente:
 - Hay una ruta de compilación desde las fuentes versionadas de la plataforma y extensiones propias.
 - Se han validado en runtime escenarios específicos de venta, devolución, persistencia y gastos de caja.
 - La reposición, los validadores y varias herramientas de desarrollo cuentan con pruebas automatizadas.
-- El conteo físico de efectivo sigue en revisión; no se considera aceptado hasta que el smoke del PR activo pase sobre su versión actual.
+- El conteo físico de control superó escenarios nativos Linux x86_64 anteriores (#1279/#1399) con revisión, `STALE`, revocaciones y persistencia sintética. La rama del PR #23 suma un conteo final obligatorio antes del cierre: todas las denominaciones deben tener cantidad explícita (`0` válido; `NULL` incompleto). La nueva ampliación sigue pendiente de compilación y smoke sobre su HEAD actual (#1448: prevalidación/Windows success, build en cola); el PR continúa draft y la matriz general de seguridad sigue pendiente.
 - No hay integración fiscal productiva con ARCA ni adquirentes bancarios homologados.
 - La sincronización offline entre varias cajas y la operación diaria con datos reales siguen pendientes.
 

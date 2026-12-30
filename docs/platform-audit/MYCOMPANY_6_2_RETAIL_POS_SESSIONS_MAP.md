@@ -2,7 +2,7 @@
 
 **Estado: lectura de las 30 fuentes LSF del dominio retail y de las extensiones Rubrova relacionadas; aceptación de runtime, integración fiscal/hardware y conciliación de caja pendientes.**
 
-El dominio retail integra POS, sesiones, medios de pago, facturas, devoluciones, descuentos, lotes, picking y control de caja. El POS operativo no equivale por sí mismo a un sistema fiscal argentino.
+El dominio retail integra POS, sesiones, medios de pago, facturas, devoluciones, descuentos, lotes, picking y control de caja. El POS operativo no equivale por sí mismo a un sistema fiscal argentino. La composición y aceptación por capacidad de Rubrova se mantienen en [Retail MVP — integración y salida punta a punta](../../RETAIL_MVP_END_TO_END.md); este mapa describe las fuentes upstream y no declara aceptado todo lo que MyCompany trae.
 
 ## 1. Inventario de los 30 módulos
 

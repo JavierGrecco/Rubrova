@@ -110,6 +110,19 @@ No incorporaremos una segunda suite ERP completa sólo para extraer una pantalla
 
 **Estado actual:** las fuentes completas están vendorizadas y fijadas; el build de servidor, MyCompany y cliente desde esas fuentes ya se ejecuta en CI. Existe un supervisor nativo inicial y las pruebas unitarias de sus protecciones pasan. La aceptación de una venta completa sobre el runtime nativo, el build Maven offline, el instalador autónomo, la prueba en PC limpia y la restauración siguen pendientes.
 
+
+## Cuenta de la demostración local
+
+La demostración opcional usa una base PostgreSQL separada y los módulos de ejemplo `RubrovaLocalDemoRetail` / `RubrovaLocalDemoInventory`. No agrega cuentas de demostración a la base normal ni a una instalación productiva.
+
+- Se crea una identidad nativa `Employee` / `CustomUser` llamada `rubrova-demo-owner` y se le asigna `rubrova_propietario` mediante la membresía nativa `UserRole`.
+- La contraseña se genera con alta entropía una sola vez y se guarda en `demo-owner-password.txt` dentro del directorio privado de datos del usuario, con permisos POSIX `0600` cuando el sistema los admite. El reinicio reutiliza esa clave.
+- La variable `RUBROVA_LOCAL_DEMO_PASSWORD` existe para automatización sobre bases descartables. No es una contraseña de producción ni se copia a la configuración normal.
+- Las identidades `rubrova-ci-*`, sus contraseñas y APIs de fixture siguen perteneciendo exclusivamente a CI. No se instalan en la demostración local.
+- El smoke de la demo lee la clave desde el archivo protegido sin imprimirla en los logs y comprueba la apertura del POS y la búsqueda del producto de ejemplo.
+
+La cuenta de demostración no constituye el primer propietario de una instalación real ni reemplaza el alta segura durante el onboarding productivo.
+
 ## Referencias de origen
 
 - [MyCompany 6.2 y Apache 2.0](https://github.com/lsfusion-solutions/mycompany/tree/6.2)
