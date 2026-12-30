@@ -952,6 +952,32 @@ rubrovaTestCashierCannotBecomeTechnicalAdminApi () {
         cashierRoleRemainsCashier = CASE WHEN Retail.rubrovaIsCashier(rubrovaCITestCashier()) THEN 1 ELSE 0;
 } @@api;
 
+
+rubrovaCIOtherCompanyOwnerRoleAuditCount() = (OVERRIDE (GROUP SUM 1
+    IF Rubrova.RubrovaAuditEvent e
+       AND Rubrova.eventCode(e) = 'EMPLOYEE_RETAIL_ROLE_CHANGED'
+       AND Rubrova.outcome(e) = 'GRANTED'
+       AND Rubrova.sourceAction(e) = 'in(CustomUser, UserRole)'
+       AND Rubrova.subjectObject(e) = rubrovaCITestEmployee(rubrovaCITestOtherAccountant())), 0);
+
+// Positive runtime acceptance of the production first-owner action.
+// The second CI company starts with an active accountant employee but no owner.
+rubrovaTestBootstrapFirstOwnerApi () {
+    Retail.rubrovaBootstrapFirstOwner(
+        rubrovaCITestEmployee(rubrovaCITestOtherAccountant())
+    );
+
+    EXPORT JSON FROM
+        bootstrapTargetFound = CASE WHEN rubrovaCITestEmployee(rubrovaCITestOtherAccountant()) THEN 1 ELSE 0,
+        targetHasOwnerRole = CASE WHEN Retail.rubrovaIsOwner(rubrovaCITestOtherAccountant()) THEN 1 ELSE 0,
+        activeOwnerCount = Retail.rubrovaActiveOwnerCount(rubrovaCITestOtherCompany()),
+        initialOwnerAssigned = CASE WHEN Retail.rubrovaInitialOwnerAssigned(rubrovaCITestOtherCompany()) THEN 1 ELSE 0,
+        bootstrapNoLongerAvailable = CASE WHEN NOT Retail.rubrovaCanStartFirstOwnerBootstrap(
+            currentUser(), rubrovaCITestEmployee(rubrovaCITestOtherAccountant())
+        ) THEN 1 ELSE 0,
+        ownerRoleAuditCount = rubrovaCIOtherCompanyOwnerRoleAuditCount();
+} @@api;
+
 // CI-only native Security catalog.
 // Security.securityPolicy consumes NavigatorElement, ActionOrProperty and PropertyGroup.
 // Enumerate the NavigatorElement base class once: Reflection synchronizes folders and actions

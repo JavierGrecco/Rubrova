@@ -5135,6 +5135,27 @@ def verify_cash_count_workflow(
             )
     print("UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true")
 
+    first_owner_bootstrap = fetch_sales_fixture_payload(
+        admin_context, url, "rubrovaTestBootstrapFirstOwnerApi", "first_owner_bootstrap"
+    )
+    expected_bootstrap = {
+        "bootstrapTargetFound": 1,
+        "targetHasOwnerRole": 1,
+        "activeOwnerCount": 1,
+        "initialOwnerAssigned": 1,
+        "bootstrapNoLongerAvailable": 1,
+        "ownerRoleAuditCount": 1,
+    }
+    for field, expected in expected_bootstrap.items():
+        actual = _cash_expense_number(first_owner_bootstrap, field, "first owner bootstrap")
+        if actual != expected:
+            raise RuntimeError(
+                f"El bootstrap del primer propietario no coincide en {field}: "
+                f"esperado {expected}, recibido {actual}. "
+                + json.dumps(first_owner_bootstrap, ensure_ascii=False)
+            )
+    print("UI_RETAIL_FIRST_OWNER_BOOTSTRAP_VERIFIED=true")
+
     direct_role_attempt = fetch_sales_fixture_payload(
         admin_context, url, "rubrovaTestAdminCannotGrantRetailRoleApi", "admin_role_membership_denial"
     )

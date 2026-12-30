@@ -5459,6 +5459,10 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
   assert.ok(retailRolesSource.includes("EMPLOYEE_RETAIL_ROLE_CHANGED"));
   assert.ok(retailRolesSource.includes("EMPLOYEE_RETAIL_MAIN_ROLE_CHANGED"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestAdminCannotGrantRetailRoleApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestBootstrapFirstOwnerApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaCIOtherCompanyOwnerRoleAuditCount() ="));
+  assert.ok(uiSmokeSource.includes("UI_RETAIL_FIRST_OWNER_BOOTSTRAP_VERIFIED=true"));
+  assert.ok(nativeSmokeSource.includes('"UI_RETAIL_FIRST_OWNER_BOOTSTRAP_VERIFIED=true"'));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestAdminCannotChangeRetailMainRoleApi () {"));
   assert.ok(nativeSalesFixtureSource.includes("rubrovaTestCashierCannotBecomeTechnicalAdminApi () {"));
   assert.ok(uiSmokeSource.includes("UI_RETAIL_MAIN_ROLE_TECHNICAL_ESCALATION_DENIED=true"));
