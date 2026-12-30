@@ -448,7 +448,7 @@ rubrovaCanBootstrapFirstOwner(User actor, User target) =
 CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
     AND rubrovaIsRetailRole(r)
     AND NOT (
-        rubrovaRoleMembershipSeedMode()
+        OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE)
         OR rubrovaCanManageEmployeeRoles(currentUser(), cu)
         OR (r = userRoleSID('rubrova_propietario')
             AND rubrovaCanBootstrapFirstOwner(currentUser(), cu))
@@ -460,7 +460,7 @@ CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
     AND sid(r) != 'default'
     AND sid(r) != 'selfRegister'
     AND NOT (
-        rubrovaRoleMembershipSeedMode()
+        OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE)
         OR rubrovaCanManagePlatformMembership(currentUser(), r)
         OR (sid(r) = 'admin' AND login(cu) = 'admin')
     )
@@ -469,7 +469,7 @@ CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))
 CONSTRAINT CHANGED(mainRole(User u))
     AND (rubrovaIsRetailRole(mainRole(u)) OR rubrovaIsRetailRole(PREV(mainRole(u))))
     AND NOT (
-        rubrovaRoleMembershipSeedMode()
+        OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE)
         OR rubrovaCanManageEmployeeRoles(currentUser(), u)
     )
     MESSAGE 'Sólo el propietario de la empresa puede modificar el rol principal comercial';
@@ -527,7 +527,7 @@ CONSTRAINT CHANGED(rubrovaInitialOwnerAssigned(MasterData.Company c))
 WHEN CHANGED(in(CustomUser cu, UserRole r)) AND rubrovaIsRetailRole(r) DO {
     IF r = userRoleSID('rubrova_propietario') AND in(cu, r) THEN
         rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(cu))) <- TRUE;
-    IF NOT rubrovaRoleMembershipSeedMode() THEN
+    IF NOT OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE) THEN
         Rubrova.rubrovaAppendAuditEvent(
             'EMPLOYEE_RETAIL_ROLE_CHANGED', 'ACCESS_CONTROL', 'INFO',
             IF in(cu, r) THEN 'GRANTED' ELSE 'REVOKED',
@@ -547,7 +547,7 @@ WHEN CHANGED(mainRole(User u))
     AND (rubrovaIsRetailRole(mainRole(u)) OR rubrovaIsRetailRole(PREV(mainRole(u)))) DO {
     IF mainRole(u) = userRoleSID('rubrova_propietario') AND rubrovaEmployeeForUser(u) THEN
         rubrovaInitialOwnerAssigned(MasterData.legalEntity(rubrovaEmployeeForUser(u))) <- TRUE;
-    IF NOT rubrovaRoleMembershipSeedMode() THEN
+    IF NOT OVERRIDE(rubrovaRoleMembershipSeedMode(), FALSE) THEN
         Rubrova.rubrovaAppendAuditEvent(
             'EMPLOYEE_RETAIL_MAIN_ROLE_CHANGED', 'ACCESS_CONTROL', 'INFO',
             IF rubrovaIsRetailRole(mainRole(u)) THEN 'GRANTED' ELSE 'REVOKED',

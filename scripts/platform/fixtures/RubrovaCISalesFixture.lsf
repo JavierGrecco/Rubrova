@@ -191,6 +191,7 @@ loadDefaultData () + {
 // ambos extremos existan y estén aplicados antes de persistir cada membresía.
 // in(CustomUser, UserRole) es la relación persistente nativa de Security.
 onFinallyStarted() + {
+    Retail.rubrovaRoleMembershipSeedMode() <- TRUE;
     in(rubrovaCITestCashier(), userRoleSID('rubrova_cajero')) <- TRUE;
     in(rubrovaCITestSeller(), userRoleSID('rubrova_vendedor')) <- TRUE;
     in(rubrovaCITestCashManager(), userRoleSID('rubrova_gerente')) <- TRUE;
@@ -206,6 +207,7 @@ onFinallyStarted() + {
     // Discriminate the second native path to has(): no direct in() grant exists
     // for this identity; the manager role comes only from Security.mainRole.
     mainRole[User](rubrovaCITestMainRoleOnly()) <- userRoleSID('rubrova_gerente');
+    Retail.rubrovaRoleMembershipSeedMode() <- NULL;
 }
  
 // Owner-only scope bootstrap for disposable CI. It exercises the same audited
@@ -892,6 +894,43 @@ rubrovaTestMainRoleMembershipResolutionApi () {
         rubrovaManagerPredicate = CASE WHEN Retail.rubrovaIsManager(
             rubrovaCITestMainRoleOnly()
         ) THEN 1 ELSE 0;
+} @@api;
+
+rubrovaCIRoleMembershipAttemptCompleted = DATA BOOLEAN ();
+rubrovaCIRoleMembershipAttemptMessage = DATA STRING[300] ();
+rubrovaCIMainRoleAttemptCompleted = DATA BOOLEAN ();
+rubrovaCIMainRoleAttemptMessage = DATA STRING[300] ();
+
+rubrovaTestAdminCannotGrantRetailRoleApi () {
+    rubrovaCIRoleMembershipAttemptCompleted() <- NULL;
+    rubrovaCIRoleMembershipAttemptMessage() <- NULL;
+    NEWSESSION {
+        in(rubrovaCITestCashier(), userRoleSID('rubrova_propietario')) <- TRUE;
+        APPLY SERIALIZABLE;
+        IF canceled() THEN rubrovaCIRoleMembershipAttemptMessage() <- applyMessage();
+        ELSE rubrovaCIRoleMembershipAttemptCompleted() <- TRUE;
+    }
+    EXPORT JSON FROM
+        mutationCompleted = CASE WHEN rubrovaCIRoleMembershipAttemptCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCIRoleMembershipAttemptMessage(),
+        cashierHasOwnerRole = CASE WHEN has(rubrovaCITestCashier(), userRoleSID('rubrova_propietario')) THEN 1 ELSE 0,
+        ownerCount = Retail.rubrovaActiveOwnerCount(MasterData.defaultCompany());
+} @@api;
+
+rubrovaTestAdminCannotChangeRetailMainRoleApi () {
+    rubrovaCIMainRoleAttemptCompleted() <- NULL;
+    rubrovaCIMainRoleAttemptMessage() <- NULL;
+    NEWSESSION {
+        mainRole[User](rubrovaCITestCashier()) <- userRoleSID('rubrova_gerente');
+        APPLY SERIALIZABLE;
+        IF canceled() THEN rubrovaCIMainRoleAttemptMessage() <- applyMessage();
+        ELSE rubrovaCIMainRoleAttemptCompleted() <- TRUE;
+    }
+    EXPORT JSON FROM
+        mutationCompleted = CASE WHEN rubrovaCIMainRoleAttemptCompleted() THEN 1 ELSE 0,
+        applyMessage = rubrovaCIMainRoleAttemptMessage(),
+        cashierMainRoleIsManager = CASE WHEN mainRole(rubrovaCITestCashier()) = userRoleSID('rubrova_gerente') THEN 1 ELSE 0,
+        cashierRoleRemainsCashier = CASE WHEN Retail.rubrovaIsCashier(rubrovaCITestCashier()) THEN 1 ELSE 0;
 } @@api;
 
 // CI-only native Security catalog.

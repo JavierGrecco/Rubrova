@@ -5135,6 +5135,36 @@ def verify_cash_count_workflow(
             )
     print("UI_CASH_COUNT_ROLE_MATRIX_VERIFIED=true")
 
+    direct_role_attempt = fetch_sales_fixture_payload(
+        admin_context, url, "rubrovaTestAdminCannotGrantRetailRoleApi", "admin_role_membership_denial"
+    )
+    if (
+        _cash_expense_number(direct_role_attempt, "mutationCompleted", "admin role membership denial") != 0
+        or _cash_expense_number(direct_role_attempt, "cashierHasOwnerRole", "admin role membership denial") != 0
+        or _cash_expense_number(direct_role_attempt, "ownerCount", "admin role membership denial") != 1
+        or "Sólo el propietario" not in str(direct_role_attempt.get("applyMessage") or "")
+    ):
+        raise RuntimeError(
+            "El admin técnico pudo modificar una membresía comercial o no quedó protegido el primer propietario: "
+            + json.dumps(direct_role_attempt, ensure_ascii=False)
+        )
+    print("UI_RETAIL_ROLE_MEMBERSHIP_ADMIN_DENIED=true")
+
+    main_role_attempt = fetch_sales_fixture_payload(
+        admin_context, url, "rubrovaTestAdminCannotChangeRetailMainRoleApi", "admin_main_role_denial"
+    )
+    if (
+        _cash_expense_number(main_role_attempt, "mutationCompleted", "admin main role denial") != 0
+        or _cash_expense_number(main_role_attempt, "cashierMainRoleIsManager", "admin main role denial") != 0
+        or _cash_expense_number(main_role_attempt, "cashierRoleRemainsCashier", "admin main role denial") != 1
+        or "Sólo el propietario" not in str(main_role_attempt.get("applyMessage") or "")
+    ):
+        raise RuntimeError(
+            "El admin técnico pudo escalar un rol mediante mainRole(User): "
+            + json.dumps(main_role_attempt, ensure_ascii=False)
+        )
+    print("UI_RETAIL_MAIN_ROLE_ADMIN_DENIED=true")
+
     scope_owner_context, scope_owner_page = open_cash_count_test_pos_context(
         admin_context, url,
         "rubrova-ci-owner", "RubrovaCIown26!",

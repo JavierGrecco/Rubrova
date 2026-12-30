@@ -122,8 +122,10 @@ loadDefaultData () + {
 // This identity belongs only to the isolated local demo database.
 // It is never installed in the normal runtime or CI fixtures.
 onFinallyStarted() + {
+    Retail.rubrovaRoleMembershipSeedMode() <- TRUE;
     IF rubrovaLocalDemoOwner() THEN
         in(rubrovaLocalDemoOwner(), userRoleSID('rubrova_propietario')) <- TRUE;
+    Retail.rubrovaRoleMembershipSeedMode() <- NULL;
 }
 
 // currentComputer() is a connection-scoped native Computer. Bind the isolated

@@ -20,6 +20,8 @@ const retailRefundLimitsSource = read("extensions/lsfusion/RubrovaRetailRefundLi
 const retailCashExpensesSource = read("extensions/lsfusion/RubrovaRetailCashExpenses.lsf");
 const retailCashReconciliationSource = read("extensions/lsfusion/RubrovaRetailCashReconciliation.lsf");
 const retailRolesSource = read("extensions/lsfusion/RubrovaRetailRoles.lsf");
+const fixtureSeedSource = read("scripts/platform/fixtures/RubrovaCISalesFixture.lsf");
+const localDemoRetailSource = read("scripts/platform/fixtures/RubrovaLocalDemoRetail.lsf");
 const nativeSecuritySource = read("vendor/platform/server/src/main/lsfusion/system/Security.lsf");
 const reflectionStartupXmlSource = read("vendor/platform/server/src/main/resources/lsfusion.xml");
 const nativeReflectionSyncTaskSource = read("vendor/platform/server/src/main/java/lsfusion/server/physics/admin/reflection/controller/init/SyncTask.java");
@@ -4884,6 +4886,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
 
 
   const expectedWriters = [
+    "extensions/lsfusion/RubrovaRetailRoles.lsf",
     "scripts/platform/fixtures/RubrovaCISalesFixture.lsf",
     "scripts/platform/fixtures/RubrovaLocalDemoRetail.lsf",
     "vendor/platform/server/src/main/lsfusion/system/Security.lsf",
@@ -4900,8 +4903,8 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
   );
   assert.equal(
     membershipWrites.length,
-    15,
-    "Los únicos writes por SID esperados son el bootstrap técnico (3), CI (11) y demo aislada (1).",
+    16,
+    "Los únicos writes por SID esperados son el bootstrap técnico (3), el alta productiva del primer propietario (1), CI (11) y demo aislada (1).",
   );
   assert.deepEqual(
     membershipWrites.map((write) => write.sid).sort(),
@@ -4920,6 +4923,7 @@ test("los escritores directos de membresías UserRole quedan inventariados en CI
       "rubrova_gerente",
       "rubrova_propietario",
       "rubrova_vendedor",
+      "rubrova_propietario",
       "rubrova_propietario",
     ].sort(),
     "Cada concesión directa por SID debe quedar explícitamente identificada.",
@@ -5423,6 +5427,28 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
 
   assert.match(retailRolesSource, /createSystemUserRoles\(\)/);
   assert.match(retailRolesSource, /userRoleSID\('rubrova_cajero'\)/);
+  assert.ok(retailRolesSource.includes("rubrovaRoleMembershipSeedMode = DATA LOCAL BOOLEAN ();"));
+  assert.ok(retailRolesSource.includes("rubrovaInitialOwnerAssigned = DATA BOOLEAN (MasterData.Company);"));
+  assert.ok(retailRolesSource.includes("CONSTRAINT CHANGED(in(CustomUser cu, UserRole r))"));
+  assert.ok(retailRolesSource.includes("CONSTRAINT CHANGED(mainRole(User u))"));
+  assert.ok(retailRolesSource.includes("rubrovaCanManageEmployeeRoles(currentUser(), cu)"));
+  assert.ok(retailRolesSource.includes("rubrovaCanBootstrapFirstOwner(currentUser(), cu)"));
+  assert.ok(retailRolesSource.includes("rubrovaOtherActiveOwnerCount"));
+  assert.ok(retailRolesSource.includes("rubrovaBootstrapFirstOwner"));
+  assert.ok(retailRolesSource.includes("APPLY SERIALIZABLE;"));
+  assert.ok(retailRolesSource.includes("EMPLOYEE_RETAIL_ROLE_CHANGED"));
+  assert.ok(retailRolesSource.includes("EMPLOYEE_RETAIL_MAIN_ROLE_CHANGED"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestAdminCannotGrantRetailRoleApi () {"));
+  assert.ok(nativeSalesFixtureSource.includes("rubrovaTestAdminCannotChangeRetailMainRoleApi () {"));
+  assert.ok(uiSmokeSource.includes("UI_RETAIL_ROLE_MEMBERSHIP_ADMIN_DENIED=true"));
+  assert.ok(uiSmokeSource.includes("UI_RETAIL_MAIN_ROLE_ADMIN_DENIED=true"));
+  assert.ok(nativeSmokeSource.includes('"UI_RETAIL_ROLE_MEMBERSHIP_ADMIN_DENIED=true"'));
+  assert.ok(nativeSmokeSource.includes('"UI_RETAIL_MAIN_ROLE_ADMIN_DENIED=true"'));
+  assert.ok(fixtureSeedSource.includes("Retail.rubrovaRoleMembershipSeedMode() <- TRUE;"));
+  assert.ok(fixtureSeedSource.includes("Retail.rubrovaRoleMembershipSeedMode() <- NULL;"));
+  assert.ok(localDemoRetailSource.includes("Retail.rubrovaRoleMembershipSeedMode() <- TRUE;"));
+  assert.ok(localDemoRetailSource.includes("Retail.rubrovaRoleMembershipSeedMode() <- NULL;"));
+
   for (const signature of [
     "rubrovaCanRequestCredit(User u, MasterData.Company c) =",
     "rubrovaCanApproveCredit(User approver, User requester, MasterData.Company c) =",
