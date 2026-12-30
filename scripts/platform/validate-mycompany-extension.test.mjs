@@ -5441,7 +5441,7 @@ test("Rubrova reutiliza Security nativo y documenta la semántica real de permis
   assert.ok(retailRolesSource.includes("rubrovaCanManageCompanyForRoleManagement(User actor, MasterData.Company c) =\n    rubrovaCanManageCompanyScope(actor, c);"));
   assert.ok(retailRolesSource.includes("rubrovaInitialOwnerNotAssigned(MasterData.Company c) =\n    NOT rubrovaInitialOwnerAssigned(c);"));
   assert.ok(retailRolesSource.includes("rubrovaRoleMembershipSeedModeEnabled() =\n    rubrovaRoleMembershipSeedMode();"));
-  assert.doesNotMatch(retailRolesSource, /\\bFALSE\\b/, "lsFusion Boolean debe usar NULL como valor falso/no asignado.");
+  assert.doesNotMatch(retailRolesSource, /\bFALSE\b/, "lsFusion Boolean debe usar NULL como valor falso/no asignado.");
 
   assert.ok(retailRolesSource.includes("rubrovaOtherActiveOwnerCount"));
   assert.ok(retailRolesSource.includes("rubrovaBootstrapFirstOwner"));
